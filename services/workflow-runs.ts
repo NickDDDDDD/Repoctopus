@@ -3031,6 +3031,7 @@ export class WorkflowRuns extends Service {
       workId: state.changeLifecycle?.currentWork?.workId ?? null,
       attempt: state.workExecution?.attempt ?? null,
       checkEpoch: state.changeLifecycle?.checkEpoch ?? null,
+      ...(continuation === 'reobserve' ? { observationStage: 'evidence-inputs' as const } : {}),
       reason:
         continuation === 'reconcile'
           ? ('external-result-unknown' as const)
@@ -3106,6 +3107,7 @@ export class WorkflowRuns extends Service {
     const result = await this.coordinator.reconcileEvidenceWorkspace(runId, classified);
     const complete = async (
       diagnostics: RuntimeDiagnostic[] = result.diagnostics,
+      freshEvidenceObservation = false,
     ): Promise<RuntimeResult<ResumeView>> => {
       const recovery = await this.ctx.workExecutionAuthority.recovery(runId);
       const value = await this.coordinator.status(runId);
@@ -3115,6 +3117,13 @@ export class WorkflowRuns extends Service {
       return {
         value: {
           ...value,
+          ...(freshEvidenceObservation &&
+          value.continuation?.continuation === 'reobserve' &&
+          value.continuation.reason === 'evidence-observation-unavailable' &&
+          (!value.continuation.observationStage ||
+            value.continuation.observationStage === 'evidence-inputs')
+            ? { continuation: execution }
+            : {}),
           reconciliation: {
             ...result.value.reconciliation,
             requiresReconciliation: value.state.reconciliationRequired,
@@ -3143,12 +3152,16 @@ export class WorkflowRuns extends Service {
       (await this.ctx.specification.closureExecutionStarted(active.identity.changeId))
     )
       return complete();
-    if (
-      active.currentWork &&
-      (await this.ctx.evidenceCoordinator.hasUnsettledWorkAttempt(runId, active.currentWork.workId))
-    )
-      return complete();
     try {
+      if (
+        active.currentWork &&
+        (await this.ctx.evidenceCoordinator.hasUnsettledWorkAttempt(
+          runId,
+          active.currentWork.workId,
+        ))
+      ) {
+        return complete();
+      }
       const planning = await this.observeChangePlanning(latest, active, signal);
       if (planning.status === 'unavailable') {
         if (!paused) return this.planningObservationUnavailable(runId);
@@ -3220,7 +3233,7 @@ export class WorkflowRuns extends Service {
             };
           }
         }
-        return complete();
+        return complete(undefined, true);
       }
       if (active.phase === 'archive') {
         const revised = await this.reverifyArchiveIfFingerprintChanged(
@@ -6040,10 +6053,11 @@ export class WorkflowRuns extends Service {
                   source: 'build-check',
                   plan,
                   classification: checkEvidence.findings[0]?.classification ?? 'unknown',
-                  affectedPackageIds:
-                    affectedPackageIds.length > 0
-                      ? affectedPackageIds
-                      : plan.packages.map((workPackage) => workPackage.packageId),
+                  affectedPackageIds: checkEvidence.findings.some(
+                    (finding) => finding.packageIds.length === 0,
+                  )
+                    ? plan.packages.map((workPackage) => workPackage.packageId)
+                    : affectedPackageIds,
                   packageCompletions: protocol.packageCompletions,
                   reason: checkEvidence.findings.map((finding) => finding.summary).join('; '),
                 });
@@ -6080,95 +6094,71 @@ export class WorkflowRuns extends Service {
                     verifyRepairDigest: protocol.verifyRepair?.digest ?? null,
                   },
                 });
-                const revised = await this.classifyAndApplyRecovery({
-                  state: current,
-                  lifecycle,
-                  observationId: this.recoveryObservationId('build-check', {
-                    evidenceId: checkEvidence.evidenceId,
-                    findingIds: checkEvidence.findings.map((finding) => finding.findingId).sort(),
-                    planDigest: plan.digest,
-                  }),
-                  layers: {
-                    plan: {
-                      status: 'drift',
-                      reasonCode: checkEvidence.findings.some(
-                        (finding) => finding.classification === 'planning',
-                      )
-                        ? 'package-not-completable'
-                        : 'plan-constraint-changed',
-                      changedIdentities: ['build-plan'],
-                    },
-                  },
-                  materialization: {
-                    work: planWork,
+                const observation = {
+                  kind: 'build-check-rejected',
+                  evidence: checkEvidence,
+                  invalidation,
+                  work: planWork,
+                } as const;
+                const assertCurrentCheck = async (latest: RunState) => {
+                  const currentSnapshot = await this.ctx.runStore.loadProjectSnapshot(runId);
+                  await this.assertBuildWorkspaceCheckpointCurrent(
+                    latest,
+                    lifecycle,
+                    currentSnapshot,
+                    protocol.workspaceCheckpoint!,
+                  );
+                  await this.assertVerifyRepairRetentionCurrent(latest, repairRetention);
+                };
+                if (checkExecution?.status === 'submitted') {
+                  if (checkCandidate?.kind !== 'candidate')
+                    throw new Error('Build Check submission has no acceptance candidate');
+                  const validationInput = {
+                    checkEvidence,
                     invalidation,
-                    evidenceIds: [checkEvidence.evidenceId],
-                  },
-                  beforeApply: async (decision, materialization) => {
-                    if (checkExecution?.status === 'submitted') {
-                      if (checkCandidate?.kind !== 'candidate') {
-                        throw new Error('Build Check submission has no acceptance candidate');
-                      }
-                      const acceptance = await this.buildOutcomeAcceptance.accept({
-                        runId,
-                        candidate: checkCandidate,
-                        validatorId: lifecycle.currentWork!.validatorProfile.id,
-                        validationBase: current,
-                        validationInput: {
-                          checkEvidence,
-                          invalidation,
-                          repairRetention,
-                          planDigest: plan.digest,
-                          projectSnapshotDigest: current.projectSnapshotDigest,
+                    repairRetention,
+                    planDigest: plan.digest,
+                    projectSnapshotDigest: current.projectSnapshotDigest,
+                  };
+                  const acceptance = await this.buildOutcomeAcceptance.accept({
+                    runId,
+                    candidate: checkCandidate,
+                    validatorId: lifecycle.currentWork.validatorProfile.id,
+                    validationBase: current,
+                    validationInput,
+                    reobserveValidationInput: async () => {
+                      await assertCurrentCheck(current);
+                      return validationInput;
+                    },
+                    transition: observation,
+                    assertTransitionFeasible: (state) =>
+                      this.coordinator.assertChangeObservationFeasible(state, observation),
+                  });
+                  if (acceptance.kind === 'processing-error') {
+                    return {
+                      value: await this.coordinator.status(runId),
+                      diagnostics: [
+                        {
+                          level: 'warning',
+                          code: 'change.build-check-outcome-processing-error',
+                          message: acceptance.diagnostic,
                         },
-                        reobserveValidationInput: async () => {
-                          const refreshedProjectSnapshot =
-                            await this.ctx.runStore.loadProjectSnapshot(runId);
-                          await this.assertBuildWorkspaceCheckpointCurrent(
-                            current,
-                            lifecycle,
-                            refreshedProjectSnapshot,
-                            protocol.workspaceCheckpoint!,
-                          );
-                          return {
-                            checkEvidence,
-                            invalidation,
-                            repairRetention: await this.observeVerifyRepairRetention(current),
-                            planDigest: plan.digest,
-                            projectSnapshotDigest: refreshedProjectSnapshot.digest,
-                          };
-                        },
-                        transition: { decision, materialization },
-                        assertTransitionFeasible: (state) =>
-                          this.coordinator.assertRecoveryDecisionFeasible(
-                            state,
-                            decision,
-                            materialization,
-                          ),
-                      });
-                      if (acceptance.kind === 'processing-error') {
-                        return { proceed: false, diagnostic: acceptance.diagnostic };
-                      }
-                    } else {
-                      this.coordinator.assertRecoveryDecisionFeasible(
-                        current,
-                        decision,
-                        materialization,
-                      );
-                    }
-                    for (const skill of [
-                      planSkills.actionSkill,
-                      ...planSkills.augmentationSkills,
-                    ]) {
-                      await this.coordinator.bindSkill(runId, skill);
-                    }
-                    await this.ctx.workExecutionAuthority.recordCurrentSkillCorrection(
-                      runId,
-                      'repair-work',
-                      `build-check:${checkEvidence.evidenceId}`,
-                    );
-                    return { proceed: true };
-                  },
+                      ],
+                    };
+                  }
+                } else {
+                  this.coordinator.assertChangeObservationFeasible(current, observation);
+                }
+                for (const skill of [planSkills.actionSkill, ...planSkills.augmentationSkills]) {
+                  await this.coordinator.bindSkill(runId, skill);
+                }
+                await this.ctx.workExecutionAuthority.recordCurrentSkillCorrection(
+                  runId,
+                  'repair-work',
+                  'build-check:' + checkEvidence.evidenceId,
+                );
+                const revised = await this.coordinator.acceptChangeObservation(runId, observation, {
+                  reobserve: assertCurrentCheck,
                 });
                 await this.ctx.workExecutionAuthority.recordWorkCreated(runId, planWork);
                 return { ...revised, value: await this.coordinator.status(runId) };
@@ -7055,10 +7045,22 @@ export class WorkflowRuns extends Service {
         });
       }
       const checkEpoch = current.checkEpoch;
-      const unresolved = await this.ctx.evidenceCoordinator.unsettledWorkAttemptIds(
-        input.runId,
-        current.currentWork.workId,
-      );
+      let unresolved;
+      try {
+        unresolved = await this.ctx.evidenceCoordinator.unsettledWorkAttemptIds(
+          input.runId,
+          current.currentWork.workId,
+        );
+      } catch (error) {
+        signal?.throwIfAborted();
+        return this.preserveUnsettledVerify(
+          state,
+          input.attemptId ?? '',
+          null,
+          error instanceof Error ? error.message : 'Unable to read the current Evidence Attempt',
+          'reobserve',
+        );
+      }
       if (unresolved.length > 1) {
         return this.preserveUnsettledVerify(
           state,
@@ -7123,19 +7125,29 @@ export class WorkflowRuns extends Service {
             ],
           };
         }
-        if (
-          await this.ctx.evidenceCoordinator.hasUnsettledWorkAttempt(
-            input.runId,
-            current.currentWork.workId,
-          )
-        ) {
-          return this.preserveUnsettledVerify(state, attemptId, null, reason);
+        try {
+          if (
+            await this.ctx.evidenceCoordinator.hasUnsettledWorkAttempt(
+              input.runId,
+              current.currentWork.workId,
+            )
+          ) {
+            return this.preserveUnsettledVerify(state, attemptId, null, reason);
+          }
+        } catch (error) {
+          signal?.throwIfAborted();
+          return this.preserveUnsettledVerify(
+            state,
+            attemptId,
+            null,
+            error instanceof Error ? error.message : reason,
+            'reobserve',
+          );
         }
-        const classification = reason.includes(
-          'input fingerprint changed before Evidence execution',
-        )
-          ? ('evidence-drift' as const)
-          : ('evidence-unavailable' as const);
+        if (!reason.includes('input fingerprint changed before Evidence execution')) {
+          return this.preserveUnsettledVerify(state, attemptId, null, reason, 'reobserve');
+        }
+        const classification = 'evidence-drift' as const;
         const continuation = await this.createVerifyFailureContinuation(
           state,
           classification,
@@ -7229,6 +7241,18 @@ export class WorkflowRuns extends Service {
                 ? 'evidence-unavailable'
                 : 'implementation-failure',
         });
+        if (
+          rejected.result === 'evidence-unavailable' &&
+          !result.bundle.findings.some((finding) => finding.code === 'evidence-not-collected')
+        ) {
+          return this.preserveUnsettledVerify(
+            state,
+            attemptId,
+            rejected.bundleId,
+            rejected.reason,
+            'reobserve',
+          );
+        }
         let continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>>;
         try {
           if (rejected.result === 'implementation-failure' && rejected.bundleId) {

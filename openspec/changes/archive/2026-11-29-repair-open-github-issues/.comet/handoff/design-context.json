@@ -1,0 +1,18 @@
+{
+  "change": "repair-open-github-issues",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9",
+  "files": [
+    { "path": "openspec/changes/repair-open-github-issues/proposal.md", "sha256": "a427ec88d205f51d381f70c6904a358319044e83d68f4d6e60f90a420913eb88" },
+    { "path": "openspec/changes/repair-open-github-issues/design.md", "sha256": "9b20ed89d60e24445d7a62430a098a75525b475e715770549d7d676af689181f" },
+    { "path": "openspec/changes/repair-open-github-issues/tasks.md", "sha256": "6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920" },
+    { "path": "openspec/changes/repair-open-github-issues/.openspec.yaml", "sha256": "8b9ca21166cdd3c46632a2940df3f168401ed9ca6c4739046c69727cb80aad68" },
+    { "path": "openspec/changes/repair-open-github-issues/specs/change-lifecycle/spec.md", "sha256": "1a1f1b8e696851dffe68a953cb1f04fedea1d5f52d9733f00c4ce6f988ce10ed" },
+    { "path": "openspec/changes/repair-open-github-issues/specs/multi-repository-probe/spec.md", "sha256": "1f53c6285699e0b7eaf9c16ab9317866b01c5263f40f1f23b4c03e1cc6082425" },
+    { "path": "openspec/changes/repair-open-github-issues/specs/project-configuration/spec.md", "sha256": "65ad4c7d1fa43fd2a95549b7ce11300b89eaaeffac82b6bb84c2f7dfd92a9293" }
+  ]
+}

@@ -29,6 +29,7 @@ import type {
 } from './build-protocol.js';
 import {
   advanceBuildProtocol,
+  assertBuildCheckEvidenceCurrent,
   compareBuildPlanAuthorizationEnvelope,
   suspendBuildProtocolForDesign,
 } from './build-protocol.js';
@@ -1886,11 +1887,13 @@ export function evolveChangeLifecycle(options: {
       current.currentWork?.kind !== 'build.check' ||
       observation.evidence.accepted ||
       observation.work.kind !== 'build.plan' ||
+      observation.work.checkEpoch !== current.checkEpoch + 1 ||
       !current.buildProtocol ||
       current.buildProtocol.currentAction !== 'check'
     ) {
       throw new Error('Build Check rejection does not match the active Check Action');
     }
+    assertBuildCheckEvidenceCurrent(current.buildProtocol, observation.evidence);
     const buildProtocol = advanceBuildProtocol(current.buildProtocol, {
       kind: 'revision-required',
       invalidation: observation.invalidation,
@@ -1904,6 +1907,11 @@ export function evolveChangeLifecycle(options: {
         waitCondition: null,
         blocker: null,
         buildProtocol,
+        verificationInput: null,
+        verificationInvalidation: null,
+        archiveDeliveryInput: null,
+        specificationClosure: null,
+        publicationReceipt: null,
       },
     });
   }

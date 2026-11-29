@@ -41,7 +41,7 @@ export interface LifecycleHumanDecisionResponse {
 }
 
 export const HUMAN_DECISION_HOST_INSTRUCTIONS = [
-  'Read the current decision materials and present all allowed choices and conditional inputs.',
+  "Read the current decision materials and present the question, allowed choices, consequences and conditional inputs in the user's language.",
   'Use the Host native user-question tool when available; otherwise present conversation options and wait for an actual user reply.',
   'No answer, a preselected option, silence, or a Work Outcome is not approval. Submit only an actual reply or explicit delegation covering this exact proposal.',
   'Fill responseTemplate and submit through run decide --response-file. Actor comes from the local CLI context; the response file is not independent proof of a human click.',
@@ -66,6 +66,97 @@ function text(value: unknown, max: number, label: string): string {
 
 export function requiresDecisionIsolation(kind: LifecycleDecisionKind): boolean {
   return kind === 'specification-open' || kind === 'workspace-intent-revision';
+}
+
+const decisionCopy = {
+  'specification-open': {
+    question: 'Does the Open proposal describe the change you want?',
+    approve: 'Accept this scope and continue to Design after selecting how to isolate the work.',
+    revise: 'Keep this Change in Open and revise its proposal or requirements.',
+    reject: 'Decline this proposal and stop this approval path.',
+  },
+  'specification-design': {
+    question: 'Approve the Design and its recommended execution and testing strategy?',
+    approve: 'Accept the design and strategy and proceed to Build.',
+    revise: 'Keep the Change in Design and adjust the design or strategy for another review.',
+    reject: 'Decline this design and stop this approval path.',
+  },
+  'workspace-intent-revision': {
+    question: 'Change where this Run performs work?',
+    approve: 'Apply the selected checkout isolation to this Run.',
+    revise: 'Keep this Run waiting so you can review the checkout choice again.',
+    reject: 'Decline the offered checkout. This Run stays paused.',
+  },
+  'build-plan-risk': {
+    question: 'Proceed with this Build Plan and its stated risks?',
+    approve: 'Allow execution of these work packages in the proposed order and scope.',
+    revise: 'Return the plan for adjustment before any of these packages run.',
+    reject: 'Decline this plan and require a new plan before implementation.',
+  },
+  'verify-repair-stagnation': {
+    question: 'Retry the same Verify failure with one more repair?',
+    approve: 'Allow one repair cycle for the affected packages, followed by Verify.',
+    revise: '',
+    reject: '',
+  },
+} satisfies Record<
+  LifecycleDecisionKind,
+  Record<'question' | SpecificationApprovalDecision, string>
+>;
+
+export const executionIsolationOptions = [
+  {
+    id: 'current',
+    label: 'Current checkout',
+    consequence: 'Use the branch and checkout already open.',
+  },
+  {
+    id: 'branch',
+    label: 'Separate branch',
+    consequence: 'Use a Change branch in the same folder.',
+  },
+  {
+    id: 'worktree',
+    label: 'Separate worktree',
+    consequence: 'Use a separate checkout folder for this Change.',
+  },
+] as const;
+
+export function presentLifecycleDecision(
+  kind: LifecycleDecisionKind,
+  choices: readonly string[],
+  isolationOnly = false,
+) {
+  const copy = decisionCopy[kind];
+  const labels = {
+    approve: isolationOnly
+      ? 'Choose checkout'
+      : kind === 'verify-repair-stagnation'
+        ? 'Approve one repair'
+        : 'Approve',
+    revise: 'Request changes',
+    reject: 'Reject',
+  };
+  return {
+    question: isolationOnly ? 'Choose the checkout isolation for this Run.' : copy.question,
+    options: (Object.keys(labels) as SpecificationApprovalDecision[])
+      .filter((id) => choices.includes(id) && (!isolationOnly || id === 'approve'))
+      .map((id) => ({
+        id,
+        label: labels[id],
+        consequence: isolationOnly
+          ? 'Use the existing approval with the selected isolation.'
+          : copy[id],
+      })),
+    isolationOptions:
+      requiresDecisionIsolation(kind) && choices.includes('approve')
+        ? executionIsolationOptions
+        : [],
+    pauseWithoutSubmission:
+      kind === 'verify-repair-stagnation'
+        ? 'Leave this Run paused while you inspect the failed checks.'
+        : null,
+  };
 }
 
 export function parseLifecycleHumanDecisionResponse(

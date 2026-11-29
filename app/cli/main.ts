@@ -805,17 +805,19 @@ function projectLayout(parsed: ParsedArguments): 'single' | 'multi' | undefined 
   return layout;
 }
 
+function selectedProjectRepositoryIds(parsed: ParsedArguments): string[] | undefined {
+  return stringFlag(parsed, 'repositories', { required: parsed.flags.has('repositories') })
+    ?.split(',')
+    .map((id) => id.trim());
+}
+
 async function projectInit(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const layout = projectLayout(parsed) ?? 'single';
   const scanRoot = path.resolve(
     stringFlag(parsed, 'scan-root', { fallback: path.dirname(workspace) })!,
   );
-  const selectedRepositoryIds = stringFlag(parsed, 'repositories', {
-    required: parsed.flags.has('repositories'),
-  })
-    ?.split(',')
-    .map((id) => id.trim());
+  const selectedRepositoryIds = selectedProjectRepositoryIds(parsed);
   const entryHosts = stringFlag(parsed, 'entry-hosts')
     ?.split(',')
     .map((host) => host.trim());
@@ -829,6 +831,7 @@ async function projectInit(parsed: ParsedArguments): Promise<CliEnvelope<unknown
         scanRoot,
         layout,
         ...(selectedRepositoryIds ? { selectedRepositoryIds } : {}),
+        ...(parsed.checkoutPaths.length ? { checkoutPaths: parsed.checkoutPaths } : {}),
         ...(entryHosts ? { entryHosts } : {}),
         ...(storeId ? { storeId } : {}),
       },
@@ -856,10 +859,13 @@ async function projectDetect(parsed: ParsedArguments): Promise<CliEnvelope<unkno
       ?.split(',')
       .map((host) => host.trim());
     const layout = projectLayout(parsed);
+    const selectedRepositoryIds = selectedProjectRepositoryIds(parsed);
     const result = await app.context.commandRouter.execute('project.detect', {
       workspace,
       scanRoot,
       ...(layout ? { layout, mode: 'minimal' } : {}),
+      ...(selectedRepositoryIds ? { selectedRepositoryIds } : {}),
+      ...(parsed.checkoutPaths.length ? { checkoutPaths: parsed.checkoutPaths } : {}),
       ...(entryHosts ? { entryHosts } : {}),
       ...(stringFlag(parsed, 'store') ? { storeId: stringFlag(parsed, 'store') } : {}),
       ...(skippedPointerRepositoryIds && skippedPointerRepositoryIds.length > 0
@@ -1711,6 +1717,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
         throw new Error('Workspace intent revision metadata is missing');
       }
       const selected = await reviewLifecycleDecision({
+        decisionKind: 'workspace-intent-revision',
         title: `Revise execution isolation: ${lifecycle.identity.changeId}`,
         proposalHash: lifecycle.waitCondition.proposalDigest,
         details: [
@@ -1749,6 +1756,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     }
     if (lifecycle.phase === 'build' && lifecycle.waitCondition.waitId.startsWith('build-plan:')) {
       const selected = await reviewLifecycleDecision({
+        decisionKind: 'build-plan-risk',
         title: `Approve Build Plan: ${lifecycle.identity.changeId}`,
         proposalHash: lifecycle.waitCondition.proposalDigest,
         details: [
@@ -1806,6 +1814,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       input: process.stdin,
       output: process.stdout,
       selectIsolation: lifecycle.phase === 'open',
+      isolationOnly: decisionView.status === 'accepted' && decisionView.requiresSubmission,
     });
     const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
       'run.change.decide',
@@ -2077,6 +2086,22 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
   const projection = changeProjection(envelope.result);
   if (envelope.command === 'skill preview' && envelope.ok && envelope.result) {
     lines.push(...renderWorkSkillPreview(envelope.result as WorkSkillPreview));
+  } else if (envelope.command === 'run decision' && envelope.ok && envelope.result) {
+    const view = envelope.result as LifecycleHumanDecisionView;
+    lines.push('Decision status: ' + view.status + ' (' + view.changeId + ')');
+    if (view.presentation) {
+      for (const material of view.presentation.review) lines.push('Review: ' + material);
+      lines.push(view.presentation.question);
+      for (const option of view.presentation.options)
+        lines.push(option.label + ' — ' + option.consequence);
+      if (view.presentation.isolationOptions.length) {
+        lines.push('When approving, also select where the work runs:');
+        for (const option of view.presentation.isolationOptions)
+          lines.push(option.label + ' — ' + option.consequence);
+      }
+      if (view.presentation.pauseWithoutSubmission)
+        lines.push(view.presentation.pauseWithoutSubmission);
+    }
   } else if (projection) lines.push(...renderChangeProjection(projection));
   else if (
     envelope.command === 'run work-claim' &&

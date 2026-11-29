@@ -62,7 +62,13 @@ $repositories = Read-Host '要接入的仓库 ID，多个 ID 用逗号分隔'
 $prepared = repoctopus.cmd project init --layout multi --scan-root .. --repositories $repositories --entry-hosts codex --json | ConvertFrom-Json
 ```
 
-准备成功后审查返回的请求。
+如果探测结果的 `checkoutConflicts` 列出了同一远端的多个目录，从中选定一个 Git 根。以下示例从 Workspace 选择平级的 `backend service`。路径中的空格需要引号。多个冲突组分别传一个 `--checkout`。如需排除某组，用 `--repositories` 仅列出要接入的仓库。
+
+```powershell
+$prepared = repoctopus.cmd project init --layout multi --scan-root .. --checkout '../backend service' --entry-hosts codex --json | ConvertFrom-Json
+```
+
+已有 Workspace 会优先使用仍有效的登记路径。准备成功后审查返回的请求。
 
 ```powershell
 if (-not $prepared.ok) { throw '接入请求准备失败，请先查看诊断' }
@@ -252,7 +258,9 @@ git push -u origin HEAD
 if ($LASTEXITCODE) { throw 'Change 分支推送失败' }
 ```
 
-推送成功后，在宿主的新 Workspace 会话调用 `repoctopus` Skill，提供实际需求、Change ID 和目标分支。需要从终端明确启动时，在同一终端使用刚才的变量。
+推送成功后，在新的 Workspace 会话直接描述开发需求。加载根目录 `AGENTS.md` 的宿主会按该规则进入 `repoctopus` Skill。提供已知的 Change ID 和目标分支，或提供原 Run ID 续跑。用户可以明确指定其他工作方式。需要从终端启动时，在同一终端使用刚才的变量。
+
+已有 Workspace 可沿用当前布局和仓库选择重新发起 `project init`，审查并应用接入请求，以更新已有受管指南。CodeBuddy 项目若使用优先加载的 `CODEBUDDY.md`，让该文件引用根目录工作流规则；TRAE 需要启用读取项目 `AGENTS.md`。
 
 ```powershell
 $started = repoctopus.cmd run start --workspace . --change $changeId --target $target --json | ConvertFrom-Json

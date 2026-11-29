@@ -4,6 +4,7 @@ import {
   decisionInteraction,
   parseLifecycleHumanDecisionResponse,
   requiresDecisionIsolation,
+  presentLifecycleDecision,
   type LifecycleDecisionKind,
   type LifecycleDecisionProvenance,
   type LifecycleHumanDecisionResponse,
@@ -51,6 +52,7 @@ export interface LifecycleHumanDecisionView {
   selectedIsolation: ExecutionIsolation | null;
   materials: unknown;
   choices: readonly string[];
+  presentation: (ReturnType<typeof presentLifecycleDecision> & { review: string[] }) | null;
   requiredInputs: { approve: readonly string[] };
   responseTemplate: Record<string, unknown> | null;
   commands: ReturnType<typeof decisionCommands>;
@@ -101,12 +103,14 @@ export class LifecycleHumanDecisions {
       selectedIsolation: null,
       materials: null,
       choices: [],
+      presentation: null,
       requiredInputs: { approve: [] },
       responseTemplate: null,
       commands: decisionCommands(input.runId, requestId, proposalHash),
       hostInstructions: HUMAN_DECISION_HOST_INSTRUCTIONS,
     };
     if (!requestId || !proposalHash) return view;
+    const review: string[] = [];
     const events = await this.ports.store.loadTrajectory(input.runId);
     // Prove participation in this Run before consulting the shared change/phase approval Store.
     const observations = events
@@ -190,6 +194,23 @@ export class LifecycleHumanDecisions {
       );
       if (!same && !historical) return { ...view, status: 'not-found' };
       const decision = same ? approval.decision : (historical?.decision ?? null);
+      if (same && currentRequest) {
+        for (const { kind, id } of approval.decisionRequest.artifacts)
+          review.push(kind + ' (' + id + ')');
+        if (phase === 'design' && lifecycle.strategyProposal) {
+          const { executionMode, tddMode } = lifecycle.strategyProposal.strategy;
+          review.push(
+            executionMode === 'autonomous'
+              ? 'The current agent implements the approved work.'
+              : 'The lead agent delegates work packages to child agents.',
+          );
+          review.push(
+            tddMode === 'tdd'
+              ? 'Build uses failing, passing, and regression test evidence.'
+              : 'Build uses direct implementation; formal Verify still runs.',
+          );
+        }
+      }
       Object.assign(view, {
         status: !same
           ? 'superseded'
@@ -234,6 +255,11 @@ export class LifecycleHumanDecisions {
             : null,
       });
     } else {
+      if (currentRequest && wait) {
+        review.push(wait.reason);
+        if (wait.verifyRepair)
+          review.push('Failed checks: ' + wait.verifyRepair.failedNodeIds.join(', '));
+      }
       const accepted = observations.find(
         (observation) =>
           observation.kind ===
@@ -274,6 +300,10 @@ export class LifecycleHumanDecisions {
         view.decision?.decision === 'approve' &&
         !view.selectedIsolation);
     if (view.requiresSubmission) {
+      view.presentation = {
+        ...presentLifecycleDecision(decisionKind, view.choices, view.status === 'accepted'),
+        review,
+      };
       view.requiredInputs = {
         approve: requiresDecisionIsolation(decisionKind) ? ['isolation'] : [],
       };

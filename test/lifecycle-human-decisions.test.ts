@@ -196,6 +196,24 @@ function fixture(
 }
 
 describe('Lifecycle Human Decision authority facade', () => {
+  it('explains the current approval choices and the resulting isolation without changing their IDs', async () => {
+    const f = fixture();
+    const current = await f.service.read({ runId: f.state.runId });
+    expect(current).toMatchObject({
+      requiresSubmission: true,
+      presentation: {
+        options: [{ id: 'approve' }, { id: 'revise' }, { id: 'reject' }],
+        isolationOptions: [{ id: 'current' }, { id: 'branch' }, { id: 'worktree' }],
+      },
+    });
+    expect(current.presentation?.question).toContain('Open');
+    await f.service.submit({ runId: f.state.runId, response: f.response(), actor });
+    expect((await f.service.read({ runId: f.state.runId })).presentation?.options).toMatchObject([
+      { id: 'approve', label: 'Choose checkout' },
+    ]);
+    f.state.changeLifecycle!.waitCondition = null;
+    expect((await f.service.read({ runId: f.state.runId })).presentation).toBeNull();
+  });
   it('keeps a Verify repair answer scoped to the original Run and exposes its committed replay', async () => {
     const f = fixture('build', 'verify-repair');
     const response = { ...f.response(), phase: 'verify', decisionKind: 'verify-repair-stagnation' };
@@ -224,10 +242,16 @@ describe('Lifecycle Human Decision authority facade', () => {
         data: { observation },
       });
     record({ kind: 'verify-repair-decision-required', wait });
+    const pending = await f.service.read({ runId: f.state.runId });
+    expect(pending.presentation?.options[0]?.consequence).toContain('one');
+    expect(pending.presentation?.pauseWithoutSubmission).toContain('paused');
     expect(await f.service.read({ runId: f.state.runId })).toMatchObject({
       phase: 'verify',
       status: 'pending',
       choices: ['approve'],
+      presentation: {
+        options: [{ id: 'approve' }],
+      },
       materials: { wait },
     });
     f.apply.mockImplementationOnce(({ response: submitted }) => {

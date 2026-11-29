@@ -42,7 +42,10 @@ async function root() {
 describe('Workspace guide ownership', () => {
   it('routes team members through the current Init, Skill, Verify and telemetry entry points', () => {
     const [readme, agents, tutorial] = renderWorkspaceGuides(config, versions);
-    expect(readme?.content).toContain('调用 `repoctopus` Skill');
+    expect(readme?.content).toContain('直接描述开发需求');
+    expect(agents?.content).toContain('默认加载');
+    expect(agents?.content).toContain('只读');
+    expect(agents?.content).toContain('明确跳过');
     expect(agents?.content).toContain('run work-content');
     expect(agents?.content).toContain('CodeArts');
     const text = tutorial!.content;
@@ -64,7 +67,7 @@ describe('Workspace guide ownership', () => {
     ]) {
       expect(text).toContain(command);
     }
-    expect(text.indexOf('调用 `repoctopus` Skill')).toBeLessThan(text.indexOf('run start'));
+    expect(text.indexOf('直接描述开发需求')).toBeLessThan(text.indexOf('run start'));
     expect(text.indexOf('## 检查接入结果')).toBeLessThan(text.indexOf('## 启动和恢复 Change'));
     expect(text).not.toContain('project init --layout single');
     const single = renderWorkspaceGuides(
