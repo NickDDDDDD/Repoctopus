@@ -2,7 +2,7 @@
 change_id: 90ac56f7-aed6-4b01-bbe4-c0df496aedbd
 workflow: full
 language: zh-CN
-phase: build
+phase: verify
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -31,7 +31,7 @@ classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v1
-  hash: 142e317c7e888bcd789dbdcb8f21977105530c63e40573b778587b303a5d28c8
+  hash: 6af9bf2066954dff37bcf929b588066fb014eba96618d85970ae0c88a3805f07
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 2
+      checkEpoch: 3
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -69,7 +69,7 @@ run_checkpoint:
       handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
       isolation: current
       language: zh-CN
-      phase: build
+      phase: verify
       plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
       reviewMode: thorough
       subagentDispatch: null
@@ -81,7 +81,7 @@ run_checkpoint:
       verifyResult: pending
       workflow: full
     status: running
-    sequence: 14
+    sequence: 16
     actions:
       - attempt: 1
         claim:
@@ -705,6 +705,14 @@ run_checkpoint:
         stepId: full.build.execute
         type: invoke_skill
       - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-5e2938e7380bbf661667f5842510033081ee0ccfbe1bca447e3177bc69379ab5
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
         id: repair-open-github-issues:14
         input:
           input:
@@ -810,16 +818,186 @@ run_checkpoint:
             full.open.revalidate:
               contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
         inputHash: 4ea5e8a172e66b55b2f8a4236da2a532d580b2437533aa4008960e3d9a5cc069
+        outcome:
+          actionId: repair-open-github-issues:14
+          attempt: 1
+          claimToken: portable-5e2938e7380bbf661667f5842510033081ee0ccfbe1bca447e3177bc69379ab5
+          inputHash: 4ea5e8a172e66b55b2f8a4236da2a532d580b2437533aa4008960e3d9a5cc069
+          outcomeId: f26a7cf7-bf9d-45a1-8ad8-e7c17488216a
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - build
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+            cwd: .
+            environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+            exitCode: 0
+            inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+            inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+            manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+            manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+            reusable: true
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
         protocolVersion: 1
-        receipts: []
+        receipts:
+          - hash: 903ceaeed6c4b4b6a5f936ba97ed419867d861202212b91935f927b68b993363
+            outcomeId: f26a7cf7-bf9d-45a1-8ad8-e7c17488216a
         reconciliations: []
         ref: classic-check
         requiredCapabilities: []
         retry: manual
         runId: repair-open-github-issues
-        status: pending
+        status: succeeded
         stepId: full.build.check
         type: call_tool
+      - attempt: 1
+        id: repair-open-github-issues:16
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.build.check:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+              cwd: .
+              environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+              exitCode: 0
+              inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+              inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+              manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+              manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.check.evidence:
+              contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+              ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+            full.build.configure:
+              boundBranch: codex/repair-open-github-issues
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-open-github-issues
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+                ref: openspec/changes/repair-open-github-issues/design.md
+              plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+              planEvidence:
+                contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+                ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+              taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+            full.build.plan.evidence:
+              contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+              ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+                    handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+                    proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                      直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+                    requirementsEvidence:
+                      contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                      ref: openspec/changes/repair-open-github-issues
+                    sourceEvidence:
+                      contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                      ref: openspec/changes/repair-open-github-issues
+            full.design.document:
+              designDoc: openspec/changes/repair-open-github-issues/design.md
+            full.design.evidence:
+              contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+              ref: openspec/changes/repair-open-github-issues/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+              handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+              proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+              requirementsEvidence:
+                contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                ref: openspec/changes/repair-open-github-issues
+              sourceEvidence:
+                contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                ref: openspec/changes/repair-open-github-issues
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+                    ref: openspec/changes/repair-open-github-issues
+            full.open.evidence:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+              ref: openspec/changes/repair-open-github-issues
+            full.open.revalidate:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+        inputHash: ddc6dc7896ec46cc46a2ec457032bb7c3a26ddbf2c5acdd1c2e0cbe61d737402
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: pending
+        stepId: full.verify.run
+        type: invoke_skill
     actionContexts:
       repair-open-github-issues:1:
         results: {}
@@ -1175,6 +1353,159 @@ run_checkpoint:
             value:
               contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
         sequence: 14
+      repair-open-github-issues:16:
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+              cwd: .
+              environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+              exitCode: 0
+              inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+              inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+              manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+              manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 15
+            value:
+              contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+              ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/repair-open-github-issues
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-open-github-issues
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 13
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+                ref: openspec/changes/repair-open-github-issues/design.md
+              plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+              planEvidence:
+                contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+                ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+              taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+              ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+                    handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+                    proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                      直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+                    requirementsEvidence:
+                      contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                      ref: openspec/changes/repair-open-github-issues
+                    sourceEvidence:
+                      contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                      ref: openspec/changes/repair-open-github-issues
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/repair-open-github-issues/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+              ref: openspec/changes/repair-open-github-issues/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+              handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+              proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+              requirementsEvidence:
+                contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                ref: openspec/changes/repair-open-github-issues
+              sourceEvidence:
+                contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                ref: openspec/changes/repair-open-github-issues
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+                    ref: openspec/changes/repair-open-github-issues
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+              ref: openspec/changes/repair-open-github-issues
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+        sequence: 16
       repair-open-github-issues:4:
         results:
           full.open:
@@ -1813,9 +2144,192 @@ run_checkpoint:
           ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
           contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
           submissionId: 63723d12-c420-41aa-9490-7068fc9f9a48
+      - id: repair-open-github-issues:15
+        stepId: full.build.check.evidence
+        sequence: 15
+        kind: classic-build-check
+        status: resolved
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+              cwd: .
+              environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+              exitCode: 0
+              inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+              inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+              manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+              manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/repair-open-github-issues
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-open-github-issues
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 13
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+                ref: openspec/changes/repair-open-github-issues/design.md
+              plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+              planEvidence:
+                contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+                ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+              taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+              ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+                    handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+                    proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                      直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+                    requirementsEvidence:
+                      contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                      ref: openspec/changes/repair-open-github-issues
+                    sourceEvidence:
+                      contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                      ref: openspec/changes/repair-open-github-issues
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/repair-open-github-issues/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+              ref: openspec/changes/repair-open-github-issues/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+              handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+              proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+              requirementsEvidence:
+                contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                ref: openspec/changes/repair-open-github-issues
+              sourceEvidence:
+                contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                ref: openspec/changes/repair-open-github-issues
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-open-github-issues
+                  changeDir: openspec/changes/repair-open-github-issues
+                  workspaceBaseline:
+                    ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+                    ref: openspec/changes/repair-open-github-issues
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+              ref: openspec/changes/repair-open-github-issues
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+          contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+          submissionId: 52415d45-a553-4062-b72b-de212274b79b
     ready: []
     joins: {}
     outputs:
+      full.build.check:
+        sequence: 14
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - build
+          changedDuringExecution: []
+          checkEpoch: 2
+          contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+          cwd: .
+          environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+          exitCode: 0
+          inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+          inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+          manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+          manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+          reusable: true
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      full.build.check.evidence:
+        sequence: 15
+        value:
+          contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
       full.build.configure:
         sequence: 9
         value:
@@ -1940,6 +2454,6 @@ run_checkpoint:
           contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
     children: []
     lineage: []
-  sourceRevision: 21
-  sourceHash: 25cd7b6b391cebe7398cd3b3f381847e28f7070f4ac1aed0fc9008825af917ae
-check_epoch: 2
+  sourceRevision: 24
+  sourceHash: fe305cfd1a0d1fca26a1e758f8c7df9f34cb67506c9195edf15ee2cfaee0adff
+check_epoch: 3
