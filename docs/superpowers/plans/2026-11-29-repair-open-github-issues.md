@@ -2,6 +2,7 @@
 change: repair-open-github-issues
 design-doc: openspec/changes/repair-open-github-issues/design.md
 base-ref: 6c48d96dd1d1d9b6628e388ca4cd444fcc6d5934
+archived-with: 2026-11-29-repair-open-github-issues
 ---
 
 # Implementation plan
@@ -49,4 +50,3 @@ base-ref: 6c48d96dd1d1d9b6628e388ca4cd444fcc6d5934
 <!-- comet-task-ref:0d4aeb3c-f3da-408f-b965-7af022564045 -->
 
 运行完整 verify，独立审查实现和部署影响，记录每个 Issue 的结论与可复现性。
-

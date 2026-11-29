@@ -2,6 +2,8 @@
 comet_change: repair-open-github-issues
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-11-29-repair-open-github-issues
+status: final
 ---
 
 # Design
@@ -25,4 +27,3 @@ Verify 基础设施异常不基于相同 Verification Input 自动产生新 epoc
 ## 实证
 
 使用 Windows 当前包与独立 Git 工作区，运行契约及全量回归，针对生命周期变换验证冷恢复、实际证据和当前 Plan。发布阶段留给最终批准。
-

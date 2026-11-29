@@ -1,0 +1,3949 @@
+# comet-execution: managed-run
+change_id: 90ac56f7-aed6-4b01-bbe4-c0df496aedbd
+workflow: full
+language: zh-CN
+phase: archive
+context_compression: off
+build_mode: autonomous
+build_pause: null
+subagent_dispatch: null
+tdd_mode: tdd
+review_mode: thorough
+isolation: current
+verify_mode: null
+auto_transition: true
+base_ref: 6c48d96dd1d1d9b6628e388ca4cd444fcc6d5934
+design_doc: openspec/changes/archive/2026-11-29-repair-open-github-issues/design.md
+plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+verify_result: pass
+verify_failures: 0
+verification_report: docs/superpowers/reports/repair-open-github-issues.md
+branch_status: pending
+created_at: 2026-11-29
+verified_at: 2026-11-29
+archive_confirmation: confirmed
+archived: true
+bound_branch: codex/repair-open-github-issues
+direct_override: false
+handoff_context: openspec/changes/archive/2026-11-29-repair-open-github-issues/.comet/handoff/design-context.json
+handoff_hash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+classic_profile: null
+classic_migration: null
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v2
+  hash: c0a02756cdf7dbd3bfb4e0a371ed4dfb1806f857171d3da0378ec9d5f404d0ae
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: repair-open-github-issues
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "1"
+      hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    definitionHashes:
+      '["comet-classic-full","1"]': ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    initialStateHash: c55a96afbe2bfde3800c1bb31e75aa8d3c4a777787f75bb6a45b65a50593c50a
+    input:
+      change: repair-open-github-issues
+      changeDir: openspec/changes/repair-open-github-issues
+      workspaceBaseline:
+        ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+    state:
+      archiveConfirmation: confirmed
+      archived: true
+      autoTransition: true
+      baseRef: 6c48d96dd1d1d9b6628e388ca4cd444fcc6d5934
+      boundBranch: codex/repair-open-github-issues
+      branchStatus: pending
+      buildMode: autonomous
+      buildPause: null
+      checkEpoch: 10
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-11-29
+      designDoc: openspec/changes/archive/2026-11-29-repair-open-github-issues/design.md
+      directOverride: false
+      handoffContext: openspec/changes/archive/2026-11-29-repair-open-github-issues/.comet/handoff/design-context.json
+      handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+      isolation: current
+      language: zh-CN
+      phase: archive
+      plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+      reviewMode: thorough
+      subagentDispatch: null
+      tddMode: tdd
+      verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+      verifiedAt: 2026-11-29
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pass
+      workflow: full
+    status: running
+    sequence: 38
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-9fb27b8e24f4b53fc75ba65cb61cf5c38a3a6c3efbc45636f97eefe804adb99f
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:1
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: dbb3b947c67b66b057ffdfc9f0e1528e834200bb096e1e2c8096da839cc49d2f
+        outcome:
+          actionId: repair-open-github-issues:1
+          attempt: 1
+          claimToken: portable-9fb27b8e24f4b53fc75ba65cb61cf5c38a3a6c3efbc45636f97eefe804adb99f
+          inputHash: dbb3b947c67b66b057ffdfc9f0e1528e834200bb096e1e2c8096da839cc49d2f
+          outcomeId: 84efbff8-9219-424e-8496-f03c83aba8de
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: a6e6c5b4f9be7d51e9d0a3034afabede1deed71b63fde38b8a75647607e59905
+            outcomeId: 84efbff8-9219-424e-8496-f03c83aba8de
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-f4a643280677b79ca7d070fddda29638736ac0b9794dd38cdef4d275da61ced5
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:4
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 2ce40f37bdfc8515b61e3681f2beb6421156a41d4f48ddbf9a569acd16735789
+        outcome:
+          actionId: repair-open-github-issues:4
+          attempt: 1
+          claimToken: portable-f4a643280677b79ca7d070fddda29638736ac0b9794dd38cdef4d275da61ced5
+          inputHash: 2ce40f37bdfc8515b61e3681f2beb6421156a41d4f48ddbf9a569acd16735789
+          outcomeId: repair-open-github-issues:4:1:executor-result
+          output:
+            contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 1ec030e7609e0a55a677541f56615321f157f20b54a2898c75db1f08696ce8d4
+            outcomeId: repair-open-github-issues:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-161af794e83ba6023e9da8607ff1799ba17ef258c31b08593a479923f575c5ec
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:5
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 72d27685f083790b0ddea1439580bb0137b8084ee707ae79b94d4d287a07a211
+        outcome:
+          actionId: repair-open-github-issues:5
+          attempt: 1
+          claimToken: portable-161af794e83ba6023e9da8607ff1799ba17ef258c31b08593a479923f575c5ec
+          inputHash: 72d27685f083790b0ddea1439580bb0137b8084ee707ae79b94d4d287a07a211
+          outcomeId: 4e7bda9f-9c0f-4fcd-b523-249f80a33043
+          output:
+            handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+            handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+            proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+              直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+            requirementsEvidence:
+              contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+              ref: openspec/changes/repair-open-github-issues
+            sourceEvidence:
+              contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+              ref: openspec/changes/repair-open-github-issues
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e58e913ff1bf17ce03d4e188b05dcb350d38922b3e005b495a29342e5bd0f072
+            outcomeId: 4e7bda9f-9c0f-4fcd-b523-249f80a33043
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-d438e97d220d44118e01b923d435f24ba6d12006a2649b69d342e21ec515b094
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:7
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: f43dc2be57d5d866aa9fa5c30813e3ed49d986e733537cf86e3ad16ee2bb44ba
+        outcome:
+          actionId: repair-open-github-issues:7
+          attempt: 1
+          claimToken: portable-d438e97d220d44118e01b923d435f24ba6d12006a2649b69d342e21ec515b094
+          inputHash: f43dc2be57d5d866aa9fa5c30813e3ed49d986e733537cf86e3ad16ee2bb44ba
+          outcomeId: e4723781-87be-4b5e-82c3-acda0f1abd6e
+          output:
+            designDoc: openspec/changes/repair-open-github-issues/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: a7bb0efe5511a0256fadfb9fe9d3c6d41b2974f17e06126accd9db17fb9fe7aa
+            outcomeId: e4723781-87be-4b5e-82c3-acda0f1abd6e
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-0190055bb1f0a42cb3a69a2e9bd0564ce11b0286a780260767148317c292f09c
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:9
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 5f4495f8861b396781ac4765999c80cd19b3f2ca9067b3de957bebeee50e1784
+        outcome:
+          actionId: repair-open-github-issues:9
+          attempt: 1
+          claimToken: portable-0190055bb1f0a42cb3a69a2e9bd0564ce11b0286a780260767148317c292f09c
+          inputHash: 5f4495f8861b396781ac4765999c80cd19b3f2ca9067b3de957bebeee50e1784
+          outcomeId: ec46136b-4874-4b79-933c-498cc873e4b6
+          output:
+            boundBranch: codex/repair-open-github-issues
+            buildMode: autonomous
+            directOverride: false
+            isolation: current
+            reviewMode: thorough
+            subagentDispatch: null
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 43c3d07466f28e49085dfa0e96f52aac058dfbe79ed9e9427c6a70f08fe0041f
+            outcomeId: ec46136b-4874-4b79-933c-498cc873e4b6
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-bd18108aa5ca05a102858296023bf23e5900ac83f95588e66719e0788e63bfa2
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:11
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: f9f81d87d867930c059a0a9985b4f8861e35646d8e84259ee03cbf4b996b3c23
+        outcome:
+          actionId: repair-open-github-issues:11
+          attempt: 1
+          claimToken: portable-bd18108aa5ca05a102858296023bf23e5900ac83f95588e66719e0788e63bfa2
+          inputHash: f9f81d87d867930c059a0a9985b4f8861e35646d8e84259ee03cbf4b996b3c23
+          outcomeId: 64381ede-006e-464b-bd7c-555597636d39
+          output:
+            designEvidence:
+              contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+              ref: openspec/changes/repair-open-github-issues/design.md
+            plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+            planEvidence:
+              contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+              ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+            taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 38d5e5315ce7cb668a06037131c1fed62c7dd9cebecdd6cea1b4fe87f50aa740
+            outcomeId: 64381ede-006e-464b-bd7c-555597636d39
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: codex-repair-open-github-issues
+          token: portable-03fb8b63aff413a3e02850ed0129469196b067c133fe843fed28f59b0035a68a
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:13
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 1775a5dd9dee77a1a5da104abffb08690bd9836b654d1d244551373e6dc7d45d
+        outcome:
+          actionId: repair-open-github-issues:13
+          attempt: 1
+          claimToken: portable-03fb8b63aff413a3e02850ed0129469196b067c133fe843fed28f59b0035a68a
+          inputHash: 1775a5dd9dee77a1a5da104abffb08690bd9836b654d1d244551373e6dc7d45d
+          outcomeId: 5e4b7421-9ae5-44c4-9fb1-fc677b8bd034
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 2742b06a4c22ad8dc173a823e13872db75891d73dd5d8273d9f46ac7bfef279d
+            outcomeId: 5e4b7421-9ae5-44c4-9fb1-fc677b8bd034
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-5e2938e7380bbf661667f5842510033081ee0ccfbe1bca447e3177bc69379ab5
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:14
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 4ea5e8a172e66b55b2f8a4236da2a532d580b2437533aa4008960e3d9a5cc069
+        outcome:
+          actionId: repair-open-github-issues:14
+          attempt: 1
+          claimToken: portable-5e2938e7380bbf661667f5842510033081ee0ccfbe1bca447e3177bc69379ab5
+          inputHash: 4ea5e8a172e66b55b2f8a4236da2a532d580b2437533aa4008960e3d9a5cc069
+          outcomeId: f26a7cf7-bf9d-45a1-8ad8-e7c17488216a
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - build
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+            cwd: .
+            environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+            exitCode: 0
+            inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+            inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+            manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+            manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+            reusable: true
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 903ceaeed6c4b4b6a5f936ba97ed419867d861202212b91935f927b68b993363
+            outcomeId: f26a7cf7-bf9d-45a1-8ad8-e7c17488216a
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-ce8af30362507459da18b5cac0ee7ecbad66f76f6ae051e8ad4c43d8f9d3303e
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:16
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: ddc6dc7896ec46cc46a2ec457032bb7c3a26ddbf2c5acdd1c2e0cbe61d737402
+        outcome:
+          actionId: repair-open-github-issues:16
+          attempt: 1
+          claimToken: portable-ce8af30362507459da18b5cac0ee7ecbad66f76f6ae051e8ad4c43d8f9d3303e
+          inputHash: ddc6dc7896ec46cc46a2ec457032bb7c3a26ddbf2c5acdd1c2e0cbe61d737402
+          outcomeId: c6ef5a69-eb9f-4c41-acfe-0ae67d0fd6d6
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 4950e56df158eaf0e5f84fe4c83565347520aac4328752b9d2f4ce06f30f8a78
+            outcomeId: c6ef5a69-eb9f-4c41-acfe-0ae67d0fd6d6
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-e9c84f72ebb41ccd00aa02057293cc7bc0dadabd9dfb5a480a27b938b39dba9d
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:18
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: b6b1ae05387a880a70d4a443265d8c94bf1eb62909853ad70b8e871c7ef1de2b
+        outcome:
+          actionId: repair-open-github-issues:18
+          attempt: 1
+          claimToken: portable-e9c84f72ebb41ccd00aa02057293cc7bc0dadabd9dfb5a480a27b938b39dba9d
+          inputHash: b6b1ae05387a880a70d4a443265d8c94bf1eb62909853ad70b8e871c7ef1de2b
+          outcomeId: f7bcc38a-d208-445f-adb5-edbe9df1f39b
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution: []
+            checkEpoch: 3
+            contentHash: 5dd68e9195499f1f3ac0b220a93e8386a9599a5b93c92e81cc0eb260b8222f3f
+            cwd: .
+            deliveryInputs: {}
+            environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+            exitCode: 0
+            inputAfter: 6d778b51b426416e141b8c77ee648a524cd62fc2b60541da41d9e79331064dda
+            inputBefore: 6d778b51b426416e141b8c77ee648a524cd62fc2b60541da41d9e79331064dda
+            manifestHash: 47ae784e0d0c7595ee83cd2fc5fa9062b46e90e0e47dfd0b25d953441f1e9ea6
+            manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/09dbcc47-9b3b-425c-8f2b-5e73a911fb8d.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/3657b642-89f8-403c-87a7-cde55dfb6fa7.log
+            reusable: true
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 60665ba7b7b8b6a13d5bd97ef9218420efd8745080b644ffe5ac52615506128f
+            outcomeId: f7bcc38a-d208-445f-adb5-edbe9df1f39b
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-e3f13576d3406a54c83bc0eedb827883f4becde72db4506c99816ed7e1db16e3
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:20
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 1d3f7200c13a072c41b0d3e69a64a4a693e7b87e03b5c68f7f0faa5f7e4cf986
+        outcome:
+          actionId: repair-open-github-issues:20
+          attempt: 1
+          claimToken: portable-e3f13576d3406a54c83bc0eedb827883f4becde72db4506c99816ed7e1db16e3
+          inputHash: 1d3f7200c13a072c41b0d3e69a64a4a693e7b87e03b5c68f7f0faa5f7e4cf986
+          outcomeId: ab3fd6bb-d8d0-4219-bebf-2a27140f7c6a
+          output:
+            prBaseBranch: main
+            remote: origin
+            summary: "针对 5 条开放 Issue 的固定候选已经通过正式 Verify。归档时将 checkout 选择、Workspace
+              默认入口和受管审批/恢复要求并入三个主规格，提交后创建目标 origin/main 的 PR，CI
+              通过后合入。本次不发版本。#105 和 #120 报告现场仍缺首个机器 Gate，候选覆盖已复现路径，两个 Issue 保留开放。"
+            targetBranch: codex/repair-open-github-issues
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 9fa166b6584af1afa508f7b4997ccf3963822ac2d928073b5e9b2595f4ecbd0f
+            outcomeId: ab3fd6bb-d8d0-4219-bebf-2a27140f7c6a
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-91aff5ce94f21aed0c0bc6cc987dc70ad739566dce00c8c9d56676aa5c549fd5
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:22
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 5b88791da915131060044e7189f4633e0a653fbe2db424f54c5f0ce63bc44ce3
+        outcome:
+          actionId: repair-open-github-issues:22
+          attempt: 1
+          claimToken: portable-91aff5ce94f21aed0c0bc6cc987dc70ad739566dce00c8c9d56676aa5c549fd5
+          inputHash: 5b88791da915131060044e7189f4633e0a653fbe2db424f54c5f0ce63bc44ce3
+          outcomeId: 1e5002cb-2a27-4b96-934c-af6a5787e931
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 6d15250ded7df7019f9b0a70f91b139032a871344b7a3b7180a0b33c0993ca1b
+            outcomeId: 1e5002cb-2a27-4b96-934c-af6a5787e931
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-c58f7d34b1454d0af3933e6d4f8eff34f9f8633e8ceb27c3a657364f64f25e2c
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:24
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 5b88791da915131060044e7189f4633e0a653fbe2db424f54c5f0ce63bc44ce3
+        outcome:
+          actionId: repair-open-github-issues:24
+          attempt: 1
+          claimToken: portable-c58f7d34b1454d0af3933e6d4f8eff34f9f8633e8ceb27c3a657364f64f25e2c
+          inputHash: 5b88791da915131060044e7189f4633e0a653fbe2db424f54c5f0ce63bc44ce3
+          outcomeId: 25f78f6f-a242-4fbd-8a68-fd758594b8b9
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution: []
+            checkEpoch: 5
+            contentHash: f2297f1205a45c803c2ca14c36a86a1d1c794eb9f6288857e5e7fb06322d4fc0
+            cwd: .
+            deliveryInputs: {}
+            environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+            exitCode: 1
+            inputAfter: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+            inputBefore: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+            manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+            manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/de5733c3-adc8-4ba9-86ca-e7d2a92a3771.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/31ad0e69-5fa2-4863-a643-b826e6e729df.log
+            reusable: true
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: failed
+        protocolVersion: 1
+        receipts:
+          - hash: 374a95676f4b3dec9b7a7c75765a8e844e02bf3ffe4ab1b42f895ef2988c5861
+            outcomeId: 25f78f6f-a242-4fbd-8a68-fd758594b8b9
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: failed
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-643cbb1a2ec42a3a731aad87f166af83a984046ffeb5ce1092945d9a408e4938
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:25
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 2c3d6eb4d702250edd755332f4fccbe8753497a1b00d0084f33c2ab8041bab2f
+        outcome:
+          actionId: repair-open-github-issues:25
+          attempt: 1
+          claimToken: portable-643cbb1a2ec42a3a731aad87f166af83a984046ffeb5ce1092945d9a408e4938
+          inputHash: 2c3d6eb4d702250edd755332f4fccbe8753497a1b00d0084f33c2ab8041bab2f
+          outcomeId: 81aab112-e79f-4edb-b6cb-62171db021aa
+          output:
+            designEvidence:
+              contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+              ref: openspec/changes/repair-open-github-issues/design.md
+            plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+            planEvidence:
+              contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+              ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+            taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: cd7669792fbf8af9c7a7626e68ad4009e629554e44c89487ff61a31f0ba66133
+            outcomeId: 81aab112-e79f-4edb-b6cb-62171db021aa
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: repair-open-github-issues-final-reviewed
+          token: portable-1f9047bebb85273dd5d559758ef6d7a2bb87e53653e98e33d1f981405db1c3b9
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:27
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 2c3d6eb4d702250edd755332f4fccbe8753497a1b00d0084f33c2ab8041bab2f
+        outcome:
+          actionId: repair-open-github-issues:27
+          attempt: 1
+          claimToken: portable-1f9047bebb85273dd5d559758ef6d7a2bb87e53653e98e33d1f981405db1c3b9
+          inputHash: 2c3d6eb4d702250edd755332f4fccbe8753497a1b00d0084f33c2ab8041bab2f
+          outcomeId: 341de9a2-1690-4b9c-a06b-fdd93c460898
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e64950b42d0710136a56ad63436f6efd3d0440683d83f989cd2efd77899ebe6f
+            outcomeId: 341de9a2-1690-4b9c-a06b-fdd93c460898
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-ef48a4fdf5c17ae1a9dde44b185f1c38551ac88038414c0d21e9e1b1c33d9eb3
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:28
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 2c3d6eb4d702250edd755332f4fccbe8753497a1b00d0084f33c2ab8041bab2f
+        outcome:
+          actionId: repair-open-github-issues:28
+          attempt: 1
+          claimToken: portable-ef48a4fdf5c17ae1a9dde44b185f1c38551ac88038414c0d21e9e1b1c33d9eb3
+          inputHash: 2c3d6eb4d702250edd755332f4fccbe8753497a1b00d0084f33c2ab8041bab2f
+          outcomeId: 90c67e52-b6cc-458b-8b4e-00178ab09c5b
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - build
+            changedDuringExecution: []
+            checkEpoch: 6
+            contentHash: b74560e9db3ca74dbf2c351ec5b56099004ba4dfffe27a5053d3b0d4a8a5d7e8
+            cwd: .
+            environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+            exitCode: 0
+            inputAfter: bbfefa0c8ce593e3fa1cd71a08f5841dc39345565beda8b84e2a0d70f43e4fa7
+            inputBefore: bbfefa0c8ce593e3fa1cd71a08f5841dc39345565beda8b84e2a0d70f43e4fa7
+            manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+            manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/d712dac7-d559-40e7-86ec-08959116b4a8.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/b819cb39-00bd-41fe-b1a2-31f81e234ad2.log
+            reusable: true
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 0792c8ac09fe27732916008efcf0aef545071c86cefa128728fc475b0cea2998
+            outcomeId: 90c67e52-b6cc-458b-8b4e-00178ab09c5b
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-544387600961360ce329c2d3b296234c6be53b9b6bde930624bdac810c504d0f
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:30
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: d1d9cd787b8ec67b446ca6f7acca0cd32a7ec8a9c8568b08751ced222d03cf2c
+        outcome:
+          actionId: repair-open-github-issues:30
+          attempt: 1
+          claimToken: portable-544387600961360ce329c2d3b296234c6be53b9b6bde930624bdac810c504d0f
+          inputHash: d1d9cd787b8ec67b446ca6f7acca0cd32a7ec8a9c8568b08751ced222d03cf2c
+          outcomeId: 9fbf1842-b883-4532-a0c8-3bdb8ddd7f3c
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5caeddd9768161e69820bc3e71e88080a177fe23f3fa6e7ae4cb5fa1e4b80962
+            outcomeId: 9fbf1842-b883-4532-a0c8-3bdb8ddd7f3c
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-191060059f2d2d17eb5c911b509607f63b23a894528981852fe4845a00e8a11a
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:32
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: d1d9cd787b8ec67b446ca6f7acca0cd32a7ec8a9c8568b08751ced222d03cf2c
+        outcome:
+          actionId: repair-open-github-issues:32
+          attempt: 1
+          claimToken: portable-191060059f2d2d17eb5c911b509607f63b23a894528981852fe4845a00e8a11a
+          inputHash: d1d9cd787b8ec67b446ca6f7acca0cd32a7ec8a9c8568b08751ced222d03cf2c
+          outcomeId: 6017d1c0-b09f-4987-92ea-9226a5cfaf45
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution: []
+            checkEpoch: 7
+            contentHash: 56b4391dc84849994925b8273bc4203206cf2a9edf9d23b16be750ff666e3af4
+            cwd: .
+            deliveryInputs: {}
+            environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+            exitCode: 0
+            inputAfter: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+            inputBefore: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+            manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+            manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/2e40ccf2-80f8-4fbd-97a3-a8a68529f48c.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/083b1eaf-c4cb-4316-9520-fb296592b3ef.log
+            reusable: true
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 97387b73fbc4810391656fe00f8975d9d2fb1a52fa883a52f05197299def337c
+            outcomeId: 6017d1c0-b09f-4987-92ea-9226a5cfaf45
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-3a1591dce967484216f704106d12acadfa0e2f057d4988ab1ab88fff2859d699
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:34
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 94bf1d856937fd95846df37b85e428e72791312ea756f06699e9f7edc37590a4
+        outcome:
+          actionId: repair-open-github-issues:34
+          attempt: 1
+          claimToken: portable-3a1591dce967484216f704106d12acadfa0e2f057d4988ab1ab88fff2859d699
+          inputHash: 94bf1d856937fd95846df37b85e428e72791312ea756f06699e9f7edc37590a4
+          outcomeId: 0186b0be-cec3-4d0b-913b-fac853eb510c
+          output:
+            prBaseBranch: main
+            remote: origin
+            summary: "将 checkout 选择、Workspace 默认入口、决策与恢复要求并入三份主规格。归档后创建指向 origin/main 的
+              PR，CI 通过后合入，#105 和 #120 保持开放。"
+            targetBranch: codex/repair-open-github-issues
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 87e7ac0a5e262bcc9322dd01eea422cdc85a2695eb94e4e8eaf74facf2b08c16
+            outcomeId: 0186b0be-cec3-4d0b-913b-fac853eb510c
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-52085e29a1b9551a6ff0e340d559e6aed90d468371d9dec1eae049f50e636716
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:36
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 582c0ae5e95e6db15fd26749e9d78df8904fb9cdbfa36a3505285967ec65df00
+        outcome:
+          actionId: repair-open-github-issues:36
+          attempt: 1
+          claimToken: portable-52085e29a1b9551a6ff0e340d559e6aed90d468371d9dec1eae049f50e636716
+          inputHash: 582c0ae5e95e6db15fd26749e9d78df8904fb9cdbfa36a3505285967ec65df00
+          outcomeId: bfebdd53-004d-41e4-b76b-6d6c47be8e0d
+          output:
+            baseCommit: f5135fca7348381bde2337521acb18176955afa3
+            deliveryAction: pr
+            prBaseBranch: main
+            remote: origin
+            remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+            targetBranch: codex/repair-open-github-issues
+            verifiedBranch: codex/repair-open-github-issues
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: bad9624b236db41b0fab7a39487e8f3031774e746afb0860c6dd7e3f52ec517d
+            outcomeId: bfebdd53-004d-41e4-b76b-6d6c47be8e0d
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-9f2252d113be925a2789841ee1198a60425fed2ec9bad4706733f5d1a4b1736c
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-open-github-issues:37
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: bbd459943a6d4bfe0e8caa63d0e5a6eaeac6563adee93a6b39300b24880ba01b
+        outcome:
+          actionId: repair-open-github-issues:37
+          artifacts:
+            - sha256: 7710b21bff0c232f1f1baa58423c5a308eb5e1142fe1a2020735c7f8f00a3ce0
+              uri: openspec/changes/archive/2026-11-29-repair-open-github-issues/.comet/archive-manifest.json
+          attempt: 1
+          claimToken: portable-9f2252d113be925a2789841ee1198a60425fed2ec9bad4706733f5d1a4b1736c
+          inputHash: bbd459943a6d4bfe0e8caa63d0e5a6eaeac6563adee93a6b39300b24880ba01b
+          outcomeId: d773be4f-380e-40a2-b935-62cd1c2a74c4
+          output:
+            archiveDirectory: openspec/changes/archive/2026-11-29-repair-open-github-issues
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: cef21ca1f88e691737cd7613748fe5915cd0cd67c1ded286c57579d8ab1deaea
+            outcomeId: d773be4f-380e-40a2-b935-62cd1c2a74c4
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: repair-open-github-issues:38
+        input:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs: {}
+        inputHash: 5f46994a32ecfdf8408a0350b4f241234814f178c8e2bea5236633f668feeb72
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-open-github-issues
+        status: pending
+        stepId: full.archive.deliver
+        type: invoke_skill
+    actionContexts:
+      repair-open-github-issues:1:
+        results: {}
+        sequence: 1
+      repair-open-github-issues:11:
+        results: {}
+        sequence: 11
+      repair-open-github-issues:13:
+        results: {}
+        sequence: 13
+      repair-open-github-issues:14:
+        results: {}
+        sequence: 14
+      repair-open-github-issues:16:
+        results: {}
+        sequence: 16
+      repair-open-github-issues:18:
+        results: {}
+        sequence: 18
+      repair-open-github-issues:20:
+        results: {}
+        sequence: 20
+      repair-open-github-issues:22:
+        results: {}
+        sequence: 22
+      repair-open-github-issues:24:
+        results: {}
+        sequence: 24
+      repair-open-github-issues:25:
+        results: {}
+        sequence: 25
+      repair-open-github-issues:27:
+        results: {}
+        sequence: 27
+      repair-open-github-issues:28:
+        results: {}
+        sequence: 28
+      repair-open-github-issues:30:
+        results: {}
+        sequence: 30
+      repair-open-github-issues:32:
+        results: {}
+        sequence: 32
+      repair-open-github-issues:34:
+        results: {}
+        sequence: 34
+      repair-open-github-issues:36:
+        results: {}
+        sequence: 36
+      repair-open-github-issues:37:
+        results: {}
+        sequence: 37
+      repair-open-github-issues:38:
+        results: {}
+        sequence: 38
+      repair-open-github-issues:4:
+        results: {}
+        sequence: 4
+      repair-open-github-issues:5:
+        results: {}
+        sequence: 5
+      repair-open-github-issues:7:
+        results: {}
+        sequence: 7
+      repair-open-github-issues:9:
+        results: {}
+        sequence: 9
+    waits:
+      - id: repair-open-github-issues:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+              ref: openspec/changes/repair-open-github-issues
+        proposalHash: ac8db09989d070465da96f24f7994c6694fb214f8524fe6f75e0d970d2d75ad8
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-open-b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+          choice: approved
+          proposalHash: ac8db09989d070465da96f24f7994c6694fb214f8524fe6f75e0d970d2d75ad8
+      - id: repair-open-github-issues:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+              handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+              proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+              requirementsEvidence:
+                contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                ref: openspec/changes/repair-open-github-issues
+              sourceEvidence:
+                contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                ref: openspec/changes/repair-open-github-issues
+        proposalHash: e306ce88d123c1214edebf9ca386eb50e2a2d3ce79a6939174a7e01d0378c15a
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-e306ce88d123c1214edebf9ca386eb50e2a2d3ce79a6939174a7e01d0378c15a-approved
+          choice: approved
+          proposalHash: e306ce88d123c1214edebf9ca386eb50e2a2d3ce79a6939174a7e01d0378c15a
+      - id: repair-open-github-issues:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.build.configure:
+              boundBranch: codex/repair-open-github-issues
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+        proposalHash: 9602ad8405094dc130cf67aa4eb4e9bdc45c7759b70a815807c65785509f5d5a
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: 673fe994-1419-44f1-9c6c-b6a0d6c590d6
+          choice: approved
+          proposalHash: 9602ad8405094dc130cf67aa4eb4e9bdc45c7759b70a815807c65785509f5d5a
+      - id: repair-open-github-issues:21
+        stepId: full.archive.confirm
+        sequence: 21
+        status: resolved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: "针对 5 条开放 Issue 的固定候选已经通过正式 Verify。归档时将 checkout 选择、Workspace
+                默认入口和受管审批/恢复要求并入三个主规格，提交后创建目标 origin/main 的 PR，CI
+                通过后合入。本次不发版本。#105 和 #120 报告现场仍缺首个机器 Gate，候选覆盖已复现路径，两个 Issue
+                保留开放。"
+              targetBranch: codex/repair-open-github-issues
+        proposalHash: caa72c4ff67a2342434dc29303696f89b9c434262158ccbcb2bd7fc00cfad2ec
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-caa72c4ff67a2342434dc29303696f89b9c434262158ccbcb2bd7fc00cfad2ec-reverify
+          choice: reverify
+          proposalHash: caa72c4ff67a2342434dc29303696f89b9c434262158ccbcb2bd7fc00cfad2ec
+      - id: repair-open-github-issues:35
+        stepId: full.archive.confirm
+        sequence: 35
+        status: resolved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: "将 checkout 选择、Workspace 默认入口、决策与恢复要求并入三份主规格。归档后创建指向 origin/main 的
+                PR，CI 通过后合入，#105 和 #120 保持开放。"
+              targetBranch: codex/repair-open-github-issues
+        proposalHash: 23bc59844b23bff18e0db62f6b963f19528ca68749309e7780f1426e2b84a465
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-23bc59844b23bff18e0db62f6b963f19528ca68749309e7780f1426e2b84a465-pr
+          choice: pr
+          proposalHash: 23bc59844b23bff18e0db62f6b963f19528ca68749309e7780f1426e2b84a465
+    evidenceWaits:
+      - id: repair-open-github-issues:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/repair-open-github-issues
+          contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+          submissionId: 680b0063-f453-44c1-9925-1fc61c4b5e34
+      - id: repair-open-github-issues:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/repair-open-github-issues/design.md
+          contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+          submissionId: 730d8f2f-2c7d-45f7-b3f9-89ee7224d529
+      - id: repair-open-github-issues:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+          submissionId: 63723d12-c420-41aa-9490-7068fc9f9a48
+      - id: repair-open-github-issues:15
+        stepId: full.build.check.evidence
+        sequence: 15
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+          contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+          submissionId: 52415d45-a553-4062-b72b-de212274b79b
+      - id: repair-open-github-issues:17
+        stepId: full.verify.report.evidence
+        sequence: 17
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/repair-open-github-issues.md
+          contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+          submissionId: 57ac3887-a666-4b2e-8cff-7379f61235f8
+      - id: repair-open-github-issues:19
+        stepId: full.verify.check.evidence
+        sequence: 19
+        kind: classic-verify-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/3657b642-89f8-403c-87a7-cde55dfb6fa7.log
+          contentHash: 5dd68e9195499f1f3ac0b220a93e8386a9599a5b93c92e81cc0eb260b8222f3f
+          submissionId: 2bd62829-3e00-4005-b66f-689c12b5fa60
+      - id: repair-open-github-issues:23
+        stepId: full.verify.report.evidence
+        sequence: 23
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/repair-open-github-issues.md
+          contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+          submissionId: d1663c88-49ac-4c1d-a0e2-fd4362ba48b3
+      - id: repair-open-github-issues:26
+        stepId: full.build.plan.evidence
+        sequence: 26
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+          submissionId: 8d5adc40-4fb1-4c64-8686-091cd3759346
+      - id: repair-open-github-issues:29
+        stepId: full.build.check.evidence
+        sequence: 29
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/b819cb39-00bd-41fe-b1a2-31f81e234ad2.log
+          contentHash: b74560e9db3ca74dbf2c351ec5b56099004ba4dfffe27a5053d3b0d4a8a5d7e8
+          submissionId: e3ad73b6-3371-4914-8da1-48eabb009233
+      - id: repair-open-github-issues:31
+        stepId: full.verify.report.evidence
+        sequence: 31
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/repair-open-github-issues.md
+          contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+          submissionId: 9838b3b0-fd70-41a7-ba55-41fd436e7ca1
+      - id: repair-open-github-issues:33
+        stepId: full.verify.check.evidence
+        sequence: 33
+        kind: classic-verify-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/083b1eaf-c4cb-4316-9520-fb296592b3ef.log
+          contentHash: 56b4391dc84849994925b8273bc4203206cf2a9edf9d23b16be750ff666e3af4
+          submissionId: 9b7ba9c8-206f-4ebc-ad2c-e2a1e508cc24
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 59
+  sourceHash: 8ba949d8094258fdf0334154ae18746141af47820fa873583ba393e84d0a2a91
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+              ref: openspec/changes/repair-open-github-issues
+      - contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+        ref: openspec/changes/repair-open-github-issues
+      - contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+      - choice: approved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+              handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+              proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+              requirementsEvidence:
+                contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                ref: openspec/changes/repair-open-github-issues
+              sourceEvidence:
+                contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                ref: openspec/changes/repair-open-github-issues
+      - handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+        handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+        proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+          直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+        requirementsEvidence:
+          contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+          ref: openspec/changes/repair-open-github-issues
+        sourceEvidence:
+          contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+          ref: openspec/changes/repair-open-github-issues
+      - designDoc: openspec/changes/repair-open-github-issues/design.md
+      - contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+        ref: openspec/changes/repair-open-github-issues/design.md
+      - boundBranch: codex/repair-open-github-issues
+        buildMode: autonomous
+        directOverride: false
+        isolation: current
+        reviewMode: thorough
+        subagentDispatch: null
+        tddMode: tdd
+      - choice: approved
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.build.configure:
+              boundBranch: codex/repair-open-github-issues
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+      - designEvidence:
+          contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+          ref: openspec/changes/repair-open-github-issues/design.md
+        plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+        planEvidence:
+          contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+          ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+        taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+      - contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+        ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+      - event: build-complete
+      - argv:
+          - npm.cmd
+          - run
+          - build
+        changedDuringExecution: []
+        checkEpoch: 2
+        contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+        cwd: .
+        environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+        exitCode: 0
+        inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+        inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+        manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+        manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+        reusable: true
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+        ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+      - contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+        ref: docs/superpowers/reports/repair-open-github-issues.md
+      - event: verification-ready
+        verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+      - argv:
+          - npm.cmd
+          - run
+          - verify
+        changedDuringExecution: []
+        checkEpoch: 3
+        contentHash: 5dd68e9195499f1f3ac0b220a93e8386a9599a5b93c92e81cc0eb260b8222f3f
+        cwd: .
+        deliveryInputs: {}
+        environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+        exitCode: 0
+        inputAfter: 6d778b51b426416e141b8c77ee648a524cd62fc2b60541da41d9e79331064dda
+        inputBefore: 6d778b51b426416e141b8c77ee648a524cd62fc2b60541da41d9e79331064dda
+        manifestHash: 47ae784e0d0c7595ee83cd2fc5fa9062b46e90e0e47dfd0b25d953441f1e9ea6
+        manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/09dbcc47-9b3b-425c-8f2b-5e73a911fb8d.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/3657b642-89f8-403c-87a7-cde55dfb6fa7.log
+        reusable: true
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 5dd68e9195499f1f3ac0b220a93e8386a9599a5b93c92e81cc0eb260b8222f3f
+        ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/3657b642-89f8-403c-87a7-cde55dfb6fa7.log
+      - choice: reverify
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: "针对 5 条开放 Issue 的固定候选已经通过正式 Verify。归档时将 checkout 选择、Workspace
+                默认入口和受管审批/恢复要求并入三个主规格，提交后创建目标 origin/main 的 PR，CI
+                通过后合入。本次不发版本。#105 和 #120 报告现场仍缺首个机器 Gate，候选覆盖已复现路径，两个 Issue
+                保留开放。"
+              targetBranch: codex/repair-open-github-issues
+      - prBaseBranch: main
+        remote: origin
+        summary: "针对 5 条开放 Issue 的固定候选已经通过正式 Verify。归档时将 checkout 选择、Workspace
+          默认入口和受管审批/恢复要求并入三个主规格，提交后创建目标 origin/main 的 PR，CI 通过后合入。本次不发版本。#105 和
+          #120 报告现场仍缺首个机器 Gate，候选覆盖已复现路径，两个 Issue 保留开放。"
+        targetBranch: codex/repair-open-github-issues
+      - argv:
+          - npm.cmd
+          - run
+          - verify
+        changedDuringExecution: []
+        checkEpoch: 5
+        contentHash: f2297f1205a45c803c2ca14c36a86a1d1c794eb9f6288857e5e7fb06322d4fc0
+        cwd: .
+        deliveryInputs: {}
+        environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+        exitCode: 1
+        inputAfter: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+        inputBefore: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+        manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+        manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/de5733c3-adc8-4ba9-86ca-e7d2a92a3771.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/31ad0e69-5fa2-4863-a643-b826e6e729df.log
+        reusable: true
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - argv:
+          - npm.cmd
+          - run
+          - build
+        changedDuringExecution: []
+        checkEpoch: 6
+        contentHash: b74560e9db3ca74dbf2c351ec5b56099004ba4dfffe27a5053d3b0d4a8a5d7e8
+        cwd: .
+        environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+        exitCode: 0
+        inputAfter: bbfefa0c8ce593e3fa1cd71a08f5841dc39345565beda8b84e2a0d70f43e4fa7
+        inputBefore: bbfefa0c8ce593e3fa1cd71a08f5841dc39345565beda8b84e2a0d70f43e4fa7
+        manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+        manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/d712dac7-d559-40e7-86ec-08959116b4a8.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/b819cb39-00bd-41fe-b1a2-31f81e234ad2.log
+        reusable: true
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: b74560e9db3ca74dbf2c351ec5b56099004ba4dfffe27a5053d3b0d4a8a5d7e8
+        ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/b819cb39-00bd-41fe-b1a2-31f81e234ad2.log
+      - argv:
+          - npm.cmd
+          - run
+          - verify
+        changedDuringExecution: []
+        checkEpoch: 7
+        contentHash: 56b4391dc84849994925b8273bc4203206cf2a9edf9d23b16be750ff666e3af4
+        cwd: .
+        deliveryInputs: {}
+        environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+        exitCode: 0
+        inputAfter: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+        inputBefore: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+        manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+        manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/2e40ccf2-80f8-4fbd-97a3-a8a68529f48c.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/083b1eaf-c4cb-4316-9520-fb296592b3ef.log
+        reusable: true
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 56b4391dc84849994925b8273bc4203206cf2a9edf9d23b16be750ff666e3af4
+        ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/083b1eaf-c4cb-4316-9520-fb296592b3ef.log
+      - choice: pr
+        proposal:
+          input:
+            change: repair-open-github-issues
+            changeDir: openspec/changes/repair-open-github-issues
+            workspaceBaseline:
+              ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: "将 checkout 选择、Workspace 默认入口、决策与恢复要求并入三份主规格。归档后创建指向 origin/main 的
+                PR，CI 通过后合入，#105 和 #120 保持开放。"
+              targetBranch: codex/repair-open-github-issues
+      - prBaseBranch: main
+        remote: origin
+        summary: "将 checkout 选择、Workspace 默认入口、决策与恢复要求并入三份主规格。归档后创建指向 origin/main 的
+          PR，CI 通过后合入，#105 和 #120 保持开放。"
+        targetBranch: codex/repair-open-github-issues
+      - baseCommit: f5135fca7348381bde2337521acb18176955afa3
+        deliveryAction: pr
+        prBaseBranch: main
+        remote: origin
+        remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+        targetBranch: codex/repair-open-github-issues
+        verifiedBranch: codex/repair-open-github-issues
+      - archiveDirectory: openspec/changes/archive/2026-11-29-repair-open-github-issues
+      - sequence: 9
+        value:
+          boundBranch: codex/repair-open-github-issues
+          buildMode: autonomous
+          directOverride: false
+          isolation: current
+          reviewMode: thorough
+          subagentDispatch: null
+          tddMode: tdd
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: repair-open-github-issues
+              changeDir: openspec/changes/repair-open-github-issues
+              workspaceBaseline:
+                ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+            outputs:
+              full.build.configure:
+                boundBranch: codex/repair-open-github-issues
+                buildMode: autonomous
+                directOverride: false
+                isolation: current
+                reviewMode: thorough
+                subagentDispatch: null
+                tddMode: tdd
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: repair-open-github-issues
+              changeDir: openspec/changes/repair-open-github-issues
+              workspaceBaseline:
+                ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+            outputs:
+              full.design.handoff:
+                handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+                handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+                proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+                  直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+                requirementsEvidence:
+                  contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+                  ref: openspec/changes/repair-open-github-issues
+                sourceEvidence:
+                  contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+                  ref: openspec/changes/repair-open-github-issues
+      - sequence: 7
+        value:
+          designDoc: openspec/changes/repair-open-github-issues/design.md
+      - sequence: 8
+        value:
+          contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+          ref: openspec/changes/repair-open-github-issues/design.md
+      - sequence: 5
+        value:
+          handoffContext: openspec/changes/repair-open-github-issues/.comet/handoff/design-context.json
+          handoffHash: fe9d23c1d9bcc654954ed72af72a35690785b90fa7ef73ef82fdd50fe6c62fd9
+          proposal: 沿用已验证的 checkout 选择；Workspace 实施任务默认加载、身份与审批不变；结构化审批明确后果；Build Check
+            直接记录具体发现；无证据进展时保留 Verify Work，真实输入漂移与真实失败保持受管恢复。源规格范围不变。
+          requirementsEvidence:
+            contentHash: bbcff3a0ae3e3526bbd8809c3c42eb58265e59a17e7520d9725fa04801af9381
+            ref: openspec/changes/repair-open-github-issues
+          sourceEvidence:
+            contentHash: 4e676d49d7fe4e5d3ee6c18be3eb69140006ee2daff6987bc8297ef53be474d4
+            ref: openspec/changes/repair-open-github-issues
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: repair-open-github-issues
+              changeDir: openspec/changes/repair-open-github-issues
+              workspaceBaseline:
+                ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+                ref: openspec/changes/repair-open-github-issues
+      - sequence: 2
+        value:
+          contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+          ref: openspec/changes/repair-open-github-issues
+      - sequence: 4
+        value:
+          contentHash: b9942d4ab2ef93590d6413857d7954b97bead5096a71f1b670fdc1fef8a8bfc2
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+            ref: openspec/changes/repair-open-github-issues/design.md
+          plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          planEvidence:
+            contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+            ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+      - sequence: 12
+        value:
+          contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+          ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+      - sequence: 13
+        value:
+          event: build-complete
+      - sequence: 14
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - build
+          changedDuringExecution: []
+          checkEpoch: 2
+          contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+          cwd: .
+          environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+          exitCode: 0
+          inputAfter: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+          inputBefore: 7f58efed6e22b1c6d1072edecb6107d344a6167a19c41e427b6d58a29b7e739a
+          manifestHash: c885332c90476bf243b8dc2ad0cbcba09b21f51566d18967f87094f4e859b3d7
+          manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/75981d84-1654-4274-a438-13a6f2daf956.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+          reusable: true
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 15
+        value:
+          contentHash: a11f196d01ec1db2c65f05c7d6acb9a4a75e567655e29ea08ea7e9eb56651d65
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/7df88c2d-2523-4b8b-a548-30a7bb40450c.log
+      - sequence: 17
+        value:
+          contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+          ref: docs/superpowers/reports/repair-open-github-issues.md
+      - sequence: 16
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+      - sequence: 18
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution: []
+          checkEpoch: 3
+          contentHash: 5dd68e9195499f1f3ac0b220a93e8386a9599a5b93c92e81cc0eb260b8222f3f
+          cwd: .
+          deliveryInputs: {}
+          environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+          exitCode: 0
+          inputAfter: 6d778b51b426416e141b8c77ee648a524cd62fc2b60541da41d9e79331064dda
+          inputBefore: 6d778b51b426416e141b8c77ee648a524cd62fc2b60541da41d9e79331064dda
+          manifestHash: 47ae784e0d0c7595ee83cd2fc5fa9062b46e90e0e47dfd0b25d953441f1e9ea6
+          manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/09dbcc47-9b3b-425c-8f2b-5e73a911fb8d.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/3657b642-89f8-403c-87a7-cde55dfb6fa7.log
+          reusable: true
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 19
+        value:
+          contentHash: 5dd68e9195499f1f3ac0b220a93e8386a9599a5b93c92e81cc0eb260b8222f3f
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/3657b642-89f8-403c-87a7-cde55dfb6fa7.log
+      - sequence: 21
+        value:
+          choice: reverify
+          proposal:
+            input:
+              change: repair-open-github-issues
+              changeDir: openspec/changes/repair-open-github-issues
+              workspaceBaseline:
+                ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+            outputs:
+              full.archive.prepare:
+                prBaseBranch: main
+                remote: origin
+                summary: "针对 5 条开放 Issue 的固定候选已经通过正式 Verify。归档时将 checkout 选择、Workspace
+                  默认入口和受管审批/恢复要求并入三个主规格，提交后创建目标 origin/main 的 PR，CI
+                  通过后合入。本次不发版本。#105 和 #120 报告现场仍缺首个机器 Gate，候选覆盖已复现路径，两个 Issue
+                  保留开放。"
+                targetBranch: codex/repair-open-github-issues
+      - sequence: 20
+        value:
+          prBaseBranch: main
+          remote: origin
+          summary: "针对 5 条开放 Issue 的固定候选已经通过正式 Verify。归档时将 checkout 选择、Workspace
+            默认入口和受管审批/恢复要求并入三个主规格，提交后创建目标 origin/main 的 PR，CI 通过后合入。本次不发版本。#105
+            和 #120 报告现场仍缺首个机器 Gate，候选覆盖已复现路径，两个 Issue 保留开放。"
+          targetBranch: codex/repair-open-github-issues
+      - sequence: 23
+        value:
+          contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+          ref: docs/superpowers/reports/repair-open-github-issues.md
+      - sequence: 22
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+      - sequence: 24
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution: []
+          checkEpoch: 5
+          contentHash: f2297f1205a45c803c2ca14c36a86a1d1c794eb9f6288857e5e7fb06322d4fc0
+          cwd: .
+          deliveryInputs: {}
+          environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+          exitCode: 1
+          inputAfter: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+          inputBefore: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+          manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+          manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/de5733c3-adc8-4ba9-86ca-e7d2a92a3771.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/31ad0e69-5fa2-4863-a643-b826e6e729df.log
+          reusable: true
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 25
+        value:
+          designEvidence:
+            contentHash: 498759875f5196df570edef531d6346a960df3e6fb506358e5f56f8603b2594e
+            ref: openspec/changes/repair-open-github-issues/design.md
+          plan: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          planEvidence:
+            contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+            ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+          taskRevision: 6ffedcbb968f5951715f2ef911c82a1f6aba6af6a60faac4fb261de2085ea920
+      - sequence: 26
+        value:
+          contentHash: 67a1a699cc634bf847f89b27b28dd4025e7defc555690909c69ef1fac991056f
+          ref: docs/superpowers/plans/2026-11-29-repair-open-github-issues.md
+      - sequence: 27
+        value:
+          event: build-complete
+      - sequence: 28
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - build
+          changedDuringExecution: []
+          checkEpoch: 6
+          contentHash: b74560e9db3ca74dbf2c351ec5b56099004ba4dfffe27a5053d3b0d4a8a5d7e8
+          cwd: .
+          environment: 4f506b3c48d9a4b914d5de1d7568cc63dd0462072b9459ca169949f98881e478
+          exitCode: 0
+          inputAfter: bbfefa0c8ce593e3fa1cd71a08f5841dc39345565beda8b84e2a0d70f43e4fa7
+          inputBefore: bbfefa0c8ce593e3fa1cd71a08f5841dc39345565beda8b84e2a0d70f43e4fa7
+          manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+          manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/d712dac7-d559-40e7-86ec-08959116b4a8.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/b819cb39-00bd-41fe-b1a2-31f81e234ad2.log
+          reusable: true
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 29
+        value:
+          contentHash: b74560e9db3ca74dbf2c351ec5b56099004ba4dfffe27a5053d3b0d4a8a5d7e8
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/b819cb39-00bd-41fe-b1a2-31f81e234ad2.log
+      - sequence: 31
+        value:
+          contentHash: 01163cf802951c9f238fc88576515a29cb41b904262a6d178f08d1e17d7091c5
+          ref: docs/superpowers/reports/repair-open-github-issues.md
+      - sequence: 30
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/repair-open-github-issues.md
+      - sequence: 32
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution: []
+          checkEpoch: 7
+          contentHash: 56b4391dc84849994925b8273bc4203206cf2a9edf9d23b16be750ff666e3af4
+          cwd: .
+          deliveryInputs: {}
+          environment: cbad7d24bc407e5e0f035ab27c9a53224468ac5e048a609f35971ff51b3a7155
+          exitCode: 0
+          inputAfter: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+          inputBefore: 45868992dd31d70326179b9dd7385a3096741355a7db29c1ba64b15bae1af481
+          manifestHash: ed6f4f9679341753afd6f8885526e1e1a86c3464eddbbaff22894d4c7cbd74ee
+          manifestRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/2e40ccf2-80f8-4fbd-97a3-a8a68529f48c.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/083b1eaf-c4cb-4316-9520-fb296592b3ef.log
+          reusable: true
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 33
+        value:
+          contentHash: 56b4391dc84849994925b8273bc4203206cf2a9edf9d23b16be750ff666e3af4
+          ref: .comet/runtime/classic-sdk-checks/e55a9797676add98adcd4ef38f884d51e645b3bc27509f4849943419adca3c00/083b1eaf-c4cb-4316-9520-fb296592b3ef.log
+      - sequence: 35
+        value:
+          choice: pr
+          proposal:
+            input:
+              change: repair-open-github-issues
+              changeDir: openspec/changes/repair-open-github-issues
+              workspaceBaseline:
+                ref: bee70225-1722-4fcc-9aa8-483f2ee9ac32
+            outputs:
+              full.archive.prepare:
+                prBaseBranch: main
+                remote: origin
+                summary: "将 checkout 选择、Workspace 默认入口、决策与恢复要求并入三份主规格。归档后创建指向 origin/main 的
+                  PR，CI 通过后合入，#105 和 #120 保持开放。"
+                targetBranch: codex/repair-open-github-issues
+      - sequence: 34
+        value:
+          prBaseBranch: main
+          remote: origin
+          summary: "将 checkout 选择、Workspace 默认入口、决策与恢复要求并入三份主规格。归档后创建指向 origin/main 的
+            PR，CI 通过后合入，#105 和 #120 保持开放。"
+          targetBranch: codex/repair-open-github-issues
+      - sequence: 36
+        value:
+          baseCommit: f5135fca7348381bde2337521acb18176955afa3
+          deliveryAction: pr
+          prBaseBranch: main
+          remote: origin
+          remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+          targetBranch: codex/repair-open-github-issues
+          verifiedBranch: codex/repair-open-github-issues
+      - sequence: 37
+        value:
+          archiveDirectory: openspec/changes/archive/2026-11-29-repair-open-github-issues
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.build.check
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 14
+        left: 32
+        right: 33
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 34
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 35
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 25
+        height: 5
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 16
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: null
+        right: 39
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 38
+        right: 40
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 41
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 42
+        height: 5
+      - key: full.open.revalidate
+        value: 3
+        left: 38
+        right: null
+        height: 2
+      - key: full.verify.check.evidence
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: 45
+        right: 39
+        height: 2
+      - key: full.verify.check
+        value: 17
+        left: 44
+        right: 46
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 47
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 48
+        height: 5
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 20
+        left: 50
+        right: 51
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 33
+        right: 27
+        height: 2
+      - key: full.build.check.evidence
+        value: 14
+        left: 52
+        right: 53
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 54
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 55
+        right: 48
+        height: 5
+      - key: full.verify.check
+        value: 21
+        left: 44
+        right: 46
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 57
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 55
+        right: 58
+        height: 5
+      - key: full.build.check
+        value: 22
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 20
+        left: 50
+        right: 60
+        height: 2
+      - key: full.build.check.evidence
+        value: 23
+        left: 61
+        right: 53
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 62
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 63
+        right: 58
+        height: 5
+      - key: full.verify.check.evidence
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: 65
+        right: 39
+        height: 2
+      - key: full.verify.check
+        value: 24
+        left: 44
+        right: 66
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 67
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 63
+        right: 68
+        height: 5
+      - key: full.archive.confirm
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 27
+        left: 70
+        right: 60
+        height: 2
+      - key: full.build.check.evidence
+        value: 23
+        left: 71
+        right: 53
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 72
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 73
+        right: 68
+        height: 5
+      - key: full.archive.preflight
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 26
+        left: null
+        right: 75
+        height: 2
+      - key: full.archive.prepare
+        value: 27
+        left: 76
+        right: 60
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 53
+        right: 29
+        height: 3
+      - key: full.build.check.evidence
+        value: 23
+        left: 77
+        right: 78
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 79
+        right: 68
+        height: 5
+      - key: full.archive.confirm
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 29
+        left: 81
+        right: 82
+        height: 2
+      - key: full.archive.prepare
+        value: 27
+        left: 83
+        right: 60
+        height: 3
+      - key: full.build.check.evidence
+        value: 23
+        left: 84
+        right: 78
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 85
+        right: 68
+        height: 5
+      - key: full.build.configure
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 31
+        left: 87
+        right: 88
+        height: 2
+      - key: full.design.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 35
+        left: 90
+        right: 91
+        height: 2
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: null
+        right: 93
+        height: 2
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 94
+        height: 3
+      - key: full.design.document
+        value: 33
+        left: 89
+        right: 95
+        height: 4
+      - key: full.build.plan
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 41
+        left: 97
+        right: 98
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 87
+        right: 99
+        height: 3
+      - key: full.design.document
+        value: 33
+        left: 100
+        right: 95
+        height: 4
+      - key: full.build.execute
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 31
+        left: 87
+        right: 102
+        height: 2
+      - key: full.build.plan.evidence
+        value: 41
+        left: null
+        right: 98
+        height: 2
+      - key: full.build.plan
+        value: 40
+        left: 103
+        right: 104
+        height: 3
+      - key: full.design.document
+        value: 33
+        left: 105
+        right: 95
+        height: 4
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 44
+        left: 107
+        right: 108
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 109
+        right: 102
+        height: 3
+      - key: full.build.plan
+        value: 40
+        left: 110
+        right: 104
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 111
+        right: 95
+        height: 5
+      - key: full.open.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 45
+        left: null
+        right: 114
+        height: 2
+      - key: full.open.revalidate
+        value: 39
+        left: 113
+        right: 115
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 116
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 111
+        right: 117
+        height: 5
+      - key: full.open.revalidate
+        value: 39
+        left: 113
+        right: null
+        height: 2
+      - key: full.verify.check.evidence
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 45
+        left: 120
+        right: 114
+        height: 2
+      - key: full.verify.check
+        value: 47
+        left: 119
+        right: 121
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 122
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 111
+        right: 123
+        height: 5
+      - key: full.archive.confirm
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 50
+        left: 125
+        right: 126
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 108
+        right: 102
+        height: 2
+      - key: full.build.check.evidence
+        value: 44
+        left: 127
+        right: 128
+        height: 3
+      - key: full.build.plan
+        value: 40
+        left: 129
+        right: 104
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 130
+        right: 123
+        height: 5
+      - key: full.verify.run
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 51
+        left: 120
+        right: 132
+        height: 2
+      - key: full.verify.check
+        value: 47
+        left: 119
+        right: 133
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 134
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 130
+        right: 135
+        height: 5
+      - key: full.verify.check
+        value: 53
+        left: 119
+        right: 133
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 137
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 130
+        right: 138
+        height: 5
+      - key: full.build.plan.evidence
+        value: 55
+        left: null
+        right: 98
+        height: 2
+      - key: full.build.plan
+        value: 54
+        left: 129
+        right: 140
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 141
+        right: 138
+        height: 5
+      - key: full.build.execute
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 31
+        left: 108
+        right: 143
+        height: 2
+      - key: full.build.check.evidence
+        value: 44
+        left: 127
+        right: 144
+        height: 3
+      - key: full.build.plan
+        value: 54
+        left: 145
+        right: 140
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 146
+        right: 138
+        height: 5
+      - key: full.build.check
+        value: 57
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 50
+        left: 125
+        right: 148
+        height: 2
+      - key: full.build.check.evidence
+        value: 58
+        left: 149
+        right: 144
+        height: 3
+      - key: full.build.plan
+        value: 54
+        left: 150
+        right: 140
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 151
+        right: 138
+        height: 5
+      - key: full.verify.run
+        value: 60
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 59
+        left: 120
+        right: 153
+        height: 2
+      - key: full.verify.check
+        value: 53
+        left: 119
+        right: 154
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 155
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 151
+        right: 156
+        height: 5
+      - key: full.verify.check.evidence
+        value: 62
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 59
+        left: 158
+        right: 153
+        height: 2
+      - key: full.verify.check
+        value: 61
+        left: 119
+        right: 159
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 92
+        right: 160
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 151
+        right: 161
+        height: 5
+      - key: full.archive.confirm
+        value: 63
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 64
+        left: 163
+        right: 148
+        height: 2
+      - key: full.build.check.evidence
+        value: 58
+        left: 164
+        right: 144
+        height: 3
+      - key: full.build.plan
+        value: 54
+        left: 165
+        right: 140
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 166
+        right: 161
+        height: 5
+      - key: full.archive.preflight
+        value: 65
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 63
+        left: null
+        right: 168
+        height: 2
+      - key: full.archive.prepare
+        value: 64
+        left: 169
+        right: 148
+        height: 3
+      - key: full.build.plan
+        value: 54
+        left: 144
+        right: 140
+        height: 3
+      - key: full.build.check.evidence
+        value: 58
+        left: 170
+        right: 171
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 172
+        right: 161
+        height: 5
+      - key: full.archive.confirm
+        value: 63
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 65
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 66
+        left: 174
+        right: 175
+        height: 2
+      - key: full.archive.prepare
+        value: 64
+        left: 176
+        right: 148
+        height: 3
+      - key: full.build.check.evidence
+        value: 58
+        left: 177
+        right: 171
+        height: 4
+      - key: full.design.document
+        value: 33
+        left: 178
+        right: 161
+        height: 5
+      - key: full.open
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 37
+        left: 180
+        right: 181
+        height: 2
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: null
+        right: 183
+        height: 2
+      - key: full.open.confirm
+        value: 37
+        left: 180
+        right: 184
+        height: 3
+      - key: full.design.confirm
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 35
+        left: 186
+        right: 187
+        height: 2
+      - key: full.open.confirm
+        value: 37
+        left: 188
+        right: 184
+        height: 3
+      - key: full.design.confirm
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 33
+        left: 190
+        right: 191
+        height: 2
+      - key: full.design.handoff
+        value: 35
+        left: 192
+        right: 187
+        height: 3
+      - key: full.open.confirm
+        value: 37
+        left: 193
+        right: 184
+        height: 4
+      - key: full.open.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 36
+        left: null
+        right: 195
+        height: 2
+      - key: full.design.handoff
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: 198
+        right: 199
+        height: 2
+      - key: full.open
+        value: 36
+        left: 197
+        right: 200
+        height: 3
+      - key: full.build.configure
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 34
+        left: 203
+        right: 204
+        height: 2
+      - key: full.design.confirm
+        value: 32
+        left: 202
+        right: 205
+        height: 3
+      - key: full.open
+        value: 36
+        left: 206
+        right: 200
+        height: 4
+      - key: full.archive.prepare
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 43
+        left: 208
+        right: 209
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 40
+        left: null
+        right: 212
+        height: 2
+      - key: full.build.execute
+        value: 42
+        left: 211
+        right: 213
+        height: 3
+      - key: full.build.configure
+        value: 30
+        left: 210
+        right: 214
+        height: 4
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: 198
+        right: 216
+        height: 2
+      - key: full.verify.check.evidence
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 45
+        left: 218
+        right: 219
+        height: 2
+      - key: full.verify.check
+        value: 47
+        left: 217
+        right: 220
+        height: 3
+      - key: full.open
+        value: 36
+        left: 205
+        right: 221
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 215
+        right: 222
+        height: 5
+      - key: full.archive.confirm
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 64
+        left: 224
+        right: null
+        height: 2
+      - key: full.build.check.evidence
+        value: 58
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 57
+        left: 225
+        right: 226
+        height: 3
+      - key: full.build.plan.evidence
+        value: 55
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 54
+        left: null
+        right: 228
+        height: 2
+      - key: full.build.execute
+        value: 56
+        left: 211
+        right: 229
+        height: 3
+      - key: full.build.configure
+        value: 30
+        left: 227
+        right: 230
+        height: 4
+      - key: full.verify.check.evidence
+        value: 62
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 60
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 59
+        left: 232
+        right: 233
+        height: 2
+      - key: full.verify.check
+        value: 61
+        left: 217
+        right: 234
+        height: 3
+      - key: full.open
+        value: 36
+        left: 205
+        right: 235
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 231
+        right: 236
+        height: 5
+      - key: full.open
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 33
+        left: 239
+        right: 240
+        height: 2
+      - key: full.open.confirm
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: 242
+        right: 243
+        height: 2
+      - key: full.open
+        value: 36
+        left: 241
+        right: 244
+        height: 3
+      - key: full.build.configure
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 31
+        left: 246
+        right: 247
+        height: 2
+      - key: full.design.document
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 34
+        left: 249
+        right: 250
+        height: 2
+      - key: full.design.confirm
+        value: 32
+        left: 248
+        right: 251
+        height: 3
+      - key: full.open
+        value: 36
+        left: 252
+        right: 244
+        height: 4
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 30
+        left: 254
+        right: null
+        height: 2
+      - key: full.build.execute
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 40
+        left: 256
+        right: 257
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 255
+        right: 258
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 244
+        height: 3
+      - key: full.design.confirm
+        value: 32
+        left: 259
+        right: 260
+        height: 4
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 44
+        left: 262
+        right: 263
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 264
+        right: 258
+        height: 3
+      - key: full.verify.run
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: 266
+        height: 2
+      - key: full.open.evidence
+        value: 38
+        left: 242
+        right: 267
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 268
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 265
+        right: 269
+        height: 5
+      - key: full.open.revalidate
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 38
+        left: 242
+        right: 271
+        height: 2
+      - key: full.verify.report.evidence
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 46
+        left: 273
+        right: null
+        height: 2
+      - key: full.verify.check
+        value: 47
+        left: 272
+        right: 274
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 275
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 265
+        right: 276
+        height: 5
+      - key: full.archive.confirm
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 50
+        left: 278
+        right: 279
+        height: 2
+      - key: full.build.check.evidence
+        value: 44
+        left: 280
+        right: 263
+        height: 3
+      - key: full.build.confirm
+        value: 31
+        left: 281
+        right: 258
+        height: 4
+      - key: full.verify.check.evidence
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 45
+        left: 283
+        right: 284
+        height: 2
+      - key: full.verify.check
+        value: 47
+        left: 272
+        right: 285
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 286
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 282
+        right: 287
+        height: 5
+      - key: full.build.plan
+        value: 54
+        left: 256
+        right: 257
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 281
+        right: 289
+        height: 4
+      - key: full.verify.report.evidence
+        value: 51
+        left: 283
+        right: 284
+        height: 2
+      - key: full.verify.check
+        value: 53
+        left: 272
+        right: 291
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 292
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 290
+        right: 293
+        height: 5
+      - key: full.build.check
+        value: 57
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 50
+        left: 278
+        right: 295
+        height: 2
+      - key: full.build.check.evidence
+        value: 44
+        left: 296
+        right: 263
+        height: 3
+      - key: full.build.execute
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 55
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 54
+        left: 298
+        right: 299
+        height: 2
+      - key: full.build.confirm
+        value: 31
+        left: 297
+        right: 300
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 301
+        right: 293
+        height: 5
+      - key: full.build.check.evidence
+        value: 58
+        left: 296
+        right: 263
+        height: 3
+      - key: full.build.confirm
+        value: 31
+        left: 303
+        right: 300
+        height: 4
+      - key: full.verify.run
+        value: 60
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 51
+        left: 283
+        right: 305
+        height: 2
+      - key: full.verify.check
+        value: 53
+        left: 272
+        right: 306
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 307
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 304
+        right: 308
+        height: 5
+      - key: full.verify.report.evidence
+        value: 59
+        left: 283
+        right: 305
+        height: 2
+      - key: full.verify.check
+        value: 61
+        left: 272
+        right: 310
+        height: 3
+      - key: full.open
+        value: 36
+        left: 251
+        right: 311
+        height: 4
+      - key: full.design.confirm
+        value: 32
+        left: 304
+        right: 312
+        height: 5
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 37
+      - 43
+      - 49
+      - 56
+      - 59
+      - 64
+      - 69
+      - 74
+      - 80
+      - 86
+      - 96
+      - 101
+      - 106
+      - 112
+      - 118
+      - 124
+      - 131
+      - 136
+      - 139
+      - 142
+      - 147
+      - 152
+      - 157
+      - 162
+      - 167
+      - 173
+      - 179
+      - 182
+      - 185
+      - 189
+      - 194
+      - 196
+      - 201
+      - 207
+      - 223
+      - 237
+      - 238
+      - 245
+      - 253
+      - 261
+      - 270
+      - 277
+      - 288
+      - 294
+      - 302
+      - 309
+      - 313
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actions
+          - "12"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actions
+          - "13"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "14"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "15"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "16"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actions
+          - "17"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actions
+          - "18"
+          - input
+          - outputs
+        map: 14
+      - path:
+          - actions
+          - "19"
+          - input
+          - outputs
+        map: 15
+      - path:
+          - actions
+          - "20"
+          - input
+          - outputs
+        map: 16
+      - path:
+          - actions
+          - "21"
+          - input
+          - outputs
+        map: 17
+      - path:
+          - actionContexts
+          - repair-open-github-issues:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - repair-open-github-issues:11
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - repair-open-github-issues:13
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - repair-open-github-issues:14
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - repair-open-github-issues:16
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - repair-open-github-issues:18
+          - results
+        map: 22
+      - path:
+          - actionContexts
+          - repair-open-github-issues:20
+          - results
+        map: 23
+      - path:
+          - actionContexts
+          - repair-open-github-issues:22
+          - results
+        map: 24
+      - path:
+          - actionContexts
+          - repair-open-github-issues:24
+          - results
+        map: 25
+      - path:
+          - actionContexts
+          - repair-open-github-issues:25
+          - results
+        map: 26
+      - path:
+          - actionContexts
+          - repair-open-github-issues:27
+          - results
+        map: 27
+      - path:
+          - actionContexts
+          - repair-open-github-issues:28
+          - results
+        map: 28
+      - path:
+          - actionContexts
+          - repair-open-github-issues:30
+          - results
+        map: 29
+      - path:
+          - actionContexts
+          - repair-open-github-issues:32
+          - results
+        map: 30
+      - path:
+          - actionContexts
+          - repair-open-github-issues:34
+          - results
+        map: 31
+      - path:
+          - actionContexts
+          - repair-open-github-issues:36
+          - results
+        map: 32
+      - path:
+          - actionContexts
+          - repair-open-github-issues:37
+          - results
+        map: 33
+      - path:
+          - actionContexts
+          - repair-open-github-issues:38
+          - results
+        map: 34
+      - path:
+          - actionContexts
+          - repair-open-github-issues:4
+          - results
+        map: 35
+      - path:
+          - actionContexts
+          - repair-open-github-issues:5
+          - results
+        map: 36
+      - path:
+          - actionContexts
+          - repair-open-github-issues:7
+          - results
+        map: 37
+      - path:
+          - actionContexts
+          - repair-open-github-issues:9
+          - results
+        map: 38
+      - path:
+          - outputs
+        map: 34
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 39
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 40
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 41
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 42
+      - path:
+          - waits
+          - "4"
+          - results
+        map: 43
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 44
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 45
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 46
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 47
+      - path:
+          - evidenceWaits
+          - "4"
+          - results
+        map: 48
+      - path:
+          - evidenceWaits
+          - "5"
+          - results
+        map: 49
+      - path:
+          - evidenceWaits
+          - "6"
+          - results
+        map: 50
+      - path:
+          - evidenceWaits
+          - "7"
+          - results
+        map: 51
+      - path:
+          - evidenceWaits
+          - "8"
+          - results
+        map: 52
+      - path:
+          - evidenceWaits
+          - "9"
+          - results
+        map: 53
+      - path:
+          - evidenceWaits
+          - "10"
+          - results
+        map: 54
+  storageHash: be08bbba595cebbd886fefd30399aee961bba70edcd55e56db49b93a2e37ddcd
+check_epoch: 10

@@ -113,3 +113,12 @@ Repoctopus MUST 将每机 OpenSpec Store 登记视为可恢复配置而非 Works
 
 - **WHEN** 当前 Runner 的 registry 丢失但 Workspace checkout 和 metadata 完整
 - **THEN** onboarding 或恢复 Work 可在核对 identity 后重新登记，不删除或重新创建 Workspace 文件
+
+### Requirement: 重复 Git 身份的 checkout 候选可见
+
+多仓探测 MUST 保留同一 Git 身份的不同可用 checkout 供用户选择，SHALL NOT 因身份重复静默剔除所有候选。
+
+#### Scenario: 同一个远端有多个 checkout
+
+- **WHEN** 扫描发现不同本地目录指向同一远端
+- **THEN** 探测显示该身份的目录选项，并要求选择有效 checkout 或排除这一组
