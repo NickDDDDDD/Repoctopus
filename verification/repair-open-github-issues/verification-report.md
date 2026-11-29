@@ -33,3 +33,6 @@ Build Check 保留当前批准的 Plan，用实际 findings、当前 Check 身�
 官方 v0.1.4 SHA-256 为 22d91ff0a35f7328e858022e06b7ddd1bf3913aec92258499ddfc3673e4609b9。独立实验 checkEpoch 45 的实际 Verify Gate 与 8/8 验收均满足。暂时移走一份已持久 receipt 后，下一次公开 CLI pull 产生新的 Verify Work 和 epoch 46。文件随后恢复。此对照证明该触发路径也存在于报告指定版本。
 
 最终候选 tgz SHA-256 为 318cea106285017fa882833dabf24681e50cc5c24d670081e0f2ec01e96d6350。对 receipt 和 Bundle 分别测试各两次 cold next/resume，原 Work、epoch 23 和四个完成记录均保留。证据恢复后使用原 Attempt 通过正式 Gate，到达 Archive epoch 24。真实 Codex 另有只读新会话，未调用 run start 或 claim。独立最终复核未发现代码阻断项。仓库已验证包内容摘要和 16/16 个 OpenSpec 项。
+## 全量复跑前的环境复核
+
+首轮全量测试完成 1337 项通过、4 项跳过。Desktop 失败因新工作区未安装固定 Electron 可执行文件。多仓接入用例在核对批准时检测到测试期间入口 Skill 文件发生变化，按设计拒绝了旧审批。安装 Electron 后，在固定文件树上重新执行这两个端到端测试文件，8/8 项通过。随后以同一交付候选执行 Comet 的完整 Verify 门禁。
