@@ -91,6 +91,7 @@ describe('interactive specification approval', () => {
     const output = new PassThrough();
     const reviewed = reviewHumanDecision({
       title: 'Revise execution isolation',
+      decisionKind: 'workspace-intent-revision',
       proposalHash: request.proposalHash,
       details: ['Previous isolation: current'],
       input,

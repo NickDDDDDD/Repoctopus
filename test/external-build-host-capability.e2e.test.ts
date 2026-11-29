@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -9,6 +9,7 @@ import { bootProjectComposition } from '../app/boot/bootstrap.js';
 import type { RuntimeResult, RunStatusView } from '../domains/runtime/types.js';
 import type { SpecificationApprovalState } from '../domains/specification/types.js';
 import type { WorkExecutionPacket, WorkExecutionResult } from '../domains/work-execution/types.js';
+import type { EvidenceCoordinator } from '../services/evidence-coordinator.js';
 import type { ExternalWorkClaimResult } from '../services/managed-work-executor.js';
 import {
   createGitRepository,
@@ -265,7 +266,7 @@ describe('external Build Host Work-scoped capabilities', () => {
       const submit = (
         claimed: ExternalWorkClaimResult,
         submissionId: string,
-        result: WorkExecutionResult,
+        result?: WorkExecutionResult,
       ) =>
         application.context.managedWorkExecutor.acceptExternalOutcome({
           schemaVersion: 3,
@@ -277,7 +278,7 @@ describe('external Build Host Work-scoped capabilities', () => {
           status: 'succeeded',
           summary: `External Host completed ${claimed.packet.work.kind}`,
           consumedLayerDigests: consumedLayers(claimed.packet),
-          result,
+          ...(result ? { result } : {}),
         });
 
       try {
@@ -467,6 +468,58 @@ describe('external Build Host Work-scoped capabilities', () => {
           'Verify phase',
         );
         expect(verifiedBuild.changeLifecycle?.phase).toBe('verify');
+
+        if (multiRepository) {
+          const verify = await claim(['evidence.write', 'process.execute', 'repository.read']);
+          await submit(verify, 'external-verify-review');
+          const machine = await application.context.commandRouter.execute<
+            { profileId: string; attemptId: string; workflowRunId: string },
+            Awaited<ReturnType<EvidenceCoordinator['run']>>
+          >('evidence.run', {
+            profileId: 'verify',
+            attemptId: 'already-green',
+            workflowRunId: runId,
+          });
+          expect(machine.gate.status).toBe('satisfied');
+
+          const files = [
+            path.join(
+              workspace,
+              '.repoctopus',
+              'evidence',
+              'receipts',
+              machine.bundle.receiptIds[0]! + '.json',
+            ),
+            path.join(
+              workspace,
+              '.repoctopus',
+              'evidence',
+              'bundles',
+              machine.bundle.bundleId + '.json',
+            ),
+          ];
+          const originalWorkId = verify.packet.work.workId;
+          for (const file of files) {
+            await rename(file, file + '.unavailable');
+            try {
+              const observed = await next();
+              expect(observed.value.state.changeLifecycle?.currentWork?.workId).toBe(
+                originalWorkId,
+              );
+              expect(observed.value.state.changeLifecycle?.checkEpoch).toBe(
+                verifiedBuild.state.changeLifecycle?.checkEpoch,
+              );
+              expect(observed.value.continuation?.continuation).toBe('reobserve');
+            } finally {
+              await rename(file + '.unavailable', file);
+            }
+          }
+          const recovered = (await next()).value;
+          expect(recovered.changeLifecycle).toMatchObject({
+            phase: 'archive',
+            evidence: { gateStatus: 'satisfied', latestAttemptId: 'already-green' },
+          });
+        }
 
         const inspection = await application.context.commandRouter.execute<
           { runId: string },

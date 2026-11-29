@@ -1554,17 +1554,9 @@ export function advanceBuildProtocol(
     });
   }
   if (observation.kind === 'check-accepted') {
-    assertBuildCheckEvidence(observation.evidence);
-    if (state.currentAction !== 'check' || !observation.evidence.accepted) {
+    assertBuildCheckEvidenceCurrent(state, observation.evidence);
+    if (!observation.evidence.accepted) {
       throw new Error('Build Check Evidence does not match the active Check Action');
-    }
-    if (
-      observation.evidence.strategyDigest !== state.strategy.semanticDigest ||
-      observation.evidence.bindingStateDigest !== state.binding?.stateDigest ||
-      observation.evidence.planDigest !== state.plan?.digest ||
-      observation.evidence.workspaceCheckpointDigest !== state.workspaceCheckpoint?.digest
-    ) {
-      throw new Error('Build Check Evidence input drifted');
     }
     return deepFreeze({
       ...state,
@@ -1990,6 +1982,23 @@ export interface BuildCheckEvidence {
   dependencies: EvidenceDependencyRecord;
 }
 
+export function assertBuildCheckEvidenceCurrent(
+  state: BuildProtocolState,
+  evidence: BuildCheckEvidence,
+): void {
+  assertBuildCheckEvidence(evidence);
+  if (state.currentAction !== 'check') {
+    throw new Error('Build Check Evidence does not match the active Check Action');
+  }
+  if (
+    evidence.strategyDigest !== state.strategy.semanticDigest ||
+    evidence.bindingStateDigest !== state.binding?.stateDigest ||
+    evidence.planDigest !== state.plan?.digest ||
+    evidence.workspaceCheckpointDigest !== state.workspaceCheckpoint?.digest
+  ) {
+    throw new Error('Build Check Evidence input drifted');
+  }
+}
 export function assertBuildCheckEvidence(evidence: BuildCheckEvidence): void {
   if (evidence.schemaVersion !== 2) throw new Error('Unsupported BuildCheckEvidence schema');
   assertEvidenceDependencyRecord(evidence.dependencies, 'build-check', evidence.evidenceId);

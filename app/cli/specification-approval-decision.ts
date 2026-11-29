@@ -4,24 +4,44 @@ import type {
   SpecificationApprovalDecision,
   SpecificationApprovalDecisionRequest,
 } from '../../domains/specification/types.js';
+import {
+  executionIsolationOptions,
+  presentLifecycleDecision,
+  type LifecycleDecisionKind,
+} from '../../domains/change-lifecycle/human-decision.js';
 import type { ExecutionIsolation } from '../../domains/change-lifecycle/build-protocol.js';
+
+function menu(options: readonly { label: string; consequence: string }[]): string {
+  return options
+    .map(({ label, consequence }, index) => index + 1 + ') ' + label + ' — ' + consequence)
+    .join('\n');
+}
 
 export async function reviewSpecificationApproval(options: {
   request: SpecificationApprovalDecisionRequest;
   input: NodeJS.ReadableStream;
   output: NodeJS.WritableStream;
   selectIsolation?: boolean;
+  isolationOnly?: boolean;
 }): Promise<{
   decision: SpecificationApprovalDecision;
   comment?: string;
   isolation?: ExecutionIsolation;
 }> {
+  const presentation = presentLifecycleDecision(
+    options.request.approvalPhase === 'open' ? 'specification-open' : 'specification-design',
+    options.request.options,
+    options.isolationOnly,
+  );
   const terminal = createInterface({ input: options.input, output: options.output });
+  const choices = options.isolationOnly ? '' : menu(presentation.options);
   try {
     options.output.write(
-      `\nSpecification approval: ${options.request.changeId}\nProposal: ${options.request.proposalHash}\nChange branch: ${options.request.changeBranch.sourceBranch}\nArtifacts: ${options.request.artifacts.length}\nCapabilities: ${options.request.affectedCapabilities.length}\n\n1) Approve\n2) Revise\n3) Reject\n`,
+      `\nSpecification approval: ${options.request.changeId}\nProposal: ${options.request.proposalHash}\nChange branch: ${options.request.changeBranch.sourceBranch}\nReview: ${options.request.artifacts.map(({ kind, id }) => kind + ' (' + id + ')').join(', ')}\n\n${presentation.question}\n${choices}\n`,
     );
-    const answer = (await terminal.question('Decision [1-3]: ')).trim();
+    const answer = options.isolationOnly
+      ? '1'
+      : (await terminal.question('Decision [1-3]: ')).trim();
     const decision: SpecificationApprovalDecision =
       answer === '1'
         ? 'approve'
@@ -33,9 +53,9 @@ export async function reviewSpecificationApproval(options: {
                 throw new Error('Decision must be 1, 2, or 3');
               })();
     let isolation: ExecutionIsolation | undefined;
-    if (options.selectIsolation && decision === 'approve') {
+    if ((options.selectIsolation || options.isolationOnly) && decision === 'approve') {
       options.output.write(
-        '\nExecution isolation:\n1) Current checkout\n2) Branch checkout\n3) Linked worktree\n',
+        '\nWhere should the Change run?\n' + menu(executionIsolationOptions) + '\n',
       );
       const isolationAnswer = (await terminal.question('Isolation [1-3]: ')).trim();
       isolation =
@@ -62,6 +82,7 @@ export async function reviewSpecificationApproval(options: {
 
 export async function reviewHumanDecision(options: {
   title: string;
+  decisionKind: Extract<LifecycleDecisionKind, 'build-plan-risk' | 'workspace-intent-revision'>;
   proposalHash: string;
   details: readonly string[];
   input: NodeJS.ReadableStream;
@@ -72,10 +93,15 @@ export async function reviewHumanDecision(options: {
   comment?: string;
   isolation?: ExecutionIsolation;
 }> {
+  const presentation = presentLifecycleDecision(options.decisionKind, [
+    'approve',
+    'revise',
+    'reject',
+  ]);
   const terminal = createInterface({ input: options.input, output: options.output });
   try {
     options.output.write(
-      `\n${options.title}\nProposal: ${options.proposalHash}\n${options.details.join('\n')}\n\n1) Approve\n2) Revise\n3) Reject\n`,
+      `\n${options.title}\nProposal: ${options.proposalHash}\n${options.details.join('\n')}\n\n${presentation.question}\n${menu(presentation.options)}\n`,
     );
     const answer = (await terminal.question('Decision [1-3]: ')).trim();
     const decision: SpecificationApprovalDecision =
@@ -91,7 +117,7 @@ export async function reviewHumanDecision(options: {
     let isolation: ExecutionIsolation | undefined;
     if (options.selectIsolation && decision === 'approve') {
       options.output.write(
-        '\nReplacement execution isolation:\n1) Current checkout\n2) Branch checkout\n3) Linked worktree\n',
+        '\nWhere should this Run continue?\n' + menu(executionIsolationOptions) + '\n',
       );
       const isolationAnswer = (await terminal.question('Isolation [1-3]: ')).trim();
       isolation =
@@ -122,10 +148,11 @@ export async function reviewVerifyRepairDecision(options: {
   input: NodeJS.ReadableStream;
   output: NodeJS.WritableStream;
 }): Promise<boolean> {
+  const presentation = presentLifecycleDecision('verify-repair-stagnation', ['approve']);
   const terminal = createInterface({ input: options.input, output: options.output });
   try {
     options.output.write(
-      `\nRepeated Verify failure\nProposal: ${options.proposalHash}\n${options.details.join('\n')}\n\n1) Approve one repair\n2) Leave paused\n`,
+      `\nRepeated Verify failure\nProposal: ${options.proposalHash}\n${options.details.join('\n')}\n\n${presentation.question}\n${menu(presentation.options)}\n2) Leave paused — ${presentation.pauseWithoutSubmission}\n`,
     );
     const answer = (await terminal.question('Decision [1-2]: ')).trim();
     if (answer !== '1' && answer !== '2') throw new Error('Decision must be 1 or 2');

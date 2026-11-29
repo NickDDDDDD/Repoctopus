@@ -258,7 +258,9 @@ git push -u origin HEAD
 if ($LASTEXITCODE) { throw 'Change 分支推送失败' }
 ```
 
-推送成功后，在宿主的新 Workspace 会话调用 `repoctopus` Skill，提供实际需求、Change ID 和目标分支。需要从终端明确启动时，在同一终端使用刚才的变量。
+推送成功后，在新的 Workspace 会话直接描述开发需求。加载根目录 `AGENTS.md` 的宿主会按该规则进入 `repoctopus` Skill。提供已知的 Change ID 和目标分支，或提供原 Run ID 续跑。用户可以明确指定其他工作方式。需要从终端启动时，在同一终端使用刚才的变量。
+
+已有 Workspace 可沿用当前布局和仓库选择重新发起 `project init`，审查并应用接入请求，以更新已有受管指南。CodeBuddy 项目若使用优先加载的 `CODEBUDDY.md`，让该文件引用根目录工作流规则；TRAE 需要启用读取项目 `AGENTS.md`。
 
 ```powershell
 $started = repoctopus.cmd run start --workspace . --change $changeId --target $target --json | ConvertFrom-Json
