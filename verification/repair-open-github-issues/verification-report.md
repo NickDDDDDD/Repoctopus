@@ -28,3 +28,8 @@ Build Check 保留当前批准的 Plan，用实际 findings、当前 Check 身�
 
 完整执行结果以同一 Comet Classic Run 的 Build 和 Verify 正式检查收据为准。最终交付由用户确认。
 
+## 同版本与最终候选复核
+
+官方 v0.1.4 SHA-256 为 22d91ff0a35f7328e858022e06b7ddd1bf3913aec92258499ddfc3673e4609b9。独立实验 checkEpoch 45 的实际 Verify Gate 与 8/8 验收均满足。暂时移走一份已持久 receipt 后，下一次公开 CLI pull 产生新的 Verify Work 和 epoch 46。文件随后恢复。此对照证明该触发路径也存在于报告指定版本。
+
+最终候选 tgz SHA-256 为 318cea106285017fa882833dabf24681e50cc5c24d670081e0f2ec01e96d6350。对 receipt 和 Bundle 分别测试各两次 cold next/resume，原 Work、epoch 23 和四个完成记录均保留。证据恢复后使用原 Attempt 通过正式 Gate，到达 Archive epoch 24。真实 Codex 另有只读新会话，未调用 run start 或 claim。独立最终复核未发现代码阻断项。仓库已验证包内容摘要和 16/16 个 OpenSpec 项。
