@@ -718,6 +718,13 @@ describe('managed Change execution production composition', () => {
             nextActions: [{ kind: 'work' }],
           });
           expect(repaired.changeLifecycle?.currentWork?.workId).not.toBe(originalWorkId);
+          for (const view of [repaired, await status()]) {
+            const messages = view.changeLifecycle?.currentWork?.openRepair?.findings
+              .map(({ message }) => message)
+              .join('\n');
+            expect(messages).toMatch(/tasks\.md.*1\.1.*Acceptance/iu);
+            expect(messages).toMatch(/tasks\.md.*1\.1.*Requirements/iu);
+          }
 
           await next();
           const repairedOutcome = await status();

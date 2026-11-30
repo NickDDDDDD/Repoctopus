@@ -1,0 +1,19 @@
+---
+change: align-open-validation
+design-doc: openspec/changes/align-open-validation/design.md
+base-ref: 6dc3c71f989ba45cfd7eb126a08446be41166f22
+---
+
+<!-- comet-task-authority: openspec/changes/align-open-validation/tasks.md -->
+
+## 合成校验
+<!-- comet-task-ref:fbfa4acb-999a-4cbd-bfff-72fd095673ba -->
+从原始三个归档失败 Run 的只读 spec validate 复现 RED；使用 Provider 的原生合成与严格成品校验，覆盖 proposal 后备 Purpose 和不适用的 delta。
+
+## 返工与重观测
+<!-- comet-task-ref:cdd6ed35-6a15-4f95-bd22-a0109bf25840 -->
+逐项给出 tasks.md 的确切标记；将 Git 的确定性状态与远端失败分开；将诊断绑定到 Work 输入并验证状态和审批栅栏。
+
+## 发布格式验收
+<!-- comet-task-ref:2de8da72-3313-49e4-b5c4-362eb56e1360 -->
+针对候选包重放相同原始输入。主协调者独立执行全量测试与跨 Change 的正向审批归档检查。

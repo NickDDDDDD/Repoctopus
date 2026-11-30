@@ -12,6 +12,7 @@ export function createLifecyclePhaseWork(input: {
   changeId: string;
   definition: ChangeLifecycleDefinition;
   kind: 'change.intake' | 'specification.plan';
+  openRepair?: WorkDescriptor['openRepair'];
   actionSkill: SkillUsageSnapshot;
   augmentationSkills: readonly SkillUsageSnapshot[];
   skillComposition?: EffectiveWorkSkillComposition;
@@ -33,6 +34,7 @@ export function createLifecyclePhaseWork(input: {
   const stable = {
     runId: input.runId,
     checkEpoch: input.checkEpoch,
+    ...(input.openRepair ? { openRepair: input.openRepair } : {}),
     changeId: input.changeId,
     kind: input.kind,
     definitionId: input.definition.id,
@@ -51,6 +53,7 @@ export function createLifecyclePhaseWork(input: {
     schemaVersion: 2,
     workId: `${input.runId}:${input.kind}:${inputDigest.slice(-16)}`,
     checkEpoch: input.checkEpoch,
+    ...(input.openRepair ? { openRepair: input.openRepair } : {}),
     ...binding,
     inputDigest,
   };
