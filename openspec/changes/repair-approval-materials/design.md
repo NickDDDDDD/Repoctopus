@@ -1,0 +1,21 @@
+---
+comet_change: repair-approval-materials
+role: technical-design
+canonical_spec: openspec
+---
+
+# 审批材料与 Open 澄清
+
+## Context
+
+对照 Comet 上游 35c9860b77b42bafa0c2d80d8d695889f888a924 的 assets/skills-zh/comet-open/SKILL.md、comet-design/SKILL.md 及 domains/comet-classic/classic-sdk-guard.ts。上游复用已有事实，按依赖闭包列出实际产物，Open 预检哈希与 Design 提案各自确认。它没有 Repoctopus 的共享审批 Store、Open Work Outcome 或逐文件 Design 对比接口。
+
+## Decisions
+
+Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件读取与任务语义摘要校验，与请求快照逐类比对；由同次读取提取具体内容、路径和摘要。绝对路径仅用于本机展示。将 Open 确认时的相对路径和文件摘要与 Run 的 Open 快照关联；Design 逐文件对比，显示新增、已变、未变及已移除条目。避免为 UI 改动审批哈希或以猜测路径代替 Provider。
+
+成功的 change.intake 结果携带有界的结构化澄清，区分已确认问答和有来源的已查证事实。请求读取和恢复沿用该 Run 的证据，旧记录明确缺少历史依据。决策仍须使用原有请求、可信 actor 及 Run 隔离。
+
+## Risks / Trade-offs
+
+宿主能提交结构化文本，Runtime 能验证形状、大小、来源引用和内容摘要，业务问答真实性由实际宿主交互验收。材料读失败或漂移须显示不可用，可通过原 Run 重观测。历史缺失信息必须显式标记。已跳过的 Provider 产物应明确其状态。

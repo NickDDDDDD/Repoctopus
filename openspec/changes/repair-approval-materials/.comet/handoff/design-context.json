@@ -1,0 +1,16 @@
+{
+  "change": "repair-approval-materials",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f",
+  "files": [
+    { "path": "openspec/changes/repair-approval-materials/proposal.md", "sha256": "36e2b7fadae9d6cf637bd8f507c69b2586db877a6a46081cc27de5ac121cfe71" },
+    { "path": "openspec/changes/repair-approval-materials/design.md", "sha256": "f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778" },
+    { "path": "openspec/changes/repair-approval-materials/tasks.md", "sha256": "681d7a335d08dadf77b278f75cb70b7bc93bf35685991aa09d839b693f473b77" },
+    { "path": "openspec/changes/repair-approval-materials/.openspec.yaml", "sha256": "4fc0a5c3b9228bd9c5b1f2e271155536a96ee14296299e2371dea615497a02e2" },
+    { "path": "openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md", "sha256": "efb70c4e3989e20c2a71384104720af0c88a095e6c9daa66dd2a0fb8b00e4857" }
+  ]
+}
