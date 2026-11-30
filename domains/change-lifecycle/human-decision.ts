@@ -41,6 +41,7 @@ export interface LifecycleHumanDecisionResponse {
 }
 
 export const HUMAN_DECISION_HOST_INSTRUCTIONS = [
+  'In the CLI JSON envelope, the view is result. Use result.presentation.messageMarkdown, result.presentation.codearts and result.presentation.choiceArgv directly.',
   "Read the current decision materials and present the question, allowed choices, consequences and conditional inputs in the user's language.",
   'In the actual user-visible Open or Design approval message, render every presentation.review item. Include a clickable link to EACH current document (or its complete contents), including all capability deltas and unchanged files, with its content summary. Show the Open confirmed answers or checked facts, or the Design changes since approved Open. Short replies, native option limits and delegated decisions still require this review; post the materials in the same turn before the question or delegated submission.',
   'For planning approvals forward presentation.messageMarkdown verbatim in ordinary user-visible chat before invoking a native question tool. Keep every Markdown link intact. For a CodeArts planning review, use presentation.codearts.presentArgv before asking. Proceed when its status is opened; that records the IDE action only. If opening fails, keep the request pending or use interactive run decide to display the complete documents. An editor launch never approves a request.',

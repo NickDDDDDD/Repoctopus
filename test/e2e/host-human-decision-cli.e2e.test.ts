@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -35,6 +35,47 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await exec('git', ['init', '--bare'], { cwd: remote });
   const workspace = await createGitRepository(root, 'workspace', remote);
   const environment = await createOpenSpecStoreEnvironment(root, workspace, 'host-decision');
+  const referenceHost = process.platform === 'win32' ? 'codearts' : 'codex';
+  const entryDirectory = referenceHost === 'codearts' ? '.codeartsdoer' : '.agents';
+  const installedAction = entryDirectory + '/skills/repoctopus-open-change/SKILL.md';
+  const openedFile = path.join(root, 'editor-argv.jsonl');
+  if (referenceHost === 'codearts') {
+    const programs = path.join(root, 'fixture installation');
+    // Windows reconstructs ProgramFiles from ProgramW6432 for new x64 processes.
+    for (const key of [...Object.keys(environment), 'ProgramFiles', 'ProgramW6432']) {
+      if (['programfiles', 'programw6432', 'programfiles(x86)'].includes(key.toLowerCase()))
+        environment[key] = programs;
+    }
+    environment.LOCALAPPDATA = programs;
+    const editor = path.join(programs, 'CodeArts Agent');
+    const cli = path.join(editor, 'resources', 'app', 'out', 'cli.js');
+    await mkdir(path.dirname(cli), { recursive: true });
+    await copyFile(process.execPath, path.join(editor, 'codearts-agent.exe'));
+    await writeFile(
+      cli,
+      "require('node:fs').appendFileSync(" +
+        JSON.stringify(openedFile) +
+        ", JSON.stringify(process.argv.slice(2)) + '\\n');",
+    );
+    const inherited = await exec(process.execPath, ['-p', 'process.env.ProgramFiles'], {
+      env: environment,
+    });
+    expect(inherited.stdout.trim()).toBe(programs);
+  }
+  const assertOpened = async (expectedCount: number) => {
+    if (referenceHost !== 'codearts') return;
+    const records = (await readFile(openedFile, 'utf8')).trim().split('\n');
+    expect(records).toHaveLength(expectedCount);
+    const argv = JSON.parse(records.at(-1)!) as string[];
+    expect(argv.slice(0, 2)).toEqual(['--new-window', workspace]);
+    expect(
+      argv
+        .slice(2)
+        .map((file) => path.basename(file))
+        .sort(),
+    ).toEqual(['design.md', 'proposal.md', 'spec.md', 'tasks.md']);
+    for (const file of argv.slice(2)) expect((await readFile(file, 'utf8')).trim()).not.toBe('');
+  };
   const git = (args: string[]) => exec('git', args, { cwd: workspace });
   await git(['push', '-u', 'origin', 'main']);
   await git(['switch', '-c', 'change/host-decision']);
@@ -81,7 +122,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     await cli<{
       file: string;
       request: { apiVersion: string; requestId: string; snapshotDigest: string };
-    }>(['project', 'install-entry-skills', '--entry-hosts', 'codex'])
+    }>(['project', 'install-entry-skills', '--entry-hosts', referenceHost])
   ).result!;
   const installationAnswer = path.join(root, 'install.json');
   await writeFile(
@@ -102,7 +143,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--response-file',
     installationAnswer,
   ]);
-  await git(['add', '.agents']);
+  await git(['add', entryDirectory]);
   await git(['commit', '-m', 'test: publish approved Workspace Skills']);
   await git(['push']);
   const started = await cli([
@@ -129,14 +170,14 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--runner',
     'test:host-decision',
     '--skill-reference-host',
-    'codex',
+    referenceHost,
     '--host-capabilities',
     'repository.read,repository.write,specification.read,specification.write',
   ]);
   const { packet, invocation } = claimed.result!;
   const local = packet.context.layers.find(({ source }) => source === 'repoctopus-open-change');
   expect(local).toMatchObject({
-    reference: { path: '.agents/skills/repoctopus-open-change/SKILL.md' },
+    reference: { path: installedAction },
   });
   expect(local).not.toHaveProperty('content');
   const contentArgv = [
@@ -153,7 +194,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--packet-digest',
     packet.identity.packetDigest,
     '--skill-reference-host',
-    'codex',
+    referenceHost,
     '--layer-index',
     String(packet.context.layers.indexOf(local!)),
   ];
@@ -161,7 +202,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     contentArgv,
   );
   expect(loaded.result).toMatchObject({ source: 'workspace', layer: { digest: local!.digest } });
-  const installedAction = '.agents/skills/repoctopus-open-change/SKILL.md';
+
   const originalAction = await readFile(path.join(workspace, installedAction), 'utf8');
   await write(installedAction, 'local replacement');
   const fallback = await cli<typeof loaded.result>(contentArgv);
@@ -172,9 +213,9 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await write(installedAction, originalAction.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n'));
   expect((await cli<typeof loaded.result>(contentArgv)).result).toEqual(loaded.result);
   await write(installedAction, originalAction);
-  await expect(cli(contentArgv.map((arg) => (arg === 'codex' ? 'opencode' : arg)))).rejects.toThrow(
-    /invocation/i,
-  );
+  await expect(
+    cli(contentArgv.map((arg) => (arg === referenceHost ? 'opencode' : arg))),
+  ).rejects.toThrow(/invocation/i);
   const change = 'openspec/changes/host-decision';
   await write(
     `${change}/proposal.md`,
@@ -236,6 +277,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       .join(','),
   ]);
   await cli(['run', 'next', '--run', runId]);
+  await assertOpened(1);
   await expect(cli(contentArgv)).rejects.toThrow(
     /active Run Work|active external invocation|no authoritative Work claim/i,
   );
@@ -336,6 +378,10 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await git(['add', '.']);
   await git(['commit', '-m', 'docs: annotate unchanged task semantics before Open approval']);
   await git(['push']);
+  if (referenceHost === 'codearts') {
+    await cli(['run', 'next', '--run', runId]);
+    await assertOpened(2);
+  }
   const updated = (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId]))
     .result!;
   expect(updated.proposalHash).toBe(view.result!.proposalHash);
@@ -390,7 +436,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       '--runner',
       'test:host-decision',
       '--skill-reference-host',
-      'codex',
+      referenceHost,
       '--host-capabilities',
       'repository.read,repository.write,specification.read,specification.write',
     ])
@@ -422,7 +468,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--packet-digest',
     designClaim.packet.identity.packetDigest,
     '--skill-reference-host',
-    'codex',
+    referenceHost,
     '--layer-index',
     String(designLayerIndex),
   ]);
@@ -543,12 +589,15 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       'manual',
       '--runner',
       'test:host-decision',
+      '--skill-reference-host',
+      referenceHost,
       '--host-capabilities',
       'repository.read,repository.write,specification.read,specification.write',
     ])
   ).result!;
   await submitDesign();
   await cli(['run', 'next', '--run', runId]);
+  await assertOpened(3);
   const design = (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId]))
     .result!;
   expect(design).toMatchObject({
@@ -650,6 +699,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       'manual',
       '--runner',
       'test:host-decision',
+      '--skill-reference-host',
+      referenceHost,
       '--host-capabilities',
       'repository.read,repository.write,specification.read,specification.write',
     ])

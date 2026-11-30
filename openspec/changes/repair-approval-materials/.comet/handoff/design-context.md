@@ -3,7 +3,7 @@
 - Change: repair-approval-materials
 - Phase: design
 - Mode: compact
-- Context hash: c64675c24730628f8b877818ebfb02282872e403909a2a44107f2086d137ebfa
+- Context hash: eb512aae34358eeb0130f67eb0000e11ffc9d9dc720e0a6478c989d3ae6db5ce
 
 Generated-by: comet-handoff.sh
 Task hash policy: task-content-v1. Read tasks.md for live completion; excerpts are design-time context.
@@ -44,8 +44,8 @@ v0.1.6 复现中，CSV 修复的 Design 审批消息没有任何文件链接。�
 ## openspec/changes/repair-approval-materials/design.md
 
 - Source: openspec/changes/repair-approval-materials/design.md
-- Lines: 1-27
-- SHA256: f61c831ea12ec525ccdac1143cd386ba3cf8b883f0ede61e68e4b68188bfbd95
+- Lines: 1-31
+- SHA256: 39f9b0755f1148a774798dab3f1e45a7cc056bb1efb4d19aed15ddffea58a0d7
 
 ```md
 ---
@@ -71,6 +71,10 @@ Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件
 Verify 在同一 Run 两次并发进入 Open 等待时发现事务日志探测的竞态。锁外仅用 lstat 检查路径是否存在，正式取得事务锁后再用同一文件描述符核验内容和身份。已消失的日志表示没有遗留恢复工作。
 
 CodeArts 原生导出证实模型将审批压缩为粗体标签。它在普通聊天中支持 `file:///` 和相对链接。Runtime 为当前请求生成可直接转发的 Markdown，按创建该 gate 的已接收 Host 绑定呈现。同一工作区和全部 Provider 文件用参数数组交给已安装的 CodeArts 可执行文件。重复呈现复用成功结果；请求或实文摘要改变则重新校验。回退至真实交互终端时，先逐份核验并输出全文。两种呈现都不代表用户读过、都不能产生批准。已有 Run 的关联只追溯当前请求前相同阶段、Work 与 attempt 的已接受调用。
+
+待审事实已写入并释放锁后，`run next` 按已接受 Work 确认的宿主身份启动原有呈现动作。并发调用共享持久化启动意图。只有文件成功打开才向该宿主返回可提问的动作，失败或未知时保留同一请求和具体恢复命令。纯读查询不执行打开动作。
+
+真实原生选择通过本次待决请求给出的 `presentation.choiceArgv` 转交。每组许可选择和适用隔离的命令预填请求、阶段、摘要和渠道，宿主填写实际回复引用。CLI 固定此路径的授权为真实用户答复，再交同一响应解析器和原审批权威，沿用呈现、身份、共享与重放约束。现有响应文件和交互终端继续可用。
 
 ## Risks / Trade-offs
 
@@ -109,8 +113,8 @@ created: 2026-11-30
 ## openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md
 
 - Source: openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md
-- Lines: 1-31
-- SHA256: bd76b6b0274b0624aae57df7b2fc55383358279b8963fa6c1c188cb55eaad6f2
+- Lines: 1-39
+- SHA256: d53bd49c59c9050f754cfaae5239f6e8c64464bd38b19df8172992cc7e6f1998
 
 ```md
 ## ADDED Requirements
@@ -126,6 +130,14 @@ Runtime SHALL 为每个 Open 和 Design 审批提供当前快照的全部 Provid
 #### Scenario: Open 记录已确认问题或零提问依据
 - **WHEN** 新的 Open Work 报告成功
 - **THEN** Runtime 要求实际确认的问题和答案，或有来源的已查证事实，并在同一审批卡展示；缺失或空结果可在原请求纠正
+
+#### Scenario: CodeArts 的第一次规划审批即可审阅
+- **WHEN** 由 CodeArts 实际执行的 Open 或 Design Work 进入本次待审门
+- **THEN** Run 在写入待审状态后、返回审批动作前打开所有当前原文，同一请求的并发推进和恢复不会重复启动，无法确认已打开时保留请求并提供手动呈现或终端全文
+
+#### Scenario: 原生宿主无文件回传真实批准与隔离
+- **WHEN** 当前请求的审批选择和必要的工作区隔离均已由用户明确选定
+- **THEN** 宿主可以执行 Runtime 针对该组合提供的命令并填入真实回复引用，通过同一审批权威继续原 Run，未填写回复引用或身份过期时保持原审批约束
 
 #### Scenario: 当前文档偏离正在审阅的快照
 - **WHEN** Provider 的实际规划内容与请求绑定的摘要不一致

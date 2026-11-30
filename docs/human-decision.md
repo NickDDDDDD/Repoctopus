@@ -12,7 +12,7 @@ Host 负责如实关联真实答复或仍覆盖当前提案的明确委托。CLI
 
 ## Change 生命周期
 
-以下 PowerShell 命令在 Workspace 根运行。把带尖括号的值替换为实际标识或文件路径，保留引号。Host 遇到 `ask` 时，先用当前 Run ID 读取请求。
+以下 PowerShell 命令在 Workspace 根运行。把带尖括号的值替换为实际标识或文件路径，保留引号。Host 遇到 `ask` 时，先用当前 Run ID 读取请求。CLI 的 JSON 外层通过 `result.presentation.messageMarkdown` 提供可直接转发的正文，通过 `result.presentation.codearts` 提供展示状态，通过 `result.presentation.choiceArgv` 提供回传命令。
 
 ```powershell
 repoctopus.cmd run decision --workspace . --run '<run-id>' --json
