@@ -1,16 +1,16 @@
 # Open 规格预检与返工验证
 
-Tested implementation commit: `40b085e77ffb3c0da232ba5819a39e5e42deb231`
+Tested implementation commit: `d3983910773be123ab480c74528bb0a9e09481e6`
 
-Package content SHA-256: `069ce97222a25814940187ee9ca9fd21a21d9f66c42c326727efb2e43463a076`
+Package content SHA-256: `6e0a03e61d3047c479102ef29432b15a21360191b12bb4cb482053fa81a28a67`
 
 Package files: `497`
 
-Package content bytes: `7015575`
+Package content bytes: `7016045`
 
 ## 原始三份失败输入
 
-2026-11-30 在 Windows 隔离仓中对照发布包 v0.1.6 与当前候选包。发布 tarball SHA-256 为 `b7caf8b5cc32a6f063883415991415d4db42cf696239d075146f79d67832bdab`，候选 tarball 为 `0583e434152bdd6022f3353593e4640094196679d2185f0af01b2e872ab66e69`。独立安装后，对旧 Run 运行 `spec validate --change <change> --run <run> --json`。每次对照都比较 Run、checkpoint 和 trajectory 的原始文件摘要。所有查询均保持三份文件字节相同。
+2026-11-30 在 Windows 隔离仓中对照发布包 v0.1.6 与当前候选包。发布 tarball SHA-256 为 `b7caf8b5cc32a6f063883415991415d4db42cf696239d075146f79d67832bdab`，候选 tarball 为 `94a379c1cb891a89c8e1aca799144e7fbbbf9dfa9ec856e7ed493952e8f757c6`。独立安装后，对旧 Run 运行 `spec validate --change <change> --run <run> --json`。每次对照都比较 Run、checkpoint 和 trajectory 的原始文件摘要。所有查询均保持三份文件字节相同。
 
 | 原样本 | 发布包 | 候选包 |
 | --- | --- | --- |
@@ -26,10 +26,12 @@ Package content bytes: `7015575`
 - 真实 managed Open 中，移除任务 1.1 的两个标记后，next 和 status 均返回两个具名任务错误。点击审批前没有生成 Design Work。模拟 Provider 和远端超时会重观测原 invocation，保留已提交的 Outcome。
 - 独立审查发现完整退役后合法空 Store 被错误拦截。用仅有一项能力的临时仓复现后，改为在官方校验成功时接受空数组。归档的目录移动和退役文档删除仍须逐项证明。另一个回归用两条规范化后身份相同的需求定位错误 spec.md。
 - 第二项审查发现切回目标分支会变成无法重试成功的观察。真实 Git 仓覆盖目标 checkout、首次未发布、脏工作区、本地领先、已同步，以及远端无法访问。前三种可修复工作区状态得到对应原因码，无法读取远端继续要求重观测。
-- 最终安装包用时 446.621 秒完成五仓实验，Run `change-workspace-verify-package-workflow-1084f1a8861b28e9` 达到 `completed`。四项验收均通过，覆盖从初始化到正式规范归档、Build 冷恢复、发布响应丢失、终态恢复。[最终安装包验收收据](acceptance-receipt.json)。
+- Design 修复版本（40b085e7）的安装包用时 446.621 秒完成五仓实验，Run `change-workspace-verify-package-workflow-1084f1a8861b28e9` 达到 `completed`。四项验收均通过，覆盖从初始化到正式规范归档、Build 冷恢复、发布响应丢失、终态恢复。[五仓安装包验收收据](acceptance-receipt.json)。
 
 ## 已接受 Design 成果的工作区修复
 
 真实小型用例在 Host 完成 Design 后，两次收到通用 `runtime.planning-observation-unavailable`。用五仓安装包 Host 将 Design 文件保留为未提交，旧候选 `9f6915c4` 在 79.5 秒复现，CLI 返回 `reobserve`。最终候选中，dirty 时 next、status、resume 都给出 `planning.workspace-dirty`。在原分支提交后，这三条命令都给出 `planning.workspace-unpublished`。推送后原 Run 创建独立 Design 审批。同一 Work、已接受成果摘要及 Open 批准摘要贯穿两个修复步骤。独立复审核对了 phase、Work 身份、epoch、accepted 与 succeeded 前置条件，也确认了公开 next 保留实际观测的纠正提示。[各命令实测恢复信息](design-workspace-recovery.json)。
+
+40b085e7 的首次完整 Verify 中 1,363 项通过、4 项跳过。双仓延迟 Verify 与受保护仓场景均在并发开文件时读到了正在替换的 transition.json。采用已独立审查的上游分支提交 ab19e923：锁外仅探测日志是否存在，取得同一写锁后才读取并验证日志内容。确定性交错测试覆盖替换后的日志恢复以及锁内读取校验。
 
 上游源文件、版本、复用的校验器及本地契约见[实现来源](upstream-alignment.md)。
