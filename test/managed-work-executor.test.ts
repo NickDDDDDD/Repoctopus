@@ -79,8 +79,8 @@ function executor(
   workKind = 'build.execute',
   consumedLayerDigests: readonly `sha256:${string}`[] = [digest('1'), digest('2')],
   hostOutcomeOverride?: (outcome: WorkExecutionHostOutcome) => unknown,
+  packet = frozenPacket(workKind),
 ) {
-  const packet = frozenPacket(workKind);
   const intent = {
     runId: 'run-1',
     workId: 'work-1',
@@ -353,6 +353,60 @@ describe('Managed Work Executor Build contract', () => {
       }),
     );
     expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
+  });
+  it('explains the eight extra context layers when a host submits every digest from its ten-layer Open claim', async () => {
+    const kinds = [
+      'runtime-contract',
+      'action-skill',
+      'specification-protocol',
+      'specification-protocol',
+      'specification-protocol',
+      'specification-protocol',
+      'specification-protocol',
+      'augmentation-skill',
+      'method-profile',
+      'change-inputs',
+    ] as const;
+    const base = frozenPacket('change.intake');
+    const layers = kinds.map((kind, index) => ({
+      kind,
+      digest: digest(String(index)),
+      source: kind,
+      priority: index,
+      content: kind === 'change-inputs' ? '{"change":{"changeId":"catalog"}}' : kind,
+    }));
+    const packet = { ...base, context: { ...base.context, layers } };
+    const { service, authority } = executor(
+      {
+        schemaVersion: 1,
+        kind: 'open-clarification',
+        mode: 'confirmed-answers',
+        answers: [{ question: 'Which field?', answer: 'Use status.' }],
+      },
+      [],
+      undefined,
+      'change.intake',
+      layers.map((l) => l.digest),
+      undefined,
+      packet,
+    );
+    await service.execute({} as never);
+    const diagnosis = JSON.stringify(authority.markHostCompleted.mock.calls[0]?.[3]);
+    expect(diagnosis).toContain('Extra');
+    for (const index of [0, 2, 3, 4, 5, 6, 8, 9])
+      expect(diagnosis).toContain(digest(String(index)));
+    expect(diagnosis).toContain('result.layer.digest');
+  });
+  it('keeps the largest malformed Skill set inside the durable rejection bound', async () => {
+    const invalid = Array.from(
+      { length: 256 },
+      (_, index) => `sha256:${index.toString(16).padStart(64, '0')}` as const,
+    );
+    const { service, authority } = executor(undefined, [], undefined, 'change.intake', invalid);
+    await service.execute({} as never);
+    const reason = authority.markHostCompleted.mock.calls[0]?.[3] as { diagnostic: string };
+    expect(reason.diagnostic).toContain('Extra (256)');
+    expect(reason.diagnostic.length).toBeLessThanOrEqual(2048);
   });
   it('keeps a successful Open submission correctable when no clarification result accompanies consumed skills', async () => {
     const { service, authority, workDispatcher } = executor(

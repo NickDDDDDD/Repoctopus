@@ -27,6 +27,13 @@ export interface WorkExecutionRecovery {
   checkEpoch: number | null;
   observationStage?: 'provider-validation' | 'planning-gate' | 'evidence-inputs';
   workspaceCorrection?: string;
+  outcomeCorrection?: {
+    submissionId: string;
+    reasonCode: WorkExecutionSubmissionRejectionCode;
+    diagnostic: string;
+    readArgv?: readonly string[];
+    submitArgv?: readonly string[];
+  };
   humanDecision?: {
     readArgv: readonly string[];
     hostInstructions: readonly string[];

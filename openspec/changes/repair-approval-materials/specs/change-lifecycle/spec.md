@@ -15,3 +15,8 @@ Runtime SHALL 为每个 Open 和 Design 审批提供当前快照的全部 Provid
 #### Scenario: 当前文档偏离正在审阅的快照
 - **WHEN** Provider 的实际规划内容与请求绑定的摘要不一致
 - **THEN** 当前决策不会将该文件当作已审版本，旧请求不能批准变化后的材料
+
+#### Scenario: 外部宿主提交错误的 Skill 消费证明
+- **WHEN** 当前宿主在成功结果中误交全部上下文层的摘要
+- **THEN** Runtime 在公共收据和同一 Run 的后续操作中列出缺少及多交的层，指向当前 invocation 的内容读取与纠正提交，宿主仅在实际验收后报告成功
+- **AND** 纠正使用同一份 packet 和新 submission ID，保留实际澄清结果与已消费的 Skill，旧 attempt 不能据此继续操作

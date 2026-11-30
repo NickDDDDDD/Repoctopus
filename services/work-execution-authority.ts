@@ -2026,7 +2026,10 @@ export class WorkExecutionAuthority extends Service {
         // Recovery classification remains authoritative when observation is unavailable.
       }
       return {
-        ...classify(),
+        schemaVersion: 2,
+        workId: current.workId,
+        attempt: current.attempt,
+        checkEpoch: current.checkEpoch,
         continuation: 'reconcile',
         reason: 'content-missing-or-corrupt',
       };

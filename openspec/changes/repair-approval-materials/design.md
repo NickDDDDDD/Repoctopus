@@ -12,9 +12,11 @@ canonical_spec: openspec
 
 ## Decisions
 
-Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件读取与任务语义摘要校验，与请求快照逐类比对；由同次读取提取具体内容、路径和摘要。绝对路径仅用于本机展示。将 Open 确认时的相对路径和文件摘要与 Run 的 Open 快照关联；Design 逐文件对比，显示新增、已变、未变及已移除条目。避免为 UI 改动审批哈希或以猜测路径代替 Provider。
+Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件读取与任务语义摘要校验，与请求快照逐类比对；由同次读取提取具体内容、路径和摘要。绝对路径仅用于本机展示。将 Open 确认时的相对路径和文件摘要与 Run 的 Open 快照关联；Design 逐文件对比，显示新增、已变、未变及已移除条目。实际批准时保存文件基线并纳入 Open approvalHash，以 Provider 提供的路径生成链接。
 
-成功的 change.intake 结果携带有界的结构化澄清，区分已确认问答和有来源的已查证事实。请求读取和恢复沿用该 Run 的证据，旧记录明确缺少历史依据。决策仍须使用原有请求、可信 actor 及 Run 隔离。
+成功的 change.intake 结果携带有界的结构化澄清，区分已确认问答和有来源的已查证事实。请求读取和恢复沿用该 Run 的证据，旧记录明确缺少历史依据。当轮生成的材料不能证明它们所定义的新行为；宿主须从原始需求或既有权威确认，仍有业务疑问时先向人澄清。决策使用原有请求、可信 actor 及 Run 隔离。
+
+外部宿主收到 CLI 成功响应后依据 Runtime 收据推进。Runtime 从当前 Work、attempt、checkEpoch、权威 invocation 与 packet 重建拒绝的原因及公开纠正 argv。Skill 消费校验报告缺少和多交的层；正常规划上下文不会作为 action 或 augmentation 的消费证明。受限诊断在异常大集合下保留总数与样例，宿主可读取完整冻结 packet 对照。
 
 ## Risks / Trade-offs
 

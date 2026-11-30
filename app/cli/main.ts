@@ -49,7 +49,12 @@ import {
   type ParsedArguments,
 } from './arguments.js';
 import { failureEnvelope, successEnvelope, type CliEnvelope } from './envelope.js';
-import { continuationDiagnostics } from './continuation-diagnostics.js';
+import type { ManagedWorkExecutionResult } from '../../services/managed-work-executor.js';
+import {
+  continuationDiagnostics,
+  outcomeCorrectionDiagnostic,
+  outcomeCorrectionActions,
+} from './continuation-diagnostics.js';
 import type { EvidenceCoordinator } from '../../services/evidence-coordinator.js';
 import type { BrowserMaintenance } from '../../services/browser-maintenance.js';
 import type {
@@ -282,6 +287,8 @@ function nextActions(status: RunStatusView): string[] {
         `repoctopus run next --run ${status.state.runId} --json`,
       ];
     }
+    if (status.continuation?.outcomeCorrection)
+      return outcomeCorrectionActions(status.continuation.outcomeCorrection);
     const work = lifecycle.currentWork?.kind;
     if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision') {
       return [`repoctopus run decision --run ${status.state.runId} --json`];
@@ -1561,28 +1568,51 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
     : undefined;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute('run.work.outcome', {
-      schemaVersion: 3,
+    const result = await app.context.commandRouter.execute<unknown, ManagedWorkExecutionResult>(
+      'run.work.outcome',
+      {
+        schemaVersion: 3,
+        runId,
+        submissionId: stringFlag(parsed, 'submission-id', { required: true })!,
+        invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
+        hostId: stringFlag(parsed, 'host-id', { required: true })!,
+        packetDigest: qualifiedSha256(
+          stringFlag(parsed, 'packet-digest', { required: true })!,
+          'Packet digest',
+        ),
+        status,
+        summary: stringFlag(parsed, 'summary', { required: true })!,
+        consumedLayerDigests: (stringFlag(parsed, 'consumed-layers', { fallback: '' }) ?? '')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean)
+          .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
+        ...(structuredResult ? { result: structuredResult } : {}),
+        ...(findings ? { findings } : {}),
+        ...(receiptsFile ? { delegationReceipts } : {}),
+      },
+    );
+    const correction = result.executionAcquired ? result.outcomeCorrection : undefined;
+    return successEnvelope({
+      command: 'run work-outcome',
       runId,
-      submissionId: stringFlag(parsed, 'submission-id', { required: true })!,
-      invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
-      hostId: stringFlag(parsed, 'host-id', { required: true })!,
-      packetDigest: qualifiedSha256(
-        stringFlag(parsed, 'packet-digest', { required: true })!,
-        'Packet digest',
-      ),
-      status,
-      summary: stringFlag(parsed, 'summary', { required: true })!,
-      consumedLayerDigests: (stringFlag(parsed, 'consumed-layers', { fallback: '' }) ?? '')
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
-      ...(structuredResult ? { result: structuredResult } : {}),
-      ...(findings ? { findings } : {}),
-      ...(receiptsFile ? { delegationReceipts } : {}),
+      result,
+      diagnostics: correction
+        ? [outcomeCorrectionDiagnostic(correction)]
+        : result.acceptance === null
+          ? [
+              {
+                level: 'info',
+                code: 'runtime.outcome.awaiting-acceptance',
+                message:
+                  'Submission received. This response carries no Runtime acceptance receipt. Read the next continuation before reporting progress.',
+              },
+            ]
+          : [],
+      nextActions: correction
+        ? outcomeCorrectionActions(correction)
+        : [`repoctopus run next --run ${runId} --json`],
     });
-    return successEnvelope({ command: 'run work-outcome', runId, result });
   } finally {
     await app.close();
   }
@@ -1938,9 +1968,11 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       command: 'run resume',
       runId,
       result: result.value,
-      diagnostics: result.value.continuation?.workspaceCorrection
-        ? [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)]
-        : result.diagnostics,
+      diagnostics:
+        result.value.continuation?.workspaceCorrection ||
+        result.value.continuation?.outcomeCorrection
+          ? [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)]
+          : result.diagnostics,
       nextActions:
         result.value.continuation?.continuation !== 'done' &&
         result.value.state.reconciliationRequired

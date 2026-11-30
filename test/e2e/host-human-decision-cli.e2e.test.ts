@@ -471,6 +471,17 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       .join(','),
   ]);
   expect(rejectedReceipts.result?.acceptance).toBeNull();
+  const rejectedNext = await cli(['run', 'next', '--run', runId]);
+  const rejectedStatus = await cli(['run', 'status', '--run', runId]);
+  for (const envelope of [rejectedReceipts, rejectedNext, rejectedStatus]) {
+    const warning = envelope.diagnostics.find(
+      (item) => item.code === 'runtime.continuation.correction-required',
+    );
+    expect(warning?.message).toMatch(/delegation\s*receipts/iu);
+    expect(envelope.nextActions.join('\n')).toContain('work-content');
+    expect(envelope.nextActions.join('\n')).toContain(designClaim.invocation.invocationId);
+    expect(envelope.nextActions.join('\n')).toContain('--submission-id <new-submission-id>');
+  }
   const validDelta = await readFile(path.join(workspace, change, 'specs/demo/spec.md'), 'utf8');
   const validTasks = await readFile(path.join(workspace, change, 'tasks.md'), 'utf8');
   await write(`${change}/tasks.md`, validTasks.replace(/ {2}\*\*Acceptance:\*\*[^\n]*\n/u, ''));

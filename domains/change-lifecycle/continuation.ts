@@ -1,5 +1,6 @@
 import type { Checkpoint, TrajectoryEvent } from '../trajectory/types.js';
 import { decisionCommands, HUMAN_DECISION_HOST_INSTRUCTIONS } from './human-decision.js';
+import { currentOutcomeCorrection } from '../work-execution/outcome-correction.js';
 import type { WorkExecutionCheckpoint, WorkExecutionRecovery } from '../work-execution/types.js';
 import { workExecutionRetryPolicy } from '../work-execution/retry-policy.js';
 import type {
@@ -154,7 +155,11 @@ export function classifyWorkContinuation(
   }
   if (current.status === 'invoking') {
     if (current.continuation === 'awaiting-correction') {
-      return result('awaiting-correction', 'outcome-rejected');
+      const correction = currentOutcomeCorrection(input.lifecycle.identity.runId, current);
+      return {
+        ...result('awaiting-correction', 'outcome-rejected'),
+        ...(correction ? { outcomeCorrection: correction } : {}),
+      };
     }
     return input.invokingHostActive === false
       ? result('reconcile', 'host-result-unknown')
@@ -224,6 +229,11 @@ export function projectCommittedContinuation(
     attempt: classified.attempt,
     checkEpoch: classified.checkEpoch,
     reason,
+    ...(continuation === 'awaiting-correction' &&
+    reason === 'outcome-rejected' &&
+    classified.outcomeCorrection
+      ? { outcomeCorrection: classified.outcomeCorrection }
+      : {}),
     ...(continuation === 'ask' && classified.humanDecision
       ? { humanDecision: classified.humanDecision }
       : {}),
