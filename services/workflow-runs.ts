@@ -147,7 +147,12 @@ import {
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 import { observeVerifyProfilePublication } from '../platform/project-configuration/onboarding.js';
 import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
-import { acceptVerifyGate, rejectVerifyGate } from '../domains/change-lifecycle/verify-gate.js';
+import {
+  acceptVerifyGate,
+  rejectVerifyGate,
+  observeBoundVerifyGate,
+  type ObservedVerifyGate,
+} from '../domains/change-lifecycle/verify-gate.js';
 import type { SpecificationTask } from '../domains/specification/types.js';
 import { normalizePlanningArtifacts } from '../domains/specification/artifacts.js';
 import { completeSpecificationTaskDocument } from '../domains/specification/tasks.js';
@@ -1646,6 +1651,7 @@ export class WorkflowRuns extends Service {
     projectConfigDigest: `sha256:${string}`,
     workspaceRepositoryId: string,
     signal?: AbortSignal,
+    observedVerifyGate?: ObservedVerifyGate,
   ): Promise<RuntimeResult<RunStatusView>> {
     if (!['build', 'verify', 'archive'].includes(lifecycle.phase)) {
       throw new Error(`Planning revision is not valid from ${lifecycle.phase}`);
@@ -1704,6 +1710,7 @@ export class WorkflowRuns extends Service {
         work,
         inputDigest: observation.planningDigest,
         evidenceIds: observation.evidenceDigests,
+        ...(observedVerifyGate ? { observedVerifyGate } : {}),
       },
       ...(lifecycle.phase === 'verify'
         ? {
@@ -3025,6 +3032,7 @@ export class WorkflowRuns extends Service {
     bundleId: string | null,
     reason: string,
     continuation: 'reconcile' | 'reobserve' = 'reconcile',
+    observedVerifyGate?: ObservedVerifyGate,
   ): Promise<RuntimeResult<VerifyChangeRunResult>> {
     const { runId } = state;
     const recovery = {
@@ -3039,7 +3047,12 @@ export class WorkflowRuns extends Service {
           ? ('external-result-unknown' as const)
           : ('evidence-observation-unavailable' as const),
     };
-    await this.ctx.workExecutionAuthority.recordContinuation(runId, recovery, true);
+    await this.ctx.workExecutionAuthority.recordContinuation(
+      runId,
+      recovery,
+      true,
+      observedVerifyGate,
+    );
     const run = await this.coordinator.status(runId);
     const matches =
       run.state.status === 'running' &&
@@ -7199,28 +7212,38 @@ export class WorkflowRuns extends Service {
           'reobserve',
         );
       }
+      const observedVerifyGate = observeBoundVerifyGate(
+        gate,
+        attemptId,
+        input.runId,
+        current.currentWork.workId,
+        checkEpoch,
+      );
+      const preserveEvaluated = (
+        reason: string,
+        continuation: 'reobserve' | 'reconcile' = 'reconcile',
+      ) =>
+        this.preserveUnsettledVerify(
+          state,
+          attemptId,
+          gate.bundleId,
+          reason,
+          continuation,
+          observedVerifyGate,
+        );
       if (gate.status === 'blocked') {
         if (
           result.bundle.findings.some(
             (finding) => finding.code === 'recovery-uncertain-side-effect',
           )
         ) {
-          return this.preserveUnsettledVerify(
-            state,
-            attemptId,
-            gate.bundleId,
+          return preserveEvaluated(
             'The original Evidence Attempt contains an uncertain node result',
           );
         }
         const planning = await this.observeChangePlanning(state, lifecycle, signal);
         if (planning.status === 'unavailable') {
-          return this.preserveUnsettledVerify(
-            state,
-            attemptId,
-            gate.bundleId,
-            planning.reason,
-            'reobserve',
-          );
+          return preserveEvaluated(planning.reason, 'reobserve');
         }
         if (planning.status === 'invalid') {
           const revised = await this.returnToDesignForPlanningRevision(
@@ -7231,6 +7254,7 @@ export class WorkflowRuns extends Service {
             planning.projectConfigDigest,
             planning.workspaceRepositoryId,
             signal,
+            observedVerifyGate,
           );
           return {
             value: { attemptId, bundleId: gate.bundleId, gate: 'blocked', run: revised.value },
@@ -7254,13 +7278,7 @@ export class WorkflowRuns extends Service {
           rejected.result === 'evidence-unavailable' &&
           !result.bundle.findings.some((finding) => finding.code === 'evidence-not-collected')
         ) {
-          return this.preserveUnsettledVerify(
-            state,
-            attemptId,
-            rejected.bundleId,
-            rejected.reason,
-            'reobserve',
-          );
+          return preserveEvaluated(rejected.reason, 'reobserve');
         }
         let continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>>;
         try {
@@ -7290,10 +7308,7 @@ export class WorkflowRuns extends Service {
             attemptId,
           );
         } catch (error) {
-          return this.preserveUnsettledVerify(
-            state,
-            attemptId,
-            rejected.bundleId,
+          return preserveEvaluated(
             error instanceof Error ? error.message : String(error),
             'reobserve',
           );
@@ -7307,11 +7322,7 @@ export class WorkflowRuns extends Service {
           rejected.reason,
           {
             ...continuation,
-            observedVerifyGate: {
-              attemptId,
-              bundleId: gate.bundleId,
-              workId: current.currentWork.workId,
-            },
+            ...(observedVerifyGate ? { observedVerifyGate } : {}),
           },
           signal,
         ).catch((error: unknown) => {
@@ -7319,10 +7330,7 @@ export class WorkflowRuns extends Service {
           throw error;
         });
         if (!fallback) {
-          return this.preserveUnsettledVerify(
-            state,
-            attemptId,
-            rejected.bundleId,
+          return preserveEvaluated(
             'Planning authority is unavailable during protected Verify recovery',
             'reobserve',
           );
@@ -7378,10 +7386,7 @@ export class WorkflowRuns extends Service {
           throw error;
         });
       if (!advanced) {
-        return this.preserveUnsettledVerify(
-          state,
-          attemptId,
-          accepted.bundleId,
+        return preserveEvaluated(
           'Planning authority is unavailable during protected acceptance',
           'reobserve',
         );

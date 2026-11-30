@@ -214,6 +214,96 @@ it('preserves the initial Verify rejection alongside an earlier unrelated Work s
   expect(first).toContain('implementation-failed');
 });
 
+it('retains a confirmed Gate and its cause while reporting the independent reobserve reason', () => {
+  const deferred = event(2, 'continuation.selected', {
+    workId: 'private-source',
+    reason: 'evidence-observation-unavailable',
+    continuation: 'reobserve',
+    observedVerifyGate: {
+      attemptId: 'private-a',
+      bundleId: 'private-b',
+      status: 'blocked',
+      failureKind: 'implementation',
+    },
+  });
+  const report = formatRunDiagnostics(project(wire([start, deferred])).changes[0]!);
+  expect(report).toMatch(/首个已知异常：.*implementation-failure.*Attempt-1.*Gate-1.*blocked/u);
+  expect(report).toMatch(/当前阻塞或等待：.*evidence-observation-unavailable/u);
+  expect(report).toContain('Evidence：available');
+  expect(JSON.stringify(wire([start, deferred], false))).not.toContain('private-b');
+});
+
+it('preserves the reported decision when a legacy Verify Gate lacks report correlation', () => {
+  for (const [kind, decision] of [
+    ['verify-gate-satisfied', 'satisfied'],
+    ['verify-gate-rejected', 'blocked'],
+  ]) {
+    const transition = event(2, 'change.lifecycle.transitioned', {
+      observationKind: kind,
+      phase: 'verify',
+      toStatus: 'running',
+    });
+    const report = formatRunDiagnostics(project(wire([start, transition], false)).changes[0]!);
+    expect(report.split('\n').find((line) => line.startsWith('- Evidence'))).toContain(decision);
+    expect(report).not.toContain('Gate-1');
+  }
+});
+
+it('retains the reconciliation blocker after recovery clears the current wait', () => {
+  const drift = event(2, 'recovery.reconciled', { workspaceReconciliationRequired: true });
+  const recovered = event(3, 'run.resumed', {
+    workspaceReconciliationRequired: false,
+    authorizedBranchRebind: { result: 'dispatched' },
+  });
+  const report = formatRunDiagnostics(project(wire([start, drift, recovered])).changes[0]!);
+  expect(report).toMatch(/首个已知异常：.*reconciliation-required/u);
+  expect(report).toContain('当前阻塞或等待：未观测到');
+  const old = wire([start, drift]);
+  const local = old[1]!;
+  const healthOnly = {
+    ...local,
+    attributes: { healthStatus: 'blocked', healthReason: 'reconciliation-required' },
+  };
+  expect(formatRunDiagnostics(project([old[0]!, healthOnly]).changes[0]!)).toMatch(
+    /当前阻塞或等待：.*reconciliation-required/u,
+  );
+});
+
+it('reports a trimmed recent window independently of observing the Run start', () => {
+  const report = formatRunDiagnostics(
+    project(wire([start, ...Array.from({ length: 12 }, (_, i) => rollback(i + 2))])).changes[0]!,
+  );
+  expect(report).toMatch(/观测覆盖：.*已观测 Run 起点.*近期窗口已裁剪/u);
+  expect(report).toContain('Runtime 版本：1.27.3（启动时）');
+});
+
+it('shows a pending verification input as a current blocker and retains it in history after Build validation', () => {
+  const open = event(1, 'run.started', { phase: 'build' });
+  const pending = event(2, 'change.lifecycle.transitioned', {
+    changeLifecycleTransition: {
+      transitionId: 'build.verification-blocked',
+      from: { phase: 'build', status: 'running' },
+      to: { phase: 'build', status: 'blocked' },
+    },
+  });
+  const ready = event(3, 'change.lifecycle.transitioned', {
+    changeLifecycleTransition: {
+      transitionId: 'build.validated',
+      from: { phase: 'build', status: 'blocked' },
+      to: { phase: 'verify', status: 'running' },
+    },
+  });
+  expect(formatRunDiagnostics(project(wire([open, pending])).changes[0]!)).toMatch(
+    /当前阻塞或等待：.*verification-input-pending/u,
+  );
+  const readyReport = formatRunDiagnostics(project(wire([open, pending, ready])).changes[0]!);
+  expect(readyReport).toContain('首个已知异常：未观测到');
+  expect(readyReport).toContain('build.verification-blocked');
+  expect(
+    formatRunDiagnostics(project(wire([open, pending, ready, rollback(4)])).changes[0]!),
+  ).toMatch(/首个已知异常：.*#4.*implementation-failed/u);
+});
+
 it('does not turn an expected human approval into the first Run anomaly', () => {
   const normal = event(2, 'continuation.selected', {
     continuation: 'ask',

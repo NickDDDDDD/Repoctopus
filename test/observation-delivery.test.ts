@@ -49,6 +49,37 @@ async function receiver(target: ObservationEnvelope[]) {
 }
 
 describe('desktop observation delivery slice', () => {
+  it('sends local diagnostics only to a literal loopback destination and rejects redirects', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-local-wire-'));
+    const requests = new Map<string, { body: string; redirect: RequestInit['redirect'] }>();
+    const send = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      requests.set(new Request(url).url, {
+        body: Buffer.from(init!.body as Uint8Array).toString(),
+        redirect: init?.redirect,
+      });
+      return Promise.resolve(new Response('{}'));
+    });
+    try {
+      const delivery = new ObservationDelivery(new Context(), { workspaceRoot: directory });
+      await delivery.append([{ ...envelope(), desktopDiagnostics: { runtimeVersion: '3.4.5' } }]);
+      await delivery.replay({
+        id: 'desktop',
+        signalEndpoints: {
+          trace: 'https://remote.invalid/v1/traces',
+          log: 'http://127.0.0.1:4318/v1/logs',
+        },
+      });
+      expect(requests.get('https://remote.invalid/v1/traces')?.body).not.toContain(
+        'desktopDiagnostics',
+      );
+      const local = requests.get('http://127.0.0.1:4318/v1/logs');
+      expect(local?.body).toContain('desktopDiagnostics');
+      expect(local?.redirect).toBe('error');
+    } finally {
+      send.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
   it('can resolve the authenticated local receiver when close emits its final observation', async () => {
     const context = new Context();
     const connection = vi.fn().mockResolvedValue({

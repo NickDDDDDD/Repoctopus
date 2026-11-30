@@ -108,7 +108,13 @@ export const DIAGNOSTIC_TRANSITIONS = [
 export function nonnegative(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
+export const GATE_REASONS = [
+  'implementation-failure',
+  'evidence-drift',
+  'evidence-unavailable',
+] as const;
 export interface DesktopDiagnosticDetails {
+  gateReason?: (typeof GATE_REASONS)[number];
   sourceEpoch?: number;
   runtimeVersion?: string;
   reason?: string;
@@ -129,6 +135,7 @@ export const DIAGNOSTIC_EVENTS = [
   'wait',
 ] as const;
 export interface DiagnosticFact {
+  gateReason?: (typeof GATE_REASONS)[number];
   sequence: number | null;
   observedTime: number | null;
   checkEpoch: number | null;
@@ -145,6 +152,7 @@ export interface DiagnosticFact {
 }
 export interface ProjectedRunDiagnostics {
   sawStart: boolean;
+  recentTrimmed?: boolean;
   runtimeVersion: string | null;
   firstAnomaly: DiagnosticFact | null;
   recent: DiagnosticFact[];
@@ -178,6 +186,7 @@ export function diagnosticsFromSnapshot(change: ProjectedChange): ProjectedRunDi
   const earliest = change.recoveries.find((item) => item.kind === 'fallback');
   return {
     sawStart: false,
+    recentTrimmed: change.recoveries.length > DIAGNOSTIC_RECENT_LIMIT,
     runtimeVersion: null,
     firstAnomaly: earliest ? recoveryFact(earliest) : null,
     recent: change.recoveries.slice(-DIAGNOSTIC_RECENT_LIMIT).map(recoveryFact),
@@ -219,13 +228,24 @@ export function projectRunDiagnostics(
   }
   const from = allowed(attributes.fromPhase, DIAGNOSTIC_PHASES);
   const phase = allowed(correlation.phase, DIAGNOSTIC_PHASES);
+  const reconciliationBlocked =
+    eventType === 'recovery.reconciled' &&
+    (attributes.workspaceReconciliationRequired === true || attributes.healthStatus === 'blocked');
   const reason =
+    (reconciliationBlocked ? 'reconciliation-required' : null) ??
     allowed(details?.reason, DIAGNOSTIC_REASONS) ??
     allowed(attributes.reasonCode, DIAGNOSTIC_REASONS) ??
     allowed(attributes.findingKind, DIAGNOSTIC_REASONS) ??
     allowed(attributes.healthReason, DIAGNOSTIC_REASONS);
   const action = allowed(details?.action, DIAGNOSTIC_ACTIONS);
-  const gate = allowed(details?.gate ?? attributes.gateStatus, [
+  const legacyVerify = eventType === 'change.lifecycle.transitioned' && attributes.observationKind;
+  const legacyGate =
+    legacyVerify === 'verify-gate-rejected'
+      ? 'blocked'
+      : legacyVerify === 'verify-gate-satisfied'
+        ? 'satisfied'
+        : null;
+  const gate = allowed(details?.gate ?? attributes.gateStatus ?? legacyGate, [
     'blocked',
     'satisfied',
     'failed',
@@ -267,8 +287,10 @@ export function projectRunDiagnostics(
     return;
   }
   const timestamp = Date.parse(envelope.observedAt);
+  const gateReason = allowed(details?.gateReason, GATE_REASONS);
   const fact: DiagnosticFact = {
     kind,
+    ...(gateReason ? { gateReason } : {}),
     from,
     phase: phase ?? (kind === 'evidence-gate' ? null : (change.lifecycle?.phase ?? null)),
     reason,
@@ -289,7 +311,9 @@ export function projectRunDiagnostics(
     gate === 'failed' ||
     fallback ||
     kind === 'work-rejected' ||
-    attributes.toStatus === 'blocked' ||
+    reconciliationBlocked ||
+    (attributes.toStatus === 'blocked' &&
+      attributes.transitionId !== 'build.verification-blocked') ||
     attributes.toStatus === 'failed' ||
     evidenceIssue ||
     unexpectedContinuation;
@@ -299,7 +323,14 @@ export function projectRunDiagnostics(
     (!diagnostics.latestVerify || compareObserved(diagnostics.latestVerify, fact) <= 0)
   )
     diagnostics.latestVerify = fact;
-  if (waiting || kind === 'wait' || kind === 'continuation') diagnostics.wait = fact;
+  if (reconciliationBlocked || waiting || kind === 'wait' || kind === 'continuation')
+    diagnostics.wait = fact;
+  if (
+    (eventType === 'run.resumed' || eventType === 'recovery.reconciled') &&
+    attributes.workspaceReconciliationRequired === false
+  )
+    diagnostics.wait = null;
+  if (diagnostics.recent.length >= DIAGNOSTIC_RECENT_LIMIT) diagnostics.recentTrimmed = true;
   diagnostics.recent = [...diagnostics.recent, fact]
     .sort(compareObserved)
     .slice(-DIAGNOSTIC_RECENT_LIMIT);

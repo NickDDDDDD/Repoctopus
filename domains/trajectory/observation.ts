@@ -677,11 +677,8 @@ function desktopDetails(event: TrajectoryEvent): { desktopDiagnostics?: DesktopD
     const version = runtimeVersion(event.data.runtimeVersion);
     return version ? { desktopDiagnostics: { runtimeVersion: version } } : {};
   }
-  if (event.type === 'continuation.selected') {
-    const reason = allowed(event.data.reason, DIAGNOSTIC_REASONS);
-    return reason ? { desktopDiagnostics: { reason } } : {};
-  }
-  if (event.type !== 'change.lifecycle.transitioned') return {};
+  const isContinuation = event.type === 'continuation.selected';
+  if (!isContinuation && event.type !== 'change.lifecycle.transitioned') return {};
   const transition = nestedTransition(event);
   const observation = record(event.data.observation);
   const kind = event.data.observationKind;
@@ -696,6 +693,7 @@ function desktopDetails(event: TrajectoryEvent): { desktopDiagnostics?: DesktopD
     : (repair ?? record(event.data.observedVerifyGate) ?? record(event.data.verifyRepair));
   const action = allowed(recovery?.action, DIAGNOSTIC_ACTIONS);
   const reason =
+    (isContinuation ? allowed(event.data.reason, DIAGNOSTIC_REASONS) : null) ??
     allowed(recovery?.reasonCode, DIAGNOSTIC_REASONS) ??
     (verifyObservation ? allowed(observation?.result, DIAGNOSTIC_REASONS) : null) ??
     (repair ? 'verify-repair' : null);
@@ -714,7 +712,20 @@ function desktopDetails(event: TrajectoryEvent): { desktopDiagnostics?: DesktopD
     if (attempt) details.attemptId = attempt;
     if (gate) details.gateId = gate;
     if (work) details.sourceWorkId = work;
-    details.gate = kind === 'verify-gate-satisfied' ? 'satisfied' : 'blocked';
+    details.gate =
+      allowed(source.status, ['satisfied', 'blocked']) ??
+      (kind === 'verify-gate-satisfied' ? 'satisfied' : 'blocked');
+    switch (source.failureKind) {
+      case 'implementation':
+        details.gateReason = 'implementation-failure';
+        break;
+      case 'unavailable':
+        details.gateReason = 'evidence-unavailable';
+        break;
+      case 'input-drift':
+        details.gateReason = 'evidence-drift';
+        break;
+    }
   }
   return Object.keys(details).length ? { desktopDiagnostics: details } : {};
 }

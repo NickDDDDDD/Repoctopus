@@ -2238,6 +2238,32 @@ describe('managed Change execution production composition', () => {
           });
           await restartApplication();
         }
+        // The Verify checkpoint stays active when a real bound Attempt has an unavailable Gate.
+        if (!multiRepository && executionMode === 'autonomous') {
+          const coordinator = application.context.evidenceCoordinator;
+          const evaluate = coordinator.evaluate.bind(coordinator);
+          const temporaryFailure = vi
+            .spyOn(coordinator, 'evaluate')
+            .mockImplementationOnce(async (input) => ({
+              ...(await evaluate(input)),
+              status: 'blocked',
+              failureKind: 'unavailable',
+              reason: 'private diagnostic body',
+            }));
+          try {
+            const result = await application.context.workflowRuns.verifyChange({ runId });
+            expect(result.value.run.continuation?.continuation).toBe('reobserve');
+            const selected = (await application.context.runStore.loadTrajectory(runId)).at(-1);
+            expect(selected?.data.observedVerifyGate).toMatchObject({
+              attemptId: result.value.attemptId,
+              bundleId: result.value.bundleId,
+              status: 'blocked',
+              failureKind: 'unavailable',
+            });
+          } finally {
+            temporaryFailure.mockRestore();
+          }
+        }
         const originalRunOrResume = application.context.evidenceCoordinator.runOrResume.bind(
           application.context.evidenceCoordinator,
         );

@@ -56,6 +56,7 @@ async function send(
 ): Promise<void> {
   const response = await fetch(destination, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       authorization: `Bearer ${token}`,
       'content-type': 'application/json',

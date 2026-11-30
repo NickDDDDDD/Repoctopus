@@ -12,6 +12,11 @@ import type {
   ObservationSignal,
 } from './observation-pipeline.js';
 
+function isLoopbackEndpoint(endpoint: string): boolean {
+  const url = URL.parse(endpoint);
+  if (!url || !['http:', 'https:'].includes(url.protocol)) return false;
+  return url.hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/u.test(url.hostname);
+}
 const SIGNAL_ROUTES = { trace: 'traces', log: 'logs', metric: 'metrics' } as const;
 const REJECTED_RECORDS = {
   trace: 'rejectedSpans',
@@ -186,7 +191,7 @@ export class ObservationDelivery extends Service {
     let selected = select();
     const encode = () =>
       encodeObservationOtlpJson(selected, signal, {
-        includeDesktopDiagnostics: destination.id === 'desktop',
+        includeDesktopDiagnostics: destination.id === 'desktop' && isLoopbackEndpoint(endpoint),
         ...(destination.resourceAttributes
           ? { resourceAttributes: destination.resourceAttributes }
           : {}),

@@ -2,6 +2,37 @@ import type { EvidenceGateProjection } from '../evidence/types.js';
 import type { ChangeLifecycleSnapshot } from './transition.js';
 import { assertVerificationInput } from './verification-input.js';
 
+/** Only link an evaluated Gate whose binding matches the active Verify checkpoint. */
+export type ObservedVerifyGate = Pick<
+  EvidenceGateProjection,
+  'status' | 'failureKind' | 'bundleId'
+> & {
+  attemptId: string;
+  workId: string;
+};
+export function observeBoundVerifyGate(
+  gate: EvidenceGateProjection,
+  attemptId: string,
+  runId: string,
+  workId: string,
+  checkEpoch: number,
+): ObservedVerifyGate | undefined {
+  if (
+    gate.workflowRunId !== runId ||
+    gate.workflowActionId !== workId ||
+    gate.workflowStepId !== 'verify' ||
+    gate.checkEpoch !== checkEpoch
+  )
+    return undefined;
+  return {
+    status: gate.status,
+    failureKind: gate.failureKind,
+    bundleId: gate.bundleId,
+    attemptId,
+    workId,
+  };
+}
+
 export interface AcceptedVerifyGate {
   runId: string;
   workId: string;

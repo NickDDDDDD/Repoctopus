@@ -3,6 +3,7 @@ import type { ProjectedChange } from './projection.js';
 import {
   allowed,
   DIAGNOSTIC_ACTIONS,
+  GATE_REASONS,
   DIAGNOSTIC_RECENT_LIMIT,
   diagnosticsFromSnapshot,
   DIAGNOSTIC_EVENTS,
@@ -75,6 +76,7 @@ export function formatRunDiagnostics(change: ProjectedChange): string {
       from && phase && from !== phase ? from + ' → ' + phase : phase,
       allowed(fact.action, DIAGNOSTIC_ACTIONS),
       allowed(fact.reason, DIAGNOSTIC_REASONS),
+      allowed(fact.gateReason, GATE_REASONS),
       workRef(fact.workId),
       attemptRef(fact.attemptId),
       gateRef(fact.gateId),
@@ -150,7 +152,7 @@ export function formatRunDiagnostics(change: ProjectedChange): string {
     'not-evaluated',
   ]);
   const evidenceLine = [
-    availability(verify?.reason, gate),
+    availability(allowed(verify?.gateReason, GATE_REASONS) ?? verify?.reason, gate),
     attemptRef(verify ? verify.attemptId : evidence?.attemptId),
     gateRef(verify ? verify.gateId : evidence?.gateId),
     gate,
@@ -178,9 +180,10 @@ export function formatRunDiagnostics(change: ProjectedChange): string {
       ]),
     )
     .filter(Boolean);
+  const version = runtimeVersion(diagnostics.runtimeVersion);
   const lines = [
     '## Run 诊断摘要',
-    '- Runtime 版本：' + (runtimeVersion(diagnostics.runtimeVersion) ?? UNKNOWN),
+    '- Runtime 版本：' + (version ? version + '（启动时）' : UNKNOWN),
     '- 阶段：' + (allowed(lifecycle?.phase ?? change.phase, DIAGNOSTIC_PHASES) ?? UNKNOWN),
     '- Run 状态：' + (status ?? UNKNOWN),
     '- 当前 Work：' + (workLine ?? '未观测到'),
@@ -190,9 +193,11 @@ export function formatRunDiagnostics(change: ProjectedChange): string {
     '- 首个已知异常：' +
       (diagnostics.firstAnomaly ? factLine(diagnostics.firstAnomaly) : '未观测到'),
     '- 观测覆盖：' +
-      [diagnostics.sawStart ? '已观测 Run 起点' : '历史起点未确认', ...new Set(missing)].join(
-        ' · ',
-      ),
+      [
+        diagnostics.sawStart ? '已观测 Run 起点' : '历史起点未确认',
+        ...(diagnostics.recentTrimmed ? ['近期窗口已裁剪'] : []),
+        ...new Set(missing),
+      ].join(' · '),
     '',
     '### 近期变化',
     '',
