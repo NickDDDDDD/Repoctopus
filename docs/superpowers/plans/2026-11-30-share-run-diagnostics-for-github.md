@@ -2,6 +2,7 @@
 change: share-run-diagnostics-for-github
 design-doc: openspec/changes/share-run-diagnostics-for-github/design.md
 base-ref: 3a73adf5d576358b01cb683c935cdea24ba09d06
+archived-with: 2026-11-30-share-run-diagnostics-for-github
 ---
 
 # 诊断复制实施计划

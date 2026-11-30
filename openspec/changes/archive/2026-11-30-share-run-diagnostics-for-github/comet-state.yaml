@@ -1,0 +1,2573 @@
+# comet-execution: managed-run
+change_id: 5e422a49-26d5-4381-abcd-7575269cc10d
+workflow: full
+language: zh-CN
+phase: archive
+context_compression: off
+build_mode: subagent-driven-development
+build_pause: null
+subagent_dispatch: confirmed
+tdd_mode: tdd
+review_mode: thorough
+isolation: current
+verify_mode: null
+auto_transition: true
+base_ref: d160045d0b184bbb2bc929f898ebedfed874e0b3
+design_doc: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github/design.md
+plan: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+verify_result: pass
+verify_failures: 0
+verification_report: docs/superpowers/reports/share-run-diagnostics-for-github.md
+branch_status: pending
+created_at: 2026-11-29
+verified_at: 2026-11-30
+archive_confirmation: confirmed
+archived: true
+bound_branch: codex/share-run-diagnostics-for-github
+direct_override: false
+handoff_context: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github/.comet/handoff/design-context.json
+handoff_hash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+classic_profile: null
+classic_migration: null
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v2
+  hash: fbd9c104e70990ed5fa2ee24659d850e8c59d5590bc34d402ec911e42b5f5936
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: share-run-diagnostics-for-github
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "1"
+      hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    definitionHashes:
+      '["comet-classic-full","1"]': ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    initialStateHash: 7147584a8549512569a41478072c6ee36bea096caf0b0877060a88eaf4d7fbe5
+    input:
+      change: share-run-diagnostics-for-github
+      changeDir: openspec/changes/share-run-diagnostics-for-github
+      workspaceBaseline:
+        ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+    state:
+      archiveConfirmation: confirmed
+      archived: true
+      autoTransition: true
+      baseRef: d160045d0b184bbb2bc929f898ebedfed874e0b3
+      boundBranch: codex/share-run-diagnostics-for-github
+      branchStatus: pending
+      buildMode: subagent-driven-development
+      buildPause: null
+      checkEpoch: 6
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-11-29
+      designDoc: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github/design.md
+      directOverride: false
+      handoffContext: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github/.comet/handoff/design-context.json
+      handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+      isolation: current
+      language: zh-CN
+      phase: archive
+      plan: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+      reviewMode: thorough
+      subagentDispatch: confirmed
+      tddMode: tdd
+      verificationReport: docs/superpowers/reports/share-run-diagnostics-for-github.md
+      verifiedAt: 2026-11-30
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pass
+      workflow: full
+    status: running
+    sequence: 24
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-2b4e715dd1a746d3dac2e72845d6f9c1e0db37c556caefb7c4a92754f8487ca0
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:1
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 5865a066c35850320831a6bc8c721610b81af76b158bed93db096b6636bdb10a
+        outcome:
+          actionId: share-run-diagnostics-for-github:1
+          attempt: 1
+          claimToken: portable-2b4e715dd1a746d3dac2e72845d6f9c1e0db37c556caefb7c4a92754f8487ca0
+          inputHash: 5865a066c35850320831a6bc8c721610b81af76b158bed93db096b6636bdb10a
+          outcomeId: a353d368-5770-449d-9e5e-f39c38e778a9
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e80c2e54ee2cd894048fe5c8304e6480c7592fb42285bb23e49f317123c7e4ec
+            outcomeId: a353d368-5770-449d-9e5e-f39c38e778a9
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-862213ea8d397e5ea2082dae0a979e0ed40d9f001c48a6dcfcb27401aa59fd64
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:4
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 7fd13273d7bfc3112f87a90935f29c15f327383ef1900d80b1cb14864a47b84d
+        outcome:
+          actionId: share-run-diagnostics-for-github:4
+          attempt: 1
+          claimToken: portable-862213ea8d397e5ea2082dae0a979e0ed40d9f001c48a6dcfcb27401aa59fd64
+          inputHash: 7fd13273d7bfc3112f87a90935f29c15f327383ef1900d80b1cb14864a47b84d
+          outcomeId: share-run-diagnostics-for-github:4:1:executor-result
+          output:
+            contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5fff59a5cc7680f89946578a534db2e2b364306aa593f03e05a13d69cacd1693
+            outcomeId: share-run-diagnostics-for-github:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-b56b21808dba4d00cf610dd1caa9b4500e1fba75d486e51d6f6b3dcbdc91c31c
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:5
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 71817aad8599ca1236f17a1f05a3af101395ffbcbce6b8d7280060ceec666768
+        outcome:
+          actionId: share-run-diagnostics-for-github:5
+          attempt: 1
+          claimToken: portable-b56b21808dba4d00cf610dd1caa9b4500e1fba75d486e51d6f6b3dcbdc91c31c
+          inputHash: 71817aad8599ca1236f17a1f05a3af101395ffbcbce6b8d7280060ceec666768
+          outcomeId: 11171159-fc72-44e3-acf7-a3e20e41afb2
+          output:
+            handoffContext: openspec/changes/share-run-diagnostics-for-github/.comet/handoff/design-context.json
+            handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+            proposal: 按同一 Run 的推送观测生成有界诊断摘要，保留最早异常和近期变化，脱敏、可预览、单击复制。Windows 实包验证剪贴板和重启恢复。
+            requirementsEvidence:
+              contentHash: cbe40046115debfd2567e7f259f25a7155e99a98571cb488e84fb1af166ec362
+              ref: openspec/changes/share-run-diagnostics-for-github
+            sourceEvidence:
+              contentHash: 0db91fc2244905ff1ee86bdc30ec383f5fe179a8d306db7bce5fffcbb6f74641
+              ref: openspec/changes/share-run-diagnostics-for-github
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: a06e363fbe7552eab2950371989f6aa2e3ae06006e04fc1c85b0a08f14a346c0
+            outcomeId: 11171159-fc72-44e3-acf7-a3e20e41afb2
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-bbd49b7a071bc6bf9cd8c9a77b5a18365a3c02a981b460ca9661d88f0043ca95
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:7
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: c7a8389dd6dccb0d6c3529ffa5b104dbdb83f4ca53c9272d33b32705f0225fdd
+        outcome:
+          actionId: share-run-diagnostics-for-github:7
+          attempt: 1
+          claimToken: portable-bbd49b7a071bc6bf9cd8c9a77b5a18365a3c02a981b460ca9661d88f0043ca95
+          inputHash: c7a8389dd6dccb0d6c3529ffa5b104dbdb83f4ca53c9272d33b32705f0225fdd
+          outcomeId: 46f28883-fd25-4f94-aff9-9c325b2e69d4
+          output:
+            designDoc: openspec/changes/share-run-diagnostics-for-github/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 373e44b01920bc72a756cb84904ec6e6b1f0e8ce97c999670424f6f7599461fb
+            outcomeId: 46f28883-fd25-4f94-aff9-9c325b2e69d4
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-744bc4ecfa81e81923db97312566df07979ea2c8378ff6e919eacba44f6510aa
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:9
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: a0c60512fc2d80dad4889b886171a49eb3299892fcccf25227c6c10cd04807ac
+        outcome:
+          actionId: share-run-diagnostics-for-github:9
+          attempt: 1
+          claimToken: portable-744bc4ecfa81e81923db97312566df07979ea2c8378ff6e919eacba44f6510aa
+          inputHash: a0c60512fc2d80dad4889b886171a49eb3299892fcccf25227c6c10cd04807ac
+          outcomeId: 39b18644-a4ad-404d-b6fe-2564e7e5e0d5
+          output:
+            boundBranch: codex/share-run-diagnostics-for-github
+            buildMode: subagent-driven-development
+            directOverride: false
+            isolation: current
+            reviewMode: thorough
+            subagentDispatch: confirmed
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 939c35275e41f7071dbe9158f2f1c6f2d7025f90e3aeb4593d09626d3e95cced
+            outcomeId: 39b18644-a4ad-404d-b6fe-2564e7e5e0d5
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-2490b564081ac28d96f5ec79270d9967a9f08d5813639f4c2cbf39da3889f961
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:11
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 90cb4e72c3403ea83a8e9f98e3ae4f12986197470bd09d76362d12ae2b393a5f
+        outcome:
+          actionId: share-run-diagnostics-for-github:11
+          attempt: 1
+          claimToken: portable-2490b564081ac28d96f5ec79270d9967a9f08d5813639f4c2cbf39da3889f961
+          inputHash: 90cb4e72c3403ea83a8e9f98e3ae4f12986197470bd09d76362d12ae2b393a5f
+          outcomeId: b6d490d1-9340-4b4a-a186-5ece00761a55
+          output:
+            designEvidence:
+              contentHash: d2e7989bfab72c0d5ac3e0fd73f6c58c6bc7c6c778e2ab0aa3e8bd9d19061d0f
+              ref: openspec/changes/share-run-diagnostics-for-github/design.md
+            plan: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+            planEvidence:
+              contentHash: b96e7c85d2e5959655677aa875d19ef3ff85fd28bcf45bacee3fccfe6c78f015
+              ref: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+            taskRevision: f368bf5a8681fc7aa57202608e4b02c879db0c685a03b86957d219f1126c723e
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 413aeb9998cc1c0d3783256c076d4afa7136e223aff2fa9cdd823bfa88658bcb
+            outcomeId: b6d490d1-9340-4b4a-a186-5ece00761a55
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: windows-desktop-diagnostics-reviewed
+          token: portable-0d738cb16d6bac389ae96d40065d23437fbef1ad73b3ba87a9caede22f04d328
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:13
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: e2f21d4ce24d66dbac948ae434ec44b287194644e9dd341271e7def15ec3f9dc
+        outcome:
+          actionId: share-run-diagnostics-for-github:13
+          attempt: 1
+          claimToken: portable-0d738cb16d6bac389ae96d40065d23437fbef1ad73b3ba87a9caede22f04d328
+          inputHash: e2f21d4ce24d66dbac948ae434ec44b287194644e9dd341271e7def15ec3f9dc
+          outcomeId: 92f4a772-b5d7-486b-91cf-93c232065220
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: a2ddd0fffd0e4da68286bd95484e802c32617542369e49eb5dfb8352af41cd1e
+            outcomeId: 92f4a772-b5d7-486b-91cf-93c232065220
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-a42689fa66e59d78a127779a601be8a6ee98bea8d1c5d5e86ac6476e29c4b418
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:14
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: b4ef6e8359f0fb5aa44b0a15a64ee9513c814c4520279d3422a33d938e0ee1cb
+        outcome:
+          actionId: share-run-diagnostics-for-github:14
+          attempt: 1
+          claimToken: portable-a42689fa66e59d78a127779a601be8a6ee98bea8d1c5d5e86ac6476e29c4b418
+          inputHash: b4ef6e8359f0fb5aa44b0a15a64ee9513c814c4520279d3422a33d938e0ee1cb
+          outcomeId: 6b1f436a-4cba-4509-b47a-6ea7618d1fa5
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - build
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: 28a8af816f0c20a83e6b6180ff53363889847cde1cbd1b86f4a4dc50dc907a84
+            cwd: .
+            environment: c925d37c63a9ff7b4c97a712ed316ff57c3202235ec40b46a9009c76b8dd5c58
+            exitCode: 0
+            inputAfter: a639763b17e2e9e67e084f1ecfbcc40e402310524dc6b3d9a44dbf4c32ae8012
+            inputBefore: a639763b17e2e9e67e084f1ecfbcc40e402310524dc6b3d9a44dbf4c32ae8012
+            manifestHash: 36c6dc54e7a06ab52c13f8e50cf3a85fc84102885cac0b8ae41440c1326d34b6
+            manifestRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/19b175c8-44ed-4cfe-8ecc-eabc5f9e5673.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/a7e3cb85-1097-473f-abd6-c131e33b5824.log
+            reusable: true
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 9b49b8300b3989a0cb6d2d74ddc45858b3e4772c6436579810ff9bad0a089202
+            outcomeId: 6b1f436a-4cba-4509-b47a-6ea7618d1fa5
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-7da9115419d6024fa6508c3e615ede66dd3f06656533057e09553dae68370ac1
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:16
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 0432a294a51f3ab0049d8dcb355ee5730e8b615f59dae72c58b81e7a811d0b51
+        outcome:
+          actionId: share-run-diagnostics-for-github:16
+          attempt: 1
+          claimToken: portable-7da9115419d6024fa6508c3e615ede66dd3f06656533057e09553dae68370ac1
+          inputHash: 0432a294a51f3ab0049d8dcb355ee5730e8b615f59dae72c58b81e7a811d0b51
+          outcomeId: 8335c8b8-03b0-448b-829f-f76203d31da5
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/share-run-diagnostics-for-github.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: cf4fcb4b69bccabc8d2960a0b6762f6ec529e14a04a1a72850bbce48fe3b826d
+            outcomeId: 8335c8b8-03b0-448b-829f-f76203d31da5
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-1fbaa8469d073c3816413cd7f28bacce5b14acc7435acd47195bf87f5cf1ac36
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:18
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 61d4a753b7e664e637bed9c0f9e17f4ca583e5ac502ddc5c4b35c22881a12771
+        outcome:
+          actionId: share-run-diagnostics-for-github:18
+          attempt: 1
+          claimToken: portable-1fbaa8469d073c3816413cd7f28bacce5b14acc7435acd47195bf87f5cf1ac36
+          inputHash: 61d4a753b7e664e637bed9c0f9e17f4ca583e5ac502ddc5c4b35c22881a12771
+          outcomeId: a20119e4-c7e4-4fb6-b60d-83c7bb4293bc
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution: []
+            checkEpoch: 3
+            contentHash: e171f4cf2307e1d10f61452ed79d72bffe603151bc0d79a067f9935ea022761f
+            cwd: .
+            deliveryInputs: {}
+            environment: 5ab507761de1e6d516429a9063b712e6c9eddfe6f0875d1cee0371b2c4468cc6
+            exitCode: 0
+            inputAfter: df64216dc2a6bc04ff40a0fb9ae4a041a57098320d5ae1209b902c19d1e1988a
+            inputBefore: df64216dc2a6bc04ff40a0fb9ae4a041a57098320d5ae1209b902c19d1e1988a
+            manifestHash: 0d7b6b5fc5706a04a5ee16bced6eda028b5fb6da68927f2433ed13f74cc8eb87
+            manifestRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2ec8e2c8-a965-4b36-a42c-143b99cbe4e0.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2096f0d0-60e0-47db-bec9-15fa092d0cb9.log
+            reusable: true
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: fa933cd15d31fb3567b83a0c2f711d36a6c2e642a8908b00b5fc5753a04e3dc0
+            outcomeId: a20119e4-c7e4-4fb6-b60d-83c7bb4293bc
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-762021f1aeeb0da54cc3aa1337889a70239098c377de90ce0c21ddc28a0ab3f4
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:20
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 73d02e29d391d62dc11b5dc852c0fdaa37ae5849f6b81ac3abc0c8e07833fe2f
+        outcome:
+          actionId: share-run-diagnostics-for-github:20
+          attempt: 1
+          claimToken: portable-762021f1aeeb0da54cc3aa1337889a70239098c377de90ce0c21ddc28a0ab3f4
+          inputHash: 73d02e29d391d62dc11b5dc852c0fdaa37ae5849f6b81ac3abc0c8e07833fe2f
+          outcomeId: 63ae9926-f8a6-46f1-bece-94e63c9c2f51
+          output:
+            prBaseBranch: main
+            remote: origin
+            summary: 将桌面本地诊断复制并入 desktop-observability-dashboard 主规格，向 origin/main 创建 PR，CI
+              通过后合入并公开 v0.1.6 预发布。
+            targetBranch: codex/share-run-diagnostics-for-github
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: c5108a8a313a89ad65609d212c7b8470c971bf532071c76006021267d1df2694
+            outcomeId: 63ae9926-f8a6-46f1-bece-94e63c9c2f51
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-cb3eb7fd473a1f4452db69cd51c85d56eae8b8b9f7d29f4ec607e1a436835b98
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:22
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 4e0f48d8bea591d7c531d73a327711f5e04f8b398014f7c2d8d85ec86d621e0d
+        outcome:
+          actionId: share-run-diagnostics-for-github:22
+          attempt: 1
+          claimToken: portable-cb3eb7fd473a1f4452db69cd51c85d56eae8b8b9f7d29f4ec607e1a436835b98
+          inputHash: 4e0f48d8bea591d7c531d73a327711f5e04f8b398014f7c2d8d85ec86d621e0d
+          outcomeId: b4efea60-8c88-41a7-b280-cc5e0b3deb6c
+          output:
+            baseCommit: 8be779fc1fd183c22a44aaf2d6db0e8c89411810
+            deliveryAction: pr
+            prBaseBranch: main
+            remote: origin
+            remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+            targetBranch: codex/share-run-diagnostics-for-github
+            verifiedBranch: codex/share-run-diagnostics-for-github
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 2b30f27c1563eefc9d7ab93d9306e805c7875c19f158d2f37e69fa3c70fa8762
+            outcomeId: b4efea60-8c88-41a7-b280-cc5e0b3deb6c
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-2d7e6616e307ee87f8e320f0150ffdf90e997fa5753932e104e129bc25ab431d
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: share-run-diagnostics-for-github:23
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: 9605b15f43d129ba2333046ce48d5890a8a0037fbb7fbdb94678b328631b4fce
+        outcome:
+          actionId: share-run-diagnostics-for-github:23
+          artifacts:
+            - sha256: 0ab7abdb423ddec3570b2c55caa3d09fde3a34615a3cf134e1d3a9755dfa1798
+              uri: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github/.comet/archive-manifest.json
+          attempt: 1
+          claimToken: portable-2d7e6616e307ee87f8e320f0150ffdf90e997fa5753932e104e129bc25ab431d
+          inputHash: 9605b15f43d129ba2333046ce48d5890a8a0037fbb7fbdb94678b328631b4fce
+          outcomeId: 0ee51080-efd6-47fa-baa2-3a27cb3680ce
+          output:
+            archiveDirectory: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 1d0a2d1385fb92b6f6c6384e39430b15d17e68f1b2d1f8a71a6871da33f34bca
+            outcomeId: 0ee51080-efd6-47fa-baa2-3a27cb3680ce
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: share-run-diagnostics-for-github:24
+        input:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs: {}
+        inputHash: ef6db82f1315d92399c08577ceec3393ee7718abe8e7435415cc2c570fc06adb
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: share-run-diagnostics-for-github
+        status: pending
+        stepId: full.archive.deliver
+        type: invoke_skill
+    actionContexts:
+      share-run-diagnostics-for-github:1:
+        results: {}
+        sequence: 1
+      share-run-diagnostics-for-github:11:
+        results: {}
+        sequence: 11
+      share-run-diagnostics-for-github:13:
+        results: {}
+        sequence: 13
+      share-run-diagnostics-for-github:14:
+        results: {}
+        sequence: 14
+      share-run-diagnostics-for-github:16:
+        results: {}
+        sequence: 16
+      share-run-diagnostics-for-github:18:
+        results: {}
+        sequence: 18
+      share-run-diagnostics-for-github:20:
+        results: {}
+        sequence: 20
+      share-run-diagnostics-for-github:22:
+        results: {}
+        sequence: 22
+      share-run-diagnostics-for-github:23:
+        results: {}
+        sequence: 23
+      share-run-diagnostics-for-github:24:
+        results: {}
+        sequence: 24
+      share-run-diagnostics-for-github:4:
+        results: {}
+        sequence: 4
+      share-run-diagnostics-for-github:5:
+        results: {}
+        sequence: 5
+      share-run-diagnostics-for-github:7:
+        results: {}
+        sequence: 7
+      share-run-diagnostics-for-github:9:
+        results: {}
+        sequence: 9
+    waits:
+      - id: share-run-diagnostics-for-github:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+              ref: openspec/changes/share-run-diagnostics-for-github
+        proposalHash: e06ac48ed96f20513965a1646c18a385263bc1c9c6e95fdd89211216bb02cda0
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-open-793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+          choice: approved
+          proposalHash: e06ac48ed96f20513965a1646c18a385263bc1c9c6e95fdd89211216bb02cda0
+      - id: share-run-diagnostics-for-github:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/share-run-diagnostics-for-github/.comet/handoff/design-context.json
+              handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+              proposal: 按同一 Run 的推送观测生成有界诊断摘要，保留最早异常和近期变化，脱敏、可预览、单击复制。Windows 实包验证剪贴板和重启恢复。
+              requirementsEvidence:
+                contentHash: cbe40046115debfd2567e7f259f25a7155e99a98571cb488e84fb1af166ec362
+                ref: openspec/changes/share-run-diagnostics-for-github
+              sourceEvidence:
+                contentHash: 0db91fc2244905ff1ee86bdc30ec383f5fe179a8d306db7bce5fffcbb6f74641
+                ref: openspec/changes/share-run-diagnostics-for-github
+        proposalHash: 1c959fd7121208d97ac4cd22beaf545df4fd49ec76b97ad45e5068f77e2866ad
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-1c959fd7121208d97ac4cd22beaf545df4fd49ec76b97ad45e5068f77e2866ad-approved
+          choice: approved
+          proposalHash: 1c959fd7121208d97ac4cd22beaf545df4fd49ec76b97ad45e5068f77e2866ad
+      - id: share-run-diagnostics-for-github:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.build.configure:
+              boundBranch: codex/share-run-diagnostics-for-github
+              buildMode: subagent-driven-development
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: confirmed
+              tddMode: tdd
+        proposalHash: 81cd7302992c7b9d5dcfb0afd0ccfb5d30a9a6c294a8a607b00e9a8992eee5f8
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: 4e69e7f8-9edd-4a71-b917-1a78bb2c2faf
+          choice: approved
+          proposalHash: 81cd7302992c7b9d5dcfb0afd0ccfb5d30a9a6c294a8a607b00e9a8992eee5f8
+      - id: share-run-diagnostics-for-github:21
+        stepId: full.archive.confirm
+        sequence: 21
+        status: resolved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: 将桌面本地诊断复制并入 desktop-observability-dashboard 主规格，向 origin/main 创建 PR，CI
+                通过后合入并公开 v0.1.6 预发布。
+              targetBranch: codex/share-run-diagnostics-for-github
+        proposalHash: d20f9e1df34800b81a9c8eb5fe1faca0eab3fc2edda068219104d91591a01dee
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-d20f9e1df34800b81a9c8eb5fe1faca0eab3fc2edda068219104d91591a01dee-pr
+          choice: pr
+          proposalHash: d20f9e1df34800b81a9c8eb5fe1faca0eab3fc2edda068219104d91591a01dee
+    evidenceWaits:
+      - id: share-run-diagnostics-for-github:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/share-run-diagnostics-for-github
+          contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+          submissionId: 0c44c56e-f9c5-401d-85e1-143305f5278c
+      - id: share-run-diagnostics-for-github:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/share-run-diagnostics-for-github/design.md
+          contentHash: d2e7989bfab72c0d5ac3e0fd73f6c58c6bc7c6c778e2ab0aa3e8bd9d19061d0f
+          submissionId: 6cbc8fb3-18ff-4cd1-ab77-b2cc6af01503
+      - id: share-run-diagnostics-for-github:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+          contentHash: b96e7c85d2e5959655677aa875d19ef3ff85fd28bcf45bacee3fccfe6c78f015
+          submissionId: ec109f22-1ae1-46b5-b727-497806c1be5a
+      - id: share-run-diagnostics-for-github:15
+        stepId: full.build.check.evidence
+        sequence: 15
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/a7e3cb85-1097-473f-abd6-c131e33b5824.log
+          contentHash: 28a8af816f0c20a83e6b6180ff53363889847cde1cbd1b86f4a4dc50dc907a84
+          submissionId: 81c7f72d-c79a-4f76-9ef2-c1f15f6fc997
+      - id: share-run-diagnostics-for-github:17
+        stepId: full.verify.report.evidence
+        sequence: 17
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/share-run-diagnostics-for-github.md
+          contentHash: 1aa63d955e03738284d230cc41c8080805b38f37c40a77a6e864385aac7e9dfe
+          submissionId: 2b411bf7-7661-43bb-b026-4a5d10d0f369
+      - id: share-run-diagnostics-for-github:19
+        stepId: full.verify.check.evidence
+        sequence: 19
+        kind: classic-verify-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2096f0d0-60e0-47db-bec9-15fa092d0cb9.log
+          contentHash: e171f4cf2307e1d10f61452ed79d72bffe603151bc0d79a067f9935ea022761f
+          submissionId: 3e71a4a1-c725-4f9e-9d5c-6229bcfa26d1
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 37
+  sourceHash: 0831de6f37165e24ea52aaf4cf528d8374709fda7c0fa1d15edf72cc0a9c515e
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+              ref: openspec/changes/share-run-diagnostics-for-github
+      - contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+        ref: openspec/changes/share-run-diagnostics-for-github
+      - contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+      - choice: approved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/share-run-diagnostics-for-github/.comet/handoff/design-context.json
+              handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+              proposal: 按同一 Run 的推送观测生成有界诊断摘要，保留最早异常和近期变化，脱敏、可预览、单击复制。Windows 实包验证剪贴板和重启恢复。
+              requirementsEvidence:
+                contentHash: cbe40046115debfd2567e7f259f25a7155e99a98571cb488e84fb1af166ec362
+                ref: openspec/changes/share-run-diagnostics-for-github
+              sourceEvidence:
+                contentHash: 0db91fc2244905ff1ee86bdc30ec383f5fe179a8d306db7bce5fffcbb6f74641
+                ref: openspec/changes/share-run-diagnostics-for-github
+      - handoffContext: openspec/changes/share-run-diagnostics-for-github/.comet/handoff/design-context.json
+        handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+        proposal: 按同一 Run 的推送观测生成有界诊断摘要，保留最早异常和近期变化，脱敏、可预览、单击复制。Windows 实包验证剪贴板和重启恢复。
+        requirementsEvidence:
+          contentHash: cbe40046115debfd2567e7f259f25a7155e99a98571cb488e84fb1af166ec362
+          ref: openspec/changes/share-run-diagnostics-for-github
+        sourceEvidence:
+          contentHash: 0db91fc2244905ff1ee86bdc30ec383f5fe179a8d306db7bce5fffcbb6f74641
+          ref: openspec/changes/share-run-diagnostics-for-github
+      - designDoc: openspec/changes/share-run-diagnostics-for-github/design.md
+      - contentHash: d2e7989bfab72c0d5ac3e0fd73f6c58c6bc7c6c778e2ab0aa3e8bd9d19061d0f
+        ref: openspec/changes/share-run-diagnostics-for-github/design.md
+      - boundBranch: codex/share-run-diagnostics-for-github
+        buildMode: subagent-driven-development
+        directOverride: false
+        isolation: current
+        reviewMode: thorough
+        subagentDispatch: confirmed
+        tddMode: tdd
+      - choice: approved
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.build.configure:
+              boundBranch: codex/share-run-diagnostics-for-github
+              buildMode: subagent-driven-development
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: confirmed
+              tddMode: tdd
+      - designEvidence:
+          contentHash: d2e7989bfab72c0d5ac3e0fd73f6c58c6bc7c6c778e2ab0aa3e8bd9d19061d0f
+          ref: openspec/changes/share-run-diagnostics-for-github/design.md
+        plan: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+        planEvidence:
+          contentHash: b96e7c85d2e5959655677aa875d19ef3ff85fd28bcf45bacee3fccfe6c78f015
+          ref: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+        taskRevision: f368bf5a8681fc7aa57202608e4b02c879db0c685a03b86957d219f1126c723e
+      - contentHash: b96e7c85d2e5959655677aa875d19ef3ff85fd28bcf45bacee3fccfe6c78f015
+        ref: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+      - event: build-complete
+      - argv:
+          - npm.cmd
+          - run
+          - build
+        changedDuringExecution: []
+        checkEpoch: 2
+        contentHash: 28a8af816f0c20a83e6b6180ff53363889847cde1cbd1b86f4a4dc50dc907a84
+        cwd: .
+        environment: c925d37c63a9ff7b4c97a712ed316ff57c3202235ec40b46a9009c76b8dd5c58
+        exitCode: 0
+        inputAfter: a639763b17e2e9e67e084f1ecfbcc40e402310524dc6b3d9a44dbf4c32ae8012
+        inputBefore: a639763b17e2e9e67e084f1ecfbcc40e402310524dc6b3d9a44dbf4c32ae8012
+        manifestHash: 36c6dc54e7a06ab52c13f8e50cf3a85fc84102885cac0b8ae41440c1326d34b6
+        manifestRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/19b175c8-44ed-4cfe-8ecc-eabc5f9e5673.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/a7e3cb85-1097-473f-abd6-c131e33b5824.log
+        reusable: true
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 28a8af816f0c20a83e6b6180ff53363889847cde1cbd1b86f4a4dc50dc907a84
+        ref: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/a7e3cb85-1097-473f-abd6-c131e33b5824.log
+      - contentHash: 1aa63d955e03738284d230cc41c8080805b38f37c40a77a6e864385aac7e9dfe
+        ref: docs/superpowers/reports/share-run-diagnostics-for-github.md
+      - event: verification-ready
+        verificationReport: docs/superpowers/reports/share-run-diagnostics-for-github.md
+      - argv:
+          - npm.cmd
+          - run
+          - verify
+        changedDuringExecution: []
+        checkEpoch: 3
+        contentHash: e171f4cf2307e1d10f61452ed79d72bffe603151bc0d79a067f9935ea022761f
+        cwd: .
+        deliveryInputs: {}
+        environment: 5ab507761de1e6d516429a9063b712e6c9eddfe6f0875d1cee0371b2c4468cc6
+        exitCode: 0
+        inputAfter: df64216dc2a6bc04ff40a0fb9ae4a041a57098320d5ae1209b902c19d1e1988a
+        inputBefore: df64216dc2a6bc04ff40a0fb9ae4a041a57098320d5ae1209b902c19d1e1988a
+        manifestHash: 0d7b6b5fc5706a04a5ee16bced6eda028b5fb6da68927f2433ed13f74cc8eb87
+        manifestRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2ec8e2c8-a965-4b36-a42c-143b99cbe4e0.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2096f0d0-60e0-47db-bec9-15fa092d0cb9.log
+        reusable: true
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: e171f4cf2307e1d10f61452ed79d72bffe603151bc0d79a067f9935ea022761f
+        ref: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2096f0d0-60e0-47db-bec9-15fa092d0cb9.log
+      - choice: pr
+        proposal:
+          input:
+            change: share-run-diagnostics-for-github
+            changeDir: openspec/changes/share-run-diagnostics-for-github
+            workspaceBaseline:
+              ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+          outputs:
+            full.archive.prepare:
+              prBaseBranch: main
+              remote: origin
+              summary: 将桌面本地诊断复制并入 desktop-observability-dashboard 主规格，向 origin/main 创建 PR，CI
+                通过后合入并公开 v0.1.6 预发布。
+              targetBranch: codex/share-run-diagnostics-for-github
+      - prBaseBranch: main
+        remote: origin
+        summary: 将桌面本地诊断复制并入 desktop-observability-dashboard 主规格，向 origin/main 创建 PR，CI
+          通过后合入并公开 v0.1.6 预发布。
+        targetBranch: codex/share-run-diagnostics-for-github
+      - baseCommit: 8be779fc1fd183c22a44aaf2d6db0e8c89411810
+        deliveryAction: pr
+        prBaseBranch: main
+        remote: origin
+        remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+        targetBranch: codex/share-run-diagnostics-for-github
+        verifiedBranch: codex/share-run-diagnostics-for-github
+      - archiveDirectory: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github
+      - sequence: 9
+        value:
+          boundBranch: codex/share-run-diagnostics-for-github
+          buildMode: subagent-driven-development
+          directOverride: false
+          isolation: current
+          reviewMode: thorough
+          subagentDispatch: confirmed
+          tddMode: tdd
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: share-run-diagnostics-for-github
+              changeDir: openspec/changes/share-run-diagnostics-for-github
+              workspaceBaseline:
+                ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+            outputs:
+              full.build.configure:
+                boundBranch: codex/share-run-diagnostics-for-github
+                buildMode: subagent-driven-development
+                directOverride: false
+                isolation: current
+                reviewMode: thorough
+                subagentDispatch: confirmed
+                tddMode: tdd
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: share-run-diagnostics-for-github
+              changeDir: openspec/changes/share-run-diagnostics-for-github
+              workspaceBaseline:
+                ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+            outputs:
+              full.design.handoff:
+                handoffContext: openspec/changes/share-run-diagnostics-for-github/.comet/handoff/design-context.json
+                handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+                proposal: 按同一 Run 的推送观测生成有界诊断摘要，保留最早异常和近期变化，脱敏、可预览、单击复制。Windows 实包验证剪贴板和重启恢复。
+                requirementsEvidence:
+                  contentHash: cbe40046115debfd2567e7f259f25a7155e99a98571cb488e84fb1af166ec362
+                  ref: openspec/changes/share-run-diagnostics-for-github
+                sourceEvidence:
+                  contentHash: 0db91fc2244905ff1ee86bdc30ec383f5fe179a8d306db7bce5fffcbb6f74641
+                  ref: openspec/changes/share-run-diagnostics-for-github
+      - sequence: 7
+        value:
+          designDoc: openspec/changes/share-run-diagnostics-for-github/design.md
+      - sequence: 8
+        value:
+          contentHash: d2e7989bfab72c0d5ac3e0fd73f6c58c6bc7c6c778e2ab0aa3e8bd9d19061d0f
+          ref: openspec/changes/share-run-diagnostics-for-github/design.md
+      - sequence: 5
+        value:
+          handoffContext: openspec/changes/share-run-diagnostics-for-github/.comet/handoff/design-context.json
+          handoffHash: 59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5
+          proposal: 按同一 Run 的推送观测生成有界诊断摘要，保留最早异常和近期变化，脱敏、可预览、单击复制。Windows 实包验证剪贴板和重启恢复。
+          requirementsEvidence:
+            contentHash: cbe40046115debfd2567e7f259f25a7155e99a98571cb488e84fb1af166ec362
+            ref: openspec/changes/share-run-diagnostics-for-github
+          sourceEvidence:
+            contentHash: 0db91fc2244905ff1ee86bdc30ec383f5fe179a8d306db7bce5fffcbb6f74641
+            ref: openspec/changes/share-run-diagnostics-for-github
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: share-run-diagnostics-for-github
+              changeDir: openspec/changes/share-run-diagnostics-for-github
+              workspaceBaseline:
+                ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+                ref: openspec/changes/share-run-diagnostics-for-github
+      - sequence: 2
+        value:
+          contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+          ref: openspec/changes/share-run-diagnostics-for-github
+      - sequence: 4
+        value:
+          contentHash: 793bcba366005f8d0ca032a67fedb4d57a526a2962157b8182f3c8224466ab52
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: d2e7989bfab72c0d5ac3e0fd73f6c58c6bc7c6c778e2ab0aa3e8bd9d19061d0f
+            ref: openspec/changes/share-run-diagnostics-for-github/design.md
+          plan: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+          planEvidence:
+            contentHash: b96e7c85d2e5959655677aa875d19ef3ff85fd28bcf45bacee3fccfe6c78f015
+            ref: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+          taskRevision: f368bf5a8681fc7aa57202608e4b02c879db0c685a03b86957d219f1126c723e
+      - sequence: 12
+        value:
+          contentHash: b96e7c85d2e5959655677aa875d19ef3ff85fd28bcf45bacee3fccfe6c78f015
+          ref: docs/superpowers/plans/2026-11-30-share-run-diagnostics-for-github.md
+      - sequence: 13
+        value:
+          event: build-complete
+      - sequence: 14
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - build
+          changedDuringExecution: []
+          checkEpoch: 2
+          contentHash: 28a8af816f0c20a83e6b6180ff53363889847cde1cbd1b86f4a4dc50dc907a84
+          cwd: .
+          environment: c925d37c63a9ff7b4c97a712ed316ff57c3202235ec40b46a9009c76b8dd5c58
+          exitCode: 0
+          inputAfter: a639763b17e2e9e67e084f1ecfbcc40e402310524dc6b3d9a44dbf4c32ae8012
+          inputBefore: a639763b17e2e9e67e084f1ecfbcc40e402310524dc6b3d9a44dbf4c32ae8012
+          manifestHash: 36c6dc54e7a06ab52c13f8e50cf3a85fc84102885cac0b8ae41440c1326d34b6
+          manifestRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/19b175c8-44ed-4cfe-8ecc-eabc5f9e5673.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/a7e3cb85-1097-473f-abd6-c131e33b5824.log
+          reusable: true
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 15
+        value:
+          contentHash: 28a8af816f0c20a83e6b6180ff53363889847cde1cbd1b86f4a4dc50dc907a84
+          ref: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/a7e3cb85-1097-473f-abd6-c131e33b5824.log
+      - sequence: 17
+        value:
+          contentHash: 1aa63d955e03738284d230cc41c8080805b38f37c40a77a6e864385aac7e9dfe
+          ref: docs/superpowers/reports/share-run-diagnostics-for-github.md
+      - sequence: 16
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/share-run-diagnostics-for-github.md
+      - sequence: 18
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution: []
+          checkEpoch: 3
+          contentHash: e171f4cf2307e1d10f61452ed79d72bffe603151bc0d79a067f9935ea022761f
+          cwd: .
+          deliveryInputs: {}
+          environment: 5ab507761de1e6d516429a9063b712e6c9eddfe6f0875d1cee0371b2c4468cc6
+          exitCode: 0
+          inputAfter: df64216dc2a6bc04ff40a0fb9ae4a041a57098320d5ae1209b902c19d1e1988a
+          inputBefore: df64216dc2a6bc04ff40a0fb9ae4a041a57098320d5ae1209b902c19d1e1988a
+          manifestHash: 0d7b6b5fc5706a04a5ee16bced6eda028b5fb6da68927f2433ed13f74cc8eb87
+          manifestRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2ec8e2c8-a965-4b36-a42c-143b99cbe4e0.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2096f0d0-60e0-47db-bec9-15fa092d0cb9.log
+          reusable: true
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 19
+        value:
+          contentHash: e171f4cf2307e1d10f61452ed79d72bffe603151bc0d79a067f9935ea022761f
+          ref: .comet/runtime/classic-sdk-checks/4ad402f830d0a4dd4109a353a7145d729c5c87218349ff48b0c71dc790d6284d/2096f0d0-60e0-47db-bec9-15fa092d0cb9.log
+      - sequence: 21
+        value:
+          choice: pr
+          proposal:
+            input:
+              change: share-run-diagnostics-for-github
+              changeDir: openspec/changes/share-run-diagnostics-for-github
+              workspaceBaseline:
+                ref: 39ddf493-8e97-4232-99f3-e277d2a071ac
+            outputs:
+              full.archive.prepare:
+                prBaseBranch: main
+                remote: origin
+                summary: 将桌面本地诊断复制并入 desktop-observability-dashboard 主规格，向 origin/main 创建 PR，CI
+                  通过后合入并公开 v0.1.6 预发布。
+                targetBranch: codex/share-run-diagnostics-for-github
+      - sequence: 20
+        value:
+          prBaseBranch: main
+          remote: origin
+          summary: 将桌面本地诊断复制并入 desktop-observability-dashboard 主规格，向 origin/main 创建 PR，CI
+            通过后合入并公开 v0.1.6 预发布。
+          targetBranch: codex/share-run-diagnostics-for-github
+      - sequence: 22
+        value:
+          baseCommit: 8be779fc1fd183c22a44aaf2d6db0e8c89411810
+          deliveryAction: pr
+          prBaseBranch: main
+          remote: origin
+          remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+          targetBranch: codex/share-run-diagnostics-for-github
+          verifiedBranch: codex/share-run-diagnostics-for-github
+      - sequence: 23
+        value:
+          archiveDirectory: openspec/changes/archive/2026-11-30-share-run-diagnostics-for-github
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.build.check
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 14
+        left: 32
+        right: 33
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 34
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 35
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 25
+        height: 5
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 16
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: null
+        right: 39
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 38
+        right: 40
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 41
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 42
+        height: 5
+      - key: full.open.revalidate
+        value: 3
+        left: 38
+        right: null
+        height: 2
+      - key: full.verify.check.evidence
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: 45
+        right: 39
+        height: 2
+      - key: full.verify.check
+        value: 17
+        left: 44
+        right: 46
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 47
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 48
+        height: 5
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 20
+        left: 50
+        right: 51
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 33
+        right: 27
+        height: 2
+      - key: full.build.check.evidence
+        value: 14
+        left: 52
+        right: 53
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 54
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 55
+        right: 48
+        height: 5
+      - key: full.archive.preflight
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: 57
+        height: 2
+      - key: full.archive.prepare
+        value: 20
+        left: 58
+        right: 51
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 53
+        right: 29
+        height: 3
+      - key: full.build.check.evidence
+        value: 14
+        left: 59
+        right: 60
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 61
+        right: 48
+        height: 5
+      - key: full.archive.confirm
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 22
+        left: 63
+        right: 64
+        height: 2
+      - key: full.archive.prepare
+        value: 20
+        left: 65
+        right: 51
+        height: 3
+      - key: full.build.check.evidence
+        value: 14
+        left: 66
+        right: 60
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 67
+        right: 48
+        height: 5
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 69
+        right: 70
+        height: 2
+      - key: full.design.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: 72
+        right: 73
+        height: 2
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: 75
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 74
+        right: 76
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 71
+        right: 77
+        height: 4
+      - key: full.build.plan
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 34
+        left: 79
+        right: 80
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 69
+        right: 81
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 82
+        right: 77
+        height: 4
+      - key: full.build.execute
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 69
+        right: 84
+        height: 2
+      - key: full.build.plan.evidence
+        value: 34
+        left: null
+        right: 80
+        height: 2
+      - key: full.build.plan
+        value: 33
+        left: 85
+        right: 86
+        height: 3
+      - key: full.design.document
+        value: 26
+        left: 87
+        right: 77
+        height: 4
+      - key: full.build.check
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 37
+        left: 89
+        right: 90
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 91
+        right: 84
+        height: 3
+      - key: full.build.plan
+        value: 33
+        left: 92
+        right: 86
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 93
+        right: 77
+        height: 5
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 38
+        left: null
+        right: 96
+        height: 2
+      - key: full.open.revalidate
+        value: 32
+        left: 95
+        right: 97
+        height: 3
+      - key: full.open.confirm
+        value: 30
+        left: 74
+        right: 98
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 93
+        right: 99
+        height: 5
+      - key: full.open.revalidate
+        value: 32
+        left: 95
+        right: null
+        height: 2
+      - key: full.verify.check.evidence
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 38
+        left: 102
+        right: 96
+        height: 2
+      - key: full.verify.check
+        value: 40
+        left: 101
+        right: 103
+        height: 3
+      - key: full.open.confirm
+        value: 30
+        left: 74
+        right: 104
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 93
+        right: 105
+        height: 5
+      - key: full.archive.confirm
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 43
+        left: 107
+        right: 108
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 90
+        right: 84
+        height: 2
+      - key: full.build.check.evidence
+        value: 37
+        left: 109
+        right: 110
+        height: 3
+      - key: full.build.plan
+        value: 33
+        left: 111
+        right: 86
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 112
+        right: 105
+        height: 5
+      - key: full.archive.preflight
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 42
+        left: null
+        right: 114
+        height: 2
+      - key: full.archive.prepare
+        value: 43
+        left: 115
+        right: 108
+        height: 3
+      - key: full.build.plan
+        value: 33
+        left: 110
+        right: 86
+        height: 3
+      - key: full.build.check.evidence
+        value: 37
+        left: 116
+        right: 117
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 118
+        right: 105
+        height: 5
+      - key: full.archive.confirm
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 45
+        left: 120
+        right: 121
+        height: 2
+      - key: full.archive.prepare
+        value: 43
+        left: 122
+        right: 108
+        height: 3
+      - key: full.build.check.evidence
+        value: 37
+        left: 123
+        right: 117
+        height: 4
+      - key: full.design.document
+        value: 26
+        left: 124
+        right: 105
+        height: 5
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 30
+        left: 126
+        right: 127
+        height: 2
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: 129
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 126
+        right: 130
+        height: 3
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: 132
+        right: 133
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: 134
+        right: 130
+        height: 3
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 26
+        left: 136
+        right: 137
+        height: 2
+      - key: full.design.handoff
+        value: 28
+        left: 138
+        right: 133
+        height: 3
+      - key: full.open.confirm
+        value: 30
+        left: 139
+        right: 130
+        height: 4
+      - key: full.open.evidence
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 29
+        left: null
+        right: 141
+        height: 2
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: 144
+        right: 145
+        height: 2
+      - key: full.open
+        value: 29
+        left: 143
+        right: 146
+        height: 3
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 27
+        left: 149
+        right: 150
+        height: 2
+      - key: full.design.confirm
+        value: 25
+        left: 148
+        right: 151
+        height: 3
+      - key: full.open
+        value: 29
+        left: 152
+        right: 146
+        height: 4
+      - key: full.archive.prepare
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 36
+        left: 154
+        right: 155
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 33
+        left: null
+        right: 158
+        height: 2
+      - key: full.build.execute
+        value: 35
+        left: 157
+        right: 159
+        height: 3
+      - key: full.build.configure
+        value: 23
+        left: 156
+        right: 160
+        height: 4
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: 144
+        right: 162
+        height: 2
+      - key: full.verify.check.evidence
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 38
+        left: 164
+        right: 165
+        height: 2
+      - key: full.verify.check
+        value: 40
+        left: 163
+        right: 166
+        height: 3
+      - key: full.open
+        value: 29
+        left: 151
+        right: 167
+        height: 4
+      - key: full.design.confirm
+        value: 25
+        left: 161
+        right: 168
+        height: 5
+      - key: full.open
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 26
+        left: 171
+        right: 172
+        height: 2
+      - key: full.open.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: 174
+        right: 175
+        height: 2
+      - key: full.open
+        value: 29
+        left: 173
+        right: 176
+        height: 3
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 24
+        left: 178
+        right: 179
+        height: 2
+      - key: full.design.document
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 27
+        left: 181
+        right: 182
+        height: 2
+      - key: full.design.confirm
+        value: 25
+        left: 180
+        right: 183
+        height: 3
+      - key: full.open
+        value: 29
+        left: 184
+        right: 176
+        height: 4
+      - key: full.build.check
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 23
+        left: 186
+        right: null
+        height: 2
+      - key: full.build.execute
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 33
+        left: 188
+        right: 189
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 187
+        right: 190
+        height: 3
+      - key: full.open
+        value: 29
+        left: 183
+        right: 176
+        height: 3
+      - key: full.design.confirm
+        value: 25
+        left: 191
+        right: 192
+        height: 4
+      - key: full.build.check
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 37
+        left: 194
+        right: 195
+        height: 2
+      - key: full.build.confirm
+        value: 24
+        left: 196
+        right: 190
+        height: 3
+      - key: full.verify.run
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: 198
+        height: 2
+      - key: full.open.evidence
+        value: 31
+        left: 174
+        right: 199
+        height: 3
+      - key: full.open
+        value: 29
+        left: 183
+        right: 200
+        height: 4
+      - key: full.design.confirm
+        value: 25
+        left: 197
+        right: 201
+        height: 5
+      - key: full.open.revalidate
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 31
+        left: 174
+        right: 203
+        height: 2
+      - key: full.verify.report.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 39
+        left: 205
+        right: null
+        height: 2
+      - key: full.verify.check
+        value: 40
+        left: 204
+        right: 206
+        height: 3
+      - key: full.open
+        value: 29
+        left: 183
+        right: 207
+        height: 4
+      - key: full.design.confirm
+        value: 25
+        left: 197
+        right: 208
+        height: 5
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 37
+      - 43
+      - 49
+      - 56
+      - 62
+      - 68
+      - 78
+      - 83
+      - 88
+      - 94
+      - 100
+      - 106
+      - 113
+      - 119
+      - 125
+      - 128
+      - 131
+      - 135
+      - 140
+      - 142
+      - 147
+      - 153
+      - 169
+      - 170
+      - 177
+      - 185
+      - 193
+      - 202
+      - 209
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actions
+          - "12"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "13"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:11
+          - results
+        map: 14
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:13
+          - results
+        map: 15
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:14
+          - results
+        map: 16
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:16
+          - results
+        map: 17
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:18
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:20
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:22
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:23
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:24
+          - results
+        map: 22
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:4
+          - results
+        map: 23
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:5
+          - results
+        map: 24
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:7
+          - results
+        map: 25
+      - path:
+          - actionContexts
+          - share-run-diagnostics-for-github:9
+          - results
+        map: 26
+      - path:
+          - outputs
+        map: 22
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 27
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 28
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 29
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 30
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 31
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 32
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 33
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 34
+      - path:
+          - evidenceWaits
+          - "4"
+          - results
+        map: 35
+      - path:
+          - evidenceWaits
+          - "5"
+          - results
+        map: 36
+  storageHash: af2cda7f8a57caa90655ac9eae2bc7e9f207e639fb60401925e1bef9f9257102
+check_epoch: 6

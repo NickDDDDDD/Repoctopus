@@ -2,6 +2,8 @@
 comet_change: share-run-diagnostics-for-github
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-11-30-share-run-diagnostics-for-github
+status: final
 ---
 
 # Design
