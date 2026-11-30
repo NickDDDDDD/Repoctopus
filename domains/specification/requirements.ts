@@ -68,7 +68,7 @@ export function resolveTaskRequirementIdentities(
       requirement.identity,
     ]);
   }
-  const resolve = (reference: string): string => {
+  const resolve = (reference: string, taskId: string): string => {
     const separator = reference.indexOf('#');
     const qualified =
       separator > 0
@@ -84,11 +84,17 @@ export function resolveTaskRequirementIdentities(
     const candidates = aliases.get(reference) ?? [];
     if (candidates.length === 1) return candidates[0]!;
     if (candidates.length > 1)
-      throw new Error(`Task Requirement reference is ambiguous: ${reference}`);
-    throw new Error(`Task Requirement reference is unknown: ${reference}`);
+      throw new Error(
+        `Task Requirement reference is ambiguous: ${reference} (task ${taskId}). Use its capability-qualified identity`,
+      );
+    throw new Error(
+      `Task Requirement reference is unknown: ${reference} (task ${taskId}). Use a title or capability-qualified identity from the current specs`,
+    );
   };
   const projected = tasks.tasks.map((task) => {
-    const requirementRefs = [...new Set(task.requirementRefs.map(resolve))].sort();
+    const requirementRefs = [
+      ...new Set(task.requirementRefs.map((reference) => resolve(reference, task.taskId))),
+    ].sort();
     return {
       ...task,
       requirementRefs,

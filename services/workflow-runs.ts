@@ -88,6 +88,7 @@ import type {
   SpecificationChange,
   SpecificationValidation,
 } from '../domains/specification/types.js';
+import { PlanningWorkspaceError } from '../domains/project/types.js';
 import { bindOperationOwnership, type OperationOwnership } from './operation-ownership.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { createApplicationObservationEnvelope } from '../domains/trajectory/observation.js';
@@ -3593,18 +3594,26 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: 'strict-validation',
         reasonCode: 'strict-validation-invalid',
+        findings: providerValidation.diagnostics.filter((finding) => finding.severity !== 'info'),
         evidenceIds: [change.changeDigest, providerValidation.validationDigest],
         ...(signal ? { signal } : {}),
       });
     }
     try {
       normalizePlanningArtifacts(change);
-    } catch {
+    } catch (error) {
       return this.dispatchOpenRepair({
         state,
         lifecycle,
         source: 'provider-artifacts',
         reasonCode: 'provider-artifacts-invalid',
+        findings: [
+          {
+            code: 'provider-artifacts-invalid',
+            message:
+              error instanceof Error ? error.message : 'Complete the missing planning artifacts.',
+          },
+        ],
         evidenceIds: [
           change.changeDigest,
           ...change.artifacts.flatMap((artifact) => (artifact.digest ? [artifact.digest] : [])),
@@ -3624,6 +3633,7 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: 'lifecycle-validator',
         reasonCode: 'lifecycle-validator-rejected',
+        findings: [{ code: 'lifecycle-validator-rejected', message: validation.diagnostic }],
         evidenceIds: [receipt.receiptId, change.changeDigest],
         ...(signal ? { signal } : {}),
       });
@@ -3675,6 +3685,7 @@ export class WorkflowRuns extends Service {
     lifecycle: ChangeLifecycleState;
     source: OpenRepairSource;
     reasonCode: OpenRepairReasonCode;
+    findings: NonNullable<WorkDescriptor['openRepair']>['findings'];
     evidenceIds: readonly string[];
     signal?: AbortSignal;
   }): Promise<RuntimeResult<RunStatusView>> {
@@ -3694,6 +3705,7 @@ export class WorkflowRuns extends Service {
       changeId: input.lifecycle.identity.changeId,
       definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
       kind: 'change.intake',
+      openRepair: { source: input.source, reasonCode: input.reasonCode, findings: input.findings },
       actionSkill: skills.actionSkill,
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
@@ -3774,6 +3786,15 @@ export class WorkflowRuns extends Service {
             lifecycle,
             source: revalidation.source ?? 'approval-drift',
             reasonCode: revalidation.reasonCode ?? 'approval-drift',
+            findings:
+              revalidation.validation?.valid === false
+                ? revalidation.validation.diagnostics
+                : [
+                    {
+                      code: revalidation.reasonCode ?? 'approval-drift',
+                      message: revalidation.reason,
+                    },
+                  ],
             evidenceIds: revalidation.evidenceDigests,
             ...(signal ? { signal } : {}),
           });
@@ -3781,6 +3802,20 @@ export class WorkflowRuns extends Service {
       }
     }
     const evaluated = await this.assessChangePlanning(state, lifecycle, 'open', signal);
+    if (evaluated.observationUnavailable instanceof PlanningWorkspaceError) {
+      const { reasonCode, message } = evaluated.observationUnavailable;
+      return this.dispatchOpenRepair({
+        state,
+        lifecycle,
+        source: 'workspace-publication',
+        reasonCode,
+        findings: [{ code: reasonCode, message }],
+        evidenceIds: [
+          `sha256:${createHash('sha256').update(canonicalJson({ reasonCode, message })).digest('hex')}`,
+        ],
+        ...(signal ? { signal } : {}),
+      });
+    }
     if (evaluated.observationUnavailable) {
       return this.openObservationUnavailable(
         state.runId,
@@ -3846,6 +3881,12 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: 'approval-drift',
         reasonCode: 'approval-drift',
+        findings: [
+          {
+            code: 'approval-drift',
+            message: `Review the changed planning baseline and request fresh approval. ${assessment.reason}`,
+          },
+        ],
         evidenceIds: assessment.evidenceDigests,
         ...(signal ? { signal } : {}),
       });
@@ -3858,6 +3899,9 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: strictInvalid ? 'strict-validation' : 'provider-artifacts',
         reasonCode: strictInvalid ? 'strict-validation-invalid' : 'provider-artifacts-invalid',
+        findings: strictInvalid
+          ? assessment.validation!.diagnostics
+          : [{ code: 'provider-artifacts-invalid', message: assessment.reason }],
         evidenceIds: assessment.evidenceDigests,
         ...(signal ? { signal } : {}),
       });

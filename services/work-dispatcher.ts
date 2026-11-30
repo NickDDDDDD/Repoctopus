@@ -119,6 +119,7 @@ function createChangeInputs(input: {
     taskId: input.work.taskId ?? null,
     taskRevision: input.work.taskRevision ?? null,
     inputDigest: input.work.inputDigest,
+    ...(input.work.openRepair ? { openRepair: input.work.openRepair } : {}),
     tasks: input.lifecycle.tasks ?? [],
     workspaceIntent: input.lifecycle.workspaceIntent ?? null,
     strategyPreference: input.strategyPreference ?? null,

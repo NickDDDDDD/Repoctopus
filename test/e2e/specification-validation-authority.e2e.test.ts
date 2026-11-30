@@ -121,7 +121,9 @@ it('strictly validates changing drafts without writing any Run and rejects a dif
   await draft(change, 'A short purpose.');
   const short = await failedValidation(change);
   expect(short.ok).toBe(false);
-  expect(short.diagnostics.map((finding) => finding.message).join('\n')).toMatch(/purpose.*brief/iu);
+  expect(short.diagnostics.map((finding) => finding.message).join('\n')).toMatch(
+    /purpose.*brief/iu,
+  );
   expect(await persisted()).toEqual(original);
 
   await draft(change, 'Describe the diagnostic marker for this isolated workspace.');
