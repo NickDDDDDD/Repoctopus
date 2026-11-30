@@ -723,8 +723,9 @@ The system MUST provide fresh behavior.
     await context.fiber.dispose();
   }, 30_000);
 
-  it('validates an explicitly retired capability as absent instead of requiring its old spec', async () => {
+  it('validates a strictly empty Store after explicitly retiring the final capability', async () => {
     const fixture = await openSpecFixture();
+    await rm(path.join(fixture.workspace, 'openspec', 'changes', 'sample'), { recursive: true });
     await write(
       'openspec/changes/retire-demo/.openspec.yaml',
       'schema: spec-driven\nretire_capabilities: true\n',
@@ -819,6 +820,31 @@ Use the official OpenSpec retirement metadata.
     ).resolves.toContain('Existing behavior');
     await context.fiber.dispose();
   }, 30_000);
+
+  it('reports normalized Requirement identity collisions as draft findings', async () => {
+    const fixture = await openSpecFixture();
+    const file = path.join(fixture.workspace, 'openspec/changes/sample/specs/demo/spec.md');
+    await writeFile(
+      file,
+      (await readFile(file, 'utf8')) +
+        '\n### Requirement: Added behavior!\nThe system MUST expose an observable behavior.\n\n#### Scenario: Add it\n- **WHEN** selected\n- **THEN** it is visible\n',
+    );
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    try {
+      const result = await context.specification.validate('sample', { strict: true });
+      expect(result.valid).toBe(false);
+      expect(result.diagnostics.map((d) => d.message).join('\n')).toMatch(
+        /specs\/demo\/spec\.md.*duplicated/isu,
+      );
+    } finally {
+      await context.fiber.dispose();
+    }
+  });
 
   it('validates the actual merge of an existing capability before any Archive writes', async () => {
     const fixture = await openSpecFixture();

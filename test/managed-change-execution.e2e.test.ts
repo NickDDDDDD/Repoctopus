@@ -2765,7 +2765,7 @@ describe('managed Change execution production composition', () => {
       ),
       writeFile(
         path.join(changeRoot, 'proposal.md'),
-        '# Proposal\n\n## Why\n\nProve same-Run Workspace recovery.\n\n## What Changes\n\n- Recover a persisted current intent to worktree isolation.\n\n## Capabilities\n\n### New Capabilities\n\n- `workspace-recovery`: recover one Run.\n\n### Modified Capabilities\n\n## Impact\n\n- Runtime recovery only.\n',
+        '# Proposal\n\n## Why\n\nProve same-Run Workspace recovery.\n\n## What Changes\n\n- Recover a persisted current intent to worktree isolation.\n\n## Capabilities\n\n### New Capabilities\n\n- `workspace-recovery`: Recover the persisted isolation decision of the existing Run and continue its original planning work.\n\n### Modified Capabilities\n\n## Impact\n\n- Runtime recovery only.\n',
       ),
       writeFile(
         path.join(changeRoot, 'design.md'),
