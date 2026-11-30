@@ -418,7 +418,7 @@ function build(claim) {
       for (const submission of ['unchanged-1', 'unchanged-2']) {
         submit(
           claim,
-          undefined,
+          result,
           'Unchanged invalid tasks, submitting the same repair evidence.',
           'succeeded',
           submission,
