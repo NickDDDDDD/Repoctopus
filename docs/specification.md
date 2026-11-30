@@ -70,7 +70,7 @@ Open 先创建或修复完整四件套，严格校验后在 `open/waiting` 形�
 
 Open 审批前，Provider 会先在内存中把每份 delta 应用到对应的主规格，再对预期归档内容执行 OpenSpec 严格校验。新增能力的 `## Purpose` 应解释这项能力服务谁、解决什么问题。简短的占位句可能导致成品规格校验失败。此时主规格仍保持原样，可按诊断修改原 Change 并在同一 Run 继续。
 
-每个 checkbox Task 下都要有缩进的 `**Acceptance:** <可观察条件>` 和 `**Requirements:** <需求引用>`。同一行的多个验收条件用分号分隔。Open Work 会指出需要修复的工件和原因。遇到未提交或未推送的规划变更时，核对并同步指定 Workspace 的 Git 状态；遇到 Provider 暂时不可用时，恢复服务后在原 Run 重试。诊断会区分需要修改文件和需要重试观测的情况。
+每个 checkbox Task 下都要有缩进的 `**Acceptance:** <可观察条件>`。有规格需求可关联时，再用同级的 `**Requirements:** <需求引用>` 标明映射。同一行的多个验收条件用分号分隔。Open Work 会指出需要修复的工件和原因。遇到未提交或未推送的规划变更时，核对并同步指定 Workspace 的 Git 状态；遇到 Provider 暂时不可用时，恢复服务后在原 Run 重试。诊断会区分需要修改文件和需要重试观测的情况。
 
 checkbox 是单调 completion claim，不是测试结果。Runtime 把 Tasks 投影成 Run-local BuildPlan：一个 Task 可以拆成多个 Work Packages，多个强耦合 Task 也可以合并为一个 package。只有当前 Plan 中覆盖某个 Task 的全部 required package 都具有验收和测试 Evidence，Provider 才写入 checkbox，并在 `.repoctopus/specification-task-receipts/` 保存与 `taskRevision + workId` 绑定的来源 Receipt；该 sidecar 不是第五类 OpenSpec 工件。
 
