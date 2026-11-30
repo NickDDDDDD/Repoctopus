@@ -726,7 +726,8 @@ function build(claim) {
 }
 function checkPlanningReview(decision) {
   const open = decision.decisionKind === 'specification-open';
-  const root = path.join(workspace, 'openspec', 'changes', changeId);
+  // Windows can expose the temporary Workspace through its 8.3 alias.
+  const root = fs.realpathSync.native(path.join(workspace, 'openspec', 'changes', changeId));
   const files = [
     'proposal.md',
     'design.md',
