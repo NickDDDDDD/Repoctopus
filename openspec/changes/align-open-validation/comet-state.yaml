@@ -16,7 +16,7 @@ base_ref: 6dc3c71f989ba45cfd7eb126a08446be41166f22
 design_doc: openspec/changes/align-open-validation/design.md
 plan: docs/superpowers/plans/align-open-validation.md
 verify_result: pending
-verify_failures: 2
+verify_failures: 3
 verification_report: docs/superpowers/reports/align-open-validation.md
 branch_status: pending
 created_at: 2026-11-30
@@ -31,7 +31,7 @@ classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v2
-  hash: 013d3dfaa0a2f00074a9835a8c10f4a863d809d101b4ed0b21022f0aa86c2611
+  hash: 55c5f3d3e88bc2b078814ae89d6fb96e9d441f44d18bd74b10a10b412e3d4372
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 8
+      checkEpoch: 10
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -76,12 +76,12 @@ run_checkpoint:
       tddMode: tdd
       verificationReport: docs/superpowers/reports/align-open-validation.md
       verifiedAt: null
-      verifyFailures: 2
+      verifyFailures: 3
       verifyMode: null
       verifyResult: pending
       workflow: full
     status: running
-    sequence: 39
+    sequence: 47
     actions:
       - attempt: 1
         claim:
@@ -1157,6 +1157,14 @@ run_checkpoint:
         stepId: full.build.check
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-37028b578328e7f08c497b7fe7339e4d7e7445a60771b574ae2f4eecade5f82e
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
         id: align-open-validation:39
         input:
           input:
@@ -1166,6 +1174,244 @@ run_checkpoint:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
           outputs: {}
         inputHash: fc33581280ff98828598741acd7ac4f26a06f92f4ebac55b92b545011b06b216
+        outcome:
+          actionId: align-open-validation:39
+          attempt: 1
+          claimToken: portable-37028b578328e7f08c497b7fe7339e4d7e7445a60771b574ae2f4eecade5f82e
+          inputHash: fc33581280ff98828598741acd7ac4f26a06f92f4ebac55b92b545011b06b216
+          outcomeId: 7a1ade44-f510-4168-8d9d-ec2a78e3bb2e
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/align-open-validation.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: baff76f7b3e0a15f461c6603928c377f2f189a0f66410b7d0ffd983fec25e0b7
+            outcomeId: 7a1ade44-f510-4168-8d9d-ec2a78e3bb2e
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-4f74cf59db3b7408e5cd8483b2768b1827919bbf2dba23cb322e6e241e0d9213
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:41
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: fc33581280ff98828598741acd7ac4f26a06f92f4ebac55b92b545011b06b216
+        outcome:
+          actionId: align-open-validation:41
+          attempt: 1
+          claimToken: portable-4f74cf59db3b7408e5cd8483b2768b1827919bbf2dba23cb322e6e241e0d9213
+          inputHash: fc33581280ff98828598741acd7ac4f26a06f92f4ebac55b92b545011b06b216
+          outcomeId: be623ef7-63e9-4a98-8d04-6561169a5abf
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution:
+              - "\0git:.:head"
+              - "\0git:.:index:third_party/comet/source-manifest.json"
+              - third_party/comet/source-manifest.json
+            checkEpoch: 8
+            contentHash: b72e314be01b9f7220cf4acfeb6e3b323991ba1cdadcf8bea07bc85b8a9272f6
+            cwd: .
+            deliveryInputs: {}
+            environment: 86cc8f9595bfcbad8b445d445700ae2d103a17abb56758ac5479dfc96207096d
+            exitCode: 1
+            inputAfter: f867cf22dbdd927e584e3abd3c78fb9f75165a5341aef25069be95a99d99813e
+            inputBefore: 09f743642dcdb26ed2b79ed4f041f00784df55cf5835dd6b2c51389c013eea01
+            manifestHash: 8577b281ed6de3cba268c5a0eb2bd43978eff6bb15446762fa5bc1eb5e318354
+            manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/655a8a17-deb7-4dd2-82a9-fdb96eca65c0.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/8802f0cd-239a-4eee-bfed-abd1fb3f7320.log
+            reusable: false
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: failed
+        protocolVersion: 1
+        receipts:
+          - hash: 030babbe711ca9448647a262dccb3698c90c2da6b92e4b3d3de47d5af68a32b7
+            outcomeId: be623ef7-63e9-4a98-8d04-6561169a5abf
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: failed
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-b1507e7ec5da96894cadc5dea504709408d01a0ca85794664dd7b21042de632a
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:42
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: d2d1446a3a1dcd30f8edaff85713e26d23f669e4a092eede53dc8d54095e8623
+        outcome:
+          actionId: align-open-validation:42
+          attempt: 1
+          claimToken: portable-b1507e7ec5da96894cadc5dea504709408d01a0ca85794664dd7b21042de632a
+          inputHash: d2d1446a3a1dcd30f8edaff85713e26d23f669e4a092eede53dc8d54095e8623
+          outcomeId: 766e34da-eadf-4e00-ac40-15f8f585bf6f
+          output:
+            designEvidence:
+              contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+              ref: openspec/changes/align-open-validation/design.md
+            plan: docs/superpowers/plans/align-open-validation.md
+            planEvidence:
+              contentHash: 4ce2ba3e38d16d7f442c9f8ac1f52a77fee7f6848505c95e9fd702798445ad7b
+              ref: docs/superpowers/plans/align-open-validation.md
+            taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 785202a99f07980433059be9d3d8efd39c6d51422838bfc5c3b5e3dc39ae8230
+            outcomeId: 766e34da-eadf-4e00-ac40-15f8f585bf6f
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: align-open-validation-builder
+          token: portable-0ae6f067585739caa898108456caa52e503d306d1e7505892f51601de0be11d7
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:44
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: d2d1446a3a1dcd30f8edaff85713e26d23f669e4a092eede53dc8d54095e8623
+        outcome:
+          actionId: align-open-validation:44
+          attempt: 1
+          claimToken: portable-0ae6f067585739caa898108456caa52e503d306d1e7505892f51601de0be11d7
+          inputHash: d2d1446a3a1dcd30f8edaff85713e26d23f669e4a092eede53dc8d54095e8623
+          outcomeId: 2db03754-3e6b-4044-a5be-25875b46dc9a
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 88ee5edf93721a5f8d3d178c0a58817a5eada473397b8eac812af71d706517a7
+            outcomeId: 2db03754-3e6b-4044-a5be-25875b46dc9a
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-b3c826f91d77b45095a450cf664413911c906d0f589ad3abce6f7d97c4ee592d
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:45
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: d2d1446a3a1dcd30f8edaff85713e26d23f669e4a092eede53dc8d54095e8623
+        outcome:
+          actionId: align-open-validation:45
+          attempt: 1
+          claimToken: portable-b3c826f91d77b45095a450cf664413911c906d0f589ad3abce6f7d97c4ee592d
+          inputHash: d2d1446a3a1dcd30f8edaff85713e26d23f669e4a092eede53dc8d54095e8623
+          outcomeId: 27c9ef8a-7b8c-4b85-9bbc-2a2ae1bd20a4
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - check:provenance
+            changedDuringExecution: []
+            checkEpoch: 9
+            contentHash: 7ef355b75fa7fc2aa36f3e29ce03100875faa4d9998c62a58d75065b2ad0f6ee
+            cwd: .
+            environment: 83b4987d73868971d3ec3c7984006647a2b0125f304228a78bb5b7d1245ed889
+            exitCode: 0
+            inputAfter: 62f4cdc679c8a20ec407040fa8cac5b204d03acc1aaac94ca823eac5cd049370
+            inputBefore: 62f4cdc679c8a20ec407040fa8cac5b204d03acc1aaac94ca823eac5cd049370
+            manifestHash: ee1440ed71bf507475040c4b2a5324f8ce5720bdfb72e662be3621b246c8ce35
+            manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/3ce51ed0-936b-4846-bacc-9453667f90f8.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/91fa5f2b-9cac-44d1-af53-6d0667c612be.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 758ac8464a956c1d2e5bac5cf63c10e4bdbab483cd49cc9e75212153722a6174
+            outcomeId: 27c9ef8a-7b8c-4b85-9bbc-2a2ae1bd20a4
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        id: align-open-validation:47
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: be4d3505e1af06d6fceb93cfc405a802f74cb138da2bc66ba7b9590d308415aa
         protocolVersion: 1
         receipts: []
         reconciliations: []
@@ -1245,6 +1491,21 @@ run_checkpoint:
       align-open-validation:4:
         results: {}
         sequence: 4
+      align-open-validation:41:
+        results: {}
+        sequence: 41
+      align-open-validation:42:
+        results: {}
+        sequence: 42
+      align-open-validation:44:
+        results: {}
+        sequence: 44
+      align-open-validation:45:
+        results: {}
+        sequence: 45
+      align-open-validation:47:
+        results: {}
+        sequence: 47
       align-open-validation:5:
         results: {}
         sequence: 5
@@ -1482,13 +1743,43 @@ run_checkpoint:
           ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/db07e9a3-3d10-49fb-b5ed-ea5109f7898e.log
           contentHash: e020e02a3c36ecfbba7cf881decf51badcbe480164b46347984c1b2b9f0ded2e
           submissionId: ff4635f6-720a-45a4-b723-39930aed45f2
+      - id: align-open-validation:40
+        stepId: full.verify.report.evidence
+        sequence: 40
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/align-open-validation.md
+          contentHash: ba0088223ebf9d2c933f09494e63279c87f95d14e67ff3cf6c07f1377f9c0962
+          submissionId: 997d953c-1c3f-4de5-9aa1-0bc5c10b4236
+      - id: align-open-validation:43
+        stepId: full.build.plan.evidence
+        sequence: 43
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/align-open-validation.md
+          contentHash: 4ce2ba3e38d16d7f442c9f8ac1f52a77fee7f6848505c95e9fd702798445ad7b
+          submissionId: 62a785a9-5cde-49a0-a1ed-fd98ebf55191
+      - id: align-open-validation:46
+        stepId: full.build.check.evidence
+        sequence: 46
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/91fa5f2b-9cac-44d1-af53-6d0667c612be.log
+          contentHash: 7ef355b75fa7fc2aa36f3e29ce03100875faa4d9998c62a58d75065b2ad0f6ee
+          submissionId: 1a7e4249-346b-4bbd-8c67-edf5111e5c2d
     ready: []
     joins: {}
     outputs: {}
     children: []
     lineage: []
-  sourceRevision: 61
-  sourceHash: d04939a2fd744bf2174895315233ba4e331b3107d3a19953ed86a437ce7cdb40
+  sourceRevision: 74
+  sourceHash: 663f15492123151f027b23f80d3edc3ade2191f16cff54fc23918b0f61c19973
   pool:
     version: 3
     values:
@@ -1782,6 +2073,52 @@ run_checkpoint:
         timeoutMs: 2700000
       - contentHash: e020e02a3c36ecfbba7cf881decf51badcbe480164b46347984c1b2b9f0ded2e
         ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/db07e9a3-3d10-49fb-b5ed-ea5109f7898e.log
+      - argv:
+          - npm.cmd
+          - run
+          - verify
+        changedDuringExecution:
+          - "\0git:.:head"
+          - "\0git:.:index:third_party/comet/source-manifest.json"
+          - third_party/comet/source-manifest.json
+        checkEpoch: 8
+        contentHash: b72e314be01b9f7220cf4acfeb6e3b323991ba1cdadcf8bea07bc85b8a9272f6
+        cwd: .
+        deliveryInputs: {}
+        environment: 86cc8f9595bfcbad8b445d445700ae2d103a17abb56758ac5479dfc96207096d
+        exitCode: 1
+        inputAfter: f867cf22dbdd927e584e3abd3c78fb9f75165a5341aef25069be95a99d99813e
+        inputBefore: 09f743642dcdb26ed2b79ed4f041f00784df55cf5835dd6b2c51389c013eea01
+        manifestHash: 8577b281ed6de3cba268c5a0eb2bd43978eff6bb15446762fa5bc1eb5e318354
+        manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/655a8a17-deb7-4dd2-82a9-fdb96eca65c0.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/8802f0cd-239a-4eee-bfed-abd1fb3f7320.log
+        reusable: false
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - argv:
+          - npm.cmd
+          - run
+          - check:provenance
+        changedDuringExecution: []
+        checkEpoch: 9
+        contentHash: 7ef355b75fa7fc2aa36f3e29ce03100875faa4d9998c62a58d75065b2ad0f6ee
+        cwd: .
+        environment: 83b4987d73868971d3ec3c7984006647a2b0125f304228a78bb5b7d1245ed889
+        exitCode: 0
+        inputAfter: 62f4cdc679c8a20ec407040fa8cac5b204d03acc1aaac94ca823eac5cd049370
+        inputBefore: 62f4cdc679c8a20ec407040fa8cac5b204d03acc1aaac94ca823eac5cd049370
+        manifestHash: ee1440ed71bf507475040c4b2a5324f8ce5720bdfb72e662be3621b246c8ce35
+        manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/3ce51ed0-936b-4846-bacc-9453667f90f8.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/91fa5f2b-9cac-44d1-af53-6d0667c612be.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 7ef355b75fa7fc2aa36f3e29ce03100875faa4d9998c62a58d75065b2ad0f6ee
+        ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/91fa5f2b-9cac-44d1-af53-6d0667c612be.log
       - sequence: 9
         value:
           boundBranch: codex/align-open-validation
@@ -2154,6 +2491,83 @@ run_checkpoint:
         value:
           contentHash: e020e02a3c36ecfbba7cf881decf51badcbe480164b46347984c1b2b9f0ded2e
           ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/db07e9a3-3d10-49fb-b5ed-ea5109f7898e.log
+      - sequence: 40
+        value:
+          contentHash: ba0088223ebf9d2c933f09494e63279c87f95d14e67ff3cf6c07f1377f9c0962
+          ref: docs/superpowers/reports/align-open-validation.md
+      - sequence: 39
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/align-open-validation.md
+      - sequence: 41
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution:
+            - "\0git:.:head"
+            - "\0git:.:index:third_party/comet/source-manifest.json"
+            - third_party/comet/source-manifest.json
+          checkEpoch: 8
+          contentHash: b72e314be01b9f7220cf4acfeb6e3b323991ba1cdadcf8bea07bc85b8a9272f6
+          cwd: .
+          deliveryInputs: {}
+          environment: 86cc8f9595bfcbad8b445d445700ae2d103a17abb56758ac5479dfc96207096d
+          exitCode: 1
+          inputAfter: f867cf22dbdd927e584e3abd3c78fb9f75165a5341aef25069be95a99d99813e
+          inputBefore: 09f743642dcdb26ed2b79ed4f041f00784df55cf5835dd6b2c51389c013eea01
+          manifestHash: 8577b281ed6de3cba268c5a0eb2bd43978eff6bb15446762fa5bc1eb5e318354
+          manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/655a8a17-deb7-4dd2-82a9-fdb96eca65c0.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/8802f0cd-239a-4eee-bfed-abd1fb3f7320.log
+          reusable: false
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 42
+        value:
+          designEvidence:
+            contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+            ref: openspec/changes/align-open-validation/design.md
+          plan: docs/superpowers/plans/align-open-validation.md
+          planEvidence:
+            contentHash: 4ce2ba3e38d16d7f442c9f8ac1f52a77fee7f6848505c95e9fd702798445ad7b
+            ref: docs/superpowers/plans/align-open-validation.md
+          taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+      - sequence: 43
+        value:
+          contentHash: 4ce2ba3e38d16d7f442c9f8ac1f52a77fee7f6848505c95e9fd702798445ad7b
+          ref: docs/superpowers/plans/align-open-validation.md
+      - sequence: 44
+        value:
+          event: build-complete
+      - sequence: 45
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - check:provenance
+          changedDuringExecution: []
+          checkEpoch: 9
+          contentHash: 7ef355b75fa7fc2aa36f3e29ce03100875faa4d9998c62a58d75065b2ad0f6ee
+          cwd: .
+          environment: 83b4987d73868971d3ec3c7984006647a2b0125f304228a78bb5b7d1245ed889
+          exitCode: 0
+          inputAfter: 62f4cdc679c8a20ec407040fa8cac5b204d03acc1aaac94ca823eac5cd049370
+          inputBefore: 62f4cdc679c8a20ec407040fa8cac5b204d03acc1aaac94ca823eac5cd049370
+          manifestHash: ee1440ed71bf507475040c4b2a5324f8ce5720bdfb72e662be3621b246c8ce35
+          manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/3ce51ed0-936b-4846-bacc-9453667f90f8.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/91fa5f2b-9cac-44d1-af53-6d0667c612be.log
+          reusable: false
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 46
+        value:
+          contentHash: 7ef355b75fa7fc2aa36f3e29ce03100875faa4d9998c62a58d75065b2ad0f6ee
+          ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/91fa5f2b-9cac-44d1-af53-6d0667c612be.log
     nodes:
       - key: full.open
         value: 0
@@ -2600,980 +3014,1245 @@ run_checkpoint:
         left: 87
         right: 79
         height: 4
-      - key: full.build.configure
+      - key: full.verify.check
         value: 31
         left: null
         right: null
         height: 1
-      - key: full.design.confirm
+      - key: full.verify.report.evidence
+        value: 15
+        left: 89
+        right: 73
+        height: 2
+      - key: full.design.handoff
+        value: 19
+        left: 52
+        right: 90
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 87
+        right: 91
+        height: 4
+      - key: full.build.check.evidence
         value: 33
         left: null
         right: null
         height: 1
-      - key: full.build.confirm
+      - key: full.build.check
         value: 32
-        left: 89
-        right: 90
+        left: null
+        right: 93
+        height: 2
+      - key: full.build.execute
+        value: 12
+        left: 94
+        right: 82
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 95
+        right: 91
+        height: 4
+      - key: full.build.configure
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 35
+        left: 97
+        right: 98
         height: 2
       - key: full.design.evidence
-        value: 35
+        value: 38
         left: null
         right: null
         height: 1
       - key: full.open
-        value: 37
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 36
-        left: 92
-        right: 93
-        height: 2
-      - key: full.open.revalidate
         value: 40
         left: null
         right: null
         height: 1
-      - key: full.open.evidence
+      - key: full.design.handoff
         value: 39
-        left: null
-        right: 95
-        height: 2
-      - key: full.open.confirm
-        value: 38
-        left: 94
-        right: 96
-        height: 3
-      - key: full.design.document
-        value: 34
-        left: 91
-        right: 97
-        height: 4
-      - key: full.build.plan
-        value: 41
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 33
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan.evidence
-        value: 42
-        left: 99
-        right: 100
-        height: 2
-      - key: full.build.confirm
-        value: 32
-        left: 89
+        left: 100
         right: 101
-        height: 3
-      - key: full.design.document
-        value: 34
-        left: 102
-        right: 97
-        height: 4
-      - key: full.build.execute
+        height: 2
+      - key: full.open.revalidate
         value: 43
         left: null
         right: null
         height: 1
-      - key: full.build.confirm
-        value: 32
-        left: 89
-        right: 104
-        height: 2
-      - key: full.build.plan.evidence
+      - key: full.open.evidence
         value: 42
         left: null
-        right: 100
+        right: 103
         height: 2
-      - key: full.build.plan
+      - key: full.open.confirm
         value: 41
-        left: 105
-        right: 106
+        left: 102
+        right: 104
         height: 3
       - key: full.design.document
-        value: 34
-        left: 107
-        right: 97
+        value: 37
+        left: 99
+        right: 105
         height: 4
-      - key: full.build.check
+      - key: full.build.plan
         value: 44
         left: null
         right: null
         height: 1
-      - key: full.build.configure
-        value: 31
+      - key: full.design.confirm
+        value: 36
         left: null
         right: null
         height: 1
-      - key: full.build.check.evidence
+      - key: full.build.plan.evidence
         value: 45
-        left: 109
-        right: 110
+        left: 107
+        right: 108
         height: 2
       - key: full.build.confirm
-        value: 32
-        left: 111
-        right: 104
+        value: 35
+        left: 97
+        right: 109
         height: 3
-      - key: full.build.plan
-        value: 41
-        left: 112
-        right: 106
-        height: 4
       - key: full.design.document
-        value: 34
-        left: 113
-        right: 97
-        height: 5
-      - key: full.open.evidence
-        value: 39
+        value: 37
+        left: 110
+        right: 105
+        height: 4
+      - key: full.build.execute
+        value: 46
         left: null
         right: null
         height: 1
-      - key: full.verify.run
+      - key: full.build.confirm
+        value: 35
+        left: 97
+        right: 112
+        height: 2
+      - key: full.build.plan.evidence
+        value: 45
+        left: null
+        right: 108
+        height: 2
+      - key: full.build.plan
+        value: 44
+        left: 113
+        right: 114
+        height: 3
+      - key: full.design.document
+        value: 37
+        left: 115
+        right: 105
+        height: 4
+      - key: full.build.check
         value: 47
         left: null
         right: null
         height: 1
-      - key: full.verify.report.evidence
-        value: 46
-        left: null
-        right: 116
-        height: 2
-      - key: full.open.revalidate
-        value: 40
-        left: 115
-        right: 117
-        height: 3
-      - key: full.open.confirm
-        value: 38
-        left: 94
-        right: 118
-        height: 4
-      - key: full.design.document
+      - key: full.build.configure
         value: 34
-        left: 113
-        right: 119
-        height: 5
-      - key: full.verify.check
-        value: 48
         left: null
         right: null
         height: 1
-      - key: full.verify.report.evidence
-        value: 46
-        left: 121
-        right: 116
+      - key: full.build.check.evidence
+        value: 48
+        left: 117
+        right: 118
         height: 2
-      - key: full.open.revalidate
-        value: 40
-        left: 115
-        right: 122
+      - key: full.build.confirm
+        value: 35
+        left: 119
+        right: 112
         height: 3
-      - key: full.open.confirm
-        value: 38
-        left: 94
-        right: 123
+      - key: full.build.plan
+        value: 44
+        left: 120
+        right: 114
         height: 4
       - key: full.design.document
-        value: 34
-        left: 113
-        right: 124
+        value: 37
+        left: 121
+        right: 105
         height: 5
-      - key: full.design.handoff
+      - key: full.open.evidence
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
         value: 50
         left: null
         right: null
         height: 1
-      - key: full.design.confirm
+      - key: full.verify.report.evidence
         value: 49
         left: null
-        right: 126
+        right: 124
         height: 2
-      - key: full.design.confirm
-        value: 49
+      - key: full.open.revalidate
+        value: 43
+        left: 123
+        right: 125
+        height: 3
+      - key: full.open.confirm
+        value: 41
+        left: 102
+        right: 126
+        height: 4
+      - key: full.design.document
+        value: 37
+        left: 121
+        right: 127
+        height: 5
+      - key: full.verify.check
+        value: 51
         left: null
         right: null
         height: 1
-      - key: full.design.evidence
+      - key: full.verify.report.evidence
+        value: 49
+        left: 129
+        right: 124
+        height: 2
+      - key: full.open.revalidate
+        value: 43
+        left: 123
+        right: 130
+        height: 3
+      - key: full.open.confirm
+        value: 41
+        left: 102
+        right: 131
+        height: 4
+      - key: full.design.document
+        value: 37
+        left: 121
+        right: 132
+        height: 5
+      - key: full.design.handoff
+        value: 53
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 52
+        left: null
+        right: 134
+        height: 2
+      - key: full.design.confirm
         value: 52
         left: null
         right: null
         height: 1
-      - key: full.design.handoff
-        value: 50
-        left: 129
-        right: null
-        height: 2
-      - key: full.design.document
-        value: 51
-        left: 128
-        right: 130
-        height: 3
-      - key: full.build.plan
-        value: 53
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 49
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan.evidence
-        value: 54
-        left: 132
-        right: 133
-        height: 2
-      - key: full.design.document
-        value: 51
-        left: 134
-        right: 130
-        height: 3
-      - key: full.build.execute
+      - key: full.design.evidence
         value: 55
         left: null
         right: null
         height: 1
-      - key: full.build.plan
+      - key: full.design.handoff
         value: 53
-        left: 136
+        left: 137
         right: null
         height: 2
-      - key: full.build.plan.evidence
-        value: 54
-        left: 137
-        right: 133
-        height: 3
       - key: full.design.document
-        value: 51
-        left: 138
-        right: 130
-        height: 4
-      - key: full.build.check
+        value: 54
+        left: 136
+        right: 138
+        height: 3
+      - key: full.build.plan
         value: 56
         left: null
         right: null
         height: 1
-      - key: full.build.plan
-        value: 53
-        left: null
-        right: null
-        height: 1
-      - key: full.build.execute
-        value: 55
-        left: 140
-        right: 141
-        height: 2
-      - key: full.build.plan.evidence
-        value: 54
-        left: 142
-        right: 133
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 143
-        right: 130
-        height: 4
-      - key: full.build.execute
-        value: 57
-        left: 140
-        right: 141
-        height: 2
-      - key: full.build.plan.evidence
-        value: 54
-        left: 145
-        right: 133
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 146
-        right: 130
-        height: 4
-      - key: full.build.check.evidence
-        value: 59
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check
-        value: 58
-        left: null
-        right: 148
-        height: 2
-      - key: full.build.plan.evidence
-        value: 54
-        left: 141
-        right: 133
-        height: 2
-      - key: full.build.execute
-        value: 57
-        left: 149
-        right: 150
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 151
-        right: 130
-        height: 4
-      - key: full.verify.run
-        value: 61
-        left: null
-        right: null
-        height: 1
-      - key: full.verify.report.evidence
-        value: 60
-        left: null
-        right: 153
-        height: 2
-      - key: full.design.handoff
-        value: 50
-        left: 129
-        right: 154
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 151
-        right: 155
-        height: 4
-      - key: full.verify.check
-        value: 62
-        left: null
-        right: null
-        height: 1
-      - key: full.verify.report.evidence
-        value: 60
-        left: 157
-        right: 153
-        height: 2
-      - key: full.design.handoff
-        value: 50
-        left: 129
-        right: 158
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 151
-        right: 159
-        height: 4
-      - key: full.build.plan
-        value: 63
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan.evidence
-        value: 64
-        left: 161
-        right: 133
-        height: 2
-      - key: full.build.execute
-        value: 57
-        left: 149
-        right: 162
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 163
-        right: 159
-        height: 4
-      - key: full.build.execute
-        value: 65
-        left: 149
-        right: 162
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 165
-        right: 159
-        height: 4
-      - key: full.build.check.evidence
-        value: 67
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check
-        value: 66
-        left: null
-        right: 167
-        height: 2
-      - key: full.build.execute
-        value: 65
-        left: 168
-        right: 162
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 169
-        right: 159
-        height: 4
-      - key: full.open
-        value: 37
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.open.confirm
-        value: 38
-        left: 171
-        right: 172
-        height: 2
-      - key: full.open.revalidate
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 39
-        left: null
-        right: 174
-        height: 2
-      - key: full.open.confirm
-        value: 38
-        left: 171
-        right: 175
-        height: 3
       - key: full.design.confirm
-        value: 33
-        left: null
-        right: null
-        height: 1
-      - key: full.open
-        value: 37
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 36
-        left: 177
-        right: 178
-        height: 2
-      - key: full.open.confirm
-        value: 38
-        left: 179
-        right: 175
-        height: 3
-      - key: full.design.confirm
-        value: 33
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 35
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 34
-        left: 181
-        right: 182
-        height: 2
-      - key: full.design.handoff
-        value: 36
-        left: 183
-        right: 178
-        height: 3
-      - key: full.open.confirm
-        value: 38
-        left: 184
-        right: 175
-        height: 4
-      - key: full.build.check
-        value: 66
-        left: null
-        right: null
-        height: 1
-      - key: full.build.configure
-        value: 31
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check.evidence
-        value: 67
-        left: 186
-        right: 187
-        height: 2
-      - key: full.build.execute
-        value: 65
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan.evidence
-        value: 64
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 49
-        left: 190
-        right: null
-        height: 2
-      - key: full.build.plan
-        value: 63
-        left: 189
-        right: 191
-        height: 3
-      - key: full.build.confirm
-        value: 32
-        left: 188
-        right: 192
-        height: 4
-      - key: full.design.evidence
         value: 52
         left: null
         right: null
         height: 1
-      - key: full.design.handoff
-        value: 50
-        left: 194
-        right: 178
+      - key: full.build.plan.evidence
+        value: 57
+        left: 140
+        right: 141
         height: 2
-      - key: full.open.evidence
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.verify.check
-        value: 62
-        left: null
-        right: null
-        height: 1
-      - key: full.verify.run
-        value: 61
-        left: null
-        right: null
-        height: 1
-      - key: full.verify.report.evidence
-        value: 60
-        left: 197
-        right: 198
-        height: 2
-      - key: full.open.revalidate
-        value: 40
-        left: 196
-        right: 199
-        height: 3
-      - key: full.open.confirm
-        value: 38
-        left: 195
-        right: 200
-        height: 4
       - key: full.design.document
-        value: 51
-        left: 193
-        right: 201
-        height: 5
-      - key: full.open.evidence
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.open
-        value: 37
-        left: null
-        right: 203
-        height: 2
-      - key: full.design.handoff
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.open.confirm
-        value: 38
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 39
-        left: 206
-        right: 207
-        height: 2
-      - key: full.open
-        value: 37
-        left: 205
-        right: 208
+        value: 54
+        left: 142
+        right: 138
         height: 3
-      - key: full.build.configure
-        value: 31
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 34
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 35
-        left: 211
-        right: 212
-        height: 2
-      - key: full.design.confirm
-        value: 33
-        left: 210
-        right: 213
-        height: 3
-      - key: full.open
-        value: 37
-        left: 214
-        right: 208
-        height: 4
-      - key: full.design.handoff
-        value: 50
-        left: null
-        right: null
-        height: 1
-      - key: full.open
-        value: 37
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 33
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 34
-        left: 218
-        right: 219
-        height: 2
-      - key: full.open.confirm
-        value: 38
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 39
-        left: 221
-        right: 222
-        height: 2
-      - key: full.open
-        value: 37
-        left: 220
-        right: 223
-        height: 3
-      - key: full.build.configure
-        value: 31
+      - key: full.build.execute
+        value: 58
         left: null
         right: null
         height: 1
       - key: full.build.plan
-        value: 41
-        left: null
+        value: 56
+        left: 144
         right: null
-        height: 1
-      - key: full.build.confirm
-        value: 32
-        left: 225
-        right: 226
         height: 2
-      - key: full.design.document
-        value: 34
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 35
-        left: 228
-        right: 229
-        height: 2
-      - key: full.design.confirm
-        value: 33
-        left: 227
-        right: 230
+      - key: full.build.plan.evidence
+        value: 57
+        left: 145
+        right: 141
         height: 3
-      - key: full.open
-        value: 37
-        left: 231
-        right: 223
+      - key: full.design.document
+        value: 54
+        left: 146
+        right: 138
         height: 4
       - key: full.build.check
-        value: 44
+        value: 59
         left: null
         right: null
         height: 1
-      - key: full.build.configure
-        value: 31
-        left: 233
+      - key: full.build.plan
+        value: 56
+        left: null
         right: null
+        height: 1
+      - key: full.build.execute
+        value: 58
+        left: 148
+        right: 149
+        height: 2
+      - key: full.build.plan.evidence
+        value: 57
+        left: 150
+        right: 141
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 151
+        right: 138
+        height: 4
+      - key: full.build.execute
+        value: 60
+        left: 148
+        right: 149
+        height: 2
+      - key: full.build.plan.evidence
+        value: 57
+        left: 153
+        right: 141
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 154
+        right: 138
+        height: 4
+      - key: full.build.check.evidence
+        value: 62
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 61
+        left: null
+        right: 156
+        height: 2
+      - key: full.build.plan.evidence
+        value: 57
+        left: 149
+        right: 141
         height: 2
       - key: full.build.execute
-        value: 43
+        value: 60
+        left: 157
+        right: 158
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 159
+        right: 138
+        height: 4
+      - key: full.verify.run
+        value: 64
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 63
+        left: null
+        right: 161
+        height: 2
+      - key: full.design.handoff
+        value: 53
+        left: 137
+        right: 162
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 159
+        right: 163
+        height: 4
+      - key: full.verify.check
+        value: 65
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 63
+        left: 165
+        right: 161
+        height: 2
+      - key: full.design.handoff
+        value: 53
+        left: 137
+        right: 166
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 159
+        right: 167
+        height: 4
+      - key: full.build.plan
+        value: 66
         left: null
         right: null
         height: 1
       - key: full.build.plan.evidence
+        value: 67
+        left: 169
+        right: 141
+        height: 2
+      - key: full.build.execute
+        value: 60
+        left: 157
+        right: 170
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 171
+        right: 167
+        height: 4
+      - key: full.build.execute
+        value: 68
+        left: 157
+        right: 170
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 173
+        right: 167
+        height: 4
+      - key: full.build.check.evidence
+        value: 70
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 69
+        left: null
+        right: 175
+        height: 2
+      - key: full.build.execute
+        value: 68
+        left: 176
+        right: 170
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 177
+        right: 167
+        height: 4
+      - key: full.open
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
         value: 42
         left: null
         right: null
         height: 1
-      - key: full.build.plan
+      - key: full.open.confirm
         value: 41
-        left: 235
-        right: 236
+        left: 179
+        right: 180
         height: 2
-      - key: full.build.confirm
-        value: 32
-        left: 234
-        right: 237
-        height: 3
-      - key: full.open
-        value: 37
-        left: 230
-        right: 223
-        height: 3
-      - key: full.design.confirm
-        value: 33
-        left: 238
-        right: 239
-        height: 4
       - key: full.build.check
-        value: 44
+        value: 69
         left: null
         right: null
         height: 1
-      - key: full.build.configure
-        value: 31
+      - key: full.build.execute
+        value: 68
         left: null
         right: null
         height: 1
       - key: full.build.check.evidence
-        value: 45
-        left: 241
-        right: 242
-        height: 2
-      - key: full.build.confirm
-        value: 32
-        left: 243
-        right: 237
-        height: 3
-      - key: full.verify.run
-        value: 47
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 40
-        left: null
-        right: 245
-        height: 2
-      - key: full.open.evidence
-        value: 39
-        left: 221
-        right: 246
-        height: 3
-      - key: full.open
-        value: 37
-        left: 230
-        right: 247
-        height: 4
-      - key: full.design.confirm
-        value: 33
-        left: 244
-        right: 248
-        height: 5
-      - key: full.design.confirm
-        value: 49
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 50
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 51
-        left: 250
-        right: 251
-        height: 2
-      - key: full.build.plan
-        value: 53
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 49
-        left: 253
-        right: null
-        height: 2
-      - key: full.design.evidence
-        value: 52
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 50
-        left: 255
-        right: null
-        height: 2
-      - key: full.design.document
-        value: 51
-        left: 254
-        right: 256
-        height: 3
-      - key: full.build.execute
-        value: 57
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check
-        value: 58
-        left: null
-        right: 258
+        value: 70
+        left: 182
+        right: 183
         height: 2
       - key: full.build.plan.evidence
+        value: 67
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
         value: 54
         left: null
         right: null
         height: 1
       - key: full.design.confirm
-        value: 49
-        left: 260
-        right: null
+        value: 52
+        left: 185
+        right: 186
         height: 2
       - key: full.build.plan
-        value: 53
-        left: 259
-        right: 261
+        value: 66
+        left: 184
+        right: 187
         height: 3
-      - key: full.design.document
-        value: 51
-        left: 262
-        right: 256
-        height: 4
-      - key: full.build.check
-        value: 58
-        left: null
-        right: null
-        height: 1
-      - key: full.build.execute
-        value: 57
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check.evidence
-        value: 59
-        left: 264
-        right: 265
-        height: 2
-      - key: full.build.plan
-        value: 53
-        left: 266
-        right: 261
-        height: 3
-      - key: full.verify.run
-        value: 61
-        left: null
-        right: null
-        height: 1
       - key: full.design.handoff
-        value: 50
-        left: 255
-        right: 268
-        height: 2
-      - key: full.design.document
-        value: 51
-        left: 267
-        right: 269
-        height: 4
-      - key: full.build.plan
-        value: 63
-        left: 266
-        right: 261
-        height: 3
-      - key: full.verify.check
-        value: 62
+        value: 53
         left: null
         right: null
         height: 1
       - key: full.verify.run
-        value: 61
+        value: 72
         left: null
         right: null
         height: 1
       - key: full.verify.report.evidence
-        value: 60
-        left: 272
-        right: 273
-        height: 2
-      - key: full.design.handoff
-        value: 50
-        left: 255
-        right: 274
-        height: 3
-      - key: full.design.document
-        value: 51
-        left: 271
-        right: 275
-        height: 4
-      - key: full.build.check
-        value: 66
+        value: 71
         left: null
-        right: null
-        height: 1
-      - key: full.build.execute
+        right: 190
+        height: 2
+      - key: full.verify.check
         value: 65
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check.evidence
-        value: 59
-        left: 277
-        right: 278
-        height: 2
+        left: 189
+        right: 191
+        height: 3
+      - key: full.design.evidence
+        value: 55
+        left: 188
+        right: 192
+        height: 4
+      - key: full.verify.check
+        value: 73
+        left: 189
+        right: 191
+        height: 3
+      - key: full.design.evidence
+        value: 55
+        left: 188
+        right: 194
+        height: 4
       - key: full.build.plan.evidence
-        value: 64
+        value: 75
         left: null
         right: null
         height: 1
       - key: full.design.confirm
-        value: 49
-        left: 280
+        value: 52
+        left: 196
+        right: 186
+        height: 2
+      - key: full.build.plan
+        value: 74
+        left: 184
+        right: 197
+        height: 3
+      - key: full.design.evidence
+        value: 55
+        left: 198
+        right: 194
+        height: 4
+      - key: full.build.execute
+        value: 76
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 70
+        left: 182
+        right: 200
+        height: 2
+      - key: full.build.plan
+        value: 74
+        left: 201
+        right: 197
+        height: 3
+      - key: full.design.evidence
+        value: 55
+        left: 202
+        right: 194
+        height: 4
+      - key: full.build.check
+        value: 77
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 78
+        left: 204
+        right: 200
+        height: 2
+      - key: full.build.plan
+        value: 74
+        left: 205
+        right: 197
+        height: 3
+      - key: full.design.evidence
+        value: 55
+        left: 206
+        right: 194
+        height: 4
+      - key: full.open
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 42
+        left: null
+        right: 209
+        height: 2
+      - key: full.open.confirm
+        value: 41
+        left: 208
+        right: 210
+        height: 3
+      - key: full.design.confirm
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 39
+        left: 212
+        right: 213
+        height: 2
+      - key: full.open.confirm
+        value: 41
+        left: 214
+        right: 210
+        height: 3
+      - key: full.design.confirm
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 37
+        left: 216
+        right: 217
+        height: 2
+      - key: full.design.handoff
+        value: 39
+        left: 218
+        right: 213
+        height: 3
+      - key: full.open.confirm
+        value: 41
+        left: 219
+        right: 210
+        height: 4
+      - key: full.build.check
+        value: 77
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 78
+        left: 221
+        right: 222
+        height: 2
+      - key: full.build.execute
+        value: 76
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 75
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 52
+        left: 225
         right: null
         height: 2
       - key: full.build.plan
-        value: 63
-        left: 279
+        value: 74
+        left: 224
+        right: 226
+        height: 3
+      - key: full.build.confirm
+        value: 35
+        left: 223
+        right: 227
+        height: 4
+      - key: full.design.evidence
+        value: 55
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 53
+        left: 229
+        right: 213
+        height: 2
+      - key: full.open.evidence
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 73
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 72
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 71
+        left: 232
+        right: 233
+        height: 2
+      - key: full.open.revalidate
+        value: 43
+        left: 231
+        right: 234
+        height: 3
+      - key: full.open.confirm
+        value: 41
+        left: 230
+        right: 235
+        height: 4
+      - key: full.design.document
+        value: 54
+        left: 228
+        right: 236
+        height: 5
+      - key: full.open.evidence
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 40
+        left: null
+        right: 238
+        height: 2
+      - key: full.design.handoff
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 42
+        left: 241
+        right: 242
+        height: 2
+      - key: full.open
+        value: 40
+        left: 240
+        right: 243
+        height: 3
+      - key: full.build.configure
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 38
+        left: 246
+        right: 247
+        height: 2
+      - key: full.design.confirm
+        value: 36
+        left: 245
+        right: 248
+        height: 3
+      - key: full.open
+        value: 40
+        left: 249
+        right: 243
+        height: 4
+      - key: full.design.handoff
+        value: 53
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 37
+        left: 253
+        right: 254
+        height: 2
+      - key: full.open.confirm
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 42
+        left: 256
+        right: 257
+        height: 2
+      - key: full.open
+        value: 40
+        left: 255
+        right: 258
+        height: 3
+      - key: full.build.configure
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 35
+        left: 260
+        right: 261
+        height: 2
+      - key: full.design.document
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 38
+        left: 263
+        right: 264
+        height: 2
+      - key: full.design.confirm
+        value: 36
+        left: 262
+        right: 265
+        height: 3
+      - key: full.open
+        value: 40
+        left: 266
+        right: 258
+        height: 4
+      - key: full.build.check
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 34
+        left: 268
+        right: null
+        height: 2
+      - key: full.build.execute
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 44
+        left: 270
+        right: 271
+        height: 2
+      - key: full.build.confirm
+        value: 35
+        left: 269
+        right: 272
+        height: 3
+      - key: full.open
+        value: 40
+        left: 265
+        right: 258
+        height: 3
+      - key: full.design.confirm
+        value: 36
+        left: 273
+        right: 274
+        height: 4
+      - key: full.build.check
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 48
+        left: 276
+        right: 277
+        height: 2
+      - key: full.build.confirm
+        value: 35
+        left: 278
+        right: 272
+        height: 3
+      - key: full.verify.run
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 43
+        left: null
+        right: 280
+        height: 2
+      - key: full.open.evidence
+        value: 42
+        left: 256
         right: 281
         height: 3
+      - key: full.open
+        value: 40
+        left: 265
+        right: 282
+        height: 4
+      - key: full.design.confirm
+        value: 36
+        left: 279
+        right: 283
+        height: 5
+      - key: full.design.confirm
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 53
+        left: null
+        right: null
+        height: 1
       - key: full.design.document
-        value: 51
-        left: 282
-        right: 275
+        value: 54
+        left: 285
+        right: 286
+        height: 2
+      - key: full.build.plan
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 52
+        left: 288
+        right: null
+        height: 2
+      - key: full.design.evidence
+        value: 55
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 53
+        left: 290
+        right: null
+        height: 2
+      - key: full.design.document
+        value: 54
+        left: 289
+        right: 291
+        height: 3
+      - key: full.build.execute
+        value: 60
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 61
+        left: null
+        right: 293
+        height: 2
+      - key: full.build.plan.evidence
+        value: 57
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 52
+        left: 295
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 56
+        left: 294
+        right: 296
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 297
+        right: 291
+        height: 4
+      - key: full.build.check
+        value: 61
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 60
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 62
+        left: 299
+        right: 300
+        height: 2
+      - key: full.build.plan
+        value: 56
+        left: 301
+        right: 296
+        height: 3
+      - key: full.verify.run
+        value: 64
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 53
+        left: 290
+        right: 303
+        height: 2
+      - key: full.design.document
+        value: 54
+        left: 302
+        right: 304
+        height: 4
+      - key: full.build.plan
+        value: 66
+        left: 301
+        right: 296
+        height: 3
+      - key: full.verify.check
+        value: 65
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 64
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 63
+        left: 307
+        right: 308
+        height: 2
+      - key: full.design.handoff
+        value: 53
+        left: 290
+        right: 309
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 306
+        right: 310
+        height: 4
+      - key: full.build.check
+        value: 69
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 68
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 62
+        left: 312
+        right: 313
+        height: 2
+      - key: full.build.plan.evidence
+        value: 67
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 52
+        left: 315
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 66
+        left: 314
+        right: 316
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 317
+        right: 310
+        height: 4
+      - key: full.build.check.evidence
+        value: 70
+        left: 312
+        right: 313
+        height: 2
+      - key: full.build.plan
+        value: 66
+        left: 319
+        right: 316
+        height: 3
+      - key: full.verify.run
+        value: 72
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 63
+        left: 307
+        right: 321
+        height: 2
+      - key: full.design.handoff
+        value: 53
+        left: 290
+        right: 322
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 320
+        right: 323
+        height: 4
+      - key: full.build.plan
+        value: 74
+        left: 319
+        right: 316
+        height: 3
+      - key: full.verify.check
+        value: 73
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 71
+        left: 326
+        right: 321
+        height: 2
+      - key: full.design.handoff
+        value: 53
+        left: 290
+        right: 327
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 325
+        right: 328
+        height: 4
+      - key: full.build.check
+        value: 77
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 76
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 70
+        left: 330
+        right: 331
+        height: 2
+      - key: full.build.plan.evidence
+        value: 75
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 52
+        left: 333
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 74
+        left: 332
+        right: 334
+        height: 3
+      - key: full.design.document
+        value: 54
+        left: 335
+        right: 328
         height: 4
     maps:
       - null
@@ -3597,44 +4276,54 @@ run_checkpoint:
       - 80
       - 84
       - 88
-      - 98
-      - 103
-      - 108
-      - 114
-      - 120
-      - 125
-      - 127
-      - 131
+      - 92
+      - 96
+      - 106
+      - 111
+      - 116
+      - 122
+      - 128
+      - 133
       - 135
       - 139
-      - 144
+      - 143
       - 147
       - 152
-      - 156
+      - 155
       - 160
       - 164
-      - 166
-      - 170
-      - 173
-      - 176
-      - 180
-      - 185
-      - 202
-      - 204
-      - 209
+      - 168
+      - 172
+      - 174
+      - 178
+      - 181
+      - 193
+      - 195
+      - 199
+      - 203
+      - 207
+      - 211
       - 215
-      - 216
-      - 217
-      - 224
-      - 232
-      - 240
-      - 249
+      - 220
+      - 237
+      - 239
+      - 244
+      - 250
+      - 251
       - 252
-      - 257
-      - 263
-      - 270
-      - 276
-      - 283
+      - 259
+      - 267
+      - 275
+      - 284
+      - 287
+      - 292
+      - 298
+      - 305
+      - 311
+      - 318
+      - 324
+      - 329
+      - 336
     bindings:
       - path:
           - actions
@@ -3781,6 +4470,36 @@ run_checkpoint:
           - outputs
         map: 20
       - path:
+          - actions
+          - "24"
+          - input
+          - outputs
+        map: 20
+      - path:
+          - actions
+          - "25"
+          - input
+          - outputs
+        map: 21
+      - path:
+          - actions
+          - "26"
+          - input
+          - outputs
+        map: 21
+      - path:
+          - actions
+          - "27"
+          - input
+          - outputs
+        map: 21
+      - path:
+          - actions
+          - "28"
+          - input
+          - outputs
+        map: 22
+      - path:
           - actionContexts
           - align-open-validation:1
           - results
@@ -3789,32 +4508,32 @@ run_checkpoint:
           - actionContexts
           - align-open-validation:11
           - results
-        map: 21
+        map: 23
       - path:
           - actionContexts
           - align-open-validation:13
           - results
-        map: 22
+        map: 24
       - path:
           - actionContexts
           - align-open-validation:14
           - results
-        map: 23
+        map: 25
       - path:
           - actionContexts
           - align-open-validation:16
           - results
-        map: 24
+        map: 26
       - path:
           - actionContexts
           - align-open-validation:18
           - results
-        map: 25
+        map: 27
       - path:
           - actionContexts
           - align-open-validation:19
           - results
-        map: 26
+        map: 28
       - path:
           - actionContexts
           - align-open-validation:20
@@ -3824,159 +4543,199 @@ run_checkpoint:
           - actionContexts
           - align-open-validation:22
           - results
-        map: 27
+        map: 29
       - path:
           - actionContexts
           - align-open-validation:24
           - results
-        map: 28
+        map: 30
       - path:
           - actionContexts
           - align-open-validation:26
           - results
-        map: 29
+        map: 31
       - path:
           - actionContexts
           - align-open-validation:27
           - results
-        map: 30
+        map: 32
       - path:
           - actionContexts
           - align-open-validation:28
           - results
-        map: 31
+        map: 33
       - path:
           - actionContexts
           - align-open-validation:29
           - results
-        map: 32
+        map: 34
       - path:
           - actionContexts
           - align-open-validation:31
           - results
-        map: 33
+        map: 35
       - path:
           - actionContexts
           - align-open-validation:33
           - results
-        map: 34
+        map: 36
       - path:
           - actionContexts
           - align-open-validation:34
           - results
-        map: 35
+        map: 37
       - path:
           - actionContexts
           - align-open-validation:36
           - results
-        map: 36
+        map: 38
       - path:
           - actionContexts
           - align-open-validation:37
           - results
-        map: 37
+        map: 39
       - path:
           - actionContexts
           - align-open-validation:39
           - results
-        map: 38
+        map: 40
       - path:
           - actionContexts
           - align-open-validation:4
           - results
-        map: 39
+        map: 41
+      - path:
+          - actionContexts
+          - align-open-validation:41
+          - results
+        map: 42
+      - path:
+          - actionContexts
+          - align-open-validation:42
+          - results
+        map: 43
+      - path:
+          - actionContexts
+          - align-open-validation:44
+          - results
+        map: 44
+      - path:
+          - actionContexts
+          - align-open-validation:45
+          - results
+        map: 45
+      - path:
+          - actionContexts
+          - align-open-validation:47
+          - results
+        map: 46
       - path:
           - actionContexts
           - align-open-validation:5
           - results
-        map: 40
+        map: 47
       - path:
           - actionContexts
           - align-open-validation:7
           - results
-        map: 41
+        map: 48
       - path:
           - actionContexts
           - align-open-validation:9
           - results
-        map: 42
-      - path:
-          - outputs
-        map: 43
-      - path:
-          - waits
-          - "0"
-          - results
-        map: 44
-      - path:
-          - waits
-          - "1"
-          - results
-        map: 45
-      - path:
-          - waits
-          - "2"
-          - results
-        map: 46
-      - path:
-          - waits
-          - "3"
-          - results
-        map: 47
-      - path:
-          - evidenceWaits
-          - "0"
-          - results
-        map: 48
-      - path:
-          - evidenceWaits
-          - "1"
-          - results
         map: 49
       - path:
-          - evidenceWaits
-          - "2"
-          - results
+          - outputs
         map: 50
       - path:
-          - evidenceWaits
-          - "3"
+          - waits
+          - "0"
           - results
         map: 51
       - path:
-          - evidenceWaits
-          - "4"
+          - waits
+          - "1"
           - results
         map: 52
       - path:
-          - evidenceWaits
-          - "5"
+          - waits
+          - "2"
           - results
         map: 53
       - path:
-          - evidenceWaits
-          - "6"
+          - waits
+          - "3"
           - results
         map: 54
       - path:
           - evidenceWaits
-          - "7"
+          - "0"
           - results
         map: 55
       - path:
           - evidenceWaits
-          - "8"
+          - "1"
           - results
         map: 56
       - path:
           - evidenceWaits
-          - "9"
+          - "2"
           - results
         map: 57
       - path:
           - evidenceWaits
-          - "10"
+          - "3"
           - results
         map: 58
-  storageHash: a7f61b028563a2e0cdc095272604cdb0cdbcd7918aab22859aa5a7eb2ab15679
-check_epoch: 8
+      - path:
+          - evidenceWaits
+          - "4"
+          - results
+        map: 59
+      - path:
+          - evidenceWaits
+          - "5"
+          - results
+        map: 60
+      - path:
+          - evidenceWaits
+          - "6"
+          - results
+        map: 61
+      - path:
+          - evidenceWaits
+          - "7"
+          - results
+        map: 62
+      - path:
+          - evidenceWaits
+          - "8"
+          - results
+        map: 63
+      - path:
+          - evidenceWaits
+          - "9"
+          - results
+        map: 64
+      - path:
+          - evidenceWaits
+          - "10"
+          - results
+        map: 65
+      - path:
+          - evidenceWaits
+          - "11"
+          - results
+        map: 66
+      - path:
+          - evidenceWaits
+          - "12"
+          - results
+        map: 67
+      - path:
+          - evidenceWaits
+          - "13"
+          - results
+        map: 68
+  storageHash: a4b0fe7dbbaf9f063f33ab1fde314818012dd7117b56417e5f8566745273809e
+check_epoch: 10
