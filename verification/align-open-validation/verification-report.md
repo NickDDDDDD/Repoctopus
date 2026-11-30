@@ -45,3 +45,7 @@ Package content bytes: `7022202`
 旧版 73b3fab5 的真实五仓 CLI 在 67.825 秒复现，首次未更改任务文件的重交使 next 返回新的 execute。最终 tarball 中，第一次错误产生有权修文件的 Work，连续两次新的 submission ID 回传原样文件，都返回 awaiting-correction，保持同一 Work、invocation 和 epoch。Host 再修改并提交、推送 tasks.md，使用同一 invocation 回传后进入独立 Open 审批；五仓全程归档。公开 validateArgv 绑定当前 Run 和变更，以 Repoctopus 严格校验作为证明。[两次原始提交的选取字段](open-repair-replay.json)。
 
 上游源文件、版本、复用的校验器及本地契约见[实现来源](upstream-alignment.md)。
+
+只改 proposal.md 后提交、推送，保留原 tasks.md 的两条具名诊断。93.567 秒的独立安装包回放中，validationDigest 不变，而 changeDigest 改变。Run 为真实新输入生成不同 Work，epoch 从 1 变为 2。[变化前后的实际观测](changed-repair-evidence.json)。
+
+最终源码第一次完整 Verify 有 1,366 项通过、4 项跳过。唯一失败项是单仓初始化安装技能，在已有 30 秒时限外 0.364 秒结束。同一仓、同一命令入口和原有断言隔离运行该用例，执行耗时 4.21 秒并通过。
