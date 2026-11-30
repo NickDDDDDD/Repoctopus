@@ -2,6 +2,8 @@
 comet_change: repair-approval-materials
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-01-repair-approval-materials
+status: final
 ---
 
 # 审批材料与 Open 澄清

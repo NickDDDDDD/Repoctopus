@@ -2,6 +2,7 @@
 change: repair-approval-materials
 design-doc: openspec/changes/repair-approval-materials/design.md
 base-ref: 61d801cf
+archived-with: 2026-12-01-repair-approval-materials
 ---
 
 # 审批材料的实施计划
