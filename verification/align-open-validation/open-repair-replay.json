@@ -1,0 +1,50 @@
+[
+  {
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:change.intake:cb8963e877132420",
+    "checkEpoch": 1,
+    "invocationId": "sha256:8e324962bb58a71bb440b6e4bd4fc492de17bff9be6e3d779a71ba38306c451b",
+    "rejectedSubmission": "sha256:8e324962bb58a71bb440b6e4bd4fc492de17bff9be6e3d779a71ba38306c451b:unchanged-1",
+    "continuation": "awaiting-correction",
+    "validateArgv": [
+      "repoctopus",
+      "spec",
+      "validate",
+      "--workspace",
+      ".",
+      "--change",
+      "verify-package-workflow",
+      "--run",
+      "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "--json"
+    ],
+    "diagnostics": [
+      "change.open-repair-unchanged",
+      "runtime.continuation.correction-required"
+    ]
+  },
+  {
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:change.intake:cb8963e877132420",
+    "checkEpoch": 1,
+    "invocationId": "sha256:8e324962bb58a71bb440b6e4bd4fc492de17bff9be6e3d779a71ba38306c451b",
+    "rejectedSubmission": "sha256:8e324962bb58a71bb440b6e4bd4fc492de17bff9be6e3d779a71ba38306c451b:unchanged-2",
+    "continuation": "awaiting-correction",
+    "validateArgv": [
+      "repoctopus",
+      "spec",
+      "validate",
+      "--workspace",
+      ".",
+      "--change",
+      "verify-package-workflow",
+      "--run",
+      "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "--json"
+    ],
+    "diagnostics": [
+      "change.open-repair-unchanged",
+      "runtime.continuation.correction-required"
+    ]
+  }
+]

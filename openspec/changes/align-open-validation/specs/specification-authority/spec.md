@@ -14,6 +14,11 @@ Runtime MUST 在请求 Open 人工审批前以只读方式应用当前 delta 及
 - **WHEN** 任务不可解析、缺少 Acceptance 或 Requirements、映射错误，或工作区未提交或发布
 - **THEN** next 与 status 给出当前返工的原因、位置和动作，旧工作与批准不能被重放
 
+#### Scenario: Open 修复未改变已证实的严格校验证据
+
+- **WHEN** Host 已领取针对严格校验失败的 Open 修复 Work，提交成功候选时相同工件与 Provider 校验证据仍不合格
+- **THEN** Runtime 保留同一个 Run、Work、epoch 和可写 invocation，用现有 correction 状态返回具名问题及严格校验命令。Host 能在原授权下修文件并用新 submission ID 重交。证据变化后重新评估，校验通过后才请求 Open 审批。临时不可读时保留待验候选并重新观测。
+
 #### Scenario: Design 成果已接受但规划工作区尚未准备审批
 
 - **WHEN** Design Work 成果已接受，工作区有未提交的规划文件、尚未推送的提交或检出了错误分支

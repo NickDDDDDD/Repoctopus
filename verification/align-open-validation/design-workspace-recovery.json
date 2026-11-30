@@ -3,21 +3,27 @@
     "command": "run decision",
     "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
     "decisionKind": "specification-open",
-    "requestId": "human-decision:bf0bfce53e2f63f3c013a663"
+    "requestId": "open-repair:change-workspace-verify-package-workflow-1084f1a8861b28e9:1"
   },
   {
-    "command": "run status",
+    "command": "run decision",
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "decisionKind": "specification-design",
+    "requestId": "human-decision:c6660e9a17a63c6d44a615f7"
+  },
+  {
+    "command": "run next",
     "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
     "correction": {
       "schemaVersion": 2,
       "continuation": "awaiting-correction",
       "reason": "workspace-dirty",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
       "attempt": 1,
       "workspaceCorrection": "Specification workspace must be clean before planning approval. Inspect git status in workspace, commit the intended planning files on change/verify-package-workflow, and publish that commit to origin."
     },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
     "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
     "diagnostics": "planning.workspace-dirty"
   },
@@ -27,31 +33,15 @@
     "correction": {
       "schemaVersion": 2,
       "continuation": "awaiting-correction",
-      "reason": "workspace-dirty",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
+      "reason": "workspace-unpublished",
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
       "attempt": 1,
-      "workspaceCorrection": "Specification workspace must be clean before planning approval. Inspect git status in workspace, commit the intended planning files on change/verify-package-workflow, and publish that commit to origin."
+      "workspaceCorrection": "Change branch is not synchronized with origin: change/verify-package-workflow. Inspect the local and remote commits, then publish the reviewed workspace HEAD before approval."
     },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
     "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
-    "diagnostics": "planning.workspace-dirty"
-  },
-  {
-    "command": "run status",
-    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-    "correction": {
-      "schemaVersion": 2,
-      "continuation": "awaiting-correction",
-      "reason": "workspace-dirty",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
-      "attempt": 1,
-      "workspaceCorrection": "Specification workspace must be clean before planning approval. Inspect git status in workspace, commit the intended planning files on change/verify-package-workflow, and publish that commit to origin."
-    },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
-    "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
-    "diagnostics": "planning.workspace-dirty"
+    "diagnostics": "planning.workspace-unpublished"
   },
   {
     "command": "run resume",
@@ -60,12 +50,12 @@
       "schemaVersion": 2,
       "continuation": "awaiting-correction",
       "reason": "workspace-dirty",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
       "attempt": 1,
       "workspaceCorrection": "Specification workspace must be clean before planning approval. Inspect git status in workspace, commit the intended planning files on change/verify-package-workflow, and publish that commit to origin."
     },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
     "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
     "diagnostics": [
       "runtime.project-content-changed",
@@ -73,20 +63,55 @@
     ]
   },
   {
-    "command": "run next",
+    "command": "run resume",
     "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
     "correction": {
       "schemaVersion": 2,
       "continuation": "awaiting-correction",
       "reason": "workspace-unpublished",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
       "attempt": 1,
       "workspaceCorrection": "Change branch is not synchronized with origin: change/verify-package-workflow. Inspect the local and remote commits, then publish the reviewed workspace HEAD before approval."
     },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
     "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
-    "diagnostics": "planning.workspace-unpublished"
+    "diagnostics": [
+      "runtime.project-content-changed",
+      "planning.workspace-unpublished"
+    ]
+  },
+  {
+    "command": "run status",
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "correction": {
+      "schemaVersion": 2,
+      "continuation": "awaiting-correction",
+      "reason": "workspace-dirty",
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
+      "attempt": 1,
+      "workspaceCorrection": "Specification workspace must be clean before planning approval. Inspect git status in workspace, commit the intended planning files on change/verify-package-workflow, and publish that commit to origin."
+    },
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
+    "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+    "diagnostics": "planning.workspace-dirty"
+  },
+  {
+    "command": "run status",
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "correction": {
+      "schemaVersion": 2,
+      "continuation": "awaiting-correction",
+      "reason": "workspace-dirty",
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
+      "attempt": 1,
+      "workspaceCorrection": "Specification workspace must be clean before planning approval. Inspect git status in workspace, commit the intended planning files on change/verify-package-workflow, and publish that commit to origin."
+    },
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
+    "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+    "diagnostics": "planning.workspace-dirty"
   },
   {
     "command": "run status",
@@ -95,38 +120,13 @@
       "schemaVersion": 2,
       "continuation": "awaiting-correction",
       "reason": "workspace-unpublished",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:8a55253cdce6ad3f",
+      "checkEpoch": 4,
       "attempt": 1,
       "workspaceCorrection": "Change branch is not synchronized with origin: change/verify-package-workflow. Inspect the local and remote commits, then publish the reviewed workspace HEAD before approval."
     },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
+    "acceptedSubmissionDigest": "sha256:c5e3d516d1f8c600dffaf61131d256ead20cc83c3bde3db85e5930796a8adb60",
     "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
     "diagnostics": "planning.workspace-unpublished"
-  },
-  {
-    "command": "run resume",
-    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-    "correction": {
-      "schemaVersion": 2,
-      "continuation": "awaiting-correction",
-      "reason": "workspace-unpublished",
-      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:40700553f76eb302",
-      "checkEpoch": 3,
-      "attempt": 1,
-      "workspaceCorrection": "Change branch is not synchronized with origin: change/verify-package-workflow. Inspect the local and remote commits, then publish the reviewed workspace HEAD before approval."
-    },
-    "acceptedSubmissionDigest": "sha256:b3200c870603745ac22796446cd22f2940f1be9d1bfc80df42cba8da02ae4c70",
-    "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
-    "diagnostics": [
-      "runtime.project-content-changed",
-      "planning.workspace-unpublished"
-    ]
-  },
-  {
-    "command": "run decision",
-    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-    "decisionKind": "specification-design",
-    "requestId": "human-decision:c6660e9a17a63c6d44a615f7"
   }
 ]

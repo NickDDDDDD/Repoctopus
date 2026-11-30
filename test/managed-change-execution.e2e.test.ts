@@ -730,8 +730,8 @@ describe('managed Change execution production composition', () => {
           const repairedOutcome = await status();
           const repairedInvocation = repairedOutcome.state.workExecution?.hostInvocation;
           expect(repairedOutcome.state.workExecution).toMatchObject({
-            status: 'outcome',
-            actionOutcome: { status: 'succeeded' },
+            status: 'submitted',
+            pendingSubmission: { outcome: { status: 'succeeded' } },
           });
           if (!repairedInvocation) throw new Error('missing repaired Open invocation');
           const unavailable = vi
@@ -751,9 +751,7 @@ describe('managed Change execution production composition', () => {
               observationStage: 'provider-validation',
             },
           });
-          expect(unavailableResult.value.state.workExecution?.hostInvocation?.invocationId).toBe(
-            repairedInvocation.invocationId,
-          );
+          expect(unavailableResult.value.state.workExecution).toEqual(repairedOutcome.state.workExecution);
           const unavailableInspection = await application.context.commandRouter.execute<
             { runId: string },
             RunStoreInspection

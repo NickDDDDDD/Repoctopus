@@ -5,12 +5,12 @@
   "canonical_spec": "openspec",
   "task_hash_policy": "task-content-v1",
   "generated_by": "comet-handoff.sh",
-  "context_hash": "6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273",
+  "context_hash": "e5a51401d91053d677be9fdb1a387bacaf58f85ee8e6689642313899302a160d",
   "files": [
     { "path": "openspec/changes/align-open-validation/proposal.md", "sha256": "ea5310d3efc574e7f41939dc40c6e26f8148725b22bee2311d6418be6319b4f6" },
-    { "path": "openspec/changes/align-open-validation/design.md", "sha256": "f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219" },
+    { "path": "openspec/changes/align-open-validation/design.md", "sha256": "a47871e90102592688b6149d793e7d3ad2890ff49db13d7d44bb41d00a1dfcd8" },
     { "path": "openspec/changes/align-open-validation/tasks.md", "sha256": "a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8" },
     { "path": "openspec/changes/align-open-validation/.openspec.yaml", "sha256": "4fc0a5c3b9228bd9c5b1f2e271155536a96ee14296299e2371dea615497a02e2" },
-    { "path": "openspec/changes/align-open-validation/specs/specification-authority/spec.md", "sha256": "0353b461cf2c8895d01e6e85befa78573a5626d2085bdc0ce2733626ca61570d" }
+    { "path": "openspec/changes/align-open-validation/specs/specification-authority/spec.md", "sha256": "0200a64b1311d7225453e5c0d1ba66cb6795717fa136d885e8090459a9860e9d" }
   ]
 }
