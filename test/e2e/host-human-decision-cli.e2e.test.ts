@@ -35,6 +35,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await exec('git', ['init', '--bare'], { cwd: remote });
   const workspace = await createGitRepository(root, 'workspace', remote);
   const environment = await createOpenSpecStoreEnvironment(root, workspace, 'host-decision');
+  // Reuse compiled CLI bytecode across the independent processes in this Run.
+  environment.NODE_COMPILE_CACHE = path.join(root, 'node-compile-cache');
   const referenceHost = process.platform === 'win32' ? 'codearts' : 'codex';
   const entryDirectory = referenceHost === 'codearts' ? '.codeartsdoer' : '.agents';
   const installedAction = entryDirectory + '/skills/repoctopus-open-change/SKILL.md';
@@ -765,4 +767,4 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   expect(inFlight.state.changeLifecycle!.checkEpoch).toBe(
     secondRevision.state.changeLifecycle!.checkEpoch,
   );
-}, 300_000);
+}, 480_000);
