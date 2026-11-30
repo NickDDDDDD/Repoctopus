@@ -231,6 +231,99 @@ function fixture(
 }
 
 describe('Lifecycle Human Decision authority facade', () => {
+  it.each([
+    { error: new Error('CodeArts unavailable'), status: 'failed' },
+    { error: Object.assign(new Error('interrupted'), { signal: 'SIGINT' }), status: 'opening' },
+  ])(
+    'holds the original approval after a $status launch without relaunching',
+    async ({ error, status }) => {
+      const f = fixture();
+      const wait = f.state.changeLifecycle!.waitCondition!;
+      if (wait.kind !== 'human-decision') throw new Error('Expected a planning wait');
+      wait.presentationHost = 'codearts';
+      const ask = {
+        schemaVersion: 2,
+        continuation: 'ask',
+        reason: 'human-decision',
+        workId: null,
+        attempt: null,
+        checkEpoch: null,
+      } as const;
+      f.openCodeArtsReview.mockRejectedValueOnce(error);
+      const held = await f.service.preparePlanningAsk('run-b', wait, ask);
+      expect(held).toMatchObject({
+        continuation: 'wait',
+        planningPresentation: {
+          terminalArgv: ['repoctopus', 'run', 'decide', '--run', 'run-b'],
+        },
+      });
+      expect(held.planningPresentation?.retryArgv).toEqual(
+        expect.arrayContaining([wait.requestId, wait.proposalDigest]),
+      );
+      expect(held.humanDecision).toBeUndefined();
+      vi.spyOn(f.service, 'read').mockRejectedValueOnce(
+        new Error('temporary provider observation failure'),
+      );
+      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toEqual(held);
+      const recovered = await f.service.read({ runId: 'run-b' });
+      expect(recovered.presentation!.codearts?.status).toBe(status);
+      expect(
+        recovered.presentation!.choiceArgv.some((option) => option.decision === 'approve'),
+      ).toBe(false);
+      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toEqual(held);
+      expect(f.openCodeArtsReview).toHaveBeenCalledOnce();
+      expect(f.apply).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['open', 'design'] as const)(
+    'opens all original files before the first %s ask and holds concurrent next',
+    async (phase) => {
+      const f = fixture(phase);
+      const wait = f.state.changeLifecycle!.waitCondition!;
+      if (wait.kind !== 'human-decision') throw new Error('Expected the planning wait');
+      wait.presentationHost = 'codearts';
+      const ask = {
+        schemaVersion: 2,
+        continuation: 'ask',
+        reason: 'human-decision',
+        workId: null,
+        attempt: null,
+        checkEpoch: null,
+      } as const;
+      let release!: () => void;
+      let started!: () => void;
+      const opening = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      f.openCodeArtsReview.mockImplementationOnce(() => {
+        started();
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      });
+      const first = f.service.preparePlanningAsk('run-b', wait, ask);
+      await opening;
+      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toMatchObject({
+        continuation: 'wait',
+        reason: 'planning-presentation-required',
+      });
+      expect(f.openCodeArtsReview).toHaveBeenCalledOnce();
+      release();
+      expect(await first).toEqual(ask);
+      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toEqual(ask);
+      expect(f.openCodeArtsReview).toHaveBeenCalledOnce();
+      expect(f.openCodeArtsReview.mock.calls[0]).toEqual([
+        '/project',
+        expect.arrayContaining([
+          '/project/proposal.md',
+          '/project/design.md',
+          '/project/specs.md',
+          '/project/tasks.md',
+        ]),
+      ]);
+      expect(f.apply).not.toHaveBeenCalled();
+    },
+  );
   it.each(['open', 'design'] as const)(
     'binds CodeArts editor launch to the pending %s request, and never to a Host attestation',
     async (phase) => {
@@ -287,7 +380,7 @@ describe('Lifecycle Human Decision authority facade', () => {
       );
       expect(f.apply).not.toHaveBeenCalled();
       const eventCount = f.events.length;
-      await f.service.present(input, true);
+      await f.service.present(input, 'terminal');
       expect(f.showTerminalReview).toHaveBeenCalledOnce();
       expect(f.events).toHaveLength(eventCount);
       f.changeDocument();

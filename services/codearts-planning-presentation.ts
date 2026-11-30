@@ -44,12 +44,15 @@ export function currentPresentationState(
   return status === 'opening' || status === 'opened' || status === 'failed' ? status : 'pending';
 }
 
+export type PlanningPresentationMode = 'editor' | 'terminal' | 'automatic';
+
 export async function presentCodeArtsFiles(
   store: Pick<RunStorePort, 'commitGuarded'>,
   identity: Identity,
   open: () => Promise<void>,
-  terminal = false,
+  mode: PlanningPresentationMode,
 ): Promise<void> {
+  const terminal = mode === 'terminal';
   const record = (status: Exclude<DisplayState, 'pending'>) =>
     store.commitGuarded(identity.runId, async ({ state, trajectory }) => {
       const wait = state.changeLifecycle?.waitCondition;
@@ -64,6 +67,8 @@ export async function presentCodeArtsFiles(
       const previous = currentPresentationState(trajectory, identity);
       // Explicit terminal review always prints the documents, including after closing the IDE.
       if (terminal) await open();
+      if (mode === 'automatic' && status === 'opening' && previous !== 'pending')
+        return { value: false };
       if (previous === 'opened' || (status === 'opening' && previous === 'opening'))
         return { value: false };
       if (!terminal && status !== 'opening' && previous !== 'opening')

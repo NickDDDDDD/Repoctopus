@@ -292,6 +292,15 @@ function nextActions(status: RunStatusView): string[] {
   const lifecycle = status.changeLifecycle;
   if (lifecycle) {
     if (['completed', 'failed', 'migration_required'].includes(lifecycle.status)) return [];
+    if (status.continuation?.planningPresentation) {
+      const presentation = status.continuation.planningPresentation;
+      return [
+        'Keep the current approval pending. When the IDE is available, retry opening its Provider documents with ' +
+          JSON.stringify(presentation.retryArgv),
+        'Alternatively display every current document in a real interactive terminal with ' +
+          JSON.stringify(presentation.terminalArgv),
+      ];
+    }
     if (status.continuation?.workspaceCorrection) {
       return [
         status.continuation.workspaceCorrection,

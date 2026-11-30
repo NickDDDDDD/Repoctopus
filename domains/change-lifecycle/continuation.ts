@@ -29,6 +29,7 @@ const RECOVERY_REASONS = new Set<WorkExecutionRecovery['reason']>([
   'transition-pending',
   'open-gate-pending',
   'content-missing-or-corrupt',
+  'planning-presentation-required',
   'open-observation-unavailable',
   'evidence-observation-unavailable',
   'workspace-dirty',

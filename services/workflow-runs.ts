@@ -773,7 +773,7 @@ export class WorkflowRuns extends Service {
 
   presentHumanDecision(input: ReadLifecycleDecisionInput, terminal = false) {
     return this.operations.run({ cancellable: false }, () =>
-      this.humanDecisions.present(input, terminal),
+      this.humanDecisions.present(input, terminal ? 'terminal' : 'editor'),
     );
   }
 
@@ -6623,12 +6623,19 @@ export class WorkflowRuns extends Service {
     const continuation =
       result.value.continuation?.reason === 'open-observation-unavailable'
         ? result.value.continuation
-        : recoveredContinuation;
+        : afterWait?.kind === 'human-decision'
+          ? await this.humanDecisions.preparePlanningAsk(runId, afterWait, recoveredContinuation)
+          : recoveredContinuation;
     await this.ctx.workExecutionAuthority.recordContinuation(runId, continuation);
+    const refreshed = await this.coordinator.status(runId);
     return {
       ...result,
       value: {
-        ...(await this.coordinator.status(runId)),
+        ...refreshed,
+        ...(continuation.planningPresentation &&
+        refreshed.state.changeLifecycle?.waitCondition?.waitId === afterWait?.waitId
+          ? { continuation }
+          : {}),
         ...(result.value.skillCompatibility
           ? { skillCompatibility: result.value.skillCompatibility }
           : {}),

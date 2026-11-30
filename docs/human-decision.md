@@ -34,7 +34,7 @@ Windows 上的 CodeArts 聊天支持 `file:///` 链接。由该宿主领取的 O
 repoctopus.cmd run present --workspace . --run '<run-id>' --request-id '<request-id>' --proposal-hash '<proposal-hash>' --json
 ```
 
-`presentation.codearts.status` 为 `opened` 后，可以对照文件和审批消息作出选择。查询请求或恢复已打开的同一组文件不会再次打开标签。文件改变后应读取当前请求并重新呈现。若 IDE 没有安装、打开失败，或中断后状态停在 `opening`，可在该工作区的真实交互终端运行 `repoctopus.cmd run decide --run '<run-id>'`，逐份查看 Runtime 校验过的全文，然后完成原有选择。只读的 `run decision` 不会打开窗口。展示记录只证明 Runtime 执行了呈现动作，批准仍来自你的独立答复。
+`presentation.codearts.status` 为 `opened` 后，可以对照文件和审批消息作出选择。进入待审门的 `run next` 会先在正确工作区打开全部原文，再发出 `ask`。并发推进、关闭进程或已知失败时，同一请求保持等待；使用返回的精确 `run present` 命令手动恢复，或在交互终端查看全文。查询请求或恢复已打开的同一组文件不会再次打开标签。文件改变后应读取当前请求并重新呈现。若 IDE 没有安装、打开失败，或中断后状态停在 `opening`，可在该工作区的真实交互终端运行 `repoctopus.cmd run decide --run '<run-id>'`，逐份查看 Runtime 校验过的全文，然后完成原有选择。只读的 `run decision` 不会打开窗口。展示记录只证明 Runtime 执行了呈现动作，批准仍来自你的独立答复。
 
 ### 回传决定
 

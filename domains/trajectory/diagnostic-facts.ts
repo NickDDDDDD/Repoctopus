@@ -31,6 +31,7 @@ export const DIAGNOSTIC_REASONS = [
   'declared-input-changed',
   'receipt-input-changed',
   'evidence-provider-unavailable',
+  'planning-presentation-required',
   'open-observation-unavailable',
   'evidence-observation-unavailable',
   'reconciliation-required',

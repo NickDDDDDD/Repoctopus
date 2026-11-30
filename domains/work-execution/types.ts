@@ -27,6 +27,7 @@ export interface WorkExecutionRecovery {
   checkEpoch: number | null;
   observationStage?: 'provider-validation' | 'planning-gate' | 'evidence-inputs';
   workspaceCorrection?: string;
+  planningPresentation?: { retryArgv: readonly string[]; terminalArgv: readonly string[] };
   outcomeCorrection?: {
     submissionId: string;
     reasonCode: WorkExecutionSubmissionRejectionCode;
@@ -57,6 +58,7 @@ export interface WorkExecutionRecovery {
     | 'transition-pending'
     | 'open-gate-pending'
     | 'content-missing-or-corrupt'
+    | 'planning-presentation-required'
     | 'open-observation-unavailable'
     | 'evidence-observation-unavailable'
     | 'workspace-dirty'

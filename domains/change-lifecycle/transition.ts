@@ -246,6 +246,7 @@ interface WaitConditionBase {
 
 export interface HumanDecisionWaitCondition extends WaitConditionBase {
   kind: 'human-decision';
+  presentationHost?: 'codearts' | 'other';
   requestId: string;
   proposalDigest: `sha256:${string}`;
   verifyRepair?: {
@@ -1122,6 +1123,7 @@ export function evolveChangeLifecycle(options: {
       const waitCondition: HumanDecisionWaitCondition = {
         schemaVersion: 1,
         waitId: `open-approval:${observation.requestId}`,
+        presentationHost: observation.presentationHost ?? 'other',
         kind: 'human-decision',
         reason: observation.reason,
         inputDigest: observation.inputDigest,
@@ -2418,6 +2420,7 @@ export function evolveChangeLifecycle(options: {
     const waitCondition: HumanDecisionWaitCondition = {
       schemaVersion: 1,
       waitId: `design-approval:${observation.requestId}`,
+      presentationHost: observation.presentationHost ?? 'other',
       kind: 'human-decision',
       reason: observation.reason,
       inputDigest: observation.inputDigest,

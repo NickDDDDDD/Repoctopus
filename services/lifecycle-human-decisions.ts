@@ -2,6 +2,7 @@ import {
   currentPresentationState,
   planningDocumentDigest,
   presentCodeArtsFiles,
+  type PlanningPresentationMode,
 } from './codearts-planning-presentation.js';
 import {
   HUMAN_DECISION_HOST_INSTRUCTIONS,
@@ -16,6 +17,8 @@ import {
   type LifecycleHumanDecisionResponse,
   type HumanDecisionInteraction,
 } from '../domains/change-lifecycle/human-decision.js';
+import type { WorkExecutionRecovery } from '../domains/work-execution/types.js';
+import type { HumanDecisionWaitCondition } from '../domains/change-lifecycle/transition.js';
 import type { ExecutionIsolation } from '../domains/change-lifecycle/build-protocol.js';
 import type { RunStorePort } from '../domains/runtime/types.js';
 import type {
@@ -195,6 +198,7 @@ export class LifecycleHumanDecisions {
               proposalHash)),
     );
     const boundCodeArts =
+      (currentRequest && wait?.presentationHost === 'codearts') ||
       observations.some((item) => item.presentationHost === 'codearts') ||
       lastHost?.skillReferenceHost === 'codearts' ||
       (lastHost?.skillReferenceHost === undefined && lastHost?.hostId === 'external:cli:codearts');
@@ -462,6 +466,11 @@ export class LifecycleHumanDecisions {
         choiceArgv: decisionChoiceArgv(
           { runId: input.runId, phase, decisionKind, requestId, proposalHash },
           presentation,
+        ).filter(
+          (option) =>
+            option.decision !== 'approve' ||
+            !materialization ||
+            materialization.status === 'opened',
         ),
         review,
         ...(messageMarkdown ? { messageMarkdown } : {}),
@@ -486,9 +495,58 @@ export class LifecycleHumanDecisions {
     return view;
   }
 
+  async preparePlanningAsk(
+    runId: string,
+    wait: HumanDecisionWaitCondition,
+    recovery: WorkExecutionRecovery,
+  ): Promise<WorkExecutionRecovery> {
+    if (
+      recovery.continuation !== 'ask' ||
+      wait.presentationHost === 'other' ||
+      !/^(open|design)-approval:/u.test(wait.waitId)
+    )
+      return recovery;
+    const input = { runId, requestId: wait.requestId, proposalHash: wait.proposalDigest };
+    const retryArgv = [
+      'repoctopus',
+      'run',
+      'present',
+      '--run',
+      runId,
+      '--request-id',
+      wait.requestId,
+      '--proposal-hash',
+      wait.proposalDigest,
+      '--json',
+    ];
+    const held: WorkExecutionRecovery = {
+      schemaVersion: 2,
+      workId: recovery.workId,
+      attempt: recovery.attempt,
+      checkEpoch: recovery.checkEpoch,
+      continuation: 'wait',
+      reason: 'planning-presentation-required',
+      planningPresentation: { retryArgv, terminalArgv: decisionCommands(runId).terminal },
+    };
+    try {
+      const view = await this.read(input);
+      if (!view.currentRequest) return held;
+      const display = view.presentation?.codearts;
+      if (!display) return wait.presentationHost === 'codearts' ? held : recovery;
+      if (display.status === 'opened') return recovery;
+      if (display.status !== 'pending') return held;
+      const shown = await this.present(input, 'automatic');
+      return shown.presentation?.codearts?.status === 'opened' ? recovery : held;
+    } catch {
+      // The request stays pending. Only an explicit retry or an interactive terminal
+      // can recover a failed or interrupted launch.
+      return held;
+    }
+  }
+
   async present(
     input: ReadLifecycleDecisionInput,
-    terminal = false,
+    mode: PlanningPresentationMode = 'editor',
   ): Promise<LifecycleHumanDecisionView> {
     if (!input.requestId || !input.proposalHash)
       throw new Error('CodeArts presentation requires the exact request and proposal hash.');
@@ -517,14 +575,14 @@ export class LifecycleHumanDecisions {
         documentDigest: receipt.documentDigest,
       },
       () => {
-        if (!terminal) return openCodeArtsReview(workspaceRoot, argv.slice(3));
+        if (mode !== 'terminal') return openCodeArtsReview(workspaceRoot, argv.slice(3));
         if (!this.ports.showTerminalReview)
           throw new Error('The interactive terminal is unavailable');
         return this.ports.showTerminalReview(
           (view.materials as { documents: PlanningReviewDocument[] }).documents,
         );
       },
-      terminal,
+      mode,
     );
     return this.read(input);
   }
