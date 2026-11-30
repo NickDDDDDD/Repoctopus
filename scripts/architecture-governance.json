@@ -131,7 +131,8 @@
       "id": "change-lifecycle",
       "disposition": "behavior-reimplemented",
       "targets": [
-        "domains/change-lifecycle/**"
+        "domains/change-lifecycle/**",
+        "platform/process/codearts-review.ts"
       ],
       "upstream": [
         "domains/native-orchestration/workflow-definition.ts",
