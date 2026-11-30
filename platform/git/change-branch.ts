@@ -95,7 +95,10 @@ export async function inspectRemoteChangeBranch(input: {
     git(input.repositoryPath, ['check-ref-format', '--branch', input.targetBranch]),
   ]);
   if (input.sourceBranch === input.targetBranch) {
-    throw new Error('Change branch source and target branches must differ');
+    throw new PlanningWorkspaceError(
+      'workspace-branch-mismatch',
+      `Change branch source and target branches must differ. Restore the published Change branch in ${input.repositoryId}; the checkout is currently on target ${input.targetBranch}.`,
+    );
   }
   const remoteUrl = await git(input.repositoryPath, ['remote', 'get-url', input.remote]);
   const [sourceOid, targetOid] = await Promise.all([
