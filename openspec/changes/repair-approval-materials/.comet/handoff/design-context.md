@@ -3,7 +3,7 @@
 - Change: repair-approval-materials
 - Phase: design
 - Mode: compact
-- Context hash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+- Context hash: 4a269ead576f3a7aa1e3747f69228cb8e7a6dc897b07a7646a40ac749fe2e0a3
 
 Generated-by: comet-handoff.sh
 Task hash policy: task-content-v1. Read tasks.md for live completion; excerpts are design-time context.
@@ -44,8 +44,8 @@ v0.1.6 复现中，CSV 修复的 Design 审批消息没有任何文件链接。�
 ## openspec/changes/repair-approval-materials/design.md
 
 - Source: openspec/changes/repair-approval-materials/design.md
-- Lines: 1-21
-- SHA256: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+- Lines: 1-25
+- SHA256: eb5f56e314cca194fbfb5528e73bc2261fa539d95b0a4f8304a39bb8dba05fdb
 
 ```md
 ---
@@ -62,9 +62,13 @@ canonical_spec: openspec
 
 ## Decisions
 
-Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件读取与任务语义摘要校验，与请求快照逐类比对；由同次读取提取具体内容、路径和摘要。绝对路径仅用于本机展示。将 Open 确认时的相对路径和文件摘要与 Run 的 Open 快照关联；Design 逐文件对比，显示新增、已变、未变及已移除条目。避免为 UI 改动审批哈希或以猜测路径代替 Provider。
+Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件读取与任务语义摘要校验，与请求快照逐类比对；由同次读取提取具体内容、路径和摘要。绝对路径仅用于本机展示。将 Open 确认时的相对路径和文件摘要与 Run 的 Open 快照关联；Design 逐文件对比，显示新增、已变、未变及已移除条目。实际批准时保存文件基线并纳入 Open approvalHash，以 Provider 提供的路径生成链接。
 
-成功的 change.intake 结果携带有界的结构化澄清，区分已确认问答和有来源的已查证事实。请求读取和恢复沿用该 Run 的证据，旧记录明确缺少历史依据。决策仍须使用原有请求、可信 actor 及 Run 隔离。
+成功的 change.intake 结果携带有界的结构化澄清，区分已确认问答和有来源的已查证事实。请求读取和恢复沿用该 Run 的证据，旧记录明确缺少历史依据。当轮生成的材料不能证明它们所定义的新行为；宿主须从原始需求或既有权威确认，仍有业务疑问时先向人澄清。决策使用原有请求、可信 actor 及 Run 隔离。
+
+外部宿主收到 CLI 成功响应后依据 Runtime 收据推进。Runtime 从当前 Work、attempt、checkEpoch、权威 invocation 与 packet 重建拒绝的原因及公开纠正 argv。Skill 消费校验报告缺少和多交的层；正常规划上下文不会作为 action 或 augmentation 的消费证明。受限诊断在异常大集合下保留总数与样例，宿主可读取完整冻结 packet 对照。
+
+Verify 在同一 Run 两次并发进入 Open 等待时发现事务日志探测的竞态。锁外仅用 lstat 检查路径是否存在，正式取得事务锁后再用同一文件描述符核验内容和身份。已消失的日志表示没有遗留恢复工作。
 
 ## Risks / Trade-offs
 
@@ -83,8 +87,8 @@ Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件
 
 ## 1. Provider、审批展示与宿主
 
-- [ ] 1.1 对照 Provider 当前文件与请求快照，基于同一读取生成摘要、链接和 Design 差异。覆盖多 delta、漂移、恢复和相同材料。 <!-- comet-task:71d155ca-8f62-4bd5-bb2e-372eb4141cdd -->
-- [ ] 1.2 校验 Open 结果并将实际问答或零提问依据带入同一审批消息；保持独立授权、Run 隔离和现有交互回放。验证宿主技能、CLI 和正常调用方。 <!-- comet-task:c7d942ca-c32f-4cbc-b839-d0ed0976f5b3 -->
+- [x] 1.1 对照 Provider 当前文件与请求快照，基于同一读取生成摘要、链接和 Design 差异。覆盖多 delta、漂移、恢复和相同材料。 <!-- comet-task:71d155ca-8f62-4bd5-bb2e-372eb4141cdd -->
+- [x] 1.2 校验 Open 结果并将实际问答或零提问依据带入同一审批消息；保持独立授权、Run 隔离和现有交互回放。验证宿主技能、CLI 和正常调用方。 <!-- comet-task:c7d942ca-c32f-4cbc-b839-d0ed0976f5b3 -->
 
 ```
 
@@ -103,8 +107,8 @@ created: 2026-11-30
 ## openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md
 
 - Source: openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md
-- Lines: 1-17
-- SHA256: efb70c4e3989e20c2a71384104720af0c88a095e6c9daa66dd2a0fb8b00e4857
+- Lines: 1-26
+- SHA256: 138df70846712194af930ea0bc8d7d386d8525dc74c5ceb3dac6a29fb24e4eca
 
 ```md
 ## ADDED Requirements
@@ -124,5 +128,14 @@ Runtime SHALL 为每个 Open 和 Design 审批提供当前快照的全部 Provid
 #### Scenario: 当前文档偏离正在审阅的快照
 - **WHEN** Provider 的实际规划内容与请求绑定的摘要不一致
 - **THEN** 当前决策不会将该文件当作已审版本，旧请求不能批准变化后的材料
+
+#### Scenario: 外部宿主提交错误的 Skill 消费证明
+- **WHEN** 当前宿主在成功结果中误交全部上下文层的摘要
+- **THEN** Runtime 在公共收据和同一 Run 的后续操作中列出缺少及多交的层，指向当前 invocation 的内容读取与纠正提交，宿主仅在实际验收后报告成功
+- **AND** 纠正使用同一份 packet 和新 submission ID，保留实际澄清结果与已消费的 Skill，旧 attempt 不能据此继续操作
+
+#### Scenario: 同一 Run 并发进入 Open 审批
+- **WHEN** 两个 next 同时恢复已验证 Open，另一写者在恢复探测期间完成或替换事务日志
+- **THEN** Runtime 在事务锁内读取最新日志并核验其内容，两次调用均能观察到同一待审请求
 
 ```

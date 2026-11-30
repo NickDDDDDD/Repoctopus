@@ -18,6 +18,8 @@ Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件
 
 外部宿主收到 CLI 成功响应后依据 Runtime 收据推进。Runtime 从当前 Work、attempt、checkEpoch、权威 invocation 与 packet 重建拒绝的原因及公开纠正 argv。Skill 消费校验报告缺少和多交的层；正常规划上下文不会作为 action 或 augmentation 的消费证明。受限诊断在异常大集合下保留总数与样例，宿主可读取完整冻结 packet 对照。
 
+Verify 在同一 Run 两次并发进入 Open 等待时发现事务日志探测的竞态。锁外仅用 lstat 检查路径是否存在，正式取得事务锁后再用同一文件描述符核验内容和身份。已消失的日志表示没有遗留恢复工作。
+
 ## Risks / Trade-offs
 
 宿主能提交结构化文本，Runtime 能验证形状、大小、来源引用和内容摘要，业务问答真实性由实际宿主交互验收。材料读失败或漂移须显示不可用，可通过原 Run 重观测。历史缺失信息必须显式标记。已跳过的 Provider 产物应明确其状态。

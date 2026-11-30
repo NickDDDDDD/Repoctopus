@@ -2,15 +2,15 @@
 
 ## 验证对象
 
-Tested implementation commit: `ca2ac0238796c0b0fe59a94ef4d46e9e836cfe2e`
+Tested implementation commit: `1bca6c448fa1e242328c5cba4b25a29c63b25c27`
 
-Package content SHA-256: `d36c9e0bb0e952d94b43041865e6e49c53aab915d5137b0082cf15045dd3a325`
+Package content SHA-256: `b0589cd0e79af291f51304418c6cd121a67dd66ad69d2506815be016d76304b7`
 
-Package files: `499`
+Package files: `500`
 
-Package content bytes: `7041059`
+Package content bytes: `7062880`
 
-Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `3c39ed37d02b9c8ac80e7218be4693a68ff005a829914303667392af712ff5b0`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `9f6915c4b323a4243ad4bd91792fc931a690336b`。
+Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `9691db6c9ff8e01062bcffa9d9b2fc442798b6404bc073c99e6dede0a4e00538`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `40b085e77ffb3c0da232ba5819a39e5e42deb231`。
 
 ## 规格与证据
 
@@ -18,7 +18,11 @@ Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓
 - Open 结果的两种模式、每个字段、列表上界、缺少澄清和正常引用均通过专项校验。CodeArts 的原始 catalog 案例包含两条描述旧行为的事实，并将本轮生成的 proposal、design、tasks 当作新 enabled 规则的依据。重放该实际结果时，初版单元测试取得 accepted: true；修订后同一 payload 被拒并可纠正。独立用户原话、外部 PRD、现有代码和其他变更引用均可正常表达。
 - 确认问答、零提问理由、官方 skip、多个 delta、增加、移除、改变、保留、文件名中的空格和审批菜单分别由规划视图、Provider 和 CLI 测试覆盖。最初冻结实现通过真实 CLI 恢复、Open/Design 分开审批、外部 Host 连续执行三场景。源码发生变化时曾正常触发保护插件兼容性守卫；当时的结果未记为成功。
 - 独立审查发现 Open 等待期间单独修改任务注释能改变摘要与比较基线。修订后摘要由任务语义生成，在真正批准时保存文件摘要并纳入 approvalHash。测试依次检查附注变动、原提案哈希、视图恢复和 Design 对批准基线的比较。
-- 最终提交通过 TypeScript、变更文件 ESLint 和五个定向测试文件（67 项）。OpenSpec 四类文档均为 done，当前 Change 的严格校验通过。Comet Build Guard 在当前绑定工作树执行真实构建并进入 Verify。
+- 首轮联合候选通过 TypeScript、变更文件 ESLint 和五个定向测试文件（67 项）。OpenSpec 四类文档均为 done，当前 Change 的严格校验通过。Comet Build Guard 在当前绑定工作树执行真实构建并进入 Verify。
+- CodeArts 尝试把同一 Open packet 的 10 层 digest 全交，只有 action-skill、augmentation-skill 两层能作为消费证明。重放旧实现缺少可操作诊断；修订后逐项标示多交的 8 层和缺少的层，`work-outcome`、`next`、`status` 给同 invocation 的公开纠正命令。40 个 Host 执行测试通过，覆盖 256 项输入的有界诊断；冻结的真实 CLI 场景在 165 秒内通过并独立批准 Open/Design。
+- 对首轮候选 `ca2ac023` 的正式 Verify 在 1384 passed、3 failed、4 skipped 后回到 Build。一个 Windows Desktop 场景的 Electron 可执行文件在测试时未安装完成，另一个 Archive API 场景超过单例 60 秒时限。隔离重跑两套测试得到 7/7，通过真实 Electron 和本机 OTLP。
+- 第三个失败发生在同一个 Run 的两次 `next` 并发进入 Open 审批时。用两次真实锁定事务的合法替换稳定重现 `RaceSafeReadError: file changed while opening`。将无锁步骤收窄为 `lstat` 探测后，锁内从最新 journal 验证、恢复且只应用一次，缺失返回无工作，非普通文件仍拒绝。两个聚焦测试在 1 秒内通过。
+- 独立复核发现 CLI 文字示例丢失带空格的 runner 参数边界。修订后对普通空格加双引号，遇到特殊字符显示完整 JSON argv。CodeArts 的 `  - **Acceptance:**` 导致三次无效纠正；测试重放该样例后确认只有 Acceptance 缺失，Requirements 的旧语法仍有效。Open Skill 与 Provider 缺项诊断给出同一三行格式，修复后真实 Provider 校验通过。两项均先 RED，再在 43 个相关测试中通过。Host、日志和恢复的另四个文件共 99 个测试通过。
 - 全量回归由此 Run 的正式 Verify Guard 执行 `npm.cmd run verify`，实际结论以其收据为准。候选联合包的独立原生宿主和 Windows 安装包输出由集成验收保留，见本目录后续验收证据。
 
 ## 边界
