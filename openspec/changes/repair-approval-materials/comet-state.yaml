@@ -2,7 +2,7 @@
 change_id: eddac615-88f0-4064-829a-a3cd7ad0a09e
 workflow: full
 language: zh-CN
-phase: verify
+phase: build
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -15,9 +15,9 @@ auto_transition: true
 base_ref: 6dc3c71f989ba45cfd7eb126a08446be41166f22
 design_doc: openspec/changes/repair-approval-materials/design.md
 plan: docs/superpowers/plans/repair-approval-materials.md
-verify_result: pending
-verify_failures: 0
-verification_report: null
+verify_result: fail
+verify_failures: 1
+verification_report: docs/superpowers/reports/repair-approval-materials.md
 branch_status: pending
 created_at: 2026-11-30
 verified_at: null
@@ -31,7 +31,7 @@ classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v1
-  hash: 6433ace752614864d3c2322f58355628b0df393add9bc392d47e8e5954e42e81
+  hash: 2130b9122ca7db193ab5ef6c45b7e361e5d89e24a6308649aab03790ad6f69a5
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 3
+      checkEpoch: 4
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -69,19 +69,19 @@ run_checkpoint:
       handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
       isolation: worktree
       language: zh-CN
-      phase: verify
+      phase: build
       plan: docs/superpowers/plans/repair-approval-materials.md
       reviewMode: thorough
       subagentDispatch: null
       tddMode: tdd
-      verificationReport: null
+      verificationReport: docs/superpowers/reports/repair-approval-materials.md
       verifiedAt: null
-      verifyFailures: 0
+      verifyFailures: 1
       verifyMode: null
-      verifyResult: pending
+      verifyResult: fail
       workflow: full
     status: running
-    sequence: 16
+    sequence: 19
     actions:
       - attempt: 1
         claim:
@@ -864,6 +864,14 @@ run_checkpoint:
         stepId: full.build.check
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-392c580b14db2c1fff5bcb85608c1b52720f53b50d7f5b339911316d5fcdae86
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
         id: repair-approval-materials:16
         input:
           input:
@@ -994,15 +1002,382 @@ run_checkpoint:
             full.open.revalidate:
               contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
         inputHash: 60af29bc4f833faf4c915f540b8dfeba8571f6b3b938c6654849ac3ba0c8cfe1
+        outcome:
+          actionId: repair-approval-materials:16
+          attempt: 1
+          claimToken: portable-392c580b14db2c1fff5bcb85608c1b52720f53b50d7f5b339911316d5fcdae86
+          inputHash: 60af29bc4f833faf4c915f540b8dfeba8571f6b3b938c6654849ac3ba0c8cfe1
+          outcomeId: 197e495e-f920-41b4-8a6f-fc221db60744
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/repair-approval-materials.md
+          status: succeeded
         protocolVersion: 1
-        receipts: []
+        receipts:
+          - hash: 90a08767c1d6599dc5e0f419d83194fac669df709949e4eaebba9fb192cd6d07
+            outcomeId: 197e495e-f920-41b4-8a6f-fc221db60744
         reconciliations: []
         ref: comet-verify
         requiredCapabilities: []
         retry: manual
         runId: repair-approval-materials
-        status: pending
+        status: succeeded
         stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-efb8d40b1398cdd2c7d37b25323714edba4ea55a3f018aa6feb49c6f1e710577
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: repair-approval-materials:18
+        input:
+          input:
+            change: repair-approval-materials
+            changeDir: openspec/changes/repair-approval-materials
+            workspaceBaseline:
+              ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+          outputs:
+            full.build.check:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              cwd: .
+              environment: 4e84a03b0a0a7da0aebd6ecde20fde67484e0892b426e7f45c3fac9a91c2aafc
+              exitCode: 0
+              inputAfter: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              inputBefore: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              manifestHash: 0049453d3b8400799f92d510ad2ab9c7e17c65050ac20ac4584e74c23ac63846
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/f2230710-2a7c-416c-8072-680b35b3e4dc.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.check.evidence:
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              ref: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+            full.build.configure:
+              boundBranch: codex/repair-approval-materials
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-approval-materials
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: worktree
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+                ref: openspec/changes/repair-approval-materials/design.md
+              plan: docs/superpowers/plans/repair-approval-materials.md
+              planEvidence:
+                contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+                ref: docs/superpowers/plans/repair-approval-materials.md
+              taskRevision: 681d7a335d08dadf77b278f75cb70b7bc93bf35685991aa09d839b693f473b77
+            full.build.plan.evidence:
+              contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+              ref: docs/superpowers/plans/repair-approval-materials.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+                    handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+                    proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                      使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec
+                      Patch。
+                    requirementsEvidence:
+                      contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                      ref: openspec/changes/repair-approval-materials
+                    sourceEvidence:
+                      contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                      ref: openspec/changes/repair-approval-materials
+            full.design.document:
+              designDoc: openspec/changes/repair-approval-materials/design.md
+            full.design.evidence:
+              contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+              ref: openspec/changes/repair-approval-materials/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+              handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+              proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec Patch。
+              requirementsEvidence:
+                contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                ref: openspec/changes/repair-approval-materials
+              sourceEvidence:
+                contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                ref: openspec/changes/repair-approval-materials
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+                    ref: openspec/changes/repair-approval-materials
+            full.open.evidence:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+              ref: openspec/changes/repair-approval-materials
+            full.open.revalidate:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+            full.verify.report.evidence:
+              contentHash: ae90c22bbdbbbf9961b8b919b5c83e3e1a76d73cd6d2a05589e0eedaed7dc177
+              ref: docs/superpowers/reports/repair-approval-materials.md
+            full.verify.run:
+              event: verification-ready
+              verificationReport: docs/superpowers/reports/repair-approval-materials.md
+        inputHash: fa53bdd5988f9410874e01d8d6d8a6ab1188c0d4732b3272e4edb8d67b36444c
+        outcome:
+          actionId: repair-approval-materials:18
+          attempt: 1
+          claimToken: portable-efb8d40b1398cdd2c7d37b25323714edba4ea55a3f018aa6feb49c6f1e710577
+          inputHash: fa53bdd5988f9410874e01d8d6d8a6ab1188c0d4732b3272e4edb8d67b36444c
+          outcomeId: 8d6ebffb-16fa-4743-b2d2-23aa627c3d85
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution: []
+            checkEpoch: 3
+            contentHash: 0abb286cd909a844906e2725d2e8f468c37c57a9c3143060c670d9be4ac620da
+            cwd: .
+            deliveryInputs: {}
+            environment: d513eb5861f74af108444856fa1e820e896b75fd87ac338b0721b42962448e7c
+            exitCode: 1
+            inputAfter: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+            inputBefore: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+            manifestHash: 67fe986dc8c58c4156e4db755c9187b59ed5db9d562e8e5916e7ed5832bf69d4
+            manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/5cec93d7-0189-4e0d-b591-252050e377cb.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/3abe64be-f7a8-403c-8917-0119e28ab6de.log
+            reusable: false
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: failed
+        protocolVersion: 1
+        receipts:
+          - hash: abd97da1a8d526b564781759ee08c053085c5ad5e20b50338347b2cd9d3c5cdf
+            outcomeId: 8d6ebffb-16fa-4743-b2d2-23aa627c3d85
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-approval-materials
+        status: failed
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        id: repair-approval-materials:19
+        input:
+          input:
+            change: repair-approval-materials
+            changeDir: openspec/changes/repair-approval-materials
+            workspaceBaseline:
+              ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+          outputs:
+            full.build.check:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              cwd: .
+              environment: 4e84a03b0a0a7da0aebd6ecde20fde67484e0892b426e7f45c3fac9a91c2aafc
+              exitCode: 0
+              inputAfter: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              inputBefore: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              manifestHash: 0049453d3b8400799f92d510ad2ab9c7e17c65050ac20ac4584e74c23ac63846
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/f2230710-2a7c-416c-8072-680b35b3e4dc.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.check.evidence:
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              ref: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+            full.build.configure:
+              boundBranch: codex/repair-approval-materials
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-approval-materials
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: worktree
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+                ref: openspec/changes/repair-approval-materials/design.md
+              plan: docs/superpowers/plans/repair-approval-materials.md
+              planEvidence:
+                contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+                ref: docs/superpowers/plans/repair-approval-materials.md
+              taskRevision: 681d7a335d08dadf77b278f75cb70b7bc93bf35685991aa09d839b693f473b77
+            full.build.plan.evidence:
+              contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+              ref: docs/superpowers/plans/repair-approval-materials.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+                    handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+                    proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                      使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec
+                      Patch。
+                    requirementsEvidence:
+                      contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                      ref: openspec/changes/repair-approval-materials
+                    sourceEvidence:
+                      contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                      ref: openspec/changes/repair-approval-materials
+            full.design.document:
+              designDoc: openspec/changes/repair-approval-materials/design.md
+            full.design.evidence:
+              contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+              ref: openspec/changes/repair-approval-materials/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+              handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+              proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec Patch。
+              requirementsEvidence:
+                contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                ref: openspec/changes/repair-approval-materials
+              sourceEvidence:
+                contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                ref: openspec/changes/repair-approval-materials
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+                    ref: openspec/changes/repair-approval-materials
+            full.open.evidence:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+              ref: openspec/changes/repair-approval-materials
+            full.open.revalidate:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+            full.verify.check:
+              argv:
+                - npm.cmd
+                - run
+                - verify
+              changedDuringExecution: []
+              checkEpoch: 3
+              contentHash: 0abb286cd909a844906e2725d2e8f468c37c57a9c3143060c670d9be4ac620da
+              cwd: .
+              deliveryInputs: {}
+              environment: d513eb5861f74af108444856fa1e820e896b75fd87ac338b0721b42962448e7c
+              exitCode: 1
+              inputAfter: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+              inputBefore: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+              manifestHash: 67fe986dc8c58c4156e4db755c9187b59ed5db9d562e8e5916e7ed5832bf69d4
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/5cec93d7-0189-4e0d-b591-252050e377cb.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/3abe64be-f7a8-403c-8917-0119e28ab6de.log
+              reusable: false
+              reused: false
+              scope: verify
+              tier: full
+              timeoutMs: 2700000
+            full.verify.report.evidence:
+              contentHash: ae90c22bbdbbbf9961b8b919b5c83e3e1a76d73cd6d2a05589e0eedaed7dc177
+              ref: docs/superpowers/reports/repair-approval-materials.md
+            full.verify.run:
+              event: verification-ready
+              verificationReport: docs/superpowers/reports/repair-approval-materials.md
+        inputHash: 1c729d1b00e6b5af29e7444610b9dacd2cde705dfe23eccda6e53989a08ea09a
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: repair-approval-materials
+        status: pending
+        stepId: full.build.plan
         type: invoke_skill
     actionContexts:
       repair-approval-materials:1:
@@ -1516,6 +1891,358 @@ run_checkpoint:
             value:
               contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
         sequence: 16
+      repair-approval-materials:18:
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              cwd: .
+              environment: 4e84a03b0a0a7da0aebd6ecde20fde67484e0892b426e7f45c3fac9a91c2aafc
+              exitCode: 0
+              inputAfter: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              inputBefore: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              manifestHash: 0049453d3b8400799f92d510ad2ab9c7e17c65050ac20ac4584e74c23ac63846
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/f2230710-2a7c-416c-8072-680b35b3e4dc.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 15
+            value:
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              ref: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/repair-approval-materials
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-approval-materials
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: worktree
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 13
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+                ref: openspec/changes/repair-approval-materials/design.md
+              plan: docs/superpowers/plans/repair-approval-materials.md
+              planEvidence:
+                contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+                ref: docs/superpowers/plans/repair-approval-materials.md
+              taskRevision: 681d7a335d08dadf77b278f75cb70b7bc93bf35685991aa09d839b693f473b77
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+              ref: docs/superpowers/plans/repair-approval-materials.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+                    handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+                    proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                      使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec
+                      Patch。
+                    requirementsEvidence:
+                      contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                      ref: openspec/changes/repair-approval-materials
+                    sourceEvidence:
+                      contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                      ref: openspec/changes/repair-approval-materials
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/repair-approval-materials/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+              ref: openspec/changes/repair-approval-materials/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+              handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+              proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec Patch。
+              requirementsEvidence:
+                contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                ref: openspec/changes/repair-approval-materials
+              sourceEvidence:
+                contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                ref: openspec/changes/repair-approval-materials
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+                    ref: openspec/changes/repair-approval-materials
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+              ref: openspec/changes/repair-approval-materials
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+          full.verify.report.evidence:
+            sequence: 17
+            value:
+              contentHash: ae90c22bbdbbbf9961b8b919b5c83e3e1a76d73cd6d2a05589e0eedaed7dc177
+              ref: docs/superpowers/reports/repair-approval-materials.md
+          full.verify.run:
+            sequence: 16
+            value:
+              event: verification-ready
+              verificationReport: docs/superpowers/reports/repair-approval-materials.md
+        sequence: 18
+      repair-approval-materials:19:
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              cwd: .
+              environment: 4e84a03b0a0a7da0aebd6ecde20fde67484e0892b426e7f45c3fac9a91c2aafc
+              exitCode: 0
+              inputAfter: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              inputBefore: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              manifestHash: 0049453d3b8400799f92d510ad2ab9c7e17c65050ac20ac4584e74c23ac63846
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/f2230710-2a7c-416c-8072-680b35b3e4dc.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 15
+            value:
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              ref: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/repair-approval-materials
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-approval-materials
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: worktree
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 13
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+                ref: openspec/changes/repair-approval-materials/design.md
+              plan: docs/superpowers/plans/repair-approval-materials.md
+              planEvidence:
+                contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+                ref: docs/superpowers/plans/repair-approval-materials.md
+              taskRevision: 681d7a335d08dadf77b278f75cb70b7bc93bf35685991aa09d839b693f473b77
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+              ref: docs/superpowers/plans/repair-approval-materials.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+                    handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+                    proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                      使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec
+                      Patch。
+                    requirementsEvidence:
+                      contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                      ref: openspec/changes/repair-approval-materials
+                    sourceEvidence:
+                      contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                      ref: openspec/changes/repair-approval-materials
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/repair-approval-materials/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+              ref: openspec/changes/repair-approval-materials/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+              handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+              proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec Patch。
+              requirementsEvidence:
+                contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                ref: openspec/changes/repair-approval-materials
+              sourceEvidence:
+                contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                ref: openspec/changes/repair-approval-materials
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+                    ref: openspec/changes/repair-approval-materials
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+              ref: openspec/changes/repair-approval-materials
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+          full.verify.check:
+            sequence: 18
+            value:
+              argv:
+                - npm.cmd
+                - run
+                - verify
+              changedDuringExecution: []
+              checkEpoch: 3
+              contentHash: 0abb286cd909a844906e2725d2e8f468c37c57a9c3143060c670d9be4ac620da
+              cwd: .
+              deliveryInputs: {}
+              environment: d513eb5861f74af108444856fa1e820e896b75fd87ac338b0721b42962448e7c
+              exitCode: 1
+              inputAfter: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+              inputBefore: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+              manifestHash: 67fe986dc8c58c4156e4db755c9187b59ed5db9d562e8e5916e7ed5832bf69d4
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/5cec93d7-0189-4e0d-b591-252050e377cb.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/3abe64be-f7a8-403c-8917-0119e28ab6de.log
+              reusable: false
+              reused: false
+              scope: verify
+              tier: full
+              timeoutMs: 2700000
+          full.verify.report.evidence:
+            sequence: 17
+            value:
+              contentHash: ae90c22bbdbbbf9961b8b919b5c83e3e1a76d73cd6d2a05589e0eedaed7dc177
+              ref: docs/superpowers/reports/repair-approval-materials.md
+          full.verify.run:
+            sequence: 16
+            value:
+              event: verification-ready
+              verificationReport: docs/superpowers/reports/repair-approval-materials.md
+        sequence: 19
       repair-approval-materials:4:
         results:
           full.open:
@@ -2315,6 +3042,172 @@ run_checkpoint:
           ref: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
           contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
           submissionId: cef9cdd2-100d-4a8c-b957-dd9a6c21d86a
+      - id: repair-approval-materials:17
+        stepId: full.verify.report.evidence
+        sequence: 17
+        kind: classic-verification-report
+        status: resolved
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - npm.cmd
+                - run
+                - build
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              cwd: .
+              environment: 4e84a03b0a0a7da0aebd6ecde20fde67484e0892b426e7f45c3fac9a91c2aafc
+              exitCode: 0
+              inputAfter: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              inputBefore: 32a478db23c5e84870399cdb5f487356ee9b904825a701be60be347b80f48ea5
+              manifestHash: 0049453d3b8400799f92d510ad2ab9c7e17c65050ac20ac4584e74c23ac63846
+              manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/f2230710-2a7c-416c-8072-680b35b3e4dc.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+              reusable: true
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 15
+            value:
+              contentHash: 5dbab0bd435c42336cf01461800d0e29d6da6f0a5505cc97fe252eb8962adffe
+              ref: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/73cb3288-5947-494a-9fc4-60c41348f402.log
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/repair-approval-materials
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/repair-approval-materials
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: worktree
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 13
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+                ref: openspec/changes/repair-approval-materials/design.md
+              plan: docs/superpowers/plans/repair-approval-materials.md
+              planEvidence:
+                contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+                ref: docs/superpowers/plans/repair-approval-materials.md
+              taskRevision: 681d7a335d08dadf77b278f75cb70b7bc93bf35685991aa09d839b693f473b77
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 1a8e92e869a9c2504708a45836b1a5127a4c0d225a0f6b9e7de2369f5fad0c1b
+              ref: docs/superpowers/plans/repair-approval-materials.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+                    handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+                    proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                      使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec
+                      Patch。
+                    requirementsEvidence:
+                      contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                      ref: openspec/changes/repair-approval-materials
+                    sourceEvidence:
+                      contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                      ref: openspec/changes/repair-approval-materials
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/repair-approval-materials/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: f1006271b158f25e5397a0596410733cdfc29a0607dee1bd244675ae66a23778
+              ref: openspec/changes/repair-approval-materials/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/repair-approval-materials/.comet/handoff/design-context.json
+              handoffHash: ad1bf72c771215b6865214d2a12c799fbaca60975c0179cdb7f57de38448438f
+              proposal: Provider 按当前快照校验真实文件，在同一审批卡呈现每项及 Design 对 Open 的逐文件差异；Open
+                使用结构化问答或具名来源事实，保留共享权威及 Run 隔离。风险为历史记录无逐文件基线，须显式标识。无需 Spec Patch。
+              requirementsEvidence:
+                contentHash: d71c046bca3b8554d71596de3336bad4941f49ea437fc506a4f56733944f8d74
+                ref: openspec/changes/repair-approval-materials
+              sourceEvidence:
+                contentHash: 63ef46281675a85cb4b916399a0bbc28d6b2f12f34c4a26a15ee4518f577f8a9
+                ref: openspec/changes/repair-approval-materials
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: repair-approval-materials
+                  changeDir: openspec/changes/repair-approval-materials
+                  workspaceBaseline:
+                    ref: d795b85a-100c-4326-aaf6-476b4bb46c6b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+                    ref: openspec/changes/repair-approval-materials
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+              ref: openspec/changes/repair-approval-materials
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+          full.verify.run:
+            sequence: 16
+            value:
+              event: verification-ready
+              verificationReport: docs/superpowers/reports/repair-approval-materials.md
+        receipt:
+          ref: docs/superpowers/reports/repair-approval-materials.md
+          contentHash: ae90c22bbdbbbf9961b8b919b5c83e3e1a76d73cd6d2a05589e0eedaed7dc177
+          submissionId: 90038709-d699-47bb-99b5-2ea3bb825d1a
     ready: []
     joins: {}
     outputs:
@@ -2469,8 +3362,42 @@ run_checkpoint:
         sequence: 4
         value:
           contentHash: 037cf1b1c3faf04902e38ec7661f8c9524caf855c2e8c122e6d9f8d16545d96e
+      full.verify.check:
+        sequence: 18
+        value:
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution: []
+          checkEpoch: 3
+          contentHash: 0abb286cd909a844906e2725d2e8f468c37c57a9c3143060c670d9be4ac620da
+          cwd: .
+          deliveryInputs: {}
+          environment: d513eb5861f74af108444856fa1e820e896b75fd87ac338b0721b42962448e7c
+          exitCode: 1
+          inputAfter: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+          inputBefore: 161faaa18a5414f5d60541b1eed342c7c8d3c1dd7e1985a493499d2122c458b0
+          manifestHash: 67fe986dc8c58c4156e4db755c9187b59ed5db9d562e8e5916e7ed5832bf69d4
+          manifestRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/5cec93d7-0189-4e0d-b591-252050e377cb.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/23f6909d7322169889e5555a1ca3bfbae7888aaee6ccaa82a3496da8e9a0d3a2/3abe64be-f7a8-403c-8917-0119e28ab6de.log
+          reusable: false
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      full.verify.report.evidence:
+        sequence: 17
+        value:
+          contentHash: ae90c22bbdbbbf9961b8b919b5c83e3e1a76d73cd6d2a05589e0eedaed7dc177
+          ref: docs/superpowers/reports/repair-approval-materials.md
+      full.verify.run:
+        sequence: 16
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/repair-approval-materials.md
     children: []
     lineage: []
-  sourceRevision: 24
-  sourceHash: 0d8f9eea622058b25c640aa6bcd481c1d5f84249718d55836ea3b884e270b33d
-check_epoch: 3
+  sourceRevision: 29
+  sourceHash: 2af716714663646735a1dff913fb0a514415f0a00abd6a516b578f4550fde6b0
+check_epoch: 4
