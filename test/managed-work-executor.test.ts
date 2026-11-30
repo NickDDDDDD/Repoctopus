@@ -50,6 +50,7 @@ function frozenPacket(kind = 'build.execute'): WorkExecutionPacket {
           kind: 'change-inputs',
           digest: digest('3'),
           content: JSON.stringify({
+            change: { changeId: 'filter-disabled-products' },
             build: { strategy: { executionMode: 'subagent-driven-development' } },
           }),
         },
@@ -313,6 +314,46 @@ describe('Managed Work Executor Build contract', () => {
       expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
     },
   );
+  it('rejects current planning outputs mixed with background observations in the real catalog no-question outcome', async () => {
+    const result = {
+      schemaVersion: 1,
+      kind: 'open-clarification',
+      mode: 'no-questions',
+      facts: [
+        {
+          reference: 'catalog.mjs:1-3',
+          finding: 'exportCatalog 当前输出所有商品，无过滤逻辑',
+        },
+        {
+          reference: 'README.md:3',
+          finding: 'README 确认当前导出器同时输出启用和停用商品',
+        },
+        {
+          reference: 'openspec/changes/filter-disabled-products/proposal.md',
+          finding: '需求明确：导出时过滤 enabled !== true 的商品',
+        },
+        {
+          reference: 'openspec/changes/filter-disabled-products/design.md',
+          finding: '在 exportCatalog 中 map 前加 filter(item => item.enabled)',
+        },
+        {
+          reference: 'openspec/changes/filter-disabled-products/tasks.md',
+          finding: '两个任务：修改过滤逻辑 + 验证格式不变',
+        },
+      ],
+    };
+    const { service, authority, workDispatcher } = executor(result, [], undefined, 'change.intake');
+    await expect(service.execute({} as never)).resolves.toMatchObject({ acceptance: null });
+    expect(authority.markHostCompleted).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining<{ diagnostic: unknown }>({
+        diagnostic: expect.stringMatching(/independent.*source/iu),
+      }),
+    );
+    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
+  });
   it('keeps a successful Open submission correctable when no clarification result accompanies consumed skills', async () => {
     const { service, authority, workDispatcher } = executor(
       undefined,

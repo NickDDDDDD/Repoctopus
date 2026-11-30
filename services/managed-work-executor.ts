@@ -452,7 +452,15 @@ export class ManagedWorkExecutor extends Service {
           hostOutcome.status === 'succeeded' &&
           packet.work.kind === 'change.intake'
         ) {
-          parseOpenClarification(hostOutcome.result);
+          const layer = packet.context.layers.find(
+            (candidate) => candidate.kind === 'change-inputs',
+          );
+          const changeId: unknown = (
+            JSON.parse(layer?.content ?? '{}') as { change?: { changeId?: unknown } }
+          ).change?.changeId;
+          if (typeof changeId !== 'string' || !changeId)
+            throw new Error('Open clarification requires the frozen Change identity');
+          parseOpenClarification(hostOutcome.result, changeId);
         } else if (
           hostOutcome.result?.kind === 'open-clarification' &&
           packet.work.kind !== 'change.intake'

@@ -204,7 +204,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       mode: 'no-questions',
       facts: [
         {
-          reference: `${change}/specs/demo/spec.md`,
+          reference: 'Original user request for the demo',
           finding: 'The demo must be visible when requested.',
         },
       ],

@@ -21,7 +21,21 @@ function text(value: unknown, field: string): string {
   return value.trim();
 }
 
-export function parseOpenClarification(value: unknown): OpenClarification {
+/** A draft can record a choice, but cannot establish its independent authority. */
+function isCurrentDraft(reference: string, changeId: string): boolean {
+  const normalized = reference.trim().replaceAll('\\', '/').toLowerCase();
+  const prefix = '/changes/' + changeId.toLowerCase() + '/';
+  const full = '/' + normalized;
+  const index = full.indexOf(prefix);
+  const artifact = index < 0 ? normalized.replace(/^\.\//u, '') : full.slice(index + prefix.length);
+  // A basename-only citation is ambiguous in Open Work. A repository-qualified
+  // baseline such as docs/design.md or openspec/specs/catalog/spec.md remains usable.
+  return /^(?:(?:proposal|design|tasks|spec)\.md|specs\/(?:[^/\s]+\/)+spec\.md)(?:$|[:#?\s)`>])/u.test(
+    artifact,
+  );
+}
+
+export function parseOpenClarification(value: unknown, changeId?: string): OpenClarification {
   const result = record(value);
   if (result.kind !== 'open-clarification' || result.schemaVersion !== 1)
     throw new Error('Open clarification requires a version 1 open-clarification result');
@@ -35,15 +49,18 @@ export function parseOpenClarification(value: unknown): OpenClarification {
         answer: text(row.answer, 'answer'),
       })),
     };
-  if (result.mode === 'no-questions' && result.answers === undefined)
-    return {
-      ...base,
-      mode: result.mode,
-      facts: entries(result.facts).map((row) => ({
-        reference: text(row.reference, 'reference'),
-        finding: text(row.finding, 'finding'),
-      })),
-    };
+  if (result.mode === 'no-questions' && result.answers === undefined) {
+    const facts = entries(result.facts).map((row) => ({
+      reference: text(row.reference, 'reference'),
+      finding: text(row.finding, 'finding'),
+    }));
+    const draft = changeId && facts.find((fact) => isCurrentDraft(fact.reference, changeId));
+    if (draft)
+      throw new Error(
+        `Open clarification requires an independent source for every no-question fact. ${draft.reference} is a current planning document or an unqualified planning filename. Cite the user's explicit instruction, an external PRD, or existing code/configuration/spec evidence that resolves the choice. If the remaining behavior is unspecified, ask the user and return their confirmed answer in this invocation.`,
+      );
+    return { ...base, mode: result.mode, facts };
+  }
   throw new Error(
     'Open clarification requires confirmed-answers or no-questions with referenced facts',
   );

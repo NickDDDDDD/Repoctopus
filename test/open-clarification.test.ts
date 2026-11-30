@@ -25,6 +25,34 @@ describe('Open clarification evidence', () => {
     expect(parseOpenClarification(result)).toEqual(result);
   });
   it.each([
+    'openspec/changes/catalog/specs/items/spec.md:12',
+    'C:\\repo\\openspec\\changes\\catalog\\design.md#Decision',
+    'proposal.md',
+    './specs/items/spec.md',
+  ])('does not use a current draft as independent evidence: %s', (reference) => {
+    const value = {
+      ...base,
+      mode: 'no-questions',
+      facts: [{ reference, finding: 'Draft records the filter.' }],
+    };
+    expect(() => parseOpenClarification(value, 'catalog')).toThrow(/independent source/u);
+  });
+  it.each([
+    'Original user request, paragraph 2',
+    'PRD: catalog export §3',
+    'src/catalog.mjs:8',
+    'docs/design.md#catalog',
+    'openspec/specs/catalog/spec.md',
+    'openspec/changes/older-change/proposal.md',
+  ])('preserves independent authorities: %s', (reference) => {
+    const value = {
+      ...base,
+      mode: 'no-questions',
+      facts: [{ reference, finding: 'Export only records with status active.' }],
+    };
+    expect(parseOpenClarification(value, 'catalog')).toEqual(value);
+  });
+  it.each([
     undefined,
     {},
     { ...base, mode: 'no-questions', facts: [] },
