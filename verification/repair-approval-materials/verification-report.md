@@ -2,7 +2,7 @@
 
 ## 验证对象
 
-Tested implementation commit: `7b59103883710039fb5d5ed7a20a9c67cff6733a`
+Tested implementation commit: `52d7b48258e5c9392c7f8996447671eba56b0f7e`
 
 Package content SHA-256: `11c7a3b22d374df3a354739ec9ea0ce7d70b6d7aa9e2a1d91d0564f2061be3a0`
 
@@ -13,6 +13,8 @@ Package content bytes: `7128250`
 Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `154267536b3517bc41ad813da32521e8436721d28e482b688ae0f401596d2741`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `e8c08eae`。
 
 ## 规格与证据
+
+- Windows CodeArts 原生验收使用下方校验值对应的联合包。Open、Design 均先在目标 Workspace 打开四份当前文档，再等待各自的真实点击。宿主通过公开命令回传两个选择，同一 Run 到达 Build。对原样重交的独立验收中，宿主在原 invocation 修正了 Purpose 和需求引用。Linux 完整 CLI 场景扩展后曾达到 300 秒的用例限时；此提交共享临时的 CLI 编译缓存并将整条场景的限时调到 480 秒，保留每条命令独立启动及全部断言。
 
 - 复现版的真实 Codex CSV Open 消息有两个链接，Design 没有链接。来源为 2026-11-30 的《Repoctopus v0.1.6 审批稳定性验收》。Provider 回归测试在原实现报告缺少 reviewDocuments。修复后在真实 Provider 夹具中使用两个能力的 delta，能定位五份文档并拒绝内容漂移。
 - Open 结果的两种模式、每个字段、列表上界、缺少澄清和正常引用均通过专项校验。CodeArts 的原始 catalog 案例包含两条描述旧行为的事实，并将本轮生成的 proposal、design、tasks 当作新 enabled 规则的依据。重放该实际结果时，初版单元测试取得 accepted: true；修订后同一 payload 被拒并可纠正。独立用户原话、外部 PRD、现有代码和其他变更引用均可正常表达。
