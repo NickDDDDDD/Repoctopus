@@ -2,6 +2,7 @@
 change: align-open-validation
 design-doc: openspec/changes/align-open-validation/design.md
 base-ref: 6dc3c71f989ba45cfd7eb126a08446be41166f22
+archived-with: 2026-12-01-align-open-validation
 ---
 
 <!-- comet-task-authority: openspec/changes/align-open-validation/tasks.md -->
