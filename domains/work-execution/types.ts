@@ -25,6 +25,7 @@ export interface WorkExecutionRecovery {
   attempt: number | null;
   checkEpoch: number | null;
   observationStage?: 'provider-validation' | 'planning-gate' | 'evidence-inputs';
+  workspaceCorrection?: string;
   humanDecision?: {
     readArgv: readonly string[];
     hostInstructions: readonly string[];
@@ -50,6 +51,9 @@ export interface WorkExecutionRecovery {
     | 'content-missing-or-corrupt'
     | 'open-observation-unavailable'
     | 'evidence-observation-unavailable'
+    | 'workspace-dirty'
+    | 'workspace-unpublished'
+    | 'workspace-branch-mismatch'
     | 'publication-checkpoint-stale'
     | 'migration-required'
     | 'project-drift';

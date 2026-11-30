@@ -501,7 +501,8 @@ export class ManagedWorkExecutor extends Service {
       return incomplete;
     }
     if (
-      (packet.work.phase === 'build' && hostOutcome.status === 'succeeded') ||
+      ((packet.work.phase === 'build' || packet.work.openRepair?.strictEvidenceIds) &&
+        hostOutcome.status === 'succeeded') ||
       submission.status === 'outcome' ||
       submission.status === 'validated'
     ) {

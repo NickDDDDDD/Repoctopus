@@ -1,0 +1,31 @@
+{
+  "kind": "WindowsMultirepoPackageE2E",
+  "status": "passed",
+  "startedAt": "2026-11-30T09:31:58.707Z",
+  "checks": [
+    {
+      "id": "init-to-archive",
+      "status": "passed"
+    },
+    {
+      "id": "build-cold-recovery",
+      "status": "passed"
+    },
+    {
+      "id": "publication-response-loss",
+      "status": "passed"
+    },
+    {
+      "id": "terminal-recovery",
+      "status": "passed"
+    }
+  ],
+  "candidate": {
+    "name": "repoctopus-0.1.6.tgz",
+    "size": 1497002,
+    "digest": "sha256:185bd2bc6ded6d4dcc6533ded27fad41f8e7d3a76d294a823b8bbf43ad016c5a"
+  },
+  "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+  "finalStatus": "completed",
+  "durationMs": 337138
+}

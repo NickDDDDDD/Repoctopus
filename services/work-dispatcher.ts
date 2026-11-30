@@ -119,6 +119,7 @@ function createChangeInputs(input: {
     taskId: input.work.taskId ?? null,
     taskRevision: input.work.taskRevision ?? null,
     inputDigest: input.work.inputDigest,
+    ...(input.work.openRepair ? { openRepair: input.work.openRepair } : {}),
     tasks: input.lifecycle.tasks ?? [],
     workspaceIntent: input.lifecycle.workspaceIntent ?? null,
     strategyPreference: input.strategyPreference ?? null,
@@ -337,7 +338,10 @@ export class WorkDispatcher extends Service {
     }
   }
 
-  async acceptOutcome(input: ClaimedActionOutcome): Promise<WorkOutcomeAcceptance> {
+  async acceptOutcome(
+    input: ClaimedActionOutcome,
+    expectedPending?: { submissionId: string; payloadDigest: string },
+  ): Promise<WorkOutcomeAcceptance> {
     const state = await this.ctx.runStore.loadRun(input.runId);
     const work = state.changeLifecycle?.currentWork;
     if (
@@ -353,7 +357,12 @@ export class WorkDispatcher extends Service {
       throw new Error(`Work Contributor is no longer active: ${intent.adapter}`);
     }
     const receipt = await this.ctx.actionDispatcher.complete(input);
-    await this.ctx.workExecutionAuthority.bindOutcome({ intent, outcome: input, receipt });
+    await this.ctx.workExecutionAuthority.bindOutcome({
+      intent,
+      outcome: input,
+      receipt,
+      ...(expectedPending ? { expectedPending } : {}),
+    });
     return {
       intent,
       outcome: structuredClone(input),

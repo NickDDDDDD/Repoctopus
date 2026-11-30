@@ -88,6 +88,7 @@ import type {
   SpecificationChange,
   SpecificationValidation,
 } from '../domains/specification/types.js';
+import { PlanningWorkspaceError } from '../domains/project/types.js';
 import { bindOperationOwnership, type OperationOwnership } from './operation-ownership.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { createApplicationObservationEnvelope } from '../domains/trajectory/observation.js';
@@ -739,8 +740,10 @@ export class WorkflowRuns extends Service {
   status(runId: string, signal?: AbortSignal): Promise<RunStatusView> {
     return this.operations.run({ cancellable: true, signal }, async () => {
       const status = await this.coordinator.status(runId);
+      const continuation = await this.observedDesignWorkspace(status);
       return {
         ...status,
+        ...(continuation ? { continuation } : {}),
         skillCompatibility: await this.skillCompatibility(runId, signal),
         specificationCompatibility: await this.specificationCompatibility(runId),
       };
@@ -1614,6 +1617,44 @@ export class WorkflowRuns extends Service {
         snapshot: null,
         ...context,
       };
+    }
+  }
+
+  private designWorkspaceContinuation(state: RunState, error: unknown): WorkExecutionRecovery {
+    const correction = error instanceof PlanningWorkspaceError ? error : null;
+    return {
+      schemaVersion: 2,
+      continuation: correction ? 'awaiting-correction' : 'reobserve',
+      reason: correction?.reasonCode ?? 'evidence-observation-unavailable',
+      workId: state.changeLifecycle?.currentWork?.workId ?? null,
+      checkEpoch: state.changeLifecycle?.checkEpoch ?? null,
+      attempt: state.workExecution?.attempt ?? null,
+      ...(correction ? { workspaceCorrection: correction.message } : {}),
+    };
+  }
+
+  private async observedDesignWorkspace(
+    view: RunStatusView,
+  ): Promise<WorkExecutionRecovery | undefined> {
+    const { state } = view;
+    const lifecycle = state.changeLifecycle;
+    const execution = state.workExecution;
+    if (
+      state.reconciliationRequired ||
+      lifecycle?.phase !== 'design' ||
+      state.status !== 'running' ||
+      lifecycle.currentWork?.kind !== 'specification.plan' ||
+      execution?.workId !== lifecycle.currentWork.workId ||
+      execution.checkEpoch !== lifecycle.checkEpoch ||
+      !execution.acceptedSubmission ||
+      execution.actionOutcome?.status !== 'succeeded'
+    )
+      return;
+    try {
+      await this.loadChangePlanningContext(state, lifecycle, 'design');
+      return;
+    } catch (error) {
+      return this.designWorkspaceContinuation(state, error);
     }
   }
 
@@ -3593,18 +3634,26 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: 'strict-validation',
         reasonCode: 'strict-validation-invalid',
+        findings: providerValidation.diagnostics.filter((finding) => finding.severity !== 'info'),
         evidenceIds: [change.changeDigest, providerValidation.validationDigest],
         ...(signal ? { signal } : {}),
       });
     }
     try {
       normalizePlanningArtifacts(change);
-    } catch {
+    } catch (error) {
       return this.dispatchOpenRepair({
         state,
         lifecycle,
         source: 'provider-artifacts',
         reasonCode: 'provider-artifacts-invalid',
+        findings: [
+          {
+            code: 'provider-artifacts-invalid',
+            message:
+              error instanceof Error ? error.message : 'Complete the missing planning artifacts.',
+          },
+        ],
         evidenceIds: [
           change.changeDigest,
           ...change.artifacts.flatMap((artifact) => (artifact.digest ? [artifact.digest] : [])),
@@ -3624,6 +3673,7 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: 'lifecycle-validator',
         reasonCode: 'lifecycle-validator-rejected',
+        findings: [{ code: 'lifecycle-validator-rejected', message: validation.diagnostic }],
         evidenceIds: [receipt.receiptId, change.changeDigest],
         ...(signal ? { signal } : {}),
       });
@@ -3675,6 +3725,7 @@ export class WorkflowRuns extends Service {
     lifecycle: ChangeLifecycleState;
     source: OpenRepairSource;
     reasonCode: OpenRepairReasonCode;
+    findings: NonNullable<WorkDescriptor['openRepair']>['findings'];
     evidenceIds: readonly string[];
     signal?: AbortSignal;
   }): Promise<RuntimeResult<RunStatusView>> {
@@ -3694,6 +3745,24 @@ export class WorkflowRuns extends Service {
       changeId: input.lifecycle.identity.changeId,
       definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
       kind: 'change.intake',
+      openRepair: {
+        source: input.source,
+        reasonCode: input.reasonCode,
+        findings: input.findings,
+        ...(input.source === 'strict-validation' ? { strictEvidenceIds: input.evidenceIds } : {}),
+        validateArgv: [
+          'repoctopus',
+          'spec',
+          'validate',
+          '--workspace',
+          '.',
+          '--change',
+          input.lifecycle.identity.changeId,
+          '--run',
+          input.state.runId,
+          '--json',
+        ],
+      },
       actionSkill: skills.actionSkill,
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
@@ -3774,6 +3843,15 @@ export class WorkflowRuns extends Service {
             lifecycle,
             source: revalidation.source ?? 'approval-drift',
             reasonCode: revalidation.reasonCode ?? 'approval-drift',
+            findings:
+              revalidation.validation?.valid === false
+                ? revalidation.validation.diagnostics
+                : [
+                    {
+                      code: revalidation.reasonCode ?? 'approval-drift',
+                      message: revalidation.reason,
+                    },
+                  ],
             evidenceIds: revalidation.evidenceDigests,
             ...(signal ? { signal } : {}),
           });
@@ -3781,6 +3859,20 @@ export class WorkflowRuns extends Service {
       }
     }
     const evaluated = await this.assessChangePlanning(state, lifecycle, 'open', signal);
+    if (evaluated.observationUnavailable instanceof PlanningWorkspaceError) {
+      const { reasonCode, message } = evaluated.observationUnavailable;
+      return this.dispatchOpenRepair({
+        state,
+        lifecycle,
+        source: 'workspace-publication',
+        reasonCode,
+        findings: [{ code: reasonCode, message }],
+        evidenceIds: [
+          `sha256:${createHash('sha256').update(canonicalJson({ reasonCode, message })).digest('hex')}`,
+        ],
+        ...(signal ? { signal } : {}),
+      });
+    }
     if (evaluated.observationUnavailable) {
       return this.openObservationUnavailable(
         state.runId,
@@ -3846,6 +3938,12 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: 'approval-drift',
         reasonCode: 'approval-drift',
+        findings: [
+          {
+            code: 'approval-drift',
+            message: `Review the changed planning baseline and request fresh approval. ${assessment.reason}`,
+          },
+        ],
         evidenceIds: assessment.evidenceDigests,
         ...(signal ? { signal } : {}),
       });
@@ -3858,6 +3956,9 @@ export class WorkflowRuns extends Service {
         lifecycle,
         source: strictInvalid ? 'strict-validation' : 'provider-artifacts',
         reasonCode: strictInvalid ? 'strict-validation-invalid' : 'provider-artifacts-invalid',
+        findings: strictInvalid
+          ? assessment.validation!.diagnostics
+          : [{ code: 'provider-artifacts-invalid', message: assessment.reason }],
         evidenceIds: assessment.evidenceDigests,
         ...(signal ? { signal } : {}),
       });
@@ -4021,6 +4122,50 @@ export class WorkflowRuns extends Service {
                 },
               ],
             };
+          }
+          if (work?.openRepair?.strictEvidenceIds && submission?.outcome.status === 'succeeded') {
+            const intent = await this.ctx.workExecutionAuthority.loadIntent(runId);
+            const changeId = state.changeLifecycle.identity.changeId;
+            let change: SpecificationChange;
+            let validation: SpecificationValidation;
+            try {
+              [change, validation] = await Promise.all([
+                this.ctx.specification.inspect(changeId, signal),
+                this.ctx.specification.validate(changeId, {
+                  strict: true,
+                  ...(signal ? { signal } : {}),
+                }),
+              ]);
+            } catch (error) {
+              if (error instanceof ChangeStartBindingError) throw error;
+              return this.openObservationUnavailable(runId, error, 'provider-validation');
+            }
+            const evidence = work.openRepair.strictEvidenceIds;
+            if (
+              (!validation.strict || !validation.valid) &&
+              evidence.includes(change.changeDigest) &&
+              evidence.includes(validation.validationDigest)
+            ) {
+              const diagnostic =
+                'The same strict Open validation findings remain. Correct the planning files in this Work and re-run the supplied validateArgv before resubmitting on this invocation.';
+              await this.ctx.workExecutionAuthority.rejectHostSubmission({
+                intent,
+                expectedPending: submission,
+                reasonCode: 'output-invalid',
+                diagnostic,
+              });
+              return {
+                value: await this.coordinator.status(runId),
+                diagnostics: [
+                  { level: 'warning', code: 'change.open-repair-unchanged', message: diagnostic },
+                ],
+              };
+            }
+            await this.ctx.workDispatcher.acceptOutcome(
+              this.ctx.workDispatcher.outcome(intent, 'succeeded', submission.outcome.summary),
+              submission,
+            );
+            return this.validateOpenWork(await this.ctx.runStore.loadRun(runId), signal);
           }
           if (work && submission?.outcome.status === 'failed') {
             const intent = await this.ctx.workExecutionAuthority.loadIntent(runId);
@@ -4327,6 +4472,18 @@ export class WorkflowRuns extends Service {
             assessment.status === 'blocked' &&
             !assessment.observation
           ) {
+            const error =
+              'observationUnavailable' in evaluated ? evaluated.observationUnavailable : undefined;
+            if (error instanceof PlanningWorkspaceError) {
+              const view = await this.coordinator.status(runId);
+              return {
+                value: {
+                  ...view,
+                  continuation: this.designWorkspaceContinuation(view.state, error),
+                },
+                diagnostics: [],
+              };
+            }
             return this.planningObservationUnavailable(runId);
           }
           const { projectSnapshot, projectConfigDigest, workspaceRepositoryId } = evaluated;
@@ -6472,6 +6629,7 @@ export class WorkflowRuns extends Service {
       throw error;
     });
     if (
+      result.value.continuation?.workspaceCorrection ||
       result.diagnostics.some(
         (diagnostic) => diagnostic.code === 'runtime.planning-observation-unavailable',
       )
@@ -8582,7 +8740,11 @@ export class WorkflowRuns extends Service {
         currentProjectSnapshot,
         ...(priorAuthorization ? { authorizedReconciliation: priorAuthorization } : {}),
       });
-      let execution = await this.ctx.workExecutionAuthority.recovery(options.runId);
+      const designRecovery = result.value.reconciliation?.requiresReconciliation
+        ? undefined
+        : await this.observedDesignWorkspace(result.value);
+      let execution =
+        designRecovery ?? (await this.ctx.workExecutionAuthority.recovery(options.runId));
       if (result.value.reconciliation?.requiresReconciliation) {
         execution = { ...execution, continuation: 'reconcile', reason: 'project-drift' };
       } else if (
@@ -8606,6 +8768,7 @@ export class WorkflowRuns extends Service {
           ...result.value,
           skillCompatibility,
           specificationCompatibility,
+          ...(designRecovery ? { continuation: designRecovery } : {}),
           execution,
         },
       };

@@ -201,6 +201,13 @@ export interface ValidatorProfileSnapshot {
 
 export interface WorkDescriptor {
   schemaVersion: 2;
+  openRepair?: {
+    source: OpenRepairSource;
+    reasonCode: OpenRepairReasonCode;
+    findings: readonly { code: string; message: string; artifactId?: string }[];
+    strictEvidenceIds?: readonly string[];
+    validateArgv?: readonly string[];
+  };
   workId: string;
   checkEpoch: number;
   phase: ChangePhase;
@@ -428,12 +435,16 @@ export interface ChangeLifecycleTransitionFact {
 }
 
 export type OpenRepairSource =
+  | 'workspace-publication'
   | 'provider-artifacts'
   | 'strict-validation'
   | 'lifecycle-validator'
   | 'approval-drift';
 
 export type OpenRepairReasonCode =
+  | 'workspace-dirty'
+  | 'workspace-unpublished'
+  | 'workspace-branch-mismatch'
   | 'provider-artifacts-invalid'
   | 'strict-validation-invalid'
   | 'lifecycle-validator-rejected'

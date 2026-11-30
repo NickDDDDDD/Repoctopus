@@ -1,0 +1,53 @@
+{
+  "candidate": "sha256:185bd2bc6ded6d4dcc6533ded27fad41f8e7d3a76d294a823b8bbf43ad016c5a",
+  "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+  "durationMs": 93567,
+  "changedArtifact": "proposal.md",
+  "continuation": "execute",
+  "observations": [
+    {
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:change.intake:b4ecc6ec380fdc05",
+      "checkEpoch": 1,
+      "strictEvidenceIds": [
+        "sha256:3226e566391a2ed0c27558e2d611ca0357f16bfdecadf41700253ca4743f6348",
+        "sha256:b1fa1896de7986bf85aef86f6faae78f6e79ee89a9ba96cacf9f11d3369cce0c"
+      ],
+      "findings": [
+        {
+          "code": "repoctopus.task-acceptance-missing",
+          "severity": "error",
+          "artifactId": "tasks",
+          "message": "openspec/changes/verify-package-workflow/tasks.md: Task 1.1 requires at least one explicit Acceptance criterion. Add an indented **Acceptance:** <observable result> line."
+        },
+        {
+          "code": "repoctopus.task-acceptance-missing",
+          "severity": "error",
+          "artifactId": "tasks",
+          "message": "openspec/changes/verify-package-workflow/tasks.md: Task 1.2 requires at least one explicit Acceptance criterion. Add an indented **Acceptance:** <observable result> line."
+        }
+      ]
+    },
+    {
+      "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:change.intake:618789e0da8ca6bd",
+      "checkEpoch": 2,
+      "strictEvidenceIds": [
+        "sha256:21dbb6caee94818ed76608641b6fd16cc6c51c2ce69b558af96c68ed63e5c57b",
+        "sha256:b1fa1896de7986bf85aef86f6faae78f6e79ee89a9ba96cacf9f11d3369cce0c"
+      ],
+      "findings": [
+        {
+          "code": "repoctopus.task-acceptance-missing",
+          "severity": "error",
+          "artifactId": "tasks",
+          "message": "openspec/changes/verify-package-workflow/tasks.md: Task 1.1 requires at least one explicit Acceptance criterion. Add an indented **Acceptance:** <observable result> line."
+        },
+        {
+          "code": "repoctopus.task-acceptance-missing",
+          "severity": "error",
+          "artifactId": "tasks",
+          "message": "openspec/changes/verify-package-workflow/tasks.md: Task 1.2 requires at least one explicit Acceptance criterion. Add an indented **Acceptance:** <observable result> line."
+        }
+      ]
+    }
+  ]
+}

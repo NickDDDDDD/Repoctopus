@@ -1561,6 +1561,7 @@ export class WorkExecutionAuthority extends Service {
   }
 
   async bindOutcome(input: {
+    expectedPending?: { submissionId: string; payloadDigest: string };
     intent: ActionIntent;
     outcome: ClaimedActionOutcome;
     receipt: ActionReceipt;
@@ -1599,6 +1600,13 @@ export class WorkExecutionAuthority extends Service {
         }
         if (current.status !== 'submitted' || !current.pendingSubmission) {
           throw new Error('Work acceptance requires a validated pending Host submission');
+        }
+        if (
+          input.expectedPending &&
+          (input.expectedPending.submissionId !== current.pendingSubmission.submissionId ||
+            input.expectedPending.payloadDigest !== current.pendingSubmission.payloadDigest)
+        ) {
+          throw new Error('Work acceptance belongs to a superseded Host submission');
         }
         const timestamp = new Date().toISOString();
         const acceptedSubmission = current.pendingSubmission;

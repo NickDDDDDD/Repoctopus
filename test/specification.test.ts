@@ -143,7 +143,7 @@ Use the official OpenSpec lifecycle.
   );
   await write(
     'openspec/changes/sample/tasks.md',
-    '# Tasks\n\n- [x] 1.1 Complete fixture.\n  **Acceptance:** The fixture behavior is observable\n',
+    '# Tasks\n\n- [x] 1.1 Complete fixture.\n  **Acceptance:** The fixture behavior is observable\n  **Requirements:** demo#existing-behavior\n',
     root,
   );
   await write(
@@ -618,7 +618,7 @@ Use the official OpenSpec archive lifecycle.
     );
     await write(
       'openspec/changes/add-fresh-capability/tasks.md',
-      '# Tasks\n\n- [x] 1.1 Complete the fresh capability.\n  **Acceptance:** The fresh capability behavior is observable\n',
+      '# Tasks\n\n- [x] 1.1 Complete the fresh capability.\n  **Acceptance:** The fresh capability behavior is observable\n  **Requirements:** fresh-capability#fresh-behavior\n',
       fixture.workspace,
     );
     await write(
@@ -666,8 +666,9 @@ The system MUST provide fresh behavior.
     await context.fiber.dispose();
   }, 30_000);
 
-  it('validates an explicitly retired capability as absent instead of requiring its old spec', async () => {
+  it('validates a strictly empty Store after explicitly retiring the final capability', async () => {
     const fixture = await openSpecFixture();
+    await rm(path.join(fixture.workspace, 'openspec', 'changes', 'sample'), { recursive: true });
     await write(
       'openspec/changes/retire-demo/.openspec.yaml',
       'schema: spec-driven\nretire_capabilities: true\n',
@@ -713,7 +714,7 @@ Use the official OpenSpec retirement metadata.
     );
     await write(
       'openspec/changes/retire-demo/tasks.md',
-      '# Tasks\n\n- [x] 1.1 Remove the demo implementation.\n  **Acceptance:** The retired behavior is absent\n',
+      '# Tasks\n\n- [x] 1.1 Remove the demo implementation.\n  **Acceptance:** The retired behavior is absent\n  **Requirements:** demo#existing-behavior\n',
       fixture.workspace,
     );
     await write(
@@ -762,6 +763,65 @@ Use the official OpenSpec retirement metadata.
     ).resolves.toContain('Existing behavior');
     await context.fiber.dispose();
   }, 30_000);
+
+  it('reports normalized Requirement identity collisions as draft findings', async () => {
+    const fixture = await openSpecFixture();
+    const file = path.join(fixture.workspace, 'openspec/changes/sample/specs/demo/spec.md');
+    await writeFile(
+      file,
+      (await readFile(file, 'utf8')) +
+        '\n### Requirement: Added behavior!\nThe system MUST expose an observable behavior.\n\n#### Scenario: Add it\n- **WHEN** selected\n- **THEN** it is visible\n',
+    );
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    try {
+      const result = await context.specification.validate('sample', { strict: true });
+      expect(result.valid).toBe(false);
+      expect(result.diagnostics.map((d) => d.message).join('\n')).toMatch(
+        /specs\/demo\/spec\.md.*duplicated/isu,
+      );
+    } finally {
+      await context.fiber.dispose();
+    }
+  });
+
+  it('validates the actual merge of an existing capability before any Archive writes', async () => {
+    const fixture = await openSpecFixture();
+    const file = path.join(fixture.workspace, 'openspec/changes/sample/specs/demo/spec.md');
+    const baseline = path.join(fixture.workspace, 'openspec/specs/demo/spec.md');
+    const original = await readFile(baseline, 'utf8');
+    const source = (await readFile(file, 'utf8')).replace(
+      'ADDED Requirements',
+      'MODIFIED Requirements',
+    );
+    await writeFile(file, source);
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    try {
+      const result = await context.specification.validate('sample', { strict: true });
+      expect(result.valid).toBe(false);
+      expect(result.diagnostics).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: 'openspec.prospective-spec-invalid',
+            message: expect.stringMatching(/specs\/demo\/spec\.md.*Added behavior/isu) as unknown,
+          }),
+        ]),
+      );
+      expect(await readFile(baseline, 'utf8')).toBe(original);
+      expect(await readFile(file, 'utf8')).toBe(source);
+    } finally {
+      await context.fiber.dispose();
+    }
+  });
 
   it('returns normalized diagnostics for an invalid delta instead of treating process failure as success', async () => {
     const fixture = await openSpecFixture(false);
@@ -933,7 +993,12 @@ Use the official OpenSpec retirement metadata.
           code: 'repoctopus.task-acceptance-missing',
           severity: 'error',
           artifactId: 'tasks',
-          message: 'Task 1.1 requires at least one explicit Acceptance criterion',
+          message: expect.stringMatching(/tasks\.md.*Task 1\.1.*Acceptance/iu) as unknown,
+        },
+        {
+          code: 'repoctopus.task-requirements-missing',
+          artifactId: 'tasks',
+          message: expect.stringMatching(/1\.1.*Requirements/iu) as unknown,
         },
       ],
     });
@@ -962,9 +1027,15 @@ Use the official OpenSpec retirement metadata.
     });
     await fiber;
 
-    await expect(context.specification.validate('sample', { strict: true })).rejects.toThrow(
-      'Task id is duplicated: 1.1',
-    );
+    expect(await context.specification.validate('sample', { strict: true })).toMatchObject({
+      valid: false,
+      diagnostics: [
+        {
+          code: 'repoctopus.task-document-invalid',
+          message: expect.stringContaining('Task id is duplicated: 1.1') as unknown,
+        },
+      ],
+    });
     await context.fiber.dispose();
   });
 

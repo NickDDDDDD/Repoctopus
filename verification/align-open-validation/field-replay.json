@@ -1,0 +1,44 @@
+[
+  {
+    "scenario": "small",
+    "changeId": "fix-csv-bom",
+    "runId": "change-workspace-fix-csv-bom-88c0394a74a1588f",
+    "exit": 1,
+    "diagnostics": [
+      {
+        "level": "error",
+        "code": "openspec.prospective-spec-invalid",
+        "artifactId": "specs",
+        "message": "openspec/changes/fix-csv-bom/specs/fix-csv-bom-markers/spec.md: overview: Purpose section is too brief (less than 50 characters) Edit the authored ## Purpose here. If it is omitted, edit the capability description in openspec/changes/fix-csv-bom/proposal.md."
+      }
+    ]
+  },
+  {
+    "scenario": "medium",
+    "changeId": "add-shipping-quote",
+    "runId": "change-workspace-add-shipping-quote-0870a878750a89c5",
+    "exit": 1,
+    "diagnostics": [
+      {
+        "level": "error",
+        "code": "openspec.prospective-spec-invalid",
+        "artifactId": "specs",
+        "message": "openspec/changes/add-shipping-quote/specs/add-shipping-quote-markers/spec.md: overview: Purpose section is too brief (less than 50 characters) Edit the authored ## Purpose here. If it is omitted, edit the capability description in openspec/changes/add-shipping-quote/proposal.md."
+      }
+    ]
+  },
+  {
+    "scenario": "large",
+    "changeId": "add-reservation-ledger",
+    "runId": "change-workspace-add-reservation-ledger-f6c6ce90d7859c91",
+    "exit": 1,
+    "diagnostics": [
+      {
+        "level": "error",
+        "code": "openspec.prospective-spec-invalid",
+        "artifactId": "specs",
+        "message": "openspec/changes/add-reservation-ledger/specs/add-reservation-ledger-markers/spec.md: overview: Purpose section is too brief (less than 50 characters) Edit the authored ## Purpose here. If it is omitted, edit the capability description in openspec/changes/add-reservation-ledger/proposal.md."
+      }
+    ]
+  }
+]

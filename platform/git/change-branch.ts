@@ -1,5 +1,5 @@
 import type { ChangeBranchReference } from '../../domains/specification/types.js';
-import type { TargetBranchSnapshot } from '../../domains/project/types.js';
+import { PlanningWorkspaceError, type TargetBranchSnapshot } from '../../domains/project/types.js';
 import { execute } from '../process/execute.js';
 import { normalizeRemoteIdentity } from './remote-identity.js';
 
@@ -47,17 +47,22 @@ export async function inspectPublishedChangeBranch(input: {
     git(input.repositoryPath, ['status', '--porcelain=v1', '--untracked-files=all']),
   ]);
   if (currentBranch !== input.sourceBranch) {
-    throw new Error(
+    throw new PlanningWorkspaceError(
+      'workspace-branch-mismatch',
       `Specification workspace must be checked out at Change branch: ${input.sourceBranch}`,
     );
   }
   if (localOid !== published.remoteOid) {
-    throw new Error(
-      `Change branch is not synchronized with ${input.remote}: ${input.sourceBranch}`,
+    throw new PlanningWorkspaceError(
+      'workspace-unpublished',
+      `Change branch is not synchronized with ${input.remote}: ${input.sourceBranch}. Inspect the local and remote commits, then publish the reviewed workspace HEAD before approval.`,
     );
   }
   if (worktreeStatus) {
-    throw new Error('Specification workspace must be clean before planning approval');
+    throw new PlanningWorkspaceError(
+      'workspace-dirty',
+      `Specification workspace must be clean before planning approval. Inspect git status in ${input.repositoryId}, commit the intended planning files on ${input.sourceBranch}, and publish that commit to ${input.remote}.`,
+    );
   }
   return published;
 }
@@ -69,7 +74,11 @@ export async function inspectCurrentPublishedChangeBranch(input: {
   targetBranch: string;
 }): Promise<ChangeBranchReference> {
   const sourceBranch = await git(input.repositoryPath, ['branch', '--show-current']);
-  if (!sourceBranch) throw new Error('Specification workspace must be on a named Change branch');
+  if (!sourceBranch)
+    throw new PlanningWorkspaceError(
+      'workspace-branch-mismatch',
+      'Specification workspace must be on a named Change branch. Restore its published working branch before approval.',
+    );
   return inspectPublishedChangeBranch({ ...input, sourceBranch });
 }
 
@@ -86,14 +95,21 @@ export async function inspectRemoteChangeBranch(input: {
     git(input.repositoryPath, ['check-ref-format', '--branch', input.targetBranch]),
   ]);
   if (input.sourceBranch === input.targetBranch) {
-    throw new Error('Change branch source and target branches must differ');
+    throw new PlanningWorkspaceError(
+      'workspace-branch-mismatch',
+      `Change branch source and target branches must differ. Restore the published Change branch in ${input.repositoryId}; the checkout is currently on target ${input.targetBranch}.`,
+    );
   }
   const remoteUrl = await git(input.repositoryPath, ['remote', 'get-url', input.remote]);
   const [sourceOid, targetOid] = await Promise.all([
     remoteOid(input.repositoryPath, input.remote, input.sourceBranch),
     remoteOid(input.repositoryPath, input.remote, input.targetBranch),
   ]);
-  if (!sourceOid) throw new Error(`Change branch is not published: ${input.sourceBranch}`);
+  if (!sourceOid)
+    throw new PlanningWorkspaceError(
+      'workspace-unpublished',
+      `Change branch is not published: ${input.sourceBranch}. Publish the reviewed workspace branch to ${input.remote} before approval.`,
+    );
   if (!targetOid) throw new Error(`Change target branch is not published: ${input.targetBranch}`);
   return {
     repositoryId: input.repositoryId,

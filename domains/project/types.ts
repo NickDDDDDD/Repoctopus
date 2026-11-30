@@ -54,3 +54,12 @@ export interface ProjectReconciliation {
   removed: string[];
   changedRepositories: RepositoryDifference[];
 }
+
+export class PlanningWorkspaceError extends Error {
+  constructor(
+    readonly reasonCode: 'workspace-dirty' | 'workspace-unpublished' | 'workspace-branch-mismatch',
+    message: string,
+  ) {
+    super(message);
+  }
+}

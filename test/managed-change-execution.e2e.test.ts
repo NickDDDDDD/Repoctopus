@@ -718,13 +718,20 @@ describe('managed Change execution production composition', () => {
             nextActions: [{ kind: 'work' }],
           });
           expect(repaired.changeLifecycle?.currentWork?.workId).not.toBe(originalWorkId);
+          for (const view of [repaired, await status()]) {
+            const messages = view.changeLifecycle?.currentWork?.openRepair?.findings
+              .map(({ message }) => message)
+              .join('\n');
+            expect(messages).toMatch(/tasks\.md.*1\.1.*Acceptance/iu);
+            expect(messages).toMatch(/tasks\.md.*1\.1.*Requirements/iu);
+          }
 
           await next();
           const repairedOutcome = await status();
           const repairedInvocation = repairedOutcome.state.workExecution?.hostInvocation;
           expect(repairedOutcome.state.workExecution).toMatchObject({
-            status: 'outcome',
-            actionOutcome: { status: 'succeeded' },
+            status: 'submitted',
+            pendingSubmission: { outcome: { status: 'succeeded' } },
           });
           if (!repairedInvocation) throw new Error('missing repaired Open invocation');
           const unavailable = vi
@@ -744,9 +751,7 @@ describe('managed Change execution production composition', () => {
               observationStage: 'provider-validation',
             },
           });
-          expect(unavailableResult.value.state.workExecution?.hostInvocation?.invocationId).toBe(
-            repairedInvocation.invocationId,
-          );
+          expect(unavailableResult.value.state.workExecution).toEqual(repairedOutcome.state.workExecution);
           const unavailableInspection = await application.context.commandRouter.execute<
             { runId: string },
             RunStoreInspection
@@ -1077,11 +1082,11 @@ describe('managed Change execution production composition', () => {
         const originalChangeBranch = application.context.project.changeBranch.bind(
           application.context.project,
         );
+        const beforeUnavailable = await status();
         const transientDesignFailure = vi
           .spyOn(application.context.project, 'changeBranch')
           .mockRejectedValueOnce(new Error('simulated transient remote lookup failure'))
           .mockImplementation(originalChangeBranch);
-        const beforeUnavailable = await status();
         const deferredDesign = await next();
         expect(deferredDesign.value.continuation?.continuation).toBe('reobserve');
         expect(deferredDesign.value.state.changeLifecycle).toEqual(
@@ -2758,7 +2763,7 @@ describe('managed Change execution production composition', () => {
       ),
       writeFile(
         path.join(changeRoot, 'proposal.md'),
-        '# Proposal\n\n## Why\n\nProve same-Run Workspace recovery.\n\n## What Changes\n\n- Recover a persisted current intent to worktree isolation.\n\n## Capabilities\n\n### New Capabilities\n\n- `workspace-recovery`: recover one Run.\n\n### Modified Capabilities\n\n## Impact\n\n- Runtime recovery only.\n',
+        '# Proposal\n\n## Why\n\nProve same-Run Workspace recovery.\n\n## What Changes\n\n- Recover a persisted current intent to worktree isolation.\n\n## Capabilities\n\n### New Capabilities\n\n- `workspace-recovery`: Recover the persisted isolation decision of the existing Run and continue its original planning work.\n\n### Modified Capabilities\n\n## Impact\n\n- Runtime recovery only.\n',
       ),
       writeFile(
         path.join(changeRoot, 'design.md'),
