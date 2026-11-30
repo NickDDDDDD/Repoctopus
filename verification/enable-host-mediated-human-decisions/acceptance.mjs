@@ -191,7 +191,17 @@ if (stage === 'init') {
   ]).result;
   assert(packet.context.layers.every((layer) => typeof layer.content === 'string'));
   const dir = path.join(workspace, 'openspec/changes', changeId);
+  let result;
   if (kind === 'change.intake') {
+    const facts = ['frontend', 'backend'].map((name) => {
+      const heading = fs.readFileSync(path.join(root, name, 'README.md'), 'utf8').trim();
+      assert.equal(heading, '# ' + name);
+      return {
+        reference: name + '/README.md',
+        finding: 'Confirmed the repository heading ' + heading,
+      };
+    });
+    result = { schemaVersion: 1, kind: 'open-clarification', mode: 'no-questions', facts };
     write(
       path.join(dir, 'proposal.md'),
       '# Proposal\n\n## Why\nVerify real Host decisions in an isolated multi-repository Workspace.\n\n## What Changes\n- Validate separate Open and Design decisions without a terminal.\n\n## Capabilities\n### New Capabilities\n- `host-acceptance`: isolated approval acceptance.\n\n## Impact\nOnly this lab; no production changes or remote publication.\n',
@@ -206,15 +216,30 @@ if (stage === 'init') {
     );
     write(
       path.join(dir, 'specs/host-acceptance/spec.md'),
-      '# Host Acceptance\n\n## ADDED Requirements\n\n### Requirement: Independent human decisions\nThe system MUST retain independent Open and Design approvals.\n\n#### Scenario: Real Host reply\n- **WHEN** the Host submits the actual selected answer\n- **THEN** the Runtime accepts only the exact request and proposal\n',
+      '# Host Acceptance\n\n## Purpose\n\nKeep human approval bound to the exact proposal and phase that the user was shown in the host.\n\n## ADDED Requirements\n\n### Requirement: Independent human decisions\nThe system MUST retain independent Open and Design approvals.\n\n#### Scenario: Real Host reply\n- **WHEN** the Host submits the actual selected answer\n- **THEN** the Runtime accepts only the exact request and proposal\n',
     );
   } else {
+    result = {
+      schemaVersion: 1,
+      kind: 'build-strategy-candidate',
+      executionMode: 'autonomous',
+      tddMode: 'tdd',
+      rationale: {
+        execution: {
+          summary: 'One host can exercise the two bounded README checks.',
+          refs: ['tasks.md'],
+        },
+        tdd: { summary: 'Each repository has a deterministic heading check.', refs: ['tasks.md'] },
+      },
+    };
     fs.appendFileSync(
       path.join(dir, 'design.md'),
       '\n## Verification\nUse the installed package from separate processes, retain the original Open decision, and verify that replay cannot approve Design. Both business repository checkouts remain bound to their approved branches.\n',
     );
   }
   commit('workspace', `spec: prepare ${kind} acceptance materials`);
+  const resultPath = path.join(evidence, kind + '-result.json');
+  write(resultPath, result);
   cli(`outcome-${kind}`, [
     'run',
     'work-outcome',
@@ -230,6 +255,8 @@ if (stage === 'init') {
     packet.identity.packetDigest,
     '--status',
     'succeeded',
+    '--result-file',
+    resultPath,
     '--summary',
     'Read every delivered Skill layer, prepared the bounded lab artifacts, and committed/pushed them.',
     '--consumed-layers',

@@ -385,6 +385,16 @@ function build(claim) {
       [false, false],
     );
     for (const name of business) assert(fs.existsSync(path.join(repository(name), 'README.md')));
+    result = {
+      schemaVersion: 1,
+      kind: 'open-clarification',
+      mode: 'no-questions',
+      facts: business.map((name) => ({
+        reference: name + '/README.md',
+        finding:
+          'The repository is present and ' + markerPath + ' is available for its approved marker.',
+      })),
+    };
     fs.mkdirSync(path.join(spec, 'specs', capability), { recursive: true });
     const draft = {
       'proposal.md':
@@ -667,6 +677,42 @@ function build(claim) {
         : 'Reviewed the executed specification Closure and the published source OIDs. Deliver two business PRs and one specification PR on the approved isolated target branches.';
   } else throw new Error('Unsupported Work ' + kind);
   return submit(claim, result, message);
+}
+function checkPlanningReview(decision) {
+  const open = decision.decisionKind === 'specification-open';
+  const root = path.join(workspace, 'openspec', 'changes', changeId);
+  const files = [
+    'proposal.md',
+    'design.md',
+    'tasks.md',
+    'specs/' + changeId + '-markers/spec.md',
+  ].map((file) => path.join(root, file));
+  const documents = decision.materials.documents;
+  assert.deepEqual(documents.map((doc) => path.normalize(doc.absolutePath)).sort(), files.sort());
+  const review = decision.presentation.review.join('\n');
+  const links = [...review.matchAll(/\]\((?:<([^>]+)>|([^()]+))\)/gu)].map(([, quoted, plain]) =>
+    path.normalize(decodeURI(quoted ?? plain).replace(/^\/(?=[a-z]:\/)/iu, '')),
+  );
+  for (const document of documents) {
+    assert(fs.statSync(document.absolutePath).isFile());
+    assert(
+      links.includes(path.normalize(document.absolutePath)),
+      'Review link missing: ' + document.path,
+    );
+    assert(
+      document.summary.trim() && review.includes(document.summary),
+      'Missing document summary',
+    );
+    assert.equal(
+      document.changeSinceOpen,
+      open ? null : path.basename(document.absolutePath) === 'design.md' ? 'changed' : 'unchanged',
+    );
+  }
+  if (open) {
+    assert.equal(decision.materials.clarification.mode, 'no-questions');
+    for (const fact of decision.materials.clarification.facts)
+      assert(review.includes(fact.finding), 'Approval omitted clarification evidence');
+  }
 }
 
 function snapshot(view) {
@@ -1140,6 +1186,8 @@ for (let step = 0; step < 40; step++) {
       !records('decisions.jsonl').some((item) => item.kind === decision.decisionKind),
       'Repeated human decision: ' + decision.decisionKind,
     );
+    if (['specification-open', 'specification-design'].includes(decision.decisionKind))
+      checkPlanningReview(decision);
     const response = {
       ...decision.responseTemplate,
       decision: 'approve',

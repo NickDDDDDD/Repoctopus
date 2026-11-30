@@ -18,7 +18,11 @@ Host 负责如实关联真实答复或仍覆盖当前提案的明确委托。CLI
 repoctopus.cmd run decision --workspace . --run '<run-id>' --json
 ```
 
-视图提供评审材料、允许选择、条件输入、`responseTemplate`、完整命令 argv 和 Host 指引。Host 展示材料并取得真实答复后，填写模板，将其保存为本机响应文件，再提交：
+Open 审批时，你应能在对话中直接打开 `proposal.md`、每个能力的 `spec.md`、`design.md` 和 `tasks.md`，每份都附有内容摘要。审批材料还会列出已经问过并确认的业务问题，或说明 Agent 在哪些文件中找到了足以继续的依据。回答澄清问题后，仍需单独决定是否批准 Open。
+
+Design 审批会再次列出完整材料，并指出相对于已批准 Open 的变化。即使你要求 Agent 简短回答，两次审批仍分别进行。你可以打开原文后批准、要求修改或拒绝。尚未给出当前决定时，Run 保持等待。
+
+Host 使用当前请求的 `presentation.review` 展示材料和选项，取得答复后填写 `responseTemplate`，保存为本机响应文件并提交：
 
 ```powershell
 repoctopus.cmd run decide --workspace . --run '<run-id>' --response-file ./response.json --json
