@@ -33,6 +33,7 @@ import {
 import {
   completeSpecificationTaskDocument,
   parseSpecificationTasks,
+  TASK_METADATA_FORMAT,
 } from '../../domains/specification/tasks.js';
 import {
   analyzeSpecificationClosure,
@@ -692,7 +693,7 @@ export class OpenSpecProvider extends Specification {
     if (Array.isArray(paths) && !paths.length) {
       throw new PlanningDocumentError(
         'tasks',
-        `openspec/changes/${changeId}/tasks.md is missing. Create numbered checkbox tasks with explicit **Acceptance:** and **Requirements:** lines.`,
+        `openspec/changes/${changeId}/tasks.md is missing. ${TASK_METADATA_FORMAT}`,
       );
     }
     if (!Array.isArray(paths) || paths.length !== 1 || typeof paths[0] !== 'string') {
@@ -726,7 +727,7 @@ export class OpenSpecProvider extends Specification {
     } catch (error) {
       throw new PlanningDocumentError(
         'tasks',
-        `openspec/changes/${changeId}/tasks.md: ${error instanceof Error ? error.message : String(error)}. Use numbered checkbox tasks (e.g. - [ ] 1.1 Action) with indented **Acceptance:** and **Requirements:** metadata.`,
+        `openspec/changes/${changeId}/tasks.md: ${error instanceof Error ? error.message : String(error)}. ${TASK_METADATA_FORMAT}`,
       );
     }
     const receiptFile = this.taskReceiptFile(workspace, changeId);
@@ -1151,14 +1152,14 @@ export class OpenSpecProvider extends Specification {
               code: 'repoctopus.task-acceptance-missing',
               severity: 'error',
               artifactId: 'tasks',
-              message: `${taskPath}: Task ${task.taskId} requires at least one explicit Acceptance criterion. Add an indented **Acceptance:** <observable result> line.`,
+              message: `${taskPath}: Task ${task.taskId} requires at least one explicit Acceptance criterion. ${TASK_METADATA_FORMAT}`,
             });
           if (preflight.requirementIdentities.length && !task.requirementRefs.length)
             findings.push({
               code: 'repoctopus.task-requirements-missing',
               severity: 'error',
               artifactId: 'tasks',
-              message: `${taskPath}: Task ${task.taskId} requires a Requirements mapping. Add an indented **Requirements:** <capability>#<requirement> line.`,
+              message: `${taskPath}: Task ${task.taskId} requires a Requirements mapping. ${TASK_METADATA_FORMAT}`,
             });
         }
       } catch (error) {

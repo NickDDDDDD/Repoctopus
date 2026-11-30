@@ -1028,6 +1028,36 @@ Use the official OpenSpec retirement metadata.
     await context.fiber.dispose();
   });
 
+  it('gives the Host a copyable Tasks correction for nested Acceptance and Requirements bullets', async () => {
+    const fixture = await openSpecFixture();
+    const file = path.join(fixture.workspace, 'openspec', 'changes', 'sample', 'tasks.md');
+    await writeFile(
+      file,
+      '- [ ] 1.1 Complete the fixture.\n  - **Acceptance:** The behavior is visible\n  - **Requirements:** demo#existing-behavior\n',
+    );
+    const context = new Context();
+    const fiber = context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    await fiber;
+    try {
+      const invalid = await context.specification.validate('sample', { strict: true });
+      expect(invalid.diagnostics.map((item) => item.code)).toEqual([
+        'repoctopus.task-acceptance-missing',
+      ]);
+      expect(invalid.diagnostics[0]?.message).toContain('without a sub-list bullet');
+      expect(invalid.diagnostics[0]?.message).toContain('\n  **Acceptance:**');
+      await writeFile(
+        file,
+        '- [ ] 1.1 Complete the fixture.\n  **Acceptance:** The behavior is visible\n  **Requirements:** demo#existing-behavior\n',
+      );
+      expect((await context.specification.validate('sample', { strict: true })).valid).toBe(true);
+    } finally {
+      await context.fiber.dispose();
+    }
+  });
   it('rejects missing structured Task Acceptance during strict Provider validation', async () => {
     const fixture = await openSpecFixture();
     await writeFile(
