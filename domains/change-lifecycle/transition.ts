@@ -2502,6 +2502,8 @@ export function projectChangeRun(
 }
 
 export interface LifecycleRecoveryMaterialization {
+  /** A Gate that Runtime actually evaluated before applying this recovery. */
+  observedVerifyGate?: { attemptId: string; bundleId: string; workId: string };
   work: WorkDescriptor;
   inputDigest?: `sha256:${string}`;
   evidenceIds: readonly string[];

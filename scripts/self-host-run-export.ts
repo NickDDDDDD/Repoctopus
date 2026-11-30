@@ -60,7 +60,7 @@ async function send(
       authorization: `Bearer ${token}`,
       'content-type': 'application/json',
     },
-    body: encodeObservationOtlpJson(envelopes, 'log'),
+    body: encodeObservationOtlpJson(envelopes, 'log', { includeDesktopDiagnostics: true }),
   });
   if (!response.ok) {
     throw new Error(`Desktop Receiver rejected self-host batch with ${response.status}`);

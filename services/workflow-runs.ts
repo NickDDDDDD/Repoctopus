@@ -6,6 +6,7 @@ import {
   type StrategyRevisionRequest,
 } from '../domains/change-lifecycle/strategy-selection.js';
 import { createHash, randomUUID } from 'node:crypto';
+import { PRODUCT_VERSION } from '../platform/product/version.js';
 import {
   createVerifyRepair,
   type VerifyRepair,
@@ -394,6 +395,7 @@ export class WorkflowRuns extends Service {
       context.workflowSource,
       context.get('evidenceCoordinator'),
       contributorSnapshot,
+      PRODUCT_VERSION,
     );
     this.humanDecisions = new LifecycleHumanDecisions({
       store: context.runStore,
@@ -6732,7 +6734,8 @@ export class WorkflowRuns extends Service {
     attemptId: string,
     bundleId: string | null,
     reason: string,
-    continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>>,
+    continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>> &
+      Pick<LifecycleRecoveryMaterialization, 'observedVerifyGate'>,
     signal?: AbortSignal,
     approval?: LifecycleRecoveryMaterialization['verifyRepairApproval'],
   ): Promise<RuntimeResult<RunStatusView>> {
@@ -6760,6 +6763,9 @@ export class WorkflowRuns extends Service {
           work: continuation.work,
           invalidation: continuation.invalidation,
           verifyRepair: continuation.verifyRepair,
+          ...(continuation.observedVerifyGate
+            ? { observedVerifyGate: continuation.observedVerifyGate }
+            : {}),
           evidenceIds,
           ...(approval ? { verifyRepairApproval: approval } : {}),
         },
@@ -6812,6 +6818,9 @@ export class WorkflowRuns extends Service {
       materialization: {
         work: continuation.work,
         verificationInput: continuation.verificationInput,
+        ...(continuation.observedVerifyGate
+          ? { observedVerifyGate: continuation.observedVerifyGate }
+          : {}),
         evidenceIds,
       },
       reobserve: async (latest) => {
@@ -7296,7 +7305,14 @@ export class WorkflowRuns extends Service {
           attemptId,
           rejected.bundleId,
           rejected.reason,
-          continuation,
+          {
+            ...continuation,
+            observedVerifyGate: {
+              attemptId,
+              bundleId: gate.bundleId,
+              workId: current.currentWork.workId,
+            },
+          },
           signal,
         ).catch((error: unknown) => {
           if (planningObservationUnavailableError(error)) return null;

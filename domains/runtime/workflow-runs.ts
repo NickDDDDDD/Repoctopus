@@ -315,6 +315,7 @@ export class WorkflowRunCoordinator {
     private readonly workflowSource?: WorkflowSourcePort,
     private readonly evidenceGate?: EvidenceGatePort,
     private readonly lifecycleContributors?: LifecycleContributorSnapshot,
+    private readonly runtimeVersion?: string,
   ) {}
 
   async start(options: StartWorkflowRunOptions): Promise<RuntimeResult<RunStatusView>> {
@@ -348,6 +349,7 @@ export class WorkflowRunCoordinator {
         workflowName: state.workflowName,
         workflowVersion: state.workflowVersion,
         workflowRunResult: 'started',
+        ...(this.runtimeVersion ? { runtimeVersion: this.runtimeVersion } : {}),
         workflowDigest: state.workflowDigest,
         projectSnapshotDigest: state.projectSnapshotDigest,
         compositionDigest: state.composition.compositionDigest,
@@ -913,6 +915,9 @@ export class WorkflowRunCoordinator {
             observationKind: 'runtime-recovery-decision',
             ...(approvalObservation ? { observation: approvalObservation } : {}),
             recoveryDecision: structuredClone(decision),
+            ...(materialization.observedVerifyGate
+              ? { observedVerifyGate: materialization.observedVerifyGate }
+              : {}),
             ...(materialization.verifyRepair
               ? {
                   verifyRepair: {

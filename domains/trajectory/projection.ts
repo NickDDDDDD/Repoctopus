@@ -1,3 +1,4 @@
+import { projectRunDiagnostics, type ProjectedRunDiagnostics } from './diagnostic-facts.js';
 import {
   changeKey,
   observationReceptionKey,
@@ -242,6 +243,7 @@ export interface ProjectedHealth {
 }
 
 export interface ProjectedChange {
+  diagnostics?: ProjectedRunDiagnostics;
   workspaceId: string;
   changeId: string;
   runId: string;
@@ -1212,6 +1214,7 @@ function projectChange(
   change.bindingRevalidations ??= [];
   const value = <T>(next: T | undefined, previous: T | null): T | null =>
     next === undefined ? previous : next;
+  projectRunDiagnostics(change, envelope);
   projectLifecycle(change, envelope);
   change.phase = change.lifecycle?.phase ?? value(envelope.correlation.phase, change.phase);
   if (envelope.correlation.phase === 'build' && change.phase === 'build') {
@@ -1275,6 +1278,7 @@ function applyEnvelope(snapshot: ChangeProjectionSnapshot, envelope: Observation
     const change = index < 0 ? createProjectedChange(envelope) : snapshot.changes[index];
     if (!change) return;
     projectEvidence(change, envelope);
+    projectRunDiagnostics(change, envelope);
     if (index < 0) snapshot.changes.push(change);
     return;
   }

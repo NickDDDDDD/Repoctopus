@@ -186,6 +186,7 @@ export class ObservationDelivery extends Service {
     let selected = select();
     const encode = () =>
       encodeObservationOtlpJson(selected, signal, {
+        includeDesktopDiagnostics: destination.id === 'desktop',
         ...(destination.resourceAttributes
           ? { resourceAttributes: destination.resourceAttributes }
           : {}),
