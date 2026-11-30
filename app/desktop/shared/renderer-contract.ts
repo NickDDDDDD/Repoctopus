@@ -8,6 +8,7 @@ import {
 } from '../../../domains/trajectory/projection.js';
 
 export const DESKTOP_BACKEND_STATE_CHANNEL = 'repoctopus:desktop-backend-state';
+export const DESKTOP_COPY_RUN_DIAGNOSTICS_CHANNEL = 'repoctopus:desktop-copy-run-diagnostics';
 export const DESKTOP_RETRY_CHANNEL = 'repoctopus:desktop-retry';
 export const DESKTOP_PROJECTION_DELTA_CHANNEL = 'repoctopus:desktop-projection-delta';
 export const DESKTOP_SELECT_CHANGE_CHANNEL = 'repoctopus:desktop-select-change';
@@ -43,6 +44,7 @@ export function isDesktopShellState(value: unknown): value is DesktopShellState 
 
 export interface RepoctopusDesktopBridge {
   currentState(): Promise<DesktopShellState>;
+  copyRunDiagnostics(text: string): Promise<void>;
   retry(): void;
   selectChange(selection: DesktopLaunchContext): void;
   onState(listener: (state: DesktopShellState) => void): () => void;

@@ -568,6 +568,48 @@ footer {
   padding: 10px 16px;
   border-top: 1px solid var(--line);
 }
+.run-diagnostics {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+.run-diagnostics__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.run-diagnostics button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+.run-diagnostics button[aria-expanded] {
+  border-color: transparent;
+  color: var(--active);
+}
+.run-diagnostics button:hover {
+  background: var(--selected);
+}
+.run-diagnostics textarea {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--panel);
+  font:
+    0.8125rem/1.5 Consolas,
+    monospace;
+  resize: vertical;
+}
 .helper-copy,
 .empty-copy {
   margin-top: 12px;

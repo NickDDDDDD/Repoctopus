@@ -16,6 +16,7 @@ import type {
   ProjectedTimelineState,
 } from '../../../../domains/trajectory/projection.js';
 import { AgentList, AgentStrip } from './delegations.js';
+import { RunDiagnostics } from './run-diagnostics.js';
 import { BuildStrategySummary, NextStep, PHASE_NAMES, workflowTone } from './workflow-guidance.js';
 
 const PHASE_LABELS = {
@@ -484,6 +485,7 @@ function SelectedChange({
       {multiAgent || agents.length > 0 ? <AgentList agents={agents} /> : null}
       <details className="secondary-panel run-details">
         <summary>运行与诊断详情</summary>
+        <RunDiagnostics key={changeKey(change)} change={change} />
         <MetadataList items={[['Run', change.runId]]} />
         <PhaseHistory change={change} />
         {hasBuildHistory ? <BuildTimeline change={change} /> : null}
