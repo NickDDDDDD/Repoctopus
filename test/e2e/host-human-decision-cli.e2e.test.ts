@@ -341,14 +341,14 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   expect(updated.proposalHash).toBe(view.result!.proposalHash);
   expect(updated.presentation?.review).toEqual(view.result!.presentation?.review);
   await writeFile(responseFile, JSON.stringify(response));
-  const accepted = await cli<LifecycleHumanDecisionView>([
-    'run',
-    'decide',
-    '--run',
-    runId,
-    '--response-file',
-    responseFile,
-  ]);
+  const openChoice = updated.presentation!.choiceArgv.find(
+    (item) => item.decision === 'approve' && item.isolation === 'branch',
+  )!;
+  await expect(cli(openChoice.argv.slice(1, -1))).rejects.toThrow();
+  const selectedOpen = openChoice.argv
+    .slice(1, -1)
+    .map((arg) => (arg === '<actual-reply-reference>' ? response.interaction.reference : arg));
+  const accepted = await cli<LifecycleHumanDecisionView>(selectedOpen);
   expect(accepted.result).toMatchObject({
     status: 'accepted',
     decision: { decision: 'approve', source: 'cli', recordedViaRunId: runId },
@@ -589,26 +589,15 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     (await cli<RunStatusView>(['run', 'status', '--run', runId])).result!.state.changeLifecycle!
       .checkEpoch,
   ).toBe(waitingDesign.state.changeLifecycle!.checkEpoch);
-  await writeFile(
-    responseFile,
-    JSON.stringify({
-      ...design.responseTemplate,
-      decision: 'approve',
-      interaction: {
-        channel: 'conversation',
-        authorization: 'user-response',
-        reference: 'automated-independent-design-reply',
-      },
-    }),
-  );
-  const designAccepted = await cli<LifecycleHumanDecisionView>([
-    'run',
-    'decide',
-    '--run',
-    runId,
-    '--response-file',
-    responseFile,
-  ]);
+  const designChoices = design.presentation!.choiceArgv;
+  expect(designChoices.every((item) => !item.argv.includes('--isolation'))).toBe(true);
+  const selectedDesign = designChoices
+    .find((item) => item.decision === 'approve')!
+    .argv.slice(1, -1);
+  selectedDesign[selectedDesign.indexOf('--channel') + 1] = 'conversation';
+  selectedDesign[selectedDesign.indexOf('--interaction-ref') + 1] =
+    'automated-independent-design-reply';
+  const designAccepted = await cli<LifecycleHumanDecisionView>(selectedDesign);
   expect(designAccepted.result).toMatchObject({
     status: 'accepted',
     currentPhase: 'design',

@@ -6,6 +6,7 @@ import {
 import {
   HUMAN_DECISION_HOST_INSTRUCTIONS,
   decisionCommands,
+  decisionChoiceArgv,
   decisionInteraction,
   parseLifecycleHumanDecisionResponse,
   requiresDecisionIsolation,
@@ -76,6 +77,7 @@ export interface LifecycleHumanDecisionView {
   presentation:
     | (ReturnType<typeof presentLifecycleDecision> & {
         review: string[];
+        choiceArgv: ReturnType<typeof decisionChoiceArgv>;
         messageMarkdown?: string;
         editorArgv?: string[];
         codearts?: {
@@ -450,8 +452,17 @@ export class LifecycleHumanDecisions {
         view.decision?.decision === 'approve' &&
         !view.selectedIsolation);
     if (view.requiresSubmission) {
+      const presentation = presentLifecycleDecision(
+        decisionKind,
+        view.choices,
+        view.status === 'accepted',
+      );
       view.presentation = {
-        ...presentLifecycleDecision(decisionKind, view.choices, view.status === 'accepted'),
+        ...presentation,
+        choiceArgv: decisionChoiceArgv(
+          { runId: input.runId, phase, decisionKind, requestId, proposalHash },
+          presentation,
+        ),
         review,
         ...(messageMarkdown ? { messageMarkdown } : {}),
         ...(editorArgv ? { editorArgv } : {}),

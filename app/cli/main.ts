@@ -91,6 +91,7 @@ import { changeProjection, renderChangeProjection } from './change-run-view.js';
 import {
   readHumanDecisionResponseJson,
   readLifecycleDecisionResponse,
+  readInlineDecisionResponse,
 } from './lifecycle-decision.js';
 import type { LifecycleHumanDecisionView } from '../../services/lifecycle-human-decisions.js';
 import type { ConsistencyReconciliationResult } from '../../services/consistency-reconciler.js';
@@ -204,6 +205,13 @@ const CLI_FLAGS = new Set([
   'layer-index',
   'result-file',
   'response-file',
+  'phase',
+  'decision-kind',
+  'choice',
+  'isolation',
+  'channel',
+  'interaction-ref',
+  'comment',
   'request-id',
   'proposal-hash',
   'findings-file',
@@ -1664,12 +1672,26 @@ async function runWorkReconcile(parsed: ParsedArguments): Promise<CliEnvelope<un
 }
 
 async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  if (parsed.flags.has('response-file')) {
+  const fromFile = parsed.flags.has('response-file');
+  const inlineChoice = [
+    'choice',
+    'phase',
+    'decision-kind',
+    'isolation',
+    'channel',
+    'interaction-ref',
+    'comment',
+  ].some((flag) => parsed.flags.has(flag));
+  if (fromFile && inlineChoice)
+    throw new Error('Choose either --response-file or the decision choice argv.');
+  if (fromFile || inlineChoice) {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
     const runId = stringFlag(parsed, 'run', { required: true })!;
-    const response = await readLifecycleDecisionResponse(
-      path.resolve(stringFlag(parsed, 'response-file', { required: true })!),
-    );
+    const response = fromFile
+      ? await readLifecycleDecisionResponse(
+          path.resolve(stringFlag(parsed, 'response-file', { required: true })!),
+        )
+      : readInlineDecisionResponse(parsed);
     const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
     try {
       const result = await app.context.commandRouter.execute('run.decision.submit', {
@@ -1691,7 +1713,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   }
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error(
-      'Human approval requires an interactive terminal; a Host with a real user reply can read run decision and submit run decide --response-file',
+      'Human approval requires an interactive terminal; a Host with a real user reply can read run decision and submit its choiceArgv or use run decide --response-file',
     );
   }
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);

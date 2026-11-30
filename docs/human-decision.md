@@ -38,7 +38,9 @@ repoctopus.cmd run present --workspace . --run '<run-id>' --request-id '<request
 
 ### 回传决定
 
-取得答复后，Host 填写 `responseTemplate`，保存为本机响应文件并提交。
+取得真实答复后，Host 从当前 `presentation.choiceArgv` 取出与 `decision` 及所选 `isolation` 匹配的 `argv`，在当前 Workspace 把参数数组直接交给进程执行，避免将回复拼入 Shell 命令。Open 批准需要等到用户选定工作区隔离。Design 使用它自己的请求和用户选择。每条命令都带上绑定的 Run、阶段、请求与提案摘要。把 `<actual-reply-reference>` 替换为简短且不含敏感内容的原生回复引用，没有标识时可以使用用户确实选择的简短选项原文。用户在普通对话中作答时使用 `--channel conversation`。此入口固定记录 `user-response`，可直接从 IDE 提交，无需写文件。
+
+已有文件接口或明确委托仍可填写 `responseTemplate` 并提交：
 
 ```powershell
 repoctopus.cmd run decide --workspace . --run '<run-id>' --response-file ./response.json --json

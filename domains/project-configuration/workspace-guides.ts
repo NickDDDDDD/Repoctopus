@@ -75,7 +75,7 @@ export function renderWorkspaceGuides(
     '- 新任务：先确认新建还是恢复、Change ID 和团队目标分支，再按本地指南启动；身份不明时询问，不解析私有 Store 猜阶段，也不虚构 `run list` 或自动恢复探针。',
     `- 入口 Skill 在 Workspace 内有效；用户也可以显式调用。宿主包括 ${WORKSPACE_ENTRY_HOSTS.map((host) => WORKSPACE_ENTRY_DIRECTORIES[host].label).join('、')}。`,
     '- 用 `run next` 请求当前 Action，按返回的参数领取 Work，取得执行权后再读取执行包的 Skill 正文和资源。引用层优先用当前 claim 参数调用 `run work-content`，或由宿主核对实际加载路径和 SHA-256。按原 invocation、packet 和实际读取的层提交 Outcome。',
-    '- Human Decision：先用 `repoctopus.cmd run decision --workspace . --run <runId> --json` 读取材料与响应模板，优先使用宿主原生提问工具；没有原生工具则展示对话选项并等待真实答复，再用 `run decide --response-file <response.json>` 回传。没有答复不提交，明确委托必须仍覆盖当前提案。缺少真实用户上下文时才回退交互终端。',
+    '- Human Decision：先用 `repoctopus.cmd run decision --workspace . --run <runId> --json` 读取材料和允许的选择。使用原生提问或对话选项，等到真实答复及所需的隔离选择，再从 `presentation.choiceArgv` 取出对应参数数组直接执行。用简短的实际回复引用替换占位符。对话答复用 `--channel conversation`。已有文件客户端或明确委托仍可用 `run decide --response-file <response.json>`。没有答复不提交，明确委托必须仍覆盖当前提案。缺少真实用户上下文时才回退交互终端。',
     '- 决定结果未知时按原 requestId/proposalHash 查询，接受后按返回的下一步 argv 继续。未知副作用或 reconciliation 保留现场，不通过改状态文件、伪造成功或重放已确认副作用继续。',
     '- 缺少 Verify Profile 时，在当前 Workspace 调用 `repoctopus-configure-verify`，提供待续跑的 Run ID（`project configure-verify --run`）。配置获批并提交后恢复原 Run。',
     '- 验证使用 Runtime 派发的精确命令和参数；实现按各仓的 write scope 提交，不用 README 或本文件代替 Runtime 授权、验证结果及 OpenSpec 任务状态。',
