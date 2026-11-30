@@ -1,3 +1,5 @@
+import { lstat } from 'node:fs/promises';
+
 import { atomicWriteJson } from '../filesystem/atomic-write.js';
 import { readFileRaceSafe } from '../filesystem/race-safe-read.js';
 import { unlinkWithRetry } from '../filesystem/transient-retry.js';
@@ -40,7 +42,14 @@ export class RecoverableFileTransition<TJournal> {
   }
 
   async recover(complete: (journal: TJournal) => Promise<void>): Promise<boolean> {
-    if ((await this.readJournal()) === null) return false;
+    // Another lock owner may replace the journal before this reader acquires the lock.
+    // Inspect content and file identity only under the same lock used by the writer.
+    try {
+      await lstat(this.journalPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
     return withRecoverableFileLock(this.lockPath, () => this.recoverUnlocked(complete));
   }
 
