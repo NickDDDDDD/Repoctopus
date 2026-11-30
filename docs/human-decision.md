@@ -22,6 +22,8 @@ Open 审批时，你应能在对话中直接打开 `proposal.md`、每个能力�
 
 Design 审批会再次列出完整材料，并指出相对于已批准 Open 的变化。即使你要求 Agent 简短回答，两次审批仍分别进行。你可以打开原文后批准、要求修改或拒绝。尚未给出当前决定时，Run 保持等待。
 
+团队升级 CLI 后，也请更新已有 Workspace 中对应宿主的入口 Skill。这样，CodeArts、Codex 等宿主发起审批时会使用当前的展示指引。[更新 Workspace Skill](skills.md#在宿主中调用-repoctopus)
+
 Host 使用当前请求的 `presentation.review` 展示材料和选项，取得答复后填写 `responseTemplate`，保存为本机响应文件并提交：
 
 ```powershell
