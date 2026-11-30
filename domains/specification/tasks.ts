@@ -7,6 +7,13 @@ import type {
   SpecificationTaskSet,
 } from './types.js';
 
+export const TASK_METADATA_FORMAT = [
+  'Indent each metadata label two spaces below the checkbox, without a sub-list bullet. Use the actual acceptance result and requirement reference:',
+  '- [ ] 1.1 List supported formats.',
+  '  **Acceptance:** The list includes each supported format.',
+  '  **Requirements:** formats#list-supported-formats',
+].join('\n');
+
 const TASK = /^(\s*)-\s+\[([ xX])\]\s+(\d+(?:\.\d+)*)\s+(.+?)\s*$/u;
 const BLOCKED_BY = /^\s*(?:-\s*)?(?:\*\*)?Blocked by:(?:\*\*)?\s*(.+?)\s*$/iu;
 const ACCEPTANCE = /^(\s+)\*\*Acceptance:\*\*\s*(.+?)\s*$/u;
@@ -81,7 +88,9 @@ export function assertSpecificationTaskAcceptance(
 ): void {
   const task = tasks.find((candidate) => candidate.acceptanceCriteria.length === 0);
   if (task) {
-    throw new Error(`Task ${task.taskId} requires at least one explicit Acceptance criterion`);
+    throw new Error(
+      `Task ${task.taskId} requires at least one explicit Acceptance criterion. ${TASK_METADATA_FORMAT}`,
+    );
   }
 }
 

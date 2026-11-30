@@ -5,6 +5,7 @@ import { hostname, userInfo } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { presentPlanningReview } from '../../domains/change-lifecycle/planning-review.js';
 
 import { parse } from 'yaml';
 import { PRODUCT_VERSION } from '../../platform/product/version.js';
@@ -48,7 +49,12 @@ import {
   type ParsedArguments,
 } from './arguments.js';
 import { failureEnvelope, successEnvelope, type CliEnvelope } from './envelope.js';
-import { continuationDiagnostics } from './continuation-diagnostics.js';
+import type { ManagedWorkExecutionResult } from '../../services/managed-work-executor.js';
+import {
+  continuationDiagnostics,
+  outcomeCorrectionDiagnostic,
+  outcomeCorrectionActions,
+} from './continuation-diagnostics.js';
 import type { EvidenceCoordinator } from '../../services/evidence-coordinator.js';
 import type { BrowserMaintenance } from '../../services/browser-maintenance.js';
 import type {
@@ -85,6 +91,7 @@ import { changeProjection, renderChangeProjection } from './change-run-view.js';
 import {
   readHumanDecisionResponseJson,
   readLifecycleDecisionResponse,
+  readInlineDecisionResponse,
 } from './lifecycle-decision.js';
 import type { LifecycleHumanDecisionView } from '../../services/lifecycle-human-decisions.js';
 import type { ConsistencyReconciliationResult } from '../../services/consistency-reconciler.js';
@@ -101,7 +108,7 @@ const PRODUCT_ROOT = realpathSync.native(
     : path.resolve(DIST_DIR, '..', '..'),
 );
 const USAGE =
-  'Usage: repoctopus project <init|detect|prepare|install-entry-skills|configure-verify|decision|review> | skill <list|get|preview|project|install-init> | spec <inspect|validate|approval prepare|approval status|approval review> | evidence <plan|run|status|resume|inspect|clean> | run <start|status|next|verify|decision|decide|revise-strategy|record|resume|work-claim|work-content|work-activity|work-outcome|work-reconcile|archive-prepare|archive-publish> | change reconcile | delivery <checkpoint|prepare|status|publish|resume|refresh|migration-plan> | approval review | browser <doctor|install> | doctor';
+  'Usage: repoctopus project <init|detect|prepare|install-entry-skills|configure-verify|decision|review> | skill <list|get|preview|project|install-init> | spec <inspect|validate|approval prepare|approval status|approval review> | evidence <plan|run|status|resume|inspect|clean> | run <start|status|next|verify|decision|present|decide|revise-strategy|record|resume|work-claim|work-content|work-activity|work-outcome|work-reconcile|archive-prepare|archive-publish> | change reconcile | delivery <checkpoint|prepare|status|publish|resume|refresh|migration-plan> | approval review | browser <doctor|install> | doctor';
 const COMMANDS = new Set([
   'project init',
   'project detect',
@@ -140,6 +147,7 @@ const COMMANDS = new Set([
   'run decide',
   'run revise-strategy',
   'run decision',
+  'run present',
   'run record',
   'run resume',
   'change reconcile',
@@ -193,9 +201,17 @@ const CLI_FLAGS = new Set([
   'consumed-layers',
   'host-capabilities',
   'skill-reference-host',
+  'language',
   'layer-index',
   'result-file',
   'response-file',
+  'phase',
+  'decision-kind',
+  'choice',
+  'isolation',
+  'channel',
+  'interaction-ref',
+  'comment',
   'request-id',
   'proposal-hash',
   'findings-file',
@@ -231,6 +247,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['run next', ['run']],
   ['run verify', ['run']],
   ['run decision', ['run']],
+  ['run present', ['run', 'request-id', 'proposal-hash']],
   ['run decide', ['run']],
   ['run revise-strategy', ['run']],
   [
@@ -275,12 +292,25 @@ function nextActions(status: RunStatusView): string[] {
   const lifecycle = status.changeLifecycle;
   if (lifecycle) {
     if (['completed', 'failed', 'migration_required'].includes(lifecycle.status)) return [];
+    if (status.continuation?.planningPresentation) {
+      const presentation = status.continuation.planningPresentation;
+      return [
+        presentation.retryArgv
+          ? 'Keep the current approval pending. When the IDE is available, retry opening its Provider documents with ' +
+            JSON.stringify(presentation.retryArgv)
+          : 'The editor launch or its current state could not be confirmed. Keep this approval pending. Inspect the current documents in a real terminal.',
+        'Alternatively display every current document in a real interactive terminal with ' +
+          JSON.stringify(presentation.terminalArgv),
+      ];
+    }
     if (status.continuation?.workspaceCorrection) {
       return [
         status.continuation.workspaceCorrection,
         `repoctopus run next --run ${status.state.runId} --json`,
       ];
     }
+    if (status.continuation?.outcomeCorrection)
+      return outcomeCorrectionActions(status.continuation.outcomeCorrection);
     const work = lifecycle.currentWork?.kind;
     if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision') {
       return [`repoctopus run decision --run ${status.state.runId} --json`];
@@ -773,8 +803,18 @@ async function specificationApprovalReview(parsed: ParsedArguments): Promise<Cli
     if (!state || state.status !== 'awaiting_approval') {
       throw new Error(`Specification is not awaiting approval: ${changeId}`);
     }
+    if (state.requestedViaRunId) {
+      throw new Error(
+        `Review this managed request with repoctopus run decide --run ${state.requestedViaRunId} to see its Run-bound approval materials`,
+      );
+    }
     const selected = await reviewSpecificationApproval({
       request: state.decisionRequest,
+      review: presentPlanningReview(
+        state.approvalPhase,
+        state.snapshot.artifacts,
+        await app.context.specificationPlanning.reviewDocuments(state.snapshot),
+      ).review,
       input: process.stdin,
       output: process.stdout,
     });
@@ -1550,28 +1590,51 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
     : undefined;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute('run.work.outcome', {
-      schemaVersion: 3,
+    const result = await app.context.commandRouter.execute<unknown, ManagedWorkExecutionResult>(
+      'run.work.outcome',
+      {
+        schemaVersion: 3,
+        runId,
+        submissionId: stringFlag(parsed, 'submission-id', { required: true })!,
+        invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
+        hostId: stringFlag(parsed, 'host-id', { required: true })!,
+        packetDigest: qualifiedSha256(
+          stringFlag(parsed, 'packet-digest', { required: true })!,
+          'Packet digest',
+        ),
+        status,
+        summary: stringFlag(parsed, 'summary', { required: true })!,
+        consumedLayerDigests: (stringFlag(parsed, 'consumed-layers', { fallback: '' }) ?? '')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean)
+          .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
+        ...(structuredResult ? { result: structuredResult } : {}),
+        ...(findings ? { findings } : {}),
+        ...(receiptsFile ? { delegationReceipts } : {}),
+      },
+    );
+    const correction = result.executionAcquired ? result.outcomeCorrection : undefined;
+    return successEnvelope({
+      command: 'run work-outcome',
       runId,
-      submissionId: stringFlag(parsed, 'submission-id', { required: true })!,
-      invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
-      hostId: stringFlag(parsed, 'host-id', { required: true })!,
-      packetDigest: qualifiedSha256(
-        stringFlag(parsed, 'packet-digest', { required: true })!,
-        'Packet digest',
-      ),
-      status,
-      summary: stringFlag(parsed, 'summary', { required: true })!,
-      consumedLayerDigests: (stringFlag(parsed, 'consumed-layers', { fallback: '' }) ?? '')
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
-      ...(structuredResult ? { result: structuredResult } : {}),
-      ...(findings ? { findings } : {}),
-      ...(receiptsFile ? { delegationReceipts } : {}),
+      result,
+      diagnostics: correction
+        ? [outcomeCorrectionDiagnostic(correction)]
+        : result.acceptance === null
+          ? [
+              {
+                level: 'info',
+                code: 'runtime.outcome.awaiting-acceptance',
+                message:
+                  'Submission received. This response carries no Runtime acceptance receipt. Read the next continuation before reporting progress.',
+              },
+            ]
+          : [],
+      nextActions: correction
+        ? outcomeCorrectionActions(correction)
+        : [`repoctopus run next --run ${runId} --json`],
     });
-    return successEnvelope({ command: 'run work-outcome', runId, result });
   } finally {
     await app.close();
   }
@@ -1620,12 +1683,28 @@ async function runWorkReconcile(parsed: ParsedArguments): Promise<CliEnvelope<un
 }
 
 async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  if (parsed.flags.has('response-file')) {
+  const fromFile = parsed.flags.has('response-file');
+  const inlineChoice = [
+    'request-id',
+    'proposal-hash',
+    'choice',
+    'phase',
+    'decision-kind',
+    'isolation',
+    'channel',
+    'interaction-ref',
+    'comment',
+  ].some((flag) => parsed.flags.has(flag));
+  if (fromFile && inlineChoice)
+    throw new Error('Choose either --response-file or the decision choice argv.');
+  if (fromFile || inlineChoice) {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
     const runId = stringFlag(parsed, 'run', { required: true })!;
-    const response = await readLifecycleDecisionResponse(
-      path.resolve(stringFlag(parsed, 'response-file', { required: true })!),
-    );
+    const response = fromFile
+      ? await readLifecycleDecisionResponse(
+          path.resolve(stringFlag(parsed, 'response-file', { required: true })!),
+        )
+      : readInlineDecisionResponse(parsed);
     const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
     try {
       const result = await app.context.commandRouter.execute('run.decision.submit', {
@@ -1647,7 +1726,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   }
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error(
-      'Human approval requires an interactive terminal; a Host with a real user reply can read run decision and submit run decide --response-file',
+      'Human approval requires an interactive terminal; a Host with a real user reply can read run decision and submit its choiceArgv or use run decide --response-file',
     );
   }
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
@@ -1815,8 +1894,19 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     ) {
       throw new Error(`Change Run ${lifecycle.phase} proposal is stale or unavailable`);
     }
+    if (decisionView.presentation?.codearts) {
+      const shown = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
+        'run.decision.present-terminal',
+        { runId, requestId: decisionView.requestId, proposalHash: decisionView.proposalHash },
+      );
+      if (shown.presentation?.codearts?.status !== 'opened')
+        throw new Error(
+          'Planning documents changed during presentation. Read the current request.',
+        );
+    }
     const selected = await reviewSpecificationApproval({
       request: approval.decisionRequest,
+      review: decisionView.presentation!.review,
       input: process.stdin,
       output: process.stdout,
       selectIsolation: lifecycle.phase === 'open',
@@ -1853,7 +1943,10 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   }
 }
 
-async function runDecision(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+async function runDecision(
+  parsed: ParsedArguments,
+  present = false,
+): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const requestId = stringFlag(parsed, 'request-id');
@@ -1862,11 +1955,34 @@ async function runDecision(parsed: ParsedArguments): Promise<CliEnvelope<unknown
     throw new Error('--request-id and --proposal-hash must be provided together');
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute('run.decision', {
+    const language = stringFlag(parsed, 'language');
+    if (language && !['en', 'zh', 'zh-CN'].includes(language))
+      throw new Error('--language must be en or zh');
+    const host = skillReferenceHost(parsed);
+    const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
+      present ? 'run.decision.present' : 'run.decision',
+      {
+        runId,
+        ...(language ? { language: language === 'en' ? 'en' : 'zh' } : {}),
+        ...(host === 'codearts' ? { presentationHost: 'codearts' } : {}),
+        ...(requestId ? { requestId, proposalHash } : {}),
+      },
+    );
+    const display = result.presentation?.codearts;
+    return successEnvelope({
+      command: present ? 'run present' : 'run decision',
       runId,
-      ...(requestId ? { requestId, proposalHash } : {}),
+      result,
+      ...(display && display.status !== 'opened'
+        ? {
+            nextActions: [
+              display.status === 'opening'
+                ? 'An editor opening is in progress or its result is unknown. Read this request again or use interactive run decide to inspect the full documents.'
+                : 'Open the current Provider files with ' + JSON.stringify(display.presentArgv),
+            ],
+          }
+        : {}),
     });
-    return successEnvelope({ command: 'run decision', runId, result });
   } finally {
     await app.close();
   }
@@ -1926,9 +2042,11 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       command: 'run resume',
       runId,
       result: result.value,
-      diagnostics: result.value.continuation?.workspaceCorrection
-        ? [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)]
-        : result.diagnostics,
+      diagnostics:
+        result.value.continuation?.workspaceCorrection ||
+        result.value.continuation?.outcomeCorrection
+          ? [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)]
+          : result.diagnostics,
       nextActions:
         result.value.continuation?.continuation !== 'done' &&
         result.value.state.reconciliationRequired
@@ -2067,6 +2185,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run work-reconcile') return runWorkReconcile(parsed);
   if (command === 'run decide') return runDecide(parsed);
   if (command === 'run decision') return runDecision(parsed);
+  if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
   if (command === 'run resume') return runResume(parsed);
@@ -2097,6 +2216,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
   } else if (envelope.command === 'run decision' && envelope.ok && envelope.result) {
     const view = envelope.result as LifecycleHumanDecisionView;
     lines.push('Decision status: ' + view.status + ' (' + view.changeId + ')');
+    if (view.reviewUnavailable) lines.push(view.reviewUnavailable);
     if (view.presentation) {
       for (const material of view.presentation.review) lines.push('Review: ' + material);
       lines.push(view.presentation.question);

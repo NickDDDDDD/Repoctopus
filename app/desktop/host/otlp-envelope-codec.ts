@@ -110,6 +110,7 @@ const EXECUTION_EVENT_TYPES = new Set([
   'work.packet-recovered',
   'work.claimed',
   'work.context-delivered',
+  'planning.review-presentation',
   'work.host-started',
   'work.host-completed',
   'work.outcome-submitted',

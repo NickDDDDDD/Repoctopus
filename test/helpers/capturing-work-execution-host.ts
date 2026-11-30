@@ -137,6 +137,24 @@ export function installCapturingWorkExecutionHost(input: {
       }
       await input.afterOperations?.(packet);
       let result = input.result?.(packet, session);
+      if (packet.work.kind === 'change.intake' && result === undefined) {
+        result = {
+          schemaVersion: 1,
+          kind: 'open-clarification',
+          mode: 'no-questions',
+          facts: [
+            {
+              reference: `Work packet ${packet.work.workId}`,
+              finding: `The configured methods are ${packet.context.layers
+                .filter(
+                  (layer) => layer.kind === 'action-skill' || layer.kind === 'augmentation-skill',
+                )
+                .map((layer) => layer.source)
+                .join(', ')}; the fixture already specifies the expected behavior.`,
+            },
+          ],
+        };
+      }
       if (packet.work.kind === 'specification.plan' && result === undefined) {
         const layer = packet.context.layers.find((candidate) => candidate.kind === 'change-inputs');
         const { strategyPreference } = JSON.parse(layer?.content ?? '{}') as {

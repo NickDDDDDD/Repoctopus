@@ -1,6 +1,13 @@
 import {
+  currentPresentationState,
+  planningDocumentDigest,
+  presentCodeArtsFiles,
+  type PlanningPresentationMode,
+} from './codearts-planning-presentation.js';
+import {
   HUMAN_DECISION_HOST_INSTRUCTIONS,
   decisionCommands,
+  decisionChoiceArgv,
   decisionInteraction,
   parseLifecycleHumanDecisionResponse,
   requiresDecisionIsolation,
@@ -10,19 +17,29 @@ import {
   type LifecycleHumanDecisionResponse,
   type HumanDecisionInteraction,
 } from '../domains/change-lifecycle/human-decision.js';
+import type { WorkExecutionRecovery } from '../domains/work-execution/types.js';
+import type { HumanDecisionWaitCondition } from '../domains/change-lifecycle/transition.js';
 import type { ExecutionIsolation } from '../domains/change-lifecycle/build-protocol.js';
 import type { RunStorePort } from '../domains/runtime/types.js';
 import type {
+  PlanningReviewDocument,
   SpecificationApprovalActor,
   SpecificationApprovalDecisionResponse,
   SpecificationApprovalRecord,
 } from '../domains/specification/types.js';
+import {
+  presentPlanningReview,
+  planningMessageMarkdown,
+  type OpenReviewReference,
+} from '../domains/change-lifecycle/planning-review.js';
 import type { SpecificationPlanning } from './specification-planning.js';
 
 export interface ReadLifecycleDecisionInput {
   runId: string;
   requestId?: string;
   proposalHash?: string;
+  language?: 'zh' | 'en';
+  presentationHost?: 'codearts';
 }
 export interface ApplyLifecycleDecisionInput {
   runId: string;
@@ -39,7 +56,16 @@ export interface LifecycleHumanDecisionView {
   phase: 'open' | 'design' | 'build' | 'verify' | null;
   currentPhase: string;
   currentStatus: string;
-  status: 'none' | 'pending' | 'accepted' | 'superseded' | 'not-found' | 'not-applied';
+  status:
+    | 'none'
+    | 'pending'
+    | 'accepted'
+    | 'superseded'
+    | 'not-found'
+    | 'not-applied'
+    | 'unavailable';
+  reviewUnavailable?: string;
+  presentationHost?: 'codearts';
   currentRequest: boolean;
   requiresSubmission: boolean;
   runParticipation: 'waiting' | 'adopted' | 'historical' | 'none';
@@ -52,7 +78,19 @@ export interface LifecycleHumanDecisionView {
   selectedIsolation: ExecutionIsolation | null;
   materials: unknown;
   choices: readonly string[];
-  presentation: (ReturnType<typeof presentLifecycleDecision> & { review: string[] }) | null;
+  presentation:
+    | (ReturnType<typeof presentLifecycleDecision> & {
+        review: string[];
+        choiceArgv: ReturnType<typeof decisionChoiceArgv>;
+        messageMarkdown?: string;
+        editorArgv?: string[];
+        codearts?: {
+          status: ReturnType<typeof currentPresentationState>;
+          documentDigest: string;
+          presentArgv: string[];
+        };
+      })
+    | null;
   requiredInputs: { approve: readonly string[] };
   responseTemplate: Record<string, unknown> | null;
   commands: ReturnType<typeof decisionCommands>;
@@ -63,8 +101,12 @@ export interface LifecycleHumanDecisionView {
 export class LifecycleHumanDecisions {
   constructor(
     private readonly ports: {
-      store: Pick<RunStorePort, 'recover' | 'loadRun' | 'loadTrajectory'>;
-      planning: Pick<SpecificationPlanning, 'status' | 'assertCurrentProposal'>;
+      workspaceRoot?: string;
+      store: Pick<RunStorePort, 'recover' | 'loadRun' | 'loadTrajectory'> &
+        Partial<Pick<RunStorePort, 'commitGuarded'>>;
+      showTerminalReview?: (documents: readonly PlanningReviewDocument[]) => Promise<void>;
+      openCodeArtsReview?: (workspace: string, documents: readonly string[]) => Promise<void>;
+      planning: Pick<SpecificationPlanning, 'status' | 'assertCurrentProposal' | 'reviewDocuments'>;
       apply: (input: ApplyLifecycleDecisionInput) => Promise<unknown>;
     },
   ) {}
@@ -112,24 +154,58 @@ export class LifecycleHumanDecisions {
     if (!requestId || !proposalHash) return view;
     const review: string[] = [];
     const events = await this.ports.store.loadTrajectory(input.runId);
+    // Existing Runs can reconstruct the originating Host up to this exact planning gate.
+    const gateIndex = events.findIndex((event) => {
+      if (event.type !== 'change.lifecycle.transitioned') return false;
+      const observation = event.data.observation as Record<string, unknown> | undefined;
+      return observation?.requestId === requestId && observation.proposalDigest === proposalHash;
+    });
+    const origin = events.slice(0, Math.max(0, gateIndex));
+    const accepted = origin.findLast((event) => event.type === 'work.outcome-accepted')?.data;
+    const kind = origin.findLast(
+      (event) => event.type === 'work.created' && event.data.workId === accepted?.workId,
+    )?.data.workKind;
+    const gateKind = (events[gateIndex]?.data.observation as { kind?: string } | undefined)?.kind;
+    const compatible =
+      (gateKind === 'open-gate' && kind === 'change.intake') ||
+      (gateKind === 'design-gate' && kind === 'specification.plan');
+    const lastHost =
+      compatible && accepted
+        ? origin.findLast(
+            (event) =>
+              event.type === 'work.host-started' &&
+              event.data.workId === accepted.workId &&
+              event.data.attempt === accepted.attempt,
+          )?.data
+        : undefined;
+    let messageMarkdown: string | undefined;
+    let editorArgv: string[] | undefined;
     // Prove participation in this Run before consulting the shared change/phase approval Store.
-    const observations = events
+    const transitions = events
       .filter((event) => event.type === 'change.lifecycle.transitioned')
       .map((event) => event.data.observation as Record<string, unknown> | undefined)
       .map((observation) => {
         if (observation?.kind !== 'verify-repair-decision-required') return observation;
         const wait = observation.wait as { requestId: string; proposalDigest: string };
         return { ...observation, requestId: wait.requestId, proposalDigest: wait.proposalDigest };
-      })
-      .filter(
-        (observation): observation is Record<string, unknown> =>
-          !!observation &&
-          observation.requestId === requestId &&
-          (observation.proposalDigest === proposalHash ||
-            (observation.kind === 'build-plan-approval-required' &&
-              (observation.evidence as { validationDigest?: string })?.validationDigest ===
-                proposalHash)),
-      );
+      });
+    const observations = transitions.filter(
+      (observation): observation is Record<string, unknown> =>
+        !!observation &&
+        observation.requestId === requestId &&
+        (observation.proposalDigest === proposalHash ||
+          (observation.kind === 'build-plan-approval-required' &&
+            (observation.evidence as { validationDigest?: string })?.validationDigest ===
+              proposalHash)),
+    );
+    const boundCodeArts =
+      (currentRequest && wait?.presentationHost === 'codearts') ||
+      observations.some((item) => item.presentationHost === 'codearts') ||
+      lastHost?.skillReferenceHost === 'codearts' ||
+      (lastHost?.skillReferenceHost === undefined && lastHost?.hostId === 'external:cli:codearts');
+    if (boundCodeArts && currentRequest) view.presentationHost = 'codearts';
+    const codearts = input.presentationHost === 'codearts' || boundCodeArts;
+    let materialization: NonNullable<LifecycleHumanDecisionView['presentation']>['codearts'];
     const participated = observations.find((observation) =>
       [
         'open-gate',
@@ -194,9 +270,90 @@ export class LifecycleHumanDecisions {
       );
       if (!same && !historical) return { ...view, status: 'not-found' };
       const decision = same ? approval.decision : (historical?.decision ?? null);
-      if (same && currentRequest) {
-        for (const { kind, id } of approval.decisionRequest.artifacts)
-          review.push(kind + ' (' + id + ')');
+      let planningReview;
+      if (
+        same &&
+        currentRequest &&
+        (!decision ||
+          (approvalPhase === 'open' &&
+            decision.decision === 'approve' &&
+            !lifecycle.workspaceIntent))
+      ) {
+        const source = approvalPhase === 'open' ? observations : transitions;
+        const open = source.findLast(
+          (observation) =>
+            observation?.kind === 'open-gate' &&
+            (approvalPhase === 'open'
+              ? Boolean(observation.clarification)
+              : observation.result === 'approved' && Array.isArray(observation.documentBaseline)) &&
+            observation.inputDigest ===
+              (approvalPhase === 'open' ? approval.snapshot.digest : lifecycle.openApprovalDigest),
+        ) as OpenReviewReference | undefined;
+        try {
+          planningReview = presentPlanningReview(
+            approvalPhase,
+            approval.snapshot.artifacts,
+            await this.ports.planning.reviewDocuments(approval.snapshot),
+            open,
+            codearts ? 'codearts' : undefined,
+          );
+        } catch (error) {
+          return {
+            ...view,
+            status: 'unavailable',
+            decision,
+            reviewUnavailable:
+              error instanceof Error
+                ? error.message
+                : 'Current planning review documents are unavailable',
+          };
+        }
+        review.push(...planningReview.review);
+        const documents = planningReview.materials.documents;
+        const language =
+          input.language ??
+          (documents.some((file) => /[\u3400-\u9fff]/u.test(file.summary)) ? 'zh' : 'en');
+        messageMarkdown = planningMessageMarkdown(planningReview, {
+          phase: approvalPhase,
+          changeId: view.changeId,
+          language,
+          codearts,
+          isolationOnly: !!decision,
+          choices: approval.decisionRequest.options,
+          ...(approvalPhase === 'design' && lifecycle.strategyProposal
+            ? { strategy: lifecycle.strategyProposal.strategy }
+            : {}),
+        });
+        if (boundCodeArts && this.ports.workspaceRoot && documents.length) {
+          const documentDigest = planningDocumentDigest(documents);
+          materialization = {
+            documentDigest,
+            status: currentPresentationState(events, {
+              runId: input.runId,
+              requestId,
+              proposalHash,
+              documentDigest,
+            }),
+            presentArgv: [
+              'repoctopus',
+              'run',
+              'present',
+              '--run',
+              input.runId,
+              '--request-id',
+              requestId,
+              '--proposal-hash',
+              proposalHash,
+              '--json',
+            ],
+          };
+          editorArgv = [
+            process.platform === 'win32' ? 'codearts-agent.cmd' : 'codearts-agent',
+            '--new-window',
+            this.ports.workspaceRoot,
+            ...documents.map((file) => file.absolutePath),
+          ];
+        }
         if (phase === 'design' && lifecycle.strategyProposal) {
           const { executionMode, tddMode } = lifecycle.strategyProposal.strategy;
           review.push(
@@ -224,6 +381,7 @@ export class LifecycleHumanDecisions {
         materials: same
           ? {
               request: approval.decisionRequest,
+              ...planningReview?.materials,
               specificationRoot: approval.snapshot.specificationRoot,
               ...(phase === 'design' && lifecycle.strategyProposal
                 ? {
@@ -300,9 +458,26 @@ export class LifecycleHumanDecisions {
         view.decision?.decision === 'approve' &&
         !view.selectedIsolation);
     if (view.requiresSubmission) {
+      const presentation = presentLifecycleDecision(
+        decisionKind,
+        view.choices,
+        view.status === 'accepted',
+      );
       view.presentation = {
-        ...presentLifecycleDecision(decisionKind, view.choices, view.status === 'accepted'),
+        ...presentation,
+        choiceArgv: decisionChoiceArgv(
+          { runId: input.runId, phase, decisionKind, requestId, proposalHash },
+          presentation,
+        ).filter(
+          (option) =>
+            option.decision !== 'approve' ||
+            !materialization ||
+            materialization.status === 'opened',
+        ),
         review,
+        ...(messageMarkdown ? { messageMarkdown } : {}),
+        ...(editorArgv ? { editorArgv } : {}),
+        ...(materialization ? { codearts: materialization } : {}),
       };
       view.requiredInputs = {
         approve: requiresDecisionIsolation(decisionKind) ? ['isolation'] : [],
@@ -320,6 +495,106 @@ export class LifecycleHumanDecisions {
       };
     }
     return view;
+  }
+
+  async preparePlanningAsk(
+    runId: string,
+    wait: HumanDecisionWaitCondition,
+    recovery: WorkExecutionRecovery,
+  ): Promise<WorkExecutionRecovery> {
+    if (
+      recovery.continuation !== 'ask' ||
+      wait.presentationHost === 'other' ||
+      !/^(open|design)-approval:/u.test(wait.waitId)
+    )
+      return recovery;
+    const input = { runId, requestId: wait.requestId, proposalHash: wait.proposalDigest };
+    const retryArgv = [
+      'repoctopus',
+      'run',
+      'present',
+      '--run',
+      runId,
+      '--request-id',
+      wait.requestId,
+      '--proposal-hash',
+      wait.proposalDigest,
+      '--json',
+    ];
+    const held = (retryEditor: boolean): WorkExecutionRecovery => ({
+      schemaVersion: 2,
+      workId: recovery.workId,
+      attempt: recovery.attempt,
+      checkEpoch: recovery.checkEpoch,
+      continuation: 'wait',
+      reason: 'planning-presentation-required',
+      planningPresentation: {
+        ...(retryEditor ? { retryArgv } : {}),
+        terminalArgv: decisionCommands(runId).terminal,
+      },
+    });
+    try {
+      const view = await this.read(input);
+      if (!view.currentRequest) return held(false);
+      const display = view.presentation?.codearts;
+      if (!display)
+        return view.presentationHost === 'codearts' || wait.presentationHost === 'codearts'
+          ? held(true)
+          : recovery;
+      let status = display.status;
+      if (status === 'pending') {
+        // A lost acknowledgement is resolved from the durable launch intent.
+        const shown = await this.present(input, 'automatic').catch(() => this.read(input));
+        if (!shown.currentRequest || !shown.presentation?.codearts) return held(false);
+        status = shown.presentation.codearts.status;
+      }
+      return status === 'opened' ? recovery : held(status !== 'opening');
+    } catch {
+      return held(false);
+    }
+  }
+
+  async present(
+    input: ReadLifecycleDecisionInput,
+    mode: PlanningPresentationMode = 'editor',
+  ): Promise<LifecycleHumanDecisionView> {
+    if (!input.requestId || !input.proposalHash)
+      throw new Error('CodeArts presentation requires the exact request and proposal hash.');
+    const view = await this.read(input);
+    const receipt = view.presentation?.codearts;
+    const argv = view.presentation?.editorArgv;
+    const { workspaceRoot, openCodeArtsReview, store } = this.ports;
+    if (
+      !view.currentRequest ||
+      !view.requiresSubmission ||
+      !receipt ||
+      !argv ||
+      !workspaceRoot ||
+      !openCodeArtsReview ||
+      !store.commitGuarded
+    )
+      throw new Error(
+        'No current CodeArts planning review for this request. Read the current decision.',
+      );
+    await presentCodeArtsFiles(
+      { commitGuarded: store.commitGuarded.bind(store) },
+      {
+        runId: input.runId,
+        requestId: input.requestId,
+        proposalHash: input.proposalHash,
+        documentDigest: receipt.documentDigest,
+      },
+      () => {
+        if (mode !== 'terminal') return openCodeArtsReview(workspaceRoot, argv.slice(3));
+        if (!this.ports.showTerminalReview)
+          throw new Error('The interactive terminal is unavailable');
+        return this.ports.showTerminalReview(
+          (view.materials as { documents: PlanningReviewDocument[] }).documents,
+        );
+      },
+      mode,
+    );
+    return this.read(input);
   }
 
   async submit(input: {
@@ -365,6 +640,19 @@ export class LifecycleHumanDecisions {
       (assertions.phase !== view.phase || assertions.decisionKind !== view.decisionKind)
     )
       throw new Error('Human Decision does not match the original phase and kind');
+    if (view.status === 'unavailable') throw new Error(view.reviewUnavailable);
+    const display = view.presentation?.codearts;
+    if (
+      input.response.decision === 'approve' &&
+      view.currentRequest &&
+      view.requiresSubmission &&
+      display &&
+      display.status !== 'opened'
+    ) {
+      throw new Error(
+        `CodeArts must open the current planning documents before approval. Run ${JSON.stringify(display.presentArgv)} then collect the actual choice. If the IDE cannot open them, use interactive run decide to read the full documents.`,
+      );
+    }
     if (view.status === 'accepted' && view.decision) {
       if (
         view.decision.decision !== input.response.decision ||

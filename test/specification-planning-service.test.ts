@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type {
   SpecificationChange,
+  PlanningArtifactSnapshot,
   SpecificationClosurePlan,
   SpecificationClosureResult,
   SpecificationProviderIdentity,
@@ -37,6 +38,19 @@ class TestSpecification extends Specification {
 
   identity(): SpecificationProviderIdentity {
     return this.provider;
+  }
+
+  override reviewDocuments(changeId: string, artifacts: readonly PlanningArtifactSnapshot[]) {
+    return Promise.resolve(
+      artifacts.map(({ id, kind, digest }) => ({
+        artifactId: id,
+        kind,
+        path: id + '.md',
+        absolutePath: path.resolve(changeId, id + '.md'),
+        digest,
+        summary: id,
+      })),
+    );
   }
 
   override planningInstructions(): Promise<SpecificationSchemaInstructions> {

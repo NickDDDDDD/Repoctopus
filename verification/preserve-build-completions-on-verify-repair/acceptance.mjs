@@ -274,6 +274,15 @@ if (stage === 'init' || stage === 'init-recover') {
     const dir = path.join(workspace, 'openspec', 'changes', changeId);
     fs.mkdirSync(path.join(dir, 'specs', 'repair-acceptance'), { recursive: true });
     if (kind === 'change.intake') {
+      const facts = names.map((name) => {
+        const heading = fs.readFileSync(path.join(root, name, 'README.md'), 'utf8').trim();
+        assert.equal(heading, '# ' + name);
+        return {
+          reference: name + '/README.md',
+          finding: 'Confirmed the isolated fixture repository ' + heading,
+        };
+      });
+      result = { schemaVersion: 1, kind: 'open-clarification', mode: 'no-questions', facts };
       fs.writeFileSync(
         path.join(dir, 'proposal.md'),
         '# Proposal\n\n## Why\n\nProve selective repair through the installed CLI.\n\n## What Changes\n\n- Add four independent test outputs.\n\n## Capabilities\n\n### New Capabilities\n\n- `repair-acceptance`: four independently verified outputs.\n\n## Impact\n\n- Isolated test repositories only.\n',
@@ -294,7 +303,7 @@ if (stage === 'init' || stage === 'init-recover') {
       );
       fs.writeFileSync(
         path.join(dir, 'specs', 'repair-acceptance', 'spec.md'),
-        '# Repair Acceptance\n\n## Purpose\n\nVerify independent package outputs.\n\n## ADDED Requirements\n\n### Requirement: Independent output\n\nEach output MUST contain ready.\n\n#### Scenario: Four outputs\n\n- **WHEN** the four packages execute\n- **THEN** every machine check reads ready\n',
+        '# Repair Acceptance\n\n## Purpose\n\nVerify four independent package outputs and retain unaffected completions when one output needs repair.\n\n## ADDED Requirements\n\n### Requirement: Independent output\n\nEach output MUST contain ready.\n\n#### Scenario: Four outputs\n\n- **WHEN** the four packages execute\n- **THEN** every machine check reads ready\n',
       );
     } else
       fs.appendFileSync(

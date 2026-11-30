@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { continuationDiagnostics } from '../app/cli/continuation-diagnostics.js';
+import {
+  continuationDiagnostics,
+  outcomeCorrectionActions,
+} from '../app/cli/continuation-diagnostics.js';
 import type { WorkExecutionRecovery } from '../domains/work-execution/types.js';
 
 function continuation(
@@ -18,6 +21,30 @@ function continuation(
 }
 
 describe('CLI continuation diagnostics', () => {
+  it('preserves spaced runner and Host identities in a displayed correction command', () => {
+    const readArgv = [
+      'repoctopus',
+      'run',
+      'work-content',
+      '--runner',
+      'Codex Agent 1',
+      '--host-id',
+      'external:cli:Codex Agent 1',
+    ];
+    const correction = {
+      submissionId: 'prior',
+      reasonCode: 'output-invalid' as const,
+      diagnostic: 'missing layers',
+      readArgv,
+    };
+    expect(outcomeCorrectionActions(correction)[1]).toBe(
+      'repoctopus run work-content --runner "Codex Agent 1" --host-id "external:cli:Codex Agent 1"',
+    );
+    const special = [...readArgv, '--run', "runner's $name"];
+    expect(outcomeCorrectionActions({ ...correction, readArgv: special })[1]).toContain(
+      JSON.stringify(special),
+    );
+  });
   it.each([
     [
       continuation('reconcile', 'host-result-unknown'),

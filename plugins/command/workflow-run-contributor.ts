@@ -94,6 +94,16 @@ const plugin = ((context: Context) => {
           context.workflowRuns.readHumanDecision(input as ReadLifecycleDecisionInput, signal),
       }),
       context.commandRouter.register({
+        name: 'run.decision.present',
+        execute: ({ input }) =>
+          context.workflowRuns.presentHumanDecision(input as ReadLifecycleDecisionInput),
+      }),
+      context.commandRouter.register({
+        name: 'run.decision.present-terminal',
+        execute: ({ input }) =>
+          context.workflowRuns.presentHumanDecision(input as ReadLifecycleDecisionInput, true),
+      }),
+      context.commandRouter.register({
         name: 'run.change.prepare-design',
         execute: ({ input }) =>
           context.workflowRuns.prepareDesignApproval(

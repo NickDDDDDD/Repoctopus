@@ -10,7 +10,7 @@ import type {
 
 export const MAX_REJECTED_WORK_EXECUTION_SUBMISSIONS = 16;
 const MAX_SUBMISSION_ID_LENGTH = 128;
-const MAX_DIAGNOSTIC_LENGTH = 2_048;
+export const MAX_DIAGNOSTIC_LENGTH = 2_048;
 
 function boundedText(value: string, label: string, maximum: number): string {
   const normalized = value.trim();
@@ -20,7 +20,10 @@ function boundedText(value: string, label: string, maximum: number): string {
   return normalized;
 }
 
-function payloadDigest(outcome: WorkExecutionHostOutcome, rawPayload?: unknown): `sha256:${string}` {
+function payloadDigest(
+  outcome: WorkExecutionHostOutcome,
+  rawPayload?: unknown,
+): `sha256:${string}` {
   if (rawPayload !== undefined) {
     return `sha256:${createHash('sha256').update(canonicalJson(rawPayload)).digest('hex')}`;
   }

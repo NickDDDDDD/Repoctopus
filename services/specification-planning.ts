@@ -118,6 +118,16 @@ export class SpecificationPlanning extends Service {
     return this.store.load(changeId, approvalPhase);
   }
 
+  async reviewDocuments(snapshot: PlanningSnapshot) {
+    const provider = this.ctx.specification;
+    const manifest = await provider.planningManifest(snapshot.changeId);
+    if (manifest.semanticDigest !== snapshot.planningManifestDigest)
+      throw new Error(
+        'Review documents drifted from the approved planning manifest; refresh the current decision',
+      );
+    return provider.reviewDocuments(snapshot.changeId, snapshot.artifacts);
+  }
+
   async migrationPlan(changeId: string): Promise<SpecificationApprovalMigrationPlan> {
     const current = await this.store.load(changeId);
     if (!current) throw new Error(`Specification approval does not exist: ${changeId}`);
@@ -605,7 +615,15 @@ export class SpecificationPlanning extends Service {
   }): Promise<SpecificationApprovalState> {
     const current = await this.store.load(input.changeId, input.approvalPhase ?? 'design');
     if (!current) throw new Error(`Specification approval does not exist: ${input.changeId}`);
+    const documentBaseline =
+      current.approvalPhase === 'open' && input.response.decision === 'approve' && !current.decision
+        ? (await this.reviewDocuments(current.snapshot)).map(({ path, digest }) => ({
+            path,
+            digest,
+          }))
+        : undefined;
     let next = recordSpecificationApprovalDecision({
+      ...(documentBaseline ? { documentBaseline } : {}),
       state: current,
       response: input.response,
       actor: input.actor,

@@ -515,6 +515,7 @@ export function requestSpecificationApproval(input: {
     changeId: input.snapshot.changeId,
     approvalPhase: input.snapshot.approvalPhase,
     stateVersion: (current?.stateVersion ?? -1) + 1,
+    ...(input.decisionRunId ? { requestedViaRunId: input.decisionRunId } : {}),
     status: 'awaiting_approval',
     snapshot: structuredClone(input.snapshot),
     decisionRequest,
@@ -543,6 +544,7 @@ export function recordSpecificationApprovalDecision(input: {
   response: SpecificationApprovalDecisionResponse;
   actor: SpecificationApprovalActor;
   timestamp: string;
+  documentBaseline?: SpecificationApprovalRecord['documentBaseline'];
   recordedViaRunId?: string;
   isolation?: ExecutionIsolation;
   interaction?: HumanDecisionInteraction;
@@ -588,6 +590,9 @@ export function recordSpecificationApprovalDecision(input: {
     actorId: input.actor.actorId,
     source: input.actor.source,
     decidedAt: input.timestamp,
+    ...(input.documentBaseline
+      ? { documentBaseline: structuredClone(input.documentBaseline) }
+      : {}),
     ...(input.recordedViaRunId ? { recordedViaRunId: input.recordedViaRunId } : {}),
     ...(input.isolation ? { isolation: input.isolation } : {}),
     ...(input.interaction ? { interaction: structuredClone(input.interaction) } : {}),

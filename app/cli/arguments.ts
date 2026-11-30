@@ -28,12 +28,12 @@ export function parseArguments(argv: readonly string[]): ParsedArguments {
       if (equal <= 2) index += 1;
       continue;
     }
+    if (flags.has(name)) throw new Error(`Duplicate option: --${name}`);
     if (equal > 2) {
       flags.set(name, value.slice(equal + 1));
       continue;
     }
     if (!name) throw new Error('Option name is required after --');
-    if (flags.has(name)) throw new Error(`Duplicate option: --${name}`);
     if (BOOLEAN_FLAGS.has(name)) {
       flags.set(name, true);
       continue;

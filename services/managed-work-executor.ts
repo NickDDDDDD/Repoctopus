@@ -2,6 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
 
+import { MAX_DIAGNOSTIC_LENGTH } from '../domains/work-execution/submission.js';
+import { currentOutcomeCorrection } from '../domains/work-execution/outcome-correction.js';
+
 import type {
   ActionIntent,
   WorkClaimRequest,
@@ -21,6 +24,7 @@ import type {
 import { assertManagedDelegation } from '../domains/work-execution/delegation.js';
 import { assertBoundedWorkExecutionFindings } from '../domains/work-execution/findings.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
+import { parseOpenClarification } from '../domains/change-lifecycle/open-clarification.js';
 import { parseBuildStrategyCandidate } from '../domains/change-lifecycle/strategy-selection.js';
 import {
   resolveBuildWorkOutcomeProcessor,
@@ -235,6 +239,10 @@ function assertBoundedExecutionResult(outcome: WorkExecutionHostOutcome): void {
     }
   }
   if (!outcome.result) return;
+  if (outcome.result.kind === 'open-clarification') {
+    parseOpenClarification(outcome.result);
+    return;
+  }
   if (outcome.result.kind === 'build-strategy-candidate') {
     parseBuildStrategyCandidate(outcome.result);
     return;
@@ -367,11 +375,35 @@ function validateConsumedExecutionSkills(
   };
 }
 
+function consumptionDiagnostic(
+  packet: WorkExecutionPacket,
+  failure: SkillConsumptionValidationFailure,
+): string {
+  const describe = (digests: readonly string[]) =>
+    digests
+      .map((digest) => {
+        const index = packet.context.layers.findIndex((layer) => layer.digest === digest);
+        return index === -1
+          ? `unknown ${digest}`
+          : `index ${index} ${packet.context.layers[index]!.kind} ${digest}`;
+      })
+      .join(', ') || 'none';
+  const prefix =
+    'Successful Work Execution Host Outcome must prove consumption of every delivered action and augmentation Skill layer.';
+  const instruction =
+    'Read each action-skill and augmentation-skill using work-content --layer-index <index>. Submit only their distinct result.layer.digest values, excluding all other context kinds, contentDigest, installedDigest and packetDigest.';
+  const detail = `Missing: ${describe(failure.missingLayerDigests)}. Extra: ${describe(failure.unknownLayerDigests)}.`;
+  const message = `${prefix} ${detail} ${instruction}`;
+  if (message.length <= MAX_DIAGNOSTIC_LENGTH) return message;
+  return `${prefix} Missing (${failure.missingLayerDigests.length}): ${describe(failure.missingLayerDigests.slice(0, 6))}. Extra (${failure.unknownLayerDigests.length}): ${describe(failure.unknownLayerDigests.slice(0, 6))}. Showing up to six per group. Compare the submitted set with the current packet. ${instruction}`;
+}
+
 export type ManagedWorkExecutionResult =
   | {
       executionAcquired: true;
       invocation: WorkExecutionHostInvocation;
       hostOutcome: WorkExecutionHostOutcome;
+      outcomeCorrection?: NonNullable<WorkExecutionRecovery['outcomeCorrection']>;
       acceptance: WorkOutcomeAcceptance | null;
     }
   | {
@@ -442,10 +474,29 @@ export class ManagedWorkExecutor extends Service {
         }
         assertManagedDelegation(packet, invocation.host, hostOutcome);
         skillFailure = validateConsumedExecutionSkills(packet, hostOutcome);
+        if (
+          !skillFailure &&
+          hostOutcome.status === 'succeeded' &&
+          packet.work.kind === 'change.intake'
+        ) {
+          const layer = packet.context.layers.find(
+            (candidate) => candidate.kind === 'change-inputs',
+          );
+          const changeId: unknown = (
+            JSON.parse(layer?.content ?? '{}') as { change?: { changeId?: unknown } }
+          ).change?.changeId;
+          if (typeof changeId !== 'string' || !changeId)
+            throw new Error('Open clarification requires the frozen Change identity');
+          parseOpenClarification(hostOutcome.result, changeId);
+        } else if (
+          hostOutcome.result?.kind === 'open-clarification' &&
+          packet.work.kind !== 'change.intake'
+        ) {
+          throw new Error('Open clarification is only accepted for Open Work');
+        }
         if (skillFailure) {
           rejection = {
-            diagnostic:
-              'Successful Work Execution Host Outcome must prove consumption of every delivered action and augmentation Skill layer',
+            diagnostic: consumptionDiagnostic(packet, skillFailure),
           };
         }
       } catch (error) {
@@ -475,7 +526,12 @@ export class ManagedWorkExecutor extends Service {
       (entry) => entry.submissionId === submissionId,
     );
     if (rejected || rejection) {
-      return { ...incomplete, hostOutcome: rejected?.outcome ?? hostOutcome };
+      const correction = currentOutcomeCorrection(intent.runId, submission);
+      return {
+        ...incomplete,
+        hostOutcome: rejected?.outcome ?? hostOutcome,
+        ...(correction ? { outcomeCorrection: correction } : {}),
+      };
     }
     if (processingError) {
       await this.ctx.workExecutionAuthority.rejectHostSubmission({

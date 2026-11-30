@@ -5,6 +5,7 @@ import type { ActionIntent, ClaimedActionOutcome, WorkExecutorIdentity } from '.
 import type { WorkExecutionContext, WorkSkillResource } from '../change-lifecycle/work-context.js';
 import type { WorkDescriptor } from '../change-lifecycle/transition.js';
 import type { WorkPackageCandidate } from '../change-lifecycle/build-protocol.js';
+import type { OpenClarification } from '../change-lifecycle/open-clarification.js';
 import type { BuildStrategyCandidate } from '../change-lifecycle/strategy-selection.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import type { WorkExecutionRetryPolicy } from './retry-policy.js';
@@ -26,6 +27,14 @@ export interface WorkExecutionRecovery {
   checkEpoch: number | null;
   observationStage?: 'provider-validation' | 'planning-gate' | 'evidence-inputs';
   workspaceCorrection?: string;
+  planningPresentation?: { retryArgv?: readonly string[]; terminalArgv: readonly string[] };
+  outcomeCorrection?: {
+    submissionId: string;
+    reasonCode: WorkExecutionSubmissionRejectionCode;
+    diagnostic: string;
+    readArgv?: readonly string[];
+    submitArgv?: readonly string[];
+  };
   humanDecision?: {
     readArgv: readonly string[];
     hostInstructions: readonly string[];
@@ -49,6 +58,7 @@ export interface WorkExecutionRecovery {
     | 'transition-pending'
     | 'open-gate-pending'
     | 'content-missing-or-corrupt'
+    | 'planning-presentation-required'
     | 'open-observation-unavailable'
     | 'evidence-observation-unavailable'
     | 'workspace-dirty'
@@ -215,6 +225,7 @@ export interface WorkOutcomeValidationRecord {
 }
 
 export type WorkExecutionResult =
+  | OpenClarification
   | BuildStrategyCandidate
   | {
       schemaVersion: 1;

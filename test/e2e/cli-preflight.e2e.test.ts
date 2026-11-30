@@ -77,6 +77,23 @@ describe('CLI preflight', () => {
       args: ['run', 'archive-publish', '--run', 'sample', '--work-attempt', 'zero'],
       message: 'Option --work-attempt must be an integer',
     },
+    {
+      args: [
+        'run',
+        'decide',
+        '--run',
+        'sample',
+        '--request-id',
+        'old',
+        '--response-file',
+        'absent.json',
+      ],
+      message: 'Choose either --response-file or the decision choice argv.',
+    },
+    {
+      args: ['run', 'decide', '--run', 'sample', '--proposal-hash', 'old'],
+      message: 'Missing required option: --interaction-ref',
+    },
   ] as const)(
     'rejects invalid input before composition and persistence',
     async ({ args, message }) => {

@@ -12,13 +12,35 @@ Host 负责如实关联真实答复或仍覆盖当前提案的明确委托。CLI
 
 ## Change 生命周期
 
-以下 PowerShell 命令在 Workspace 根运行。把带尖括号的值替换为实际标识或文件路径，保留引号。Host 遇到 `ask` 时，先用当前 Run ID 读取请求。
+以下 PowerShell 命令在 Workspace 根运行。把带尖括号的值替换为实际标识或文件路径，保留引号。Host 遇到 `ask` 时，先用当前 Run ID 读取请求。CLI 的 JSON 外层通过 `result.presentation.messageMarkdown` 提供可直接转发的正文，通过 `result.presentation.codearts` 提供展示状态，通过 `result.presentation.choiceArgv` 提供回传命令。
 
 ```powershell
 repoctopus.cmd run decision --workspace . --run '<run-id>' --json
 ```
 
-视图提供评审材料、允许选择、条件输入、`responseTemplate`、完整命令 argv 和 Host 指引。Host 展示材料并取得真实答复后，填写模板，将其保存为本机响应文件，再提交：
+Open 审批时，你应能在对话中直接打开 `proposal.md`、每个能力的 `spec.md`、`design.md` 和 `tasks.md`，每份都附有内容摘要。OpenSpec 若已为该 Change 明确跳过 delta spec，审批中会说明。材料还会列出已经问过并确认的业务问题，或说明 Agent 在哪些文件中找到了足以继续的依据。回答澄清问题后，仍需单独决定是否批准 Open。
+
+Design 审批会再次列出完整材料，并指出相对于已批准 Open 的变化。即使你要求 Agent 简短回答，两次审批仍分别进行。你可以打开原文后批准、要求修改或拒绝。尚未给出当前决定时，Run 保持等待。
+
+团队升级 CLI 后，也请更新已有 Workspace 中对应宿主的入口 Skill。这样，CodeArts、Codex 等宿主发起审批时会使用当前的展示指引。[更新 Workspace Skill](skills.md#在宿主中调用-repoctopus)
+
+Host 先在普通聊天逐字转发 `presentation.messageMarkdown`，保留所有文件链接，再用原生选项或对话收集选择。读取请求时可用 `--language zh` 或 `--language en` 选择消息语言。分项数据仍在 `presentation.review` 中。
+
+### 在 CodeArts 中打开规划文档
+
+Windows 上的 CodeArts 聊天支持 `file:///` 链接。由该宿主领取的 Open 或 Design 到达审批时，`presentation.codearts.presentArgv` 给出当前请求的打开命令。Host 在提问前执行它，将这个 Workspace 和全部 Provider 文件一起交给安装的 CodeArts。项目原窗口会同时打开各份文档。
+
+```powershell
+repoctopus.cmd run present --workspace . --run '<run-id>' --request-id '<request-id>' --proposal-hash '<proposal-hash>' --json
+```
+
+`presentation.codearts.status` 为 `opened` 后，可以对照文件和审批消息作出选择。进入待审门的 `run next` 会先在正确工作区打开全部原文，再发出 `ask`。并发推进、关闭进程或已知失败时，同一请求保持等待；使用返回的精确 `run present` 命令手动恢复，或在交互终端查看全文。查询请求或恢复已打开的同一组文件不会再次打开标签。文件改变后应读取当前请求并重新呈现。若 IDE 没有安装、打开失败，或中断后状态停在 `opening`，可在该工作区的真实交互终端运行 `repoctopus.cmd run decide --run '<run-id>'`，逐份查看 Runtime 校验过的全文，然后完成原有选择。只读的 `run decision` 不会打开窗口。展示记录只证明 Runtime 执行了呈现动作，批准仍来自你的独立答复。
+
+### 回传决定
+
+取得真实答复后，Host 从当前 `presentation.choiceArgv` 取出与 `decision` 及所选 `isolation` 匹配的 `argv`，在当前 Workspace 把参数数组直接交给进程执行，避免将回复拼入 Shell 命令。Open 批准需要等到用户选定工作区隔离。Design 使用它自己的请求和用户选择。每条命令都带上绑定的 Run、阶段、请求与提案摘要。把 `<actual-reply-reference>` 替换为简短且不含敏感内容的原生回复引用，没有标识时可以使用用户确实选择的简短选项原文。用户在普通对话中作答时使用 `--channel conversation`。此入口固定记录 `user-response`，可直接从 IDE 提交，无需写文件。
+
+已有文件接口或明确委托仍可填写 `responseTemplate` 并提交：
 
 ```powershell
 repoctopus.cmd run decide --workspace . --run '<run-id>' --response-file ./response.json --json

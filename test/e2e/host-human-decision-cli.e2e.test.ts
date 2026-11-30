@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -35,6 +35,49 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await exec('git', ['init', '--bare'], { cwd: remote });
   const workspace = await createGitRepository(root, 'workspace', remote);
   const environment = await createOpenSpecStoreEnvironment(root, workspace, 'host-decision');
+  // Reuse compiled CLI bytecode across the independent processes in this Run.
+  environment.NODE_COMPILE_CACHE = path.join(root, 'node-compile-cache');
+  const referenceHost = process.platform === 'win32' ? 'codearts' : 'codex';
+  const entryDirectory = referenceHost === 'codearts' ? '.codeartsdoer' : '.agents';
+  const installedAction = entryDirectory + '/skills/repoctopus-open-change/SKILL.md';
+  const openedFile = path.join(root, 'editor-argv.jsonl');
+  if (referenceHost === 'codearts') {
+    const programs = path.join(root, 'fixture installation');
+    // Windows reconstructs ProgramFiles from ProgramW6432 for new x64 processes.
+    for (const key of [...Object.keys(environment), 'ProgramFiles', 'ProgramW6432']) {
+      if (['programfiles', 'programw6432', 'programfiles(x86)'].includes(key.toLowerCase()))
+        environment[key] = programs;
+    }
+    environment.LOCALAPPDATA = programs;
+    const editor = path.join(programs, 'CodeArts Agent');
+    const cli = path.join(editor, 'resources', 'app', 'out', 'cli.js');
+    await mkdir(path.dirname(cli), { recursive: true });
+    await copyFile(process.execPath, path.join(editor, 'codearts-agent.exe'));
+    await writeFile(
+      cli,
+      "require('node:fs').appendFileSync(" +
+        JSON.stringify(openedFile) +
+        ", JSON.stringify(process.argv.slice(2)) + '\\n');",
+    );
+    const inherited = await exec(process.execPath, ['-p', 'process.env.ProgramFiles'], {
+      env: environment,
+    });
+    expect(inherited.stdout.trim()).toBe(programs);
+  }
+  const assertOpened = async (expectedCount: number) => {
+    if (referenceHost !== 'codearts') return;
+    const records = (await readFile(openedFile, 'utf8')).trim().split('\n');
+    expect(records).toHaveLength(expectedCount);
+    const argv = JSON.parse(records.at(-1)!) as string[];
+    expect(argv.slice(0, 2)).toEqual(['--new-window', workspace]);
+    expect(
+      argv
+        .slice(2)
+        .map((file) => path.basename(file))
+        .sort(),
+    ).toEqual(['design.md', 'proposal.md', 'spec.md', 'tasks.md']);
+    for (const file of argv.slice(2)) expect((await readFile(file, 'utf8')).trim()).not.toBe('');
+  };
   const git = (args: string[]) => exec('git', args, { cwd: workspace });
   await git(['push', '-u', 'origin', 'main']);
   await git(['switch', '-c', 'change/host-decision']);
@@ -81,7 +124,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     await cli<{
       file: string;
       request: { apiVersion: string; requestId: string; snapshotDigest: string };
-    }>(['project', 'install-entry-skills', '--entry-hosts', 'codex'])
+    }>(['project', 'install-entry-skills', '--entry-hosts', referenceHost])
   ).result!;
   const installationAnswer = path.join(root, 'install.json');
   await writeFile(
@@ -102,7 +145,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--response-file',
     installationAnswer,
   ]);
-  await git(['add', '.agents']);
+  await git(['add', entryDirectory]);
   await git(['commit', '-m', 'test: publish approved Workspace Skills']);
   await git(['push']);
   const started = await cli([
@@ -129,14 +172,14 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--runner',
     'test:host-decision',
     '--skill-reference-host',
-    'codex',
+    referenceHost,
     '--host-capabilities',
     'repository.read,repository.write,specification.read,specification.write',
   ]);
   const { packet, invocation } = claimed.result!;
   const local = packet.context.layers.find(({ source }) => source === 'repoctopus-open-change');
   expect(local).toMatchObject({
-    reference: { path: '.agents/skills/repoctopus-open-change/SKILL.md' },
+    reference: { path: installedAction },
   });
   expect(local).not.toHaveProperty('content');
   const contentArgv = [
@@ -153,7 +196,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--packet-digest',
     packet.identity.packetDigest,
     '--skill-reference-host',
-    'codex',
+    referenceHost,
     '--layer-index',
     String(packet.context.layers.indexOf(local!)),
   ];
@@ -161,7 +204,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     contentArgv,
   );
   expect(loaded.result).toMatchObject({ source: 'workspace', layer: { digest: local!.digest } });
-  const installedAction = '.agents/skills/repoctopus-open-change/SKILL.md';
+
   const originalAction = await readFile(path.join(workspace, installedAction), 'utf8');
   await write(installedAction, 'local replacement');
   const fallback = await cli<typeof loaded.result>(contentArgv);
@@ -172,9 +215,9 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await write(installedAction, originalAction.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n'));
   expect((await cli<typeof loaded.result>(contentArgv)).result).toEqual(loaded.result);
   await write(installedAction, originalAction);
-  await expect(cli(contentArgv.map((arg) => (arg === 'codex' ? 'opencode' : arg)))).rejects.toThrow(
-    /invocation/i,
-  );
+  await expect(
+    cli(contentArgv.map((arg) => (arg === referenceHost ? 'opencode' : arg))),
+  ).rejects.toThrow(/invocation/i);
   const change = 'openspec/changes/host-decision';
   await write(
     `${change}/proposal.md`,
@@ -195,6 +238,21 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await git(['add', '.']);
   await git(['commit', '-m', 'spec: record actual Open materials']);
   await git(['push']);
+  const clarificationFile = path.join(root, 'open-clarification.json');
+  await writeFile(
+    clarificationFile,
+    JSON.stringify({
+      schemaVersion: 1,
+      kind: 'open-clarification',
+      mode: 'no-questions',
+      facts: [
+        {
+          reference: 'Original user request for the demo',
+          finding: 'The demo must be visible when requested.',
+        },
+      ],
+    }),
+  );
   await cli([
     'run',
     'work-outcome',
@@ -212,6 +270,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     'succeeded',
     '--summary',
     'Prepared and validated all four Open artifacts.',
+    '--result-file',
+    clarificationFile,
     '--consumed-layers',
     packet.context.layers
       .filter((layer) => ['action-skill', 'augmentation-skill'].includes(layer.kind))
@@ -219,6 +279,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       .join(','),
   ]);
   await cli(['run', 'next', '--run', runId]);
+  await assertOpened(1);
   await expect(cli(contentArgv)).rejects.toThrow(
     /active Run Work|active external invocation|no authoritative Work claim/i,
   );
@@ -262,6 +323,14 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     requestId: view.result!.requestId,
     proposalHash: view.result!.proposalHash,
   });
+  expect(view.result!.presentation?.review.join('\n')).toContain(
+    'The demo must be visible when requested.',
+  );
+  expect(stillPending.presentation?.review).toEqual(view.result!.presentation?.review);
+  for (const kind of ['proposal', 'design', 'delta-specs', 'tasks'])
+    expect((view.result!.materials as { documents: unknown[] }).documents).toContainEqual(
+      expect.objectContaining({ kind, changeSinceOpen: null }),
+    );
   const response = {
     ...view.result!.responseTemplate,
     decision: 'approve',
@@ -300,15 +369,34 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId])).result!.decision,
   ).toBeNull();
   await write(`${change}/design.md`, beforeDrift);
+  // The planning authority intentionally excludes non-task prose. Capture the
+  // bytes actually approved, even if the request predated this publication.
+  const taskPath = path.join(workspace, change, 'tasks.md');
+  const earlierTasks = await readFile(taskPath, 'utf8');
+  await write(
+    `${change}/tasks.md`,
+    earlierTasks.replace('# Tasks', '# Tasks\n\nWorkspace notes updated before approval.'),
+  );
+  await git(['add', '.']);
+  await git(['commit', '-m', 'docs: annotate unchanged task semantics before Open approval']);
+  await git(['push']);
+  if (referenceHost === 'codearts') {
+    await cli(['run', 'next', '--run', runId]);
+    await assertOpened(2);
+  }
+  const updated = (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId]))
+    .result!;
+  expect(updated.proposalHash).toBe(view.result!.proposalHash);
+  expect(updated.presentation?.review).toEqual(view.result!.presentation?.review);
   await writeFile(responseFile, JSON.stringify(response));
-  const accepted = await cli<LifecycleHumanDecisionView>([
-    'run',
-    'decide',
-    '--run',
-    runId,
-    '--response-file',
-    responseFile,
-  ]);
+  const openChoice = updated.presentation!.choiceArgv.find(
+    (item) => item.decision === 'approve' && item.isolation === 'branch',
+  )!;
+  await expect(cli(openChoice.argv.slice(1, -1))).rejects.toThrow();
+  const selectedOpen = openChoice.argv
+    .slice(1, -1)
+    .map((arg) => (arg === '<actual-reply-reference>' ? response.interaction.reference : arg));
+  const accepted = await cli<LifecycleHumanDecisionView>(selectedOpen);
   expect(accepted.result).toMatchObject({
     status: 'accepted',
     decision: { decision: 'approve', source: 'cli', recordedViaRunId: runId },
@@ -350,7 +438,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       '--runner',
       'test:host-decision',
       '--skill-reference-host',
-      'codex',
+      referenceHost,
       '--host-capabilities',
       'repository.read,repository.write,specification.read,specification.write',
     ])
@@ -382,7 +470,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     '--packet-digest',
     designClaim.packet.identity.packetDigest,
     '--skill-reference-host',
-    'codex',
+    referenceHost,
     '--layer-index',
     String(designLayerIndex),
   ]);
@@ -431,6 +519,17 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       .join(','),
   ]);
   expect(rejectedReceipts.result?.acceptance).toBeNull();
+  const rejectedNext = await cli(['run', 'next', '--run', runId]);
+  const rejectedStatus = await cli(['run', 'status', '--run', runId]);
+  for (const envelope of [rejectedReceipts, rejectedNext, rejectedStatus]) {
+    const warning = envelope.diagnostics.find(
+      (item) => item.code === 'runtime.continuation.correction-required',
+    );
+    expect(warning?.message).toMatch(/delegation\s*receipts/iu);
+    expect(envelope.nextActions.join('\n')).toContain('work-content');
+    expect(envelope.nextActions.join('\n')).toContain(designClaim.invocation.invocationId);
+    expect(envelope.nextActions.join('\n')).toContain('--submission-id <new-submission-id>');
+  }
   const validDelta = await readFile(path.join(workspace, change, 'specs/demo/spec.md'), 'utf8');
   const validTasks = await readFile(path.join(workspace, change, 'tasks.md'), 'utf8');
   await write(`${change}/tasks.md`, validTasks.replace(/ {2}\*\*Acceptance:\*\*[^\n]*\n/u, ''));
@@ -492,12 +591,15 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       'manual',
       '--runner',
       'test:host-decision',
+      '--skill-reference-host',
+      referenceHost,
       '--host-capabilities',
       'repository.read,repository.write,specification.read,specification.write',
     ])
   ).result!;
   await submitDesign();
   await cli(['run', 'next', '--run', runId]);
+  await assertOpened(3);
   const design = (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId]))
     .result!;
   expect(design).toMatchObject({
@@ -505,6 +607,13 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     decisionKind: 'specification-design',
     requiredInputs: { approve: [] },
   });
+  for (const kind of ['proposal', 'design', 'delta-specs', 'tasks'])
+    expect((design.materials as { documents: unknown[] }).documents).toContainEqual(
+      expect.objectContaining({
+        kind,
+        changeSinceOpen: kind === 'design' ? 'changed' : 'unchanged',
+      }),
+    );
   expect(design.requestId).not.toBe(view.result!.requestId);
   const prepared = (
     await cli<LifecycleHumanDecisionView>(['spec', 'approval', 'prepare', '--run', runId])
@@ -531,26 +640,15 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     (await cli<RunStatusView>(['run', 'status', '--run', runId])).result!.state.changeLifecycle!
       .checkEpoch,
   ).toBe(waitingDesign.state.changeLifecycle!.checkEpoch);
-  await writeFile(
-    responseFile,
-    JSON.stringify({
-      ...design.responseTemplate,
-      decision: 'approve',
-      interaction: {
-        channel: 'conversation',
-        authorization: 'user-response',
-        reference: 'automated-independent-design-reply',
-      },
-    }),
-  );
-  const designAccepted = await cli<LifecycleHumanDecisionView>([
-    'run',
-    'decide',
-    '--run',
-    runId,
-    '--response-file',
-    responseFile,
-  ]);
+  const designChoices = design.presentation!.choiceArgv;
+  expect(designChoices.every((item) => !item.argv.includes('--isolation'))).toBe(true);
+  const selectedDesign = designChoices
+    .find((item) => item.decision === 'approve')!
+    .argv.slice(1, -1);
+  selectedDesign[selectedDesign.indexOf('--channel') + 1] = 'conversation';
+  selectedDesign[selectedDesign.indexOf('--interaction-ref') + 1] =
+    'automated-independent-design-reply';
+  const designAccepted = await cli<LifecycleHumanDecisionView>(selectedDesign);
   expect(designAccepted.result).toMatchObject({
     status: 'accepted',
     currentPhase: 'design',
@@ -603,6 +701,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
       'manual',
       '--runner',
       'test:host-decision',
+      '--skill-reference-host',
+      referenceHost,
       '--host-capabilities',
       'repository.read,repository.write,specification.read,specification.write',
     ])
@@ -667,4 +767,4 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   expect(inFlight.state.changeLifecycle!.checkEpoch).toBe(
     secondRevision.state.changeLifecycle!.checkEpoch,
   );
-}, 300_000);
+}, 480_000);

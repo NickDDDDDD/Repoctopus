@@ -1144,6 +1144,9 @@ export class WorkExecutionAuthority extends Service {
             attempt: intent.attempt,
             invocationId: invocation.invocationId,
             hostId: invocation.host.id,
+            ...(invocation.skillReferenceHost
+              ? { skillReferenceHost: invocation.skillReferenceHost }
+              : {}),
             packetDigest: invocation.packet.packetDigest,
           },
         }),
@@ -2034,7 +2037,10 @@ export class WorkExecutionAuthority extends Service {
         // Recovery classification remains authoritative when observation is unavailable.
       }
       return {
-        ...classify(),
+        schemaVersion: 2,
+        workId: current.workId,
+        attempt: current.attempt,
+        checkEpoch: current.checkEpoch,
         continuation: 'reconcile',
         reason: 'content-missing-or-corrupt',
       };

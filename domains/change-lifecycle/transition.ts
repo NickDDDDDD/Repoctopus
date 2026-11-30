@@ -1,4 +1,5 @@
 import type { SkillUsageSnapshot } from '../skill/types.js';
+import type { OpenReviewReference } from './planning-review.js';
 import type { LifecycleDecisionProvenance } from './human-decision.js';
 import type { EffectiveWorkSkillComposition } from '../skill/composition.js';
 import type { SpecificationArtifactKind } from '../specification/types.js';
@@ -247,6 +248,7 @@ interface WaitConditionBase {
 
 export interface HumanDecisionWaitCondition extends WaitConditionBase {
   kind: 'human-decision';
+  presentationHost?: 'codearts' | 'other';
   requestId: string;
   proposalDigest: `sha256:${string}`;
   verifyRepair?: {
@@ -465,8 +467,9 @@ export type ChangeLifecycleObservation =
       inputDigest: `sha256:${string}`;
       work: WorkDescriptor;
     }
-  | {
+  | (OpenReviewReference & {
       kind: 'open-gate';
+      presentationHost?: 'codearts';
       result: 'blocked' | 'waiting' | 'approved';
       reason: string;
       evidenceIds: readonly string[];
@@ -474,7 +477,7 @@ export type ChangeLifecycleObservation =
       requestId?: string;
       proposalDigest?: `sha256:${string}`;
       work?: WorkDescriptor;
-    }
+    })
   | {
       kind: 'open-workspace-intent-selected';
       humanDecision?: LifecycleDecisionProvenance;
@@ -500,6 +503,7 @@ export type ChangeLifecycleObservation =
     }
   | {
       kind: 'design-gate';
+      presentationHost?: 'codearts';
       strategyProposal?: BuildStrategyProposal;
       result: 'blocked' | 'waiting' | 'approved';
       reason: string;
@@ -1121,6 +1125,7 @@ export function evolveChangeLifecycle(options: {
       const waitCondition: HumanDecisionWaitCondition = {
         schemaVersion: 1,
         waitId: `open-approval:${observation.requestId}`,
+        presentationHost: observation.presentationHost ?? 'other',
         kind: 'human-decision',
         reason: observation.reason,
         inputDigest: observation.inputDigest,
@@ -2417,6 +2422,7 @@ export function evolveChangeLifecycle(options: {
     const waitCondition: HumanDecisionWaitCondition = {
       schemaVersion: 1,
       waitId: `design-approval:${observation.requestId}`,
+      presentationHost: observation.presentationHost ?? 'other',
       kind: 'human-decision',
       reason: observation.reason,
       inputDigest: observation.inputDigest,

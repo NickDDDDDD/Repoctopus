@@ -4,9 +4,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   decisionInteraction,
+  decisionChoiceArgv,
+  presentLifecycleDecision,
   parseLifecycleHumanDecisionResponse,
 } from '../domains/change-lifecycle/human-decision.js';
-import { readLifecycleDecisionResponse } from '../app/cli/lifecycle-decision.js';
+import { parseArguments } from '../app/cli/arguments.js';
+import {
+  readInlineDecisionResponse,
+  readLifecycleDecisionResponse,
+} from '../app/cli/lifecycle-decision.js';
 import { removeTemporaryDirectory, temporaryDirectory } from './helpers/fixtures.js';
 
 const cleanup: string[] = [];
@@ -29,6 +35,63 @@ const response = () => ({
 });
 
 describe('Human Decision response boundary', () => {
+  it('relays a native Open selection without reconstructing the rejected CodeArts response file', () => {
+    const original = response();
+    const rejected = {
+      apiVersion: original.apiVersion,
+      kind: original.kind,
+      runId: 'change-candidate6-filter-disabled-products-5c2256fd5c44a673',
+      phase: 'open',
+      decisionKind: 'specification-open',
+      requestId: 'human-decision:bb3b477e3613f0710ae11848',
+      proposalHash: 'sha256:45f6e1625a08479cf43a6a0362a7641e080433749ffc71f3d3af89452894db27',
+      decision: 'approve',
+      selectedIsolation: 'current',
+      interaction: {
+        channel: 'codearts-native',
+        authorization: 'user-click',
+        reference: 'human-decision:bb3b477e3613f0710ae11848',
+      },
+    };
+    expect(() => parseLifecycleHumanDecisionResponse(rejected)).toThrow(
+      'unknown field: selectedIsolation',
+    );
+    const identity = { ...original, phase: 'open', decisionKind: 'specification-open' } as const;
+    const presentation = presentLifecycleDecision(identity.decisionKind, [
+      'approve',
+      'revise',
+      'reject',
+    ]);
+    const options = decisionChoiceArgv(identity, presentation);
+    expect(options.map(({ decision, isolation }) => [decision, isolation])).toEqual([
+      ['approve', 'current'],
+      ['approve', 'branch'],
+      ['approve', 'worktree'],
+      ['revise', undefined],
+      ['reject', undefined],
+    ]);
+    const argv = options[0]!.argv.slice(1);
+    expect(() => readInlineDecisionResponse(parseArguments(argv))).toThrow(/actual.*reference/);
+    const command = argv.map((arg) =>
+      arg === '<actual-reply-reference>' ? 'synthetic-native-tool-reply' : arg,
+    );
+    expect(readInlineDecisionResponse(parseArguments(command))).toMatchObject({
+      ...original,
+      decision: 'approve',
+      isolation: 'current',
+      interaction: {
+        channel: 'native',
+        authorization: 'user-response',
+        reference: 'synthetic-native-tool-reply',
+      },
+    });
+    const padded = argv.map((arg) =>
+      arg === '<actual-reply-reference>' ? ' <actual-reply-reference> ' : arg,
+    );
+    expect(() => readInlineDecisionResponse(parseArguments(padded))).toThrow(/actual.*reference/);
+    expect(() => parseArguments([...command, '--choice=reject'])).toThrow(/Duplicate option/);
+  });
+
   it.each([
     ['specification-open', 'open', true],
     ['specification-design', 'design', false],
