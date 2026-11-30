@@ -1,0 +1,19 @@
+---
+change: repair-approval-materials
+design-doc: openspec/changes/repair-approval-materials/design.md
+base-ref: 61d801cf
+---
+
+# 审批材料的实施计划
+
+<!-- comet-task-authority: openspec/changes/repair-approval-materials/tasks.md -->
+
+## 交付当前材料
+<!-- comet-task-ref:71d155ca-8f62-4bd5-bb2e-372eb4141cdd -->
+
+先用两个能力的 delta、局部修改和漂移测试锁定快照边界。通过 Provider 官方状态读取并校验文件，保留原语义身份。按 Run 的已批准 Open 快照索引差异。
+
+## 澄清结果与宿主审批
+<!-- comet-task-ref:c7d942ca-c32f-4cbc-b839-d0ed0976f5b3 -->
+
+校验成功 Open 结果的两个分支，测试遗漏与复用同一调用纠正。恢复到原请求时仍显示证据。核对投影和终端文字，保留审批重放和 actor/隔离检查；真实宿主最终回复由集成验收核验。

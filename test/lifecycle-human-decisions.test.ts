@@ -143,7 +143,21 @@ function fixture(
       loadRun: () => Promise.resolve(state),
       loadTrajectory: () => Promise.resolve(events),
     },
-    planning: { status, assertCurrentProposal },
+    planning: {
+      status,
+      assertCurrentProposal,
+      reviewDocuments: () =>
+        Promise.resolve(
+          snapshot.artifacts.map((artifact) => ({
+            artifactId: artifact.id,
+            kind: artifact.kind,
+            path: artifact.id + '.md',
+            absolutePath: '/project/' + artifact.id + '.md',
+            summary: 'Review ' + artifact.kind,
+            digest: artifact.digest,
+          })),
+        ),
+    },
     apply,
   });
   const response = () => ({

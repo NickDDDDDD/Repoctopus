@@ -11,6 +11,7 @@ import { bootApp, AppBootError } from '../app/boot/boot.js';
 import { compileComposition } from '../app/boot/composition.js';
 import { PLUGIN_CONTRACT_VERSION, type BuiltinPluginRegistration } from '../app/boot/descriptor.js';
 import { createRepoctopusBuiltinCatalog } from '../plugins/builtin-catalog.js';
+import { normalizePlanningArtifacts } from '../domains/specification/artifacts.js';
 import { OpenSpecProvider } from '../platform/specification/openspec-provider.js';
 import { GitSpecificationCheckoutManager } from '../platform/git/specification-checkout.js';
 import {
@@ -182,6 +183,50 @@ The system MUST add behavior.
 }
 
 describe('Specification authority', () => {
+  it('resolves every current document including multiple deltas and refuses changed bytes', async () => {
+    const fixture = await openSpecFixture();
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    try {
+      const first = 'openspec/changes/sample/specs/demo/spec.md';
+      const second = 'openspec/changes/sample/specs/another/spec.md';
+      await write(
+        second,
+        (await readFile(path.join(fixture.workspace, first), 'utf8')).replaceAll(
+          'Added behavior',
+          'Second capability',
+        ),
+        fixture.workspace,
+      );
+      const change = await context.specification.inspect('sample');
+      const artifacts = normalizePlanningArtifacts(change);
+      const documents = await context.specification.reviewDocuments('sample', artifacts);
+      expect(documents).toHaveLength(5);
+      expect(documents).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: second,
+            absolutePath: path.join(fixture.workspace, second),
+            summary: expect.stringContaining('Second capability') as unknown,
+          }),
+          expect.objectContaining({
+            path: first,
+            summary: expect.stringContaining('Added behavior') as unknown,
+          }),
+        ]),
+      );
+      await write(second, 'Changed since this snapshot.', fixture.workspace);
+      await expect(context.specification.reviewDocuments('sample', artifacts)).rejects.toThrow(
+        /drift/i,
+      );
+    } finally {
+      await context.fiber.dispose();
+    }
+  });
   it('normalizes only official Tasks when checkbox dependencies are ignored, and binds include to real bytes', async () => {
     const fixture = await openSpecFixture();
     const context = new Context();

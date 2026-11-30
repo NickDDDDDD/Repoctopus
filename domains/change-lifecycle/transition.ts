@@ -1,4 +1,5 @@
 import type { SkillUsageSnapshot } from '../skill/types.js';
+import type { OpenReviewReference } from './planning-review.js';
 import type { LifecycleDecisionProvenance } from './human-decision.js';
 import type { EffectiveWorkSkillComposition } from '../skill/composition.js';
 import type { SpecificationArtifactKind } from '../specification/types.js';
@@ -454,7 +455,7 @@ export type ChangeLifecycleObservation =
       inputDigest: `sha256:${string}`;
       work: WorkDescriptor;
     }
-  | {
+  | (OpenReviewReference & {
       kind: 'open-gate';
       result: 'blocked' | 'waiting' | 'approved';
       reason: string;
@@ -463,7 +464,7 @@ export type ChangeLifecycleObservation =
       requestId?: string;
       proposalDigest?: `sha256:${string}`;
       work?: WorkDescriptor;
-    }
+    })
   | {
       kind: 'open-workspace-intent-selected';
       humanDecision?: LifecycleDecisionProvenance;

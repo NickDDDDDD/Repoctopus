@@ -12,6 +12,8 @@ import {
   SPECIFICATION_API_VERSION,
   SpecificationChangeMissingError,
   type SpecificationArtifact,
+  type PlanningArtifactSnapshot,
+  type PlanningReviewDocument,
   type SpecificationChange,
   type SpecificationClosurePlan,
   type SpecificationClosureResult,
@@ -162,6 +164,43 @@ async function artifactDigest(
     }),
   );
   return sha256(files.sort((left, right) => left.path.localeCompare(right.path)));
+}
+
+async function readOfficialFile(workspace: string, file: string) {
+  const absolute = path.resolve(workspace, file);
+  const relative = path.relative(workspace, absolute).split(path.sep).join('/');
+  if (!relative || relative.startsWith('../') || path.isAbsolute(relative)) {
+    throw new Error('OpenSpec Evidence artifact path escapes workspace');
+  }
+  const captured = await readFileRaceSafe(absolute, 4 * 1024 * 1024, { bigint: true });
+  const realRelative = path.relative(await realpath(workspace), captured.realPath);
+  if (
+    realRelative === '..' ||
+    realRelative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(realRelative)
+  ) {
+    throw new Error('OpenSpec Evidence artifact resolves outside workspace');
+  }
+  const rawDigest = `sha256:${createHash('sha256').update(captured.bytes).digest('hex')}` as const;
+  return { absolute, relative, rawDigest, contents: captured.bytes.toString('utf8') };
+}
+
+function reviewSummary(kind: PlanningArtifactSnapshot['kind'], contents: string): string {
+  // Prefer a requirement title or a decision over generic document/section headings.
+  const body = contents
+    .replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/u, '')
+    .replace(/<!--[\s\S]*?-->/gu, '');
+  const section =
+    kind === 'design'
+      ? /^(?:##\s+(?:Decisions|设计决策|决策)\s*)$([\s\S]*?)(?=^##\s|(?![\s\S]))/imu.exec(body)?.[1]
+      : undefined;
+  const lines = (section?.trim() || body).split(/\r?\n/u).map((line) => line.trim());
+  const summary = lines
+    .filter((line) => line && (!line.startsWith('#') || /^### Requirement:/iu.test(line)))
+    .slice(0, 2)
+    .map((line) => line.replace(/^(?:### Requirement:\s*|-\s*(?:\[[ x]\]\s*)?)/iu, ''))
+    .join(' ');
+  return (summary || lines.find(Boolean) || '').slice(0, 320);
 }
 
 function diagnostics(value: unknown): SpecificationDiagnostic[] {
@@ -495,6 +534,58 @@ export class OpenSpecProvider extends Specification {
     return this.taskSetFromPaths(workspace, id, status.artifactPaths?.tasks?.existingOutputPaths);
   }
 
+  override async reviewDocuments(
+    changeId: string,
+    artifacts: readonly PlanningArtifactSnapshot[],
+  ): Promise<PlanningReviewDocument[]> {
+    const workspace = this.workspace;
+    const status = await this.json<StatusResult>(workspace, ['status', '--change', changeId]);
+    const documents: PlanningReviewDocument[] = [];
+    for (const artifact of artifacts) {
+      const outputs = status.artifactPaths?.[artifact.id]?.existingOutputPaths;
+      if (!Array.isArray(outputs) || outputs.some((file) => typeof file !== 'string'))
+        throw new Error(`Missing official review paths for ${artifact.kind}`);
+      if (
+        !outputs.length &&
+        status.artifacts?.some((item) => item.id === artifact.id && item.status === 'skipped')
+      ) {
+        const observed = await this.inspect(changeId);
+        if (
+          observed.artifacts.some(
+            (item) =>
+              item.id === artifact.id &&
+              item.status === 'skipped' &&
+              item.digest === artifact.digest,
+          )
+        )
+          continue;
+      }
+      if (!outputs.length || (artifact.kind === 'tasks' && outputs.length !== 1))
+        throw new Error(`Review documents drifted for ${artifact.kind}`);
+      const files = (
+        await Promise.all((outputs as string[]).map((file) => readOfficialFile(workspace, file)))
+      ).sort((a, b) => a.relative.localeCompare(b.relative));
+      const digest =
+        artifact.kind === 'tasks'
+          ? (await this.taskSetFromContents(workspace, changeId, files[0]!.contents)).digest
+          : sha256(files.map((file) => ({ path: file.relative, digest: file.rawDigest.slice(7) })));
+      if (digest !== artifact.digest)
+        throw new Error(
+          `Review documents drifted for ${artifact.kind}; refresh the current decision`,
+        );
+      for (const file of files)
+        documents.push({
+          artifactId: artifact.id,
+          kind: artifact.kind,
+          path: file.relative,
+          absolutePath: file.absolute,
+          digest: file.rawDigest,
+          summary: reviewSummary(artifact.kind, file.contents),
+        });
+    }
+    return documents;
+  }
+
   override evidenceProjection(
     changeId: string,
     signal?: AbortSignal,
@@ -526,30 +617,11 @@ export class OpenSpecProvider extends Specification {
         throw new Error('OpenSpec Evidence projection requires official artifact paths');
       }
       for (const file of paths as string[]) {
-        const absolute = path.resolve(workspace, file);
-        const relative = path.relative(workspace, absolute).split(path.sep).join('/');
-        if (!relative || relative.startsWith('../') || path.isAbsolute(relative)) {
-          throw new Error('OpenSpec Evidence artifact path escapes workspace');
-        }
-        const captured = await readFileRaceSafe(absolute, 4 * 1024 * 1024, { bigint: true });
-        const realRelative = path.relative(await realpath(workspace), captured.realPath);
-        if (
-          realRelative === '..' ||
-          realRelative.startsWith(`..${path.sep}`) ||
-          path.isAbsolute(realRelative)
-        ) {
-          throw new Error('OpenSpec Evidence artifact resolves outside workspace');
-        }
-        const rawDigest =
-          `sha256:${createHash('sha256').update(captured.bytes).digest('hex')}` as const;
+        const { relative, rawDigest, contents } = await readOfficialFile(workspace, file);
         if (artifactId === 'tasks') {
           if (tasks || paths.length !== 1)
             throw new Error('OpenSpec Tasks must have exactly one official document');
-          tasks = await this.taskSetFromContents(
-            workspace,
-            changeId,
-            captured.bytes.toString('utf8'),
-          );
+          tasks = await this.taskSetFromContents(workspace, changeId, contents);
         }
         // Completion is a separate Runtime fact, not part of the approved task semantics.
         files.push({

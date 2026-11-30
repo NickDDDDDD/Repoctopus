@@ -17,6 +17,10 @@ import type {
   SpecificationApprovalDecisionResponse,
   SpecificationApprovalRecord,
 } from '../domains/specification/types.js';
+import {
+  presentPlanningReview,
+  type OpenReviewReference,
+} from '../domains/change-lifecycle/planning-review.js';
 import type { SpecificationPlanning } from './specification-planning.js';
 
 export interface ReadLifecycleDecisionInput {
@@ -39,7 +43,15 @@ export interface LifecycleHumanDecisionView {
   phase: 'open' | 'design' | 'build' | 'verify' | null;
   currentPhase: string;
   currentStatus: string;
-  status: 'none' | 'pending' | 'accepted' | 'superseded' | 'not-found' | 'not-applied';
+  status:
+    | 'none'
+    | 'pending'
+    | 'accepted'
+    | 'superseded'
+    | 'not-found'
+    | 'not-applied'
+    | 'unavailable';
+  reviewUnavailable?: string;
   currentRequest: boolean;
   requiresSubmission: boolean;
   runParticipation: 'waiting' | 'adopted' | 'historical' | 'none';
@@ -64,7 +76,7 @@ export class LifecycleHumanDecisions {
   constructor(
     private readonly ports: {
       store: Pick<RunStorePort, 'recover' | 'loadRun' | 'loadTrajectory'>;
-      planning: Pick<SpecificationPlanning, 'status' | 'assertCurrentProposal'>;
+      planning: Pick<SpecificationPlanning, 'status' | 'assertCurrentProposal' | 'reviewDocuments'>;
       apply: (input: ApplyLifecycleDecisionInput) => Promise<unknown>;
     },
   ) {}
@@ -113,23 +125,23 @@ export class LifecycleHumanDecisions {
     const review: string[] = [];
     const events = await this.ports.store.loadTrajectory(input.runId);
     // Prove participation in this Run before consulting the shared change/phase approval Store.
-    const observations = events
+    const transitions = events
       .filter((event) => event.type === 'change.lifecycle.transitioned')
       .map((event) => event.data.observation as Record<string, unknown> | undefined)
       .map((observation) => {
         if (observation?.kind !== 'verify-repair-decision-required') return observation;
         const wait = observation.wait as { requestId: string; proposalDigest: string };
         return { ...observation, requestId: wait.requestId, proposalDigest: wait.proposalDigest };
-      })
-      .filter(
-        (observation): observation is Record<string, unknown> =>
-          !!observation &&
-          observation.requestId === requestId &&
-          (observation.proposalDigest === proposalHash ||
-            (observation.kind === 'build-plan-approval-required' &&
-              (observation.evidence as { validationDigest?: string })?.validationDigest ===
-                proposalHash)),
-      );
+      });
+    const observations = transitions.filter(
+      (observation): observation is Record<string, unknown> =>
+        !!observation &&
+        observation.requestId === requestId &&
+        (observation.proposalDigest === proposalHash ||
+          (observation.kind === 'build-plan-approval-required' &&
+            (observation.evidence as { validationDigest?: string })?.validationDigest ===
+              proposalHash)),
+    );
     const participated = observations.find((observation) =>
       [
         'open-gate',
@@ -194,9 +206,42 @@ export class LifecycleHumanDecisions {
       );
       if (!same && !historical) return { ...view, status: 'not-found' };
       const decision = same ? approval.decision : (historical?.decision ?? null);
-      if (same && currentRequest) {
-        for (const { kind, id } of approval.decisionRequest.artifacts)
-          review.push(kind + ' (' + id + ')');
+      let planningReview;
+      if (
+        same &&
+        currentRequest &&
+        (!decision ||
+          (approvalPhase === 'open' &&
+            decision.decision === 'approve' &&
+            !lifecycle.workspaceIntent))
+      ) {
+        const source = approvalPhase === 'open' ? observations : transitions;
+        const open = source.findLast(
+          (observation) =>
+            observation?.kind === 'open-gate' &&
+            Array.isArray(observation.documentBaseline) &&
+            observation.inputDigest ===
+              (approvalPhase === 'open' ? approval.snapshot.digest : lifecycle.openApprovalDigest),
+        ) as OpenReviewReference | undefined;
+        try {
+          planningReview = presentPlanningReview(
+            approvalPhase,
+            approval.snapshot.artifacts,
+            await this.ports.planning.reviewDocuments(approval.snapshot),
+            open,
+          );
+        } catch (error) {
+          return {
+            ...view,
+            status: 'unavailable',
+            decision,
+            reviewUnavailable:
+              error instanceof Error
+                ? error.message
+                : 'Current planning review documents are unavailable',
+          };
+        }
+        review.push(...planningReview.review);
         if (phase === 'design' && lifecycle.strategyProposal) {
           const { executionMode, tddMode } = lifecycle.strategyProposal.strategy;
           review.push(
@@ -224,6 +269,7 @@ export class LifecycleHumanDecisions {
         materials: same
           ? {
               request: approval.decisionRequest,
+              ...planningReview?.materials,
               specificationRoot: approval.snapshot.specificationRoot,
               ...(phase === 'design' && lifecycle.strategyProposal
                 ? {
@@ -365,6 +411,7 @@ export class LifecycleHumanDecisions {
       (assertions.phase !== view.phase || assertions.decisionKind !== view.decisionKind)
     )
       throw new Error('Human Decision does not match the original phase and kind');
+    if (view.status === 'unavailable') throw new Error(view.reviewUnavailable);
     if (view.status === 'accepted' && view.decision) {
       if (
         view.decision.decision !== input.response.decision ||

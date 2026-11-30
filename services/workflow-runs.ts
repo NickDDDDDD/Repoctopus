@@ -22,6 +22,7 @@ import {
   type ReadLifecycleDecisionInput,
   type LifecycleHumanDecisionView,
 } from './lifecycle-human-decisions.js';
+import { parseOpenClarification } from '../domains/change-lifecycle/open-clarification.js';
 import type { HumanDecisionInteraction } from '../domains/change-lifecycle/human-decision.js';
 import type { SkillDefinition } from '@deepseek-ai/dsh-skill';
 
@@ -3895,10 +3896,28 @@ export class WorkflowRuns extends Service {
         await this.coordinator.bindSkill(state.runId, skill);
       }
     }
+    // Capture the Run's Open reference once. Shared approval may subsequently be replaced
+    // by another Run, so Design compares to this observation, never to the latest Store entry.
+    let openReview;
+    if (!approvalWait && assessment.snapshot && assessment.approval) {
+      try {
+        const documents = await this.ctx.specificationPlanning.reviewDocuments(assessment.snapshot);
+        const result = state.workExecution?.acceptedSubmission?.outcome.result;
+        openReview = {
+          documentBaseline: documents.map(({ path, digest }) => ({ path, digest })),
+          ...(result?.kind === 'open-clarification'
+            ? { clarification: parseOpenClarification(result) }
+            : {}),
+        };
+      } catch (error) {
+        return this.openObservationUnavailable(state.runId, error, 'planning-gate');
+      }
+    }
     const advanced = await this.coordinator.acceptChangeObservation(
       state.runId,
       {
         kind: 'open-gate',
+        ...openReview,
         result: assessment.status,
         reason: assessment.reason,
         evidenceIds: assessment.evidenceDigests,

@@ -118,6 +118,16 @@ export class SpecificationPlanning extends Service {
     return this.store.load(changeId, approvalPhase);
   }
 
+  async reviewDocuments(snapshot: PlanningSnapshot) {
+    const provider = this.ctx.specification;
+    const manifest = await provider.planningManifest(snapshot.changeId);
+    if (manifest.semanticDigest !== snapshot.planningManifestDigest)
+      throw new Error(
+        'Review documents drifted from the approved planning manifest; refresh the current decision',
+      );
+    return provider.reviewDocuments(snapshot.changeId, snapshot.artifacts);
+  }
+
   async migrationPlan(changeId: string): Promise<SpecificationApprovalMigrationPlan> {
     const current = await this.store.load(changeId);
     if (!current) throw new Error(`Specification approval does not exist: ${changeId}`);

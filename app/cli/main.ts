@@ -5,6 +5,7 @@ import { hostname, userInfo } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { presentPlanningReview } from '../../domains/change-lifecycle/planning-review.js';
 
 import { parse } from 'yaml';
 import { PRODUCT_VERSION } from '../../platform/product/version.js';
@@ -767,8 +768,18 @@ async function specificationApprovalReview(parsed: ParsedArguments): Promise<Cli
     if (!state || state.status !== 'awaiting_approval') {
       throw new Error(`Specification is not awaiting approval: ${changeId}`);
     }
+    if (state.requestedViaRunId) {
+      throw new Error(
+        `Review this managed request with repoctopus run decide --run ${state.requestedViaRunId} to see its Run-bound approval materials`,
+      );
+    }
     const selected = await reviewSpecificationApproval({
       request: state.decisionRequest,
+      review: presentPlanningReview(
+        state.approvalPhase,
+        state.snapshot.artifacts,
+        await app.context.specificationPlanning.reviewDocuments(state.snapshot),
+      ).review,
       input: process.stdin,
       output: process.stdout,
     });
@@ -1811,6 +1822,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     }
     const selected = await reviewSpecificationApproval({
       request: approval.decisionRequest,
+      review: decisionView.presentation!.review,
       input: process.stdin,
       output: process.stdout,
       selectIsolation: lifecycle.phase === 'open',
@@ -2089,6 +2101,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
   } else if (envelope.command === 'run decision' && envelope.ok && envelope.result) {
     const view = envelope.result as LifecycleHumanDecisionView;
     lines.push('Decision status: ' + view.status + ' (' + view.changeId + ')');
+    if (view.reviewUnavailable) lines.push(view.reviewUnavailable);
     if (view.presentation) {
       for (const material of view.presentation.review) lines.push('Review: ' + material);
       lines.push(view.presentation.question);

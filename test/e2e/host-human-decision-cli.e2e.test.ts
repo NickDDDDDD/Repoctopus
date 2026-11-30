@@ -195,6 +195,21 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await git(['add', '.']);
   await git(['commit', '-m', 'spec: record actual Open materials']);
   await git(['push']);
+  const clarificationFile = path.join(root, 'open-clarification.json');
+  await writeFile(
+    clarificationFile,
+    JSON.stringify({
+      schemaVersion: 1,
+      kind: 'open-clarification',
+      mode: 'no-questions',
+      facts: [
+        {
+          reference: `${change}/specs/demo/spec.md`,
+          finding: 'The demo must be visible when requested.',
+        },
+      ],
+    }),
+  );
   await cli([
     'run',
     'work-outcome',
@@ -212,6 +227,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     'succeeded',
     '--summary',
     'Prepared and validated all four Open artifacts.',
+    '--result-file',
+    clarificationFile,
     '--consumed-layers',
     packet.context.layers
       .filter((layer) => ['action-skill', 'augmentation-skill'].includes(layer.kind))
@@ -262,6 +279,14 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     requestId: view.result!.requestId,
     proposalHash: view.result!.proposalHash,
   });
+  expect(view.result!.presentation?.review.join('\n')).toContain(
+    'The demo must be visible when requested.',
+  );
+  expect(stillPending.presentation?.review).toEqual(view.result!.presentation?.review);
+  for (const kind of ['proposal', 'design', 'delta-specs', 'tasks'])
+    expect((view.result!.materials as { documents: unknown[] }).documents).toContainEqual(
+      expect.objectContaining({ kind, changeSinceOpen: null }),
+    );
   const response = {
     ...view.result!.responseTemplate,
     decision: 'approve',
@@ -505,6 +530,13 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     decisionKind: 'specification-design',
     requiredInputs: { approve: [] },
   });
+  for (const kind of ['proposal', 'design', 'delta-specs', 'tasks'])
+    expect((design.materials as { documents: unknown[] }).documents).toContainEqual(
+      expect.objectContaining({
+        kind,
+        changeSinceOpen: kind === 'design' ? 'changed' : 'unchanged',
+      }),
+    );
   expect(design.requestId).not.toBe(view.result!.requestId);
   const prepared = (
     await cli<LifecycleHumanDecisionView>(['spec', 'approval', 'prepare', '--run', runId])

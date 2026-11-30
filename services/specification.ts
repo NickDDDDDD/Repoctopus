@@ -20,6 +20,8 @@ import type {
   SpecificationFollowUpChangeInput,
   SpecificationPhaseContext,
   SpecificationEvidenceProjection,
+  PlanningArtifactSnapshot,
+  PlanningReviewDocument,
 } from '../domains/specification/types.js';
 import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { createSpecificationPlanningGuidance } from '../domains/specification/planning-guidance.js';
@@ -173,6 +175,17 @@ export abstract class Specification extends Service implements SpecificationWork
     void signal;
     return Promise.reject(
       new Error(`Specification provider ${this.identity().id} has no Evidence projection`),
+    );
+  }
+  reviewDocuments(
+    changeId: string,
+    artifacts: readonly PlanningArtifactSnapshot[],
+  ): Promise<PlanningReviewDocument[]> {
+    void artifacts;
+    return Promise.reject(
+      new Error(
+        `Specification provider ${this.identity().id} cannot present review documents for ${changeId}`,
+      ),
     );
   }
   closureExecutionStarted(changeId: string): Promise<boolean> {

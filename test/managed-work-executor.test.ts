@@ -38,7 +38,7 @@ function frozenPacket(kind = 'build.execute'): WorkExecutionPacket {
       compositionDigest: digest('f'),
     },
     work: {
-      phase: kind === 'specification.plan' ? 'design' : 'build',
+      phase: kind === 'change.intake' ? 'open' : kind === 'specification.plan' ? 'design' : 'build',
       kind,
       packageId: 'package-1',
     },
@@ -313,6 +313,26 @@ describe('Managed Work Executor Build contract', () => {
       expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
     },
   );
+  it('keeps a successful Open submission correctable when no clarification result accompanies consumed skills', async () => {
+    const { service, authority, workDispatcher } = executor(
+      undefined,
+      [],
+      undefined,
+      'change.intake',
+      undefined,
+      (outcome) => ({ ...outcome, result: undefined }),
+    );
+    await expect(service.execute({} as never)).resolves.toMatchObject({ acceptance: null });
+    expect(authority.markHostCompleted).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining<{ diagnostic: unknown }>({
+        diagnostic: expect.stringMatching(/Open clarification/u),
+      }),
+    );
+    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
+  });
   it('keeps a successful Design submission correctable until both strategy axes are supplied', async () => {
     const { service, authority, workDispatcher } = executor(
       undefined,

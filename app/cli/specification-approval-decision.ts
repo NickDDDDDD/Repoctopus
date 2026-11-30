@@ -19,6 +19,7 @@ function menu(options: readonly { label: string; consequence: string }[]): strin
 
 export async function reviewSpecificationApproval(options: {
   request: SpecificationApprovalDecisionRequest;
+  review?: readonly string[];
   input: NodeJS.ReadableStream;
   output: NodeJS.WritableStream;
   selectIsolation?: boolean;
@@ -37,7 +38,7 @@ export async function reviewSpecificationApproval(options: {
   const choices = options.isolationOnly ? '' : menu(presentation.options);
   try {
     options.output.write(
-      `\nSpecification approval: ${options.request.changeId}\nProposal: ${options.request.proposalHash}\nChange branch: ${options.request.changeBranch.sourceBranch}\nReview: ${options.request.artifacts.map(({ kind, id }) => kind + ' (' + id + ')').join(', ')}\n\n${presentation.question}\n${choices}\n`,
+      `\nSpecification approval: ${options.request.changeId}\nProposal: ${options.request.proposalHash}\nChange branch: ${options.request.changeBranch.sourceBranch}\nReview: ${(options.review ?? options.request.artifacts.map(({ kind, id }) => kind + ' (' + id + ')')).join('\n')}\n\n${presentation.question}\n${choices}\n`,
     );
     const answer = options.isolationOnly
       ? '1'

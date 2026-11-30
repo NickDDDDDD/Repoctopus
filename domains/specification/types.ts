@@ -227,6 +227,15 @@ export interface PlanningArtifactSnapshot {
   digest: `sha256:${string}`;
 }
 
+export interface PlanningReviewDocument {
+  artifactId: string;
+  kind: PlanningArtifactSnapshot['kind'];
+  path: string;
+  absolutePath: string;
+  summary: string;
+  digest: `sha256:${string}`;
+}
+
 export interface PlanningSpecificationRoot {
   schemaVersion: 1;
   kind: 'SpecificationRoot';
@@ -341,6 +350,8 @@ export interface SpecificationApprovalState {
   changeId: string;
   approvalPhase: 'open' | 'design';
   stateVersion: number;
+  /** The Run that opened the request. Shared adoption and local isolation remain independent. */
+  requestedViaRunId?: string;
   status: SpecificationApprovalStatus;
   snapshot: PlanningSnapshot;
   decisionRequest: SpecificationApprovalDecisionRequest;

@@ -515,6 +515,7 @@ export function requestSpecificationApproval(input: {
     changeId: input.snapshot.changeId,
     approvalPhase: input.snapshot.approvalPhase,
     stateVersion: (current?.stateVersion ?? -1) + 1,
+    ...(input.decisionRunId ? { requestedViaRunId: input.decisionRunId } : {}),
     status: 'awaiting_approval',
     snapshot: structuredClone(input.snapshot),
     decisionRequest,

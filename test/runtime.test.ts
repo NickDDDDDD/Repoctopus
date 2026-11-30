@@ -637,6 +637,9 @@ describe('Repoctopus runtime', () => {
         assertCurrentProposal: () => {
           throw new Error('Not a planning decision');
         },
+        reviewDocuments: () => {
+          throw new Error('Not a planning decision');
+        },
       },
       apply: () => {
         throw new Error('Must not replay accepted transition');
