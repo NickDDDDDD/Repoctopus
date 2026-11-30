@@ -6576,6 +6576,7 @@ export class WorkflowRuns extends Service {
       throw error;
     });
     if (
+      result.value.continuation?.workspaceCorrection ||
       result.diagnostics.some(
         (diagnostic) => diagnostic.code === 'runtime.planning-observation-unavailable',
       )
