@@ -149,6 +149,18 @@ function fixture(
     }
     return result.value;
   };
+  const reviewDocuments = vi.fn(() =>
+    Promise.resolve(
+      snapshot.artifacts.map((artifact) => ({
+        artifactId: artifact.id,
+        kind: artifact.kind,
+        path: artifact.id + '.md',
+        absolutePath: '/project/' + artifact.id + '.md',
+        summary: 'Review ' + artifact.kind,
+        digest: changedDocumentDigest ?? artifact.digest,
+      })),
+    ),
+  );
   const service = new LifecycleHumanDecisions({
     workspaceRoot: '/project',
     openCodeArtsReview,
@@ -162,17 +174,7 @@ function fixture(
     planning: {
       status,
       assertCurrentProposal,
-      reviewDocuments: () =>
-        Promise.resolve(
-          snapshot.artifacts.map((artifact) => ({
-            artifactId: artifact.id,
-            kind: artifact.kind,
-            path: artifact.id + '.md',
-            absolutePath: '/project/' + artifact.id + '.md',
-            summary: 'Review ' + artifact.kind,
-            digest: changedDocumentDigest ?? artifact.digest,
-          })),
-        ),
+      reviewDocuments,
     },
     apply,
   });
@@ -199,6 +201,7 @@ function fixture(
   });
   return {
     state,
+    reviewDocuments,
     events,
     apply,
     status,
@@ -257,14 +260,18 @@ describe('Lifecycle Human Decision authority facade', () => {
           terminalArgv: ['repoctopus', 'run', 'decide', '--run', 'run-b'],
         },
       });
-      expect(held.planningPresentation?.retryArgv).toEqual(
-        expect.arrayContaining([wait.requestId, wait.proposalDigest]),
-      );
+      if (status === 'opening') expect(held.planningPresentation?.retryArgv).toBeUndefined();
+      else
+        expect(held.planningPresentation?.retryArgv).toEqual(
+          expect.arrayContaining([wait.requestId, wait.proposalDigest]),
+        );
       expect(held.humanDecision).toBeUndefined();
       vi.spyOn(f.service, 'read').mockRejectedValueOnce(
         new Error('temporary provider observation failure'),
       );
-      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toEqual(held);
+      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toMatchObject({
+        continuation: 'wait',
+      });
       const recovered = await f.service.read({ runId: 'run-b' });
       expect(recovered.presentation!.codearts?.status).toBe(status);
       expect(
@@ -352,6 +359,24 @@ describe('Lifecycle Human Decision authority facade', () => {
         requestId: response.requestId,
         proposalHash: response.proposalHash,
       };
+      const wait = f.state.changeLifecycle!.waitCondition!;
+      if (wait.kind !== 'human-decision') throw new Error('Expected a planning wait');
+      expect(wait.presentationHost).toBeUndefined();
+      f.reviewDocuments.mockRejectedValueOnce(
+        new Error('Transient Provider error in recovered gate'),
+      );
+      const ask = {
+        schemaVersion: 2,
+        continuation: 'ask',
+        reason: 'human-decision',
+        workId: null,
+        attempt: null,
+        checkEpoch: null,
+      } as const;
+      expect(await f.service.preparePlanningAsk('run-b', wait, ask)).toMatchObject({
+        continuation: 'wait',
+        reason: 'planning-presentation-required',
+      });
       const pending = await f.service.read(input);
       expect(pending.presentation?.codearts?.status).toBe('pending');
       expect(pending.presentation?.messageMarkdown).toContain('file:///');

@@ -65,6 +65,7 @@ export interface LifecycleHumanDecisionView {
     | 'not-applied'
     | 'unavailable';
   reviewUnavailable?: string;
+  presentationHost?: 'codearts';
   currentRequest: boolean;
   requiresSubmission: boolean;
   runParticipation: 'waiting' | 'adopted' | 'historical' | 'none';
@@ -202,6 +203,7 @@ export class LifecycleHumanDecisions {
       observations.some((item) => item.presentationHost === 'codearts') ||
       lastHost?.skillReferenceHost === 'codearts' ||
       (lastHost?.skillReferenceHost === undefined && lastHost?.hostId === 'external:cli:codearts');
+    if (boundCodeArts && currentRequest) view.presentationHost = 'codearts';
     const codearts = input.presentationHost === 'codearts' || boundCodeArts;
     let materialization: NonNullable<LifecycleHumanDecisionView['presentation']>['codearts'];
     const participated = observations.find((observation) =>
@@ -519,28 +521,36 @@ export class LifecycleHumanDecisions {
       wait.proposalDigest,
       '--json',
     ];
-    const held: WorkExecutionRecovery = {
+    const held = (retryEditor: boolean): WorkExecutionRecovery => ({
       schemaVersion: 2,
       workId: recovery.workId,
       attempt: recovery.attempt,
       checkEpoch: recovery.checkEpoch,
       continuation: 'wait',
       reason: 'planning-presentation-required',
-      planningPresentation: { retryArgv, terminalArgv: decisionCommands(runId).terminal },
-    };
+      planningPresentation: {
+        ...(retryEditor ? { retryArgv } : {}),
+        terminalArgv: decisionCommands(runId).terminal,
+      },
+    });
     try {
       const view = await this.read(input);
-      if (!view.currentRequest) return held;
+      if (!view.currentRequest) return held(false);
       const display = view.presentation?.codearts;
-      if (!display) return wait.presentationHost === 'codearts' ? held : recovery;
-      if (display.status === 'opened') return recovery;
-      if (display.status !== 'pending') return held;
-      const shown = await this.present(input, 'automatic');
-      return shown.presentation?.codearts?.status === 'opened' ? recovery : held;
+      if (!display)
+        return view.presentationHost === 'codearts' || wait.presentationHost === 'codearts'
+          ? held(true)
+          : recovery;
+      let status = display.status;
+      if (status === 'pending') {
+        // A lost acknowledgement is resolved from the durable launch intent.
+        const shown = await this.present(input, 'automatic').catch(() => this.read(input));
+        if (!shown.currentRequest || !shown.presentation?.codearts) return held(false);
+        status = shown.presentation.codearts.status;
+      }
+      return status === 'opened' ? recovery : held(status !== 'opening');
     } catch {
-      // The request stays pending. Only an explicit retry or an interactive terminal
-      // can recover a failed or interrupted launch.
-      return held;
+      return held(false);
     }
   }
 

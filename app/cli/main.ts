@@ -295,8 +295,10 @@ function nextActions(status: RunStatusView): string[] {
     if (status.continuation?.planningPresentation) {
       const presentation = status.continuation.planningPresentation;
       return [
-        'Keep the current approval pending. When the IDE is available, retry opening its Provider documents with ' +
-          JSON.stringify(presentation.retryArgv),
+        presentation.retryArgv
+          ? 'Keep the current approval pending. When the IDE is available, retry opening its Provider documents with ' +
+            JSON.stringify(presentation.retryArgv)
+          : 'The editor launch or its current state could not be confirmed. Keep this approval pending. Inspect the current documents in a real terminal.',
         'Alternatively display every current document in a real interactive terminal with ' +
           JSON.stringify(presentation.terminalArgv),
       ];
