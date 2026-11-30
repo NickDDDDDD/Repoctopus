@@ -18,7 +18,7 @@ Host 负责如实关联真实答复或仍覆盖当前提案的明确委托。CLI
 repoctopus.cmd run decision --workspace . --run '<run-id>' --json
 ```
 
-Open 审批时，你应能在对话中直接打开 `proposal.md`、每个能力的 `spec.md`、`design.md` 和 `tasks.md`，每份都附有内容摘要。审批材料还会列出已经问过并确认的业务问题，或说明 Agent 在哪些文件中找到了足以继续的依据。回答澄清问题后，仍需单独决定是否批准 Open。
+Open 审批时，你应能在对话中直接打开 `proposal.md`、每个能力的 `spec.md`、`design.md` 和 `tasks.md`，每份都附有内容摘要。OpenSpec 若已为该 Change 明确跳过 delta spec，审批中会说明。材料还会列出已经问过并确认的业务问题，或说明 Agent 在哪些文件中找到了足以继续的依据。回答澄清问题后，仍需单独决定是否批准 Open。
 
 Design 审批会再次列出完整材料，并指出相对于已批准 Open 的变化。即使你要求 Agent 简短回答，两次审批仍分别进行。你可以打开原文后批准、要求修改或拒绝。尚未给出当前决定时，Run 保持等待。
 
