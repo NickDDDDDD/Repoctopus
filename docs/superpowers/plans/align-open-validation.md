@@ -12,7 +12,7 @@ base-ref: 6dc3c71f989ba45cfd7eb126a08446be41166f22
 
 ## 返工与重观测
 <!-- comet-task-ref:cdd6ed35-6a15-4f95-bd22-a0109bf25840 -->
-逐项给出 tasks.md 的确切标记；将 Git 的确定性状态与远端失败分开；将诊断绑定到 Work 输入并验证状态和审批栅栏。
+逐项给出 tasks.md 的确切标记，将 Git 的确定性状态与远端失败分开。Open 返工绑定 Work 输入。Design 工作区纠正保留已接受的工作结果、Run 与 Open 决定，通过真实安装包验证提交和推送前后的审批边界。
 
 ## 发布格式验收
 <!-- comet-task-ref:2de8da72-3313-49e4-b5c4-362eb56e1360 -->

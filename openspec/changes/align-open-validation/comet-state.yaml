@@ -16,7 +16,7 @@ base_ref: 6dc3c71f989ba45cfd7eb126a08446be41166f22
 design_doc: openspec/changes/align-open-validation/design.md
 plan: docs/superpowers/plans/align-open-validation.md
 verify_result: pending
-verify_failures: 0
+verify_failures: 1
 verification_report: null
 branch_status: pending
 created_at: 2026-11-30
@@ -26,12 +26,12 @@ archived: false
 bound_branch: codex/align-open-validation
 direct_override: false
 handoff_context: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-handoff_hash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
+handoff_hash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
 classic_profile: null
 classic_migration: null
 run_checkpoint:
-  schema: comet.workflow-run-checkpoint.v1
-  hash: 208f4a7a21696611cec6857ef4fe4b58237e21a6ba69eec1625553b30f1695f0
+  schema: comet.workflow-run-checkpoint.v2
+  hash: 0120346a77936b6d0e5b74830a2a6a13311cc8dcb2d9d898ef79d2650201976b
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -40,9 +40,9 @@ run_checkpoint:
     workflow:
       id: comet-classic-full
       version: "1"
-      hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+      hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
     definitionHashes:
-      '["comet-classic-full","1"]': ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+      '["comet-classic-full","1"]': 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
     initialStateHash: aff4ecec6297b675b7a7ca588c435edbaf230865018173297f803ec288781912
     input:
       change: align-open-validation
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 3
+      checkEpoch: 6
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -66,7 +66,7 @@ run_checkpoint:
       designDoc: openspec/changes/align-open-validation/design.md
       directOverride: false
       handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-      handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
+      handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
       isolation: current
       language: zh-CN
       phase: verify
@@ -76,12 +76,12 @@ run_checkpoint:
       tddMode: tdd
       verificationReport: null
       verifiedAt: null
-      verifyFailures: 0
+      verifyFailures: 1
       verifyMode: null
       verifyResult: pending
       workflow: full
     status: running
-    sequence: 16
+    sequence: 31
     actions:
       - attempt: 1
         claim:
@@ -138,26 +138,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
+          outputs: {}
         inputHash: 8d7add5d549e6e855f2daba20123df74d5c53f9a83cc9a443a65591bf0b9a7ed
         outcome:
           actionId: align-open-validation:4
@@ -196,28 +177,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: d55ba825c466bdf8020027b977c20f56b2c0f42c5ca2edc5d137fa1b424e886e
         outcome:
           actionId: align-open-validation:5
@@ -265,59 +225,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.design.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-            full.design.handoff:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: d91605f7e14c3a0983a90a569ced8952c9b89bb80702c353ab03d91ea8dec53f
         outcome:
           actionId: align-open-validation:7
@@ -356,64 +264,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.design.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-            full.design.document:
-              designDoc: openspec/changes/align-open-validation/design.md
-            full.design.evidence:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-            full.design.handoff:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: 1a04052540ffbe88135600d6872db78c62459dab6f837d3b978a6a4587344ae1
         outcome:
           actionId: align-open-validation:9
@@ -458,89 +309,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.build.configure:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-            full.build.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-            full.design.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-            full.design.document:
-              designDoc: openspec/changes/align-open-validation/design.md
-            full.design.evidence:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-            full.design.handoff:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: 2f1275754089bc924cad02b1c880d8604e38403901df7a4a0521afced1be9377
         outcome:
           actionId: align-open-validation:11
@@ -587,101 +356,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.build.configure:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-            full.build.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-            full.build.plan:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-            full.build.plan.evidence:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-            full.design.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-            full.design.document:
-              designDoc: openspec/changes/align-open-validation/design.md
-            full.design.evidence:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-            full.design.handoff:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: f11759aadce780487b889caabfe21d8615f3eeb85c0b70890a9cb2db00ee27f6
         outcome:
           actionId: align-open-validation:13
@@ -720,103 +395,7 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.build.configure:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-            full.build.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-            full.build.execute:
-              event: build-complete
-            full.build.plan:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-            full.build.plan.evidence:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-            full.design.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-            full.design.document:
-              designDoc: openspec/changes/align-open-validation/design.md
-            full.design.evidence:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-            full.design.handoff:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: b59cd679e6d3260bc267a2d0dc0bbd04a16986f4388fa3be043c26e735cd2dcb
         outcome:
           actionId: align-open-validation:14
@@ -864,6 +443,14 @@ run_checkpoint:
         stepId: full.build.check
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-35e3d0d355165eb9237f6790cb0e5093355b494b7c70b441c73782de666ff379
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
         id: align-open-validation:16
         input:
           input:
@@ -871,133 +458,466 @@ run_checkpoint:
             changeDir: openspec/changes/align-open-validation
             workspaceBaseline:
               ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-          outputs:
-            full.build.check:
-              argv:
-                - node
-                - node_modules/vitest/vitest.mjs
-                - run
-                - test/planning-workspace-observation.test.ts
-                - test/specification.test.ts
-                - test/e2e/specification-validation-authority.e2e.test.ts
-                - --maxWorkers
-                - "2"
-              changedDuringExecution: []
-              checkEpoch: 2
-              contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
-              cwd: .
-              environment: 354918c52211b0f5117275e49573f200c137c19c55cb90f3178705271712408a
-              exitCode: 0
-              inputAfter: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
-              inputBefore: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
-              manifestHash: 9c433322522639b7581e747122de62f439edc41e16ecb3ee4318e2931631a184
-              manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/241a4d28-696d-4f7c-a8d3-dc09b4593e11.manifest
-              receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-              reusable: false
-              reused: false
-              scope: build
-              tier: full
-              timeoutMs: 2700000
-            full.build.check.evidence:
-              contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
-              ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-            full.build.configure:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-            full.build.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-            full.build.execute:
-              event: build-complete
-            full.build.plan:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-            full.build.plan.evidence:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-            full.design.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-            full.design.document:
-              designDoc: openspec/changes/align-open-validation/design.md
-            full.design.evidence:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-            full.design.handoff:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-            full.open:
-              event: open-complete
-            full.open.confirm:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-            full.open.evidence:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-            full.open.revalidate:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          outputs: {}
         inputHash: e4b9cbe5ead0c2ada3f43a91e6232d605cc063657e9d575422153547f201e460
+        outcome:
+          actionId: align-open-validation:16
+          attempt: 1
+          claimToken: portable-35e3d0d355165eb9237f6790cb0e5093355b494b7c70b441c73782de666ff379
+          inputHash: e4b9cbe5ead0c2ada3f43a91e6232d605cc063657e9d575422153547f201e460
+          outcomeId: 0bc37f0f-c10e-44ca-b778-11a29dc4f791
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/align-open-validation.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 83e4af9ed967c2d51e4a78d187f5b069c82aa9fc1fd54cbba730cc19ec704953
+            outcomeId: 0bc37f0f-c10e-44ca-b778-11a29dc4f791
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-8931fabecce1ef56e9851a1c2db8c6cca253c613313ca008b4d1efd236312251
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:18
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: d4d5fa02ce6be3c0c367274f65d23ea43b511982bb5033f8569db911d2fc274a
+        outcome:
+          actionId: align-open-validation:18
+          attempt: 1
+          claimToken: portable-8931fabecce1ef56e9851a1c2db8c6cca253c613313ca008b4d1efd236312251
+          inputHash: d4d5fa02ce6be3c0c367274f65d23ea43b511982bb5033f8569db911d2fc274a
+          outcomeId: f1b04b43-d766-4873-86de-84906bcc5fdd
+          output:
+            argv:
+              - npm.cmd
+              - run
+              - verify
+            changedDuringExecution:
+              - scripts/multirepo-package-host.mjs
+            checkEpoch: 3
+            contentHash: dc28f011da9d84912884fff26f18a3ab29f666361f2ff5c00fe7d1e76098d97b
+            cwd: .
+            deliveryInputs:
+              scripts/multirepo-package-host.mjs: 8819f693f8046c82067ca166dc41c4d707c211263dbc0891f92848f3c0c038c2
+            environment: 86cc8f9595bfcbad8b445d445700ae2d103a17abb56758ac5479dfc96207096d
+            exitCode: 1
+            inputAfter: cde37a9f36222cbafac518fc5ffbadc802c49ed712e341ae64ebd2a0133b71d4
+            inputBefore: b4f703a631c06649397cc89f5e8e2399eb7b262799b9966d9766720cf25d4ae3
+            manifestHash: 8ac8ee3dfe7031cb393bdaa099cfecea1f279ac8434fe847d883460c40a778e1
+            manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/091c6a8c-3a72-43bc-a0af-dac689d1271e.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/f98586ef-276f-4163-8ea2-63332fd90fae.log
+            reusable: false
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: failed
+        protocolVersion: 1
+        receipts:
+          - hash: c8c50188128c88913279603b282b3fa04c3decc163d3c577ce73e6e05291c145
+            outcomeId: f1b04b43-d766-4873-86de-84906bcc5fdd
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: failed
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        id: align-open-validation:19
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: e1ff69e0ebcbc5dc844f2642c9d34f02bb79e247f7e54f1a0f549591ab24d430
+        protocolVersion: 1
+        reason: 命令 revise-design 已取代待执行 Action
+        receipts: []
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: cancelled
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-a560c8def35c462cb06192323b043ac8f36448fd744dc5708b17e8fd758bcbc1
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:20
+        input:
+          activation:
+            expectedRevision: 29
+            fromPhase: build
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: df621154d91e1198252fa9ba79ec86a0b117c0eff4707f9693240b0e5fc00232
+        outcome:
+          actionId: align-open-validation:20
+          attempt: 1
+          claimToken: portable-a560c8def35c462cb06192323b043ac8f36448fd744dc5708b17e8fd758bcbc1
+          inputHash: df621154d91e1198252fa9ba79ec86a0b117c0eff4707f9693240b0e5fc00232
+          outcomeId: a3ad3cc3-3d66-461d-b9a9-01a9e7cac625
+          output:
+            handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+            handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+            proposal: 保留 Open 预检。Design Work 已接受时只读观察同一工作区，next/status/resume 反馈确定性 Git
+              状态；提交推送后在原 Run 创建独立 Design 审批。远端故障保留原工作并重观测。真实五仓安装包证明成果与 Open
+              决定保持。
+            requirementsEvidence:
+              contentHash: 662a5c1708512a06639a040176b10f35719bd9b02a312c30f2c3dd0ec6c8fd56
+              ref: openspec/changes/align-open-validation
+            sourceEvidence:
+              contentHash: f938cc4d724d3372ea6396b855b1f6465a59d25fd1c5f704d55b29b9455046e2
+              ref: openspec/changes/align-open-validation
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 49ef8aa7af440db4c7ef7189da8e2b0938790d4eb24ce6d831fdd47440f08ce6
+            outcomeId: a3ad3cc3-3d66-461d-b9a9-01a9e7cac625
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-694a5e95bb2c69b7269f24390950be0dc4256914c582945fb85306f70d60b891
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:22
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: e4b22031ce2c57420248bee98bfa9e0dddd892a8e83c6122bb86b86978bf47e1
+        outcome:
+          actionId: align-open-validation:22
+          attempt: 1
+          claimToken: portable-694a5e95bb2c69b7269f24390950be0dc4256914c582945fb85306f70d60b891
+          inputHash: e4b22031ce2c57420248bee98bfa9e0dddd892a8e83c6122bb86b86978bf47e1
+          outcomeId: 0fa95ba0-d046-4341-a5b2-d5c4bd5f79db
+          output:
+            designDoc: openspec/changes/align-open-validation/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 371f159f1e8af62205f92534e0ad10637482738be96122936fcb2bdbc9b0212f
+            outcomeId: 0fa95ba0-d046-4341-a5b2-d5c4bd5f79db
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-347880eec08d094c014849e7792d46b86c0604602667c70b7efbce57e769c4f8
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:24
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: 6f3e3fea40367e38f2a93a5111907ab06c15d5e33c8d2371b0c9f9c686dd8dae
+        outcome:
+          actionId: align-open-validation:24
+          attempt: 1
+          claimToken: portable-347880eec08d094c014849e7792d46b86c0604602667c70b7efbce57e769c4f8
+          inputHash: 6f3e3fea40367e38f2a93a5111907ab06c15d5e33c8d2371b0c9f9c686dd8dae
+          outcomeId: 18b1d0c0-ba49-475b-88ef-a8635e9ff776
+          output:
+            designEvidence:
+              contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+              ref: openspec/changes/align-open-validation/design.md
+            plan: docs/superpowers/plans/align-open-validation.md
+            planEvidence:
+              contentHash: fb27aaf3c487a01d8acd1fce52773d52ae68e9d4566f804c7d95eca07c3065cc
+              ref: docs/superpowers/plans/align-open-validation.md
+            taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f13aaf05d44a59805a94af09e3f4c3684c8eaec942445d84680ecb5c1d362734
+            outcomeId: 18b1d0c0-ba49-475b-88ef-a8635e9ff776
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: align-open-validation-builder
+          token: portable-46eb836151cb7cfaa119f229405475f24d74901979f25250e4b5ebf13c18bdcd
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:26
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: 7ab9eb95fdf0a2afa95bfefd09d6d06b6d18e9a252ebf4e04494981cb9c62ffe
+        outcome:
+          actionId: align-open-validation:26
+          attempt: 1
+          claimToken: portable-46eb836151cb7cfaa119f229405475f24d74901979f25250e4b5ebf13c18bdcd
+          inputHash: 7ab9eb95fdf0a2afa95bfefd09d6d06b6d18e9a252ebf4e04494981cb9c62ffe
+          outcomeId: d8aa5a21-78a8-4e39-a471-83b5ce54ec15
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: bc0b8adad4a90099a33db265a9e6a770f5f49d12e0f5c34b1c85efd91c6c6f3b
+            outcomeId: d8aa5a21-78a8-4e39-a471-83b5ce54ec15
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-ba0ca5185026202f077e8c1778b5bcf2d6c2b3393b81c577c748ea6f539c6088
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:27
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: 166b124c54466535cb901bdcfde180d9bfe3ede255fe2cf79cdfb9aec38a1942
+        outcome:
+          actionId: align-open-validation:27
+          attempt: 1
+          claimToken: portable-ba0ca5185026202f077e8c1778b5bcf2d6c2b3393b81c577c748ea6f539c6088
+          inputHash: 166b124c54466535cb901bdcfde180d9bfe3ede255fe2cf79cdfb9aec38a1942
+          outcomeId: fef81eec-d1ad-49b9-b531-1ba930d5588e
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/planning-workspace-observation.test.ts
+              - test/cli-continuation.test.ts
+              - test/specification.test.ts
+              - test/e2e/specification-validation-authority.e2e.test.ts
+              - --maxWorkers
+              - "2"
+            changedDuringExecution:
+              - verification/align-open-validation/verification-report.md
+            checkEpoch: 5
+            contentHash: 9e94182d9a6149ea63979fc6290ed75d9874af70bb9bd1e4a1b4671a8dafb9a2
+            cwd: .
+            environment: 82334f488b3e551c7f210948aefc3836749b07b44354740e3d14f74718da4438
+            exitCode: 0
+            inputAfter: 26fc65510a54d819249b41bc5a6730f6d44a0a87601f1b5dafbdca20d78b2889
+            inputBefore: dadd1ab319622f62afe18c086a94dd149c05b393f5f747afa40fd0b6ebaf0b2d
+            manifestHash: 2847335210aa4dd6ef8454efbc73104113f8edc68b711fe0f2b56e7eaa9cb0af
+            manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/bf0f837f-8117-49b2-8e1e-9ad613969467.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/8529f505-174f-48be-ba26-f16e9d9b09c7.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: failed
+        protocolVersion: 1
+        receipts:
+          - hash: 63700a9ec491d3450b51896f2ae5f66068f78c2b9ca55b040aa61d4d62bb725e
+            outcomeId: fef81eec-d1ad-49b9-b531-1ba930d5588e
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: failed
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: align-open-validation-builder
+          token: portable-8e8bf350a515885edfc08e18d3aea06ed216df7290f78d27335e10641da30a5b
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:28
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: cdce2d4838648692284e4b74f0184aeba7c05b511b7e78d1039929a3b9dd3b63
+        outcome:
+          actionId: align-open-validation:28
+          attempt: 1
+          claimToken: portable-8e8bf350a515885edfc08e18d3aea06ed216df7290f78d27335e10641da30a5b
+          inputHash: cdce2d4838648692284e4b74f0184aeba7c05b511b7e78d1039929a3b9dd3b63
+          outcomeId: 1435146b-1105-48b0-8e42-3b57570663aa
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 8fcbc3874c1765c7a91d4074a425c9bdc996349afbbc992c3141e6b7f13f51df
+            outcomeId: 1435146b-1105-48b0-8e42-3b57570663aa
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-5dbfbee123d8e7d7dc2d55814437ee837e7b2525ad5f6b8b8290a33b34dc0ca0
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: align-open-validation:29
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: cdce2d4838648692284e4b74f0184aeba7c05b511b7e78d1039929a3b9dd3b63
+        outcome:
+          actionId: align-open-validation:29
+          attempt: 1
+          claimToken: portable-5dbfbee123d8e7d7dc2d55814437ee837e7b2525ad5f6b8b8290a33b34dc0ca0
+          inputHash: cdce2d4838648692284e4b74f0184aeba7c05b511b7e78d1039929a3b9dd3b63
+          outcomeId: 31b78abc-637e-4613-b772-39a3a2f67a6b
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/planning-workspace-observation.test.ts
+              - test/cli-continuation.test.ts
+              - --maxWorkers
+              - "2"
+            changedDuringExecution: []
+            checkEpoch: 5
+            contentHash: 9a5cd20723ce45f42d97629c2b76f83ba4a9c7e3cacf0dd6c59abbbb94cf3229
+            cwd: .
+            environment: 15290b47b529bae4155c14ecdf403980ec43113bcdef1de68eceb18994e13370
+            exitCode: 0
+            inputAfter: 41206b4f5096021b1c26063e0573e15509878ded3ac4ab4231d7964abedea167
+            inputBefore: 41206b4f5096021b1c26063e0573e15509878ded3ac4ab4231d7964abedea167
+            manifestHash: f9d744b66e94bbc856c0b150b10304316388b206b4103afcbf2a104954a66ea9
+            manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/da6048d5-e919-4d42-99fa-2d111ac9f6fb.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/af3937a0-d9e8-4a9c-868c-ed2d78e5287f.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 571432106e0e580d2412d369bc92aee887613d60d553dd7cb70e90994c9696df
+            outcomeId: 31b78abc-637e-4613-b772-39a3a2f67a6b
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: align-open-validation
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        id: align-open-validation:31
+        input:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs: {}
+        inputHash: 7b32d79fdadf56e9de8e03160c78cd4949cf3a2d37cd21d7ac4d2fdd25bbf599
         protocolVersion: 1
         receipts: []
         reconciliations: []
@@ -1008,721 +928,68 @@ run_checkpoint:
         status: pending
         stepId: full.verify.run
         type: invoke_skill
+    commands:
+      - id: 41e39e95a5df5920893c39ce40defcf0381d7072d861bc8c9a70d9b098792cd8
+        name: revise-design
+        inputHash: 073a1072e514e2f69550bd82aaf44b48ed1b2a53e95a135f0d2050480e22656f
+        actionId: align-open-validation:20
     actionContexts:
       align-open-validation:1:
         results: {}
         sequence: 1
       align-open-validation:11:
-        results:
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.build.confirm:
-            sequence: 10
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 11
       align-open-validation:13:
-        results:
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.build.confirm:
-            sequence: 10
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-          full.build.plan:
-            sequence: 11
-            value:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-          full.build.plan.evidence:
-            sequence: 12
-            value:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 13
       align-open-validation:14:
-        results:
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.build.confirm:
-            sequence: 10
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-          full.build.execute:
-            sequence: 13
-            value:
-              event: build-complete
-          full.build.plan:
-            sequence: 11
-            value:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-          full.build.plan.evidence:
-            sequence: 12
-            value:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 14
       align-open-validation:16:
-        results:
-          full.build.check:
-            sequence: 14
-            value:
-              argv:
-                - node
-                - node_modules/vitest/vitest.mjs
-                - run
-                - test/planning-workspace-observation.test.ts
-                - test/specification.test.ts
-                - test/e2e/specification-validation-authority.e2e.test.ts
-                - --maxWorkers
-                - "2"
-              changedDuringExecution: []
-              checkEpoch: 2
-              contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
-              cwd: .
-              environment: 354918c52211b0f5117275e49573f200c137c19c55cb90f3178705271712408a
-              exitCode: 0
-              inputAfter: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
-              inputBefore: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
-              manifestHash: 9c433322522639b7581e747122de62f439edc41e16ecb3ee4318e2931631a184
-              manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/241a4d28-696d-4f7c-a8d3-dc09b4593e11.manifest
-              receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-              reusable: false
-              reused: false
-              scope: build
-              tier: full
-              timeoutMs: 2700000
-          full.build.check.evidence:
-            sequence: 15
-            value:
-              contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
-              ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.build.confirm:
-            sequence: 10
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-          full.build.execute:
-            sequence: 13
-            value:
-              event: build-complete
-          full.build.plan:
-            sequence: 11
-            value:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-          full.build.plan.evidence:
-            sequence: 12
-            value:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 16
+      align-open-validation:18:
+        results: {}
+        sequence: 18
+      align-open-validation:19:
+        results: {}
+        sequence: 19
+      align-open-validation:20:
+        results: {}
+        sequence: 20
+      align-open-validation:22:
+        results: {}
+        sequence: 22
+      align-open-validation:24:
+        results: {}
+        sequence: 24
+      align-open-validation:26:
+        results: {}
+        sequence: 26
+      align-open-validation:27:
+        results: {}
+        sequence: 27
+      align-open-validation:28:
+        results: {}
+        sequence: 28
+      align-open-validation:29:
+        results: {}
+        sequence: 29
+      align-open-validation:31:
+        results: {}
+        sequence: 31
       align-open-validation:4:
-        results:
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
+        results: {}
         sequence: 4
       align-open-validation:5:
-        results:
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 5
       align-open-validation:7:
-        results:
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 7
       align-open-validation:9:
-        results:
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         sequence: 9
     waits:
       - id: align-open-validation:3
@@ -1745,16 +1012,7 @@ run_checkpoint:
         choices:
           - approved
           - rejected
-        results:
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
+        results: {}
         decision:
           id: classic-open-eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
           choice: approved
@@ -1785,49 +1043,7 @@ run_checkpoint:
         choices:
           - approved
           - rejected
-        results:
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         decision:
           id: classic-design-ac5c7f7c6cdd713893cd2202e1ed6e01e2fcfb48f729fdcba5cc5d46e2cad451-approved
           choice: approved
@@ -1855,105 +1071,50 @@ run_checkpoint:
         choices:
           - approved
           - rejected
-        results:
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         decision:
           id: 937e3ba8-d4a3-43fe-ba77-afda00b44749
           choice: approved
           proposalHash: 51ac5998f39f00059371956d69ff414b5149b398b4f9393567ab5a5915ea1ce7
+      - id: align-open-validation:21
+        stepId: full.design.confirm
+        sequence: 21
+        status: resolved
+        proposal:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+              handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+              proposal: 保留 Open 预检。Design Work 已接受时只读观察同一工作区，next/status/resume 反馈确定性 Git
+                状态；提交推送后在原 Run 创建独立 Design 审批。远端故障保留原工作并重观测。真实五仓安装包证明成果与 Open
+                决定保持。
+              requirementsEvidence:
+                contentHash: 662a5c1708512a06639a040176b10f35719bd9b02a312c30f2c3dd0ec6c8fd56
+                ref: openspec/changes/align-open-validation
+              sourceEvidence:
+                contentHash: f938cc4d724d3372ea6396b855b1f6465a59d25fd1c5f704d55b29b9455046e2
+                ref: openspec/changes/align-open-validation
+        proposalHash: f1caddbaf5031f700a4b56b7172b96f1c7861ff1e7a4dda66b3b6d57bbd8b7a3
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-f1caddbaf5031f700a4b56b7172b96f1c7861ff1e7a4dda66b3b6d57bbd8b7a3-approved
+          choice: approved
+          proposalHash: f1caddbaf5031f700a4b56b7172b96f1c7861ff1e7a4dda66b3b6d57bbd8b7a3
     evidenceWaits:
       - id: align-open-validation:2
         stepId: full.open.evidence
         sequence: 2
         kind: classic-open-artifacts
         status: resolved
-        results:
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
+        results: {}
         receipt:
           ref: openspec/changes/align-open-validation
           contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
@@ -1963,75 +1124,7 @@ run_checkpoint:
         sequence: 8
         kind: classic-design-document
         status: resolved
-        results:
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         receipt:
           ref: openspec/changes/align-open-validation/design.md
           contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
@@ -2041,120 +1134,7 @@ run_checkpoint:
         sequence: 12
         kind: classic-build-plan
         status: resolved
-        results:
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.build.confirm:
-            sequence: 10
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-          full.build.plan:
-            sequence: 11
-            value:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
-              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-              handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-              proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-              requirementsEvidence:
-                contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                ref: openspec/changes/align-open-validation
-              sourceEvidence:
-                contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        results: {}
         receipt:
           ref: docs/superpowers/plans/align-open-validation.md
           contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
@@ -2164,118 +1144,87 @@ run_checkpoint:
         sequence: 15
         kind: classic-build-check
         status: resolved
-        results:
-          full.build.check:
-            sequence: 14
-            value:
-              argv:
-                - node
-                - node_modules/vitest/vitest.mjs
-                - run
-                - test/planning-workspace-observation.test.ts
-                - test/specification.test.ts
-                - test/e2e/specification-validation-authority.e2e.test.ts
-                - --maxWorkers
-                - "2"
-              changedDuringExecution: []
-              checkEpoch: 2
-              contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
-              cwd: .
-              environment: 354918c52211b0f5117275e49573f200c137c19c55cb90f3178705271712408a
-              exitCode: 0
-              inputAfter: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
-              inputBefore: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
-              manifestHash: 9c433322522639b7581e747122de62f439edc41e16ecb3ee4318e2931631a184
-              manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/241a4d28-696d-4f7c-a8d3-dc09b4593e11.manifest
-              receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-              reusable: false
-              reused: false
-              scope: build
-              tier: full
-              timeoutMs: 2700000
-          full.build.configure:
-            sequence: 9
-            value:
-              boundBranch: codex/align-open-validation
-              buildMode: autonomous
-              directOverride: false
-              isolation: current
-              reviewMode: standard
-              subagentDispatch: null
-              tddMode: tdd
-          full.build.confirm:
-            sequence: 10
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.build.configure:
-                    boundBranch: codex/align-open-validation
-                    buildMode: autonomous
-                    directOverride: false
-                    isolation: current
-                    reviewMode: standard
-                    subagentDispatch: null
-                    tddMode: tdd
-          full.build.execute:
-            sequence: 13
-            value:
-              event: build-complete
-          full.build.plan:
-            sequence: 11
-            value:
-              designEvidence:
-                contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-                ref: openspec/changes/align-open-validation/design.md
-              plan: docs/superpowers/plans/align-open-validation.md
-              planEvidence:
-                contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-                ref: docs/superpowers/plans/align-open-validation.md
-              taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-          full.build.plan.evidence:
-            sequence: 12
-            value:
-              contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-              ref: docs/superpowers/plans/align-open-validation.md
-          full.design.confirm:
-            sequence: 6
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.design.handoff:
-                    handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                    handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                    proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                      Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
-                    requirementsEvidence:
-                      contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
-                      ref: openspec/changes/align-open-validation
-                    sourceEvidence:
-                      contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
-                      ref: openspec/changes/align-open-validation
-          full.design.document:
-            sequence: 7
-            value:
-              designDoc: openspec/changes/align-open-validation/design.md
-          full.design.evidence:
-            sequence: 8
-            value:
-              contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-              ref: openspec/changes/align-open-validation/design.md
-          full.design.handoff:
-            sequence: 5
-            value:
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
+          contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
+          submissionId: 7b25e6b0-4be0-4718-ae33-ace383e96aa3
+      - id: align-open-validation:17
+        stepId: full.verify.report.evidence
+        sequence: 17
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/align-open-validation.md
+          contentHash: ba0088223ebf9d2c933f09494e63279c87f95d14e67ff3cf6c07f1377f9c0962
+          submissionId: 55e47360-9240-4d11-962b-e4e30aaea9f4
+      - id: align-open-validation:23
+        stepId: full.design.evidence
+        sequence: 23
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/align-open-validation/design.md
+          contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+          submissionId: a32bece2-f9ea-4629-9f97-b60823a0691f
+      - id: align-open-validation:25
+        stepId: full.build.plan.evidence
+        sequence: 25
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/align-open-validation.md
+          contentHash: fb27aaf3c487a01d8acd1fce52773d52ae68e9d4566f804c7d95eca07c3065cc
+          submissionId: 1e7dc89d-c4e3-441b-b820-d878c282ef52
+      - id: align-open-validation:30
+        stepId: full.build.check.evidence
+        sequence: 30
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/af3937a0-d9e8-4a9c-868c-ed2d78e5287f.log
+          contentHash: 9a5cd20723ce45f42d97629c2b76f83ba4a9c7e3cacf0dd6c59abbbb94cf3229
+          submissionId: 577f030e-d818-4a16-bc69-05551da90cd5
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 48
+  sourceHash: 615705625b4f21203e441933a50d873d1885977d04119d3020e879573aeb3855
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+              ref: openspec/changes/align-open-validation
+      - contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+        ref: openspec/changes/align-open-validation
+      - contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+      - choice: approved
+        proposal:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs:
+            full.design.handoff:
               handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
               handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
               proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
@@ -2286,44 +1235,312 @@ run_checkpoint:
               sourceEvidence:
                 contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
                 ref: openspec/changes/align-open-validation
-          full.open:
-            sequence: 1
-            value:
-              event: open-complete
-          full.open.confirm:
-            sequence: 3
-            value:
-              choice: approved
-              proposal:
-                input:
-                  change: align-open-validation
-                  changeDir: openspec/changes/align-open-validation
-                  workspaceBaseline:
-                    ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-                outputs:
-                  full.open:
-                    event: open-complete
-                  full.open.evidence:
-                    contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                    ref: openspec/changes/align-open-validation
-          full.open.evidence:
-            sequence: 2
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-              ref: openspec/changes/align-open-validation
-          full.open.revalidate:
-            sequence: 4
-            value:
-              contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-        receipt:
-          ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-          contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
-          submissionId: 7b25e6b0-4be0-4718-ae33-ace383e96aa3
-    ready: []
-    joins: {}
-    outputs:
-      full.build.check:
-        sequence: 14
+      - handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+        handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
+        proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
+          Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
+        requirementsEvidence:
+          contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
+          ref: openspec/changes/align-open-validation
+        sourceEvidence:
+          contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
+          ref: openspec/changes/align-open-validation
+      - designDoc: openspec/changes/align-open-validation/design.md
+      - contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
+        ref: openspec/changes/align-open-validation/design.md
+      - boundBranch: codex/align-open-validation
+        buildMode: autonomous
+        directOverride: false
+        isolation: current
+        reviewMode: standard
+        subagentDispatch: null
+        tddMode: tdd
+      - choice: approved
+        proposal:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs:
+            full.build.configure:
+              boundBranch: codex/align-open-validation
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: tdd
+      - designEvidence:
+          contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
+          ref: openspec/changes/align-open-validation/design.md
+        plan: docs/superpowers/plans/align-open-validation.md
+        planEvidence:
+          contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
+          ref: docs/superpowers/plans/align-open-validation.md
+        taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+      - contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
+        ref: docs/superpowers/plans/align-open-validation.md
+      - event: build-complete
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/planning-workspace-observation.test.ts
+          - test/specification.test.ts
+          - test/e2e/specification-validation-authority.e2e.test.ts
+          - --maxWorkers
+          - "2"
+        changedDuringExecution: []
+        checkEpoch: 2
+        contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
+        cwd: .
+        environment: 354918c52211b0f5117275e49573f200c137c19c55cb90f3178705271712408a
+        exitCode: 0
+        inputAfter: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
+        inputBefore: dfd577e5f0ef82ac2644b788a97ceb54f2fdaba7de1b827b874080b237e8bf37
+        manifestHash: 9c433322522639b7581e747122de62f439edc41e16ecb3ee4318e2931631a184
+        manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/241a4d28-696d-4f7c-a8d3-dc09b4593e11.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
+        ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
+      - contentHash: ba0088223ebf9d2c933f09494e63279c87f95d14e67ff3cf6c07f1377f9c0962
+        ref: docs/superpowers/reports/align-open-validation.md
+      - event: verification-ready
+        verificationReport: docs/superpowers/reports/align-open-validation.md
+      - argv:
+          - npm.cmd
+          - run
+          - verify
+        changedDuringExecution:
+          - scripts/multirepo-package-host.mjs
+        checkEpoch: 3
+        contentHash: dc28f011da9d84912884fff26f18a3ab29f666361f2ff5c00fe7d1e76098d97b
+        cwd: .
+        deliveryInputs:
+          scripts/multirepo-package-host.mjs: 8819f693f8046c82067ca166dc41c4d707c211263dbc0891f92848f3c0c038c2
+        environment: 86cc8f9595bfcbad8b445d445700ae2d103a17abb56758ac5479dfc96207096d
+        exitCode: 1
+        inputAfter: cde37a9f36222cbafac518fc5ffbadc802c49ed712e341ae64ebd2a0133b71d4
+        inputBefore: b4f703a631c06649397cc89f5e8e2399eb7b262799b9966d9766720cf25d4ae3
+        manifestHash: 8ac8ee3dfe7031cb393bdaa099cfecea1f279ac8434fe847d883460c40a778e1
+        manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/091c6a8c-3a72-43bc-a0af-dac689d1271e.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/f98586ef-276f-4163-8ea2-63332fd90fae.log
+        reusable: false
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - choice: approved
+        proposal:
+          input:
+            change: align-open-validation
+            changeDir: openspec/changes/align-open-validation
+            workspaceBaseline:
+              ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+              handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+              proposal: 保留 Open 预检。Design Work 已接受时只读观察同一工作区，next/status/resume 反馈确定性 Git
+                状态；提交推送后在原 Run 创建独立 Design 审批。远端故障保留原工作并重观测。真实五仓安装包证明成果与 Open
+                决定保持。
+              requirementsEvidence:
+                contentHash: 662a5c1708512a06639a040176b10f35719bd9b02a312c30f2c3dd0ec6c8fd56
+                ref: openspec/changes/align-open-validation
+              sourceEvidence:
+                contentHash: f938cc4d724d3372ea6396b855b1f6465a59d25fd1c5f704d55b29b9455046e2
+                ref: openspec/changes/align-open-validation
+      - handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+        handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+        proposal: 保留 Open 预检。Design Work 已接受时只读观察同一工作区，next/status/resume 反馈确定性 Git
+          状态；提交推送后在原 Run 创建独立 Design 审批。远端故障保留原工作并重观测。真实五仓安装包证明成果与 Open 决定保持。
+        requirementsEvidence:
+          contentHash: 662a5c1708512a06639a040176b10f35719bd9b02a312c30f2c3dd0ec6c8fd56
+          ref: openspec/changes/align-open-validation
+        sourceEvidence:
+          contentHash: f938cc4d724d3372ea6396b855b1f6465a59d25fd1c5f704d55b29b9455046e2
+          ref: openspec/changes/align-open-validation
+      - contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+        ref: openspec/changes/align-open-validation/design.md
+      - designEvidence:
+          contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+          ref: openspec/changes/align-open-validation/design.md
+        plan: docs/superpowers/plans/align-open-validation.md
+        planEvidence:
+          contentHash: fb27aaf3c487a01d8acd1fce52773d52ae68e9d4566f804c7d95eca07c3065cc
+          ref: docs/superpowers/plans/align-open-validation.md
+        taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+      - contentHash: fb27aaf3c487a01d8acd1fce52773d52ae68e9d4566f804c7d95eca07c3065cc
+        ref: docs/superpowers/plans/align-open-validation.md
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/planning-workspace-observation.test.ts
+          - test/cli-continuation.test.ts
+          - test/specification.test.ts
+          - test/e2e/specification-validation-authority.e2e.test.ts
+          - --maxWorkers
+          - "2"
+        changedDuringExecution:
+          - verification/align-open-validation/verification-report.md
+        checkEpoch: 5
+        contentHash: 9e94182d9a6149ea63979fc6290ed75d9874af70bb9bd1e4a1b4671a8dafb9a2
+        cwd: .
+        environment: 82334f488b3e551c7f210948aefc3836749b07b44354740e3d14f74718da4438
+        exitCode: 0
+        inputAfter: 26fc65510a54d819249b41bc5a6730f6d44a0a87601f1b5dafbdca20d78b2889
+        inputBefore: dadd1ab319622f62afe18c086a94dd149c05b393f5f747afa40fd0b6ebaf0b2d
+        manifestHash: 2847335210aa4dd6ef8454efbc73104113f8edc68b711fe0f2b56e7eaa9cb0af
+        manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/bf0f837f-8117-49b2-8e1e-9ad613969467.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/8529f505-174f-48be-ba26-f16e9d9b09c7.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/planning-workspace-observation.test.ts
+          - test/cli-continuation.test.ts
+          - --maxWorkers
+          - "2"
+        changedDuringExecution: []
+        checkEpoch: 5
+        contentHash: 9a5cd20723ce45f42d97629c2b76f83ba4a9c7e3cacf0dd6c59abbbb94cf3229
+        cwd: .
+        environment: 15290b47b529bae4155c14ecdf403980ec43113bcdef1de68eceb18994e13370
+        exitCode: 0
+        inputAfter: 41206b4f5096021b1c26063e0573e15509878ded3ac4ab4231d7964abedea167
+        inputBefore: 41206b4f5096021b1c26063e0573e15509878ded3ac4ab4231d7964abedea167
+        manifestHash: f9d744b66e94bbc856c0b150b10304316388b206b4103afcbf2a104954a66ea9
+        manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/da6048d5-e919-4d42-99fa-2d111ac9f6fb.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/af3937a0-d9e8-4a9c-868c-ed2d78e5287f.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 9a5cd20723ce45f42d97629c2b76f83ba4a9c7e3cacf0dd6c59abbbb94cf3229
+        ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/af3937a0-d9e8-4a9c-868c-ed2d78e5287f.log
+      - sequence: 9
+        value:
+          boundBranch: codex/align-open-validation
+          buildMode: autonomous
+          directOverride: false
+          isolation: current
+          reviewMode: standard
+          subagentDispatch: null
+          tddMode: tdd
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: align-open-validation
+              changeDir: openspec/changes/align-open-validation
+              workspaceBaseline:
+                ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+            outputs:
+              full.build.configure:
+                boundBranch: codex/align-open-validation
+                buildMode: autonomous
+                directOverride: false
+                isolation: current
+                reviewMode: standard
+                subagentDispatch: null
+                tddMode: tdd
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: align-open-validation
+              changeDir: openspec/changes/align-open-validation
+              workspaceBaseline:
+                ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+            outputs:
+              full.design.handoff:
+                handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+                handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
+                proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
+                  Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
+                requirementsEvidence:
+                  contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
+                  ref: openspec/changes/align-open-validation
+                sourceEvidence:
+                  contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
+                  ref: openspec/changes/align-open-validation
+      - sequence: 7
+        value:
+          designDoc: openspec/changes/align-open-validation/design.md
+      - sequence: 8
+        value:
+          contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
+          ref: openspec/changes/align-open-validation/design.md
+      - sequence: 5
+        value:
+          handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
+          handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
+          proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
+            Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
+          requirementsEvidence:
+            contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
+            ref: openspec/changes/align-open-validation
+          sourceEvidence:
+            contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
+            ref: openspec/changes/align-open-validation
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: align-open-validation
+              changeDir: openspec/changes/align-open-validation
+              workspaceBaseline:
+                ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+                ref: openspec/changes/align-open-validation
+      - sequence: 2
+        value:
+          contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+          ref: openspec/changes/align-open-validation
+      - sequence: 4
+        value:
+          contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
+            ref: openspec/changes/align-open-validation/design.md
+          plan: docs/superpowers/plans/align-open-validation.md
+          planEvidence:
+            contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
+            ref: docs/superpowers/plans/align-open-validation.md
+          taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+      - sequence: 12
+        value:
+          contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
+          ref: docs/superpowers/plans/align-open-validation.md
+      - sequence: 13
+        value:
+          event: build-complete
+      - sequence: 14
         value:
           argv:
             - node
@@ -2350,62 +1567,44 @@ run_checkpoint:
           scope: build
           tier: full
           timeoutMs: 2700000
-      full.build.check.evidence:
-        sequence: 15
+      - sequence: 15
         value:
           contentHash: 3e7954ab1a52961e6a3c597fc57c50468d46bad162a71d3d166c531e4607e08e
           ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/07bd9359-d48b-47c6-81f0-c1bbeded0a1b.log
-      full.build.configure:
-        sequence: 9
+      - sequence: 17
         value:
-          boundBranch: codex/align-open-validation
-          buildMode: autonomous
-          directOverride: false
-          isolation: current
-          reviewMode: standard
-          subagentDispatch: null
-          tddMode: tdd
-      full.build.confirm:
-        sequence: 10
+          contentHash: ba0088223ebf9d2c933f09494e63279c87f95d14e67ff3cf6c07f1377f9c0962
+          ref: docs/superpowers/reports/align-open-validation.md
+      - sequence: 16
         value:
-          choice: approved
-          proposal:
-            input:
-              change: align-open-validation
-              changeDir: openspec/changes/align-open-validation
-              workspaceBaseline:
-                ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-            outputs:
-              full.build.configure:
-                boundBranch: codex/align-open-validation
-                buildMode: autonomous
-                directOverride: false
-                isolation: current
-                reviewMode: standard
-                subagentDispatch: null
-                tddMode: tdd
-      full.build.execute:
-        sequence: 13
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/align-open-validation.md
+      - sequence: 18
         value:
-          event: build-complete
-      full.build.plan:
-        sequence: 11
-        value:
-          designEvidence:
-            contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-            ref: openspec/changes/align-open-validation/design.md
-          plan: docs/superpowers/plans/align-open-validation.md
-          planEvidence:
-            contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-            ref: docs/superpowers/plans/align-open-validation.md
-          taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
-      full.build.plan.evidence:
-        sequence: 12
-        value:
-          contentHash: 942a3e9b1a8d8effe9eb95bed3d0adf76db1adc796178ab2bb30debaecd6fa19
-          ref: docs/superpowers/plans/align-open-validation.md
-      full.design.confirm:
-        sequence: 6
+          argv:
+            - npm.cmd
+            - run
+            - verify
+          changedDuringExecution:
+            - scripts/multirepo-package-host.mjs
+          checkEpoch: 3
+          contentHash: dc28f011da9d84912884fff26f18a3ab29f666361f2ff5c00fe7d1e76098d97b
+          cwd: .
+          deliveryInputs:
+            scripts/multirepo-package-host.mjs: 8819f693f8046c82067ca166dc41c4d707c211263dbc0891f92848f3c0c038c2
+          environment: 86cc8f9595bfcbad8b445d445700ae2d103a17abb56758ac5479dfc96207096d
+          exitCode: 1
+          inputAfter: cde37a9f36222cbafac518fc5ffbadc802c49ed712e341ae64ebd2a0133b71d4
+          inputBefore: b4f703a631c06649397cc89f5e8e2399eb7b262799b9966d9766720cf25d4ae3
+          manifestHash: 8ac8ee3dfe7031cb393bdaa099cfecea1f279ac8434fe847d883460c40a778e1
+          manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/091c6a8c-3a72-43bc-a0af-dac689d1271e.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/f98586ef-276f-4163-8ea2-63332fd90fae.log
+          reusable: false
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 21
         value:
           choice: approved
           proposal:
@@ -2417,68 +1616,1585 @@ run_checkpoint:
             outputs:
               full.design.handoff:
                 handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-                handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-                proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-                  Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
+                handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+                proposal: 保留 Open 预检。Design Work 已接受时只读观察同一工作区，next/status/resume 反馈确定性 Git
+                  状态；提交推送后在原 Run 创建独立 Design 审批。远端故障保留原工作并重观测。真实五仓安装包证明成果与 Open
+                  决定保持。
                 requirementsEvidence:
-                  contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
+                  contentHash: 662a5c1708512a06639a040176b10f35719bd9b02a312c30f2c3dd0ec6c8fd56
                   ref: openspec/changes/align-open-validation
                 sourceEvidence:
-                  contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
+                  contentHash: f938cc4d724d3372ea6396b855b1f6465a59d25fd1c5f704d55b29b9455046e2
                   ref: openspec/changes/align-open-validation
-      full.design.document:
-        sequence: 7
-        value:
-          designDoc: openspec/changes/align-open-validation/design.md
-      full.design.evidence:
-        sequence: 8
-        value:
-          contentHash: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
-          ref: openspec/changes/align-open-validation/design.md
-      full.design.handoff:
-        sequence: 5
+      - sequence: 20
         value:
           handoffContext: openspec/changes/align-open-validation/.comet/handoff/design-context.json
-          handoffHash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
-          proposal: 用锁定的 OpenSpec 原生合成和严格规范校验复用归档语义；把确定性诊断绑定新 Open
-            Work，临时错误仅复查已接受的工作，保持审批与版本栅栏。
+          handoffHash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+          proposal: 保留 Open 预检。Design Work 已接受时只读观察同一工作区，next/status/resume 反馈确定性 Git
+            状态；提交推送后在原 Run 创建独立 Design 审批。远端故障保留原工作并重观测。真实五仓安装包证明成果与 Open 决定保持。
           requirementsEvidence:
-            contentHash: 3d24ce45d23e14e37e3982ceb5884a6f931990f717f950f46e43c222bb41d91d
+            contentHash: 662a5c1708512a06639a040176b10f35719bd9b02a312c30f2c3dd0ec6c8fd56
             ref: openspec/changes/align-open-validation
           sourceEvidence:
-            contentHash: 2f40393cf2b1c8d532e4a7e69b74fa0e15cabab8936b46a846c9daa53d331123
+            contentHash: f938cc4d724d3372ea6396b855b1f6465a59d25fd1c5f704d55b29b9455046e2
             ref: openspec/changes/align-open-validation
-      full.open:
-        sequence: 1
+      - sequence: 22
         value:
-          event: open-complete
-      full.open.confirm:
-        sequence: 3
+          designDoc: openspec/changes/align-open-validation/design.md
+      - sequence: 23
         value:
-          choice: approved
-          proposal:
-            input:
-              change: align-open-validation
-              changeDir: openspec/changes/align-open-validation
-              workspaceBaseline:
-                ref: f711cd1d-0012-4499-8e10-ccacee0b7f89
-            outputs:
-              full.open:
-                event: open-complete
-              full.open.evidence:
-                contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-                ref: openspec/changes/align-open-validation
-      full.open.evidence:
-        sequence: 2
+          contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+          ref: openspec/changes/align-open-validation/design.md
+      - sequence: 24
         value:
-          contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-          ref: openspec/changes/align-open-validation
-      full.open.revalidate:
-        sequence: 4
+          designEvidence:
+            contentHash: 1ecfde9fdc39414f2aec50c794b13d6bba5326913a00bf281de39524c421f419
+            ref: openspec/changes/align-open-validation/design.md
+          plan: docs/superpowers/plans/align-open-validation.md
+          planEvidence:
+            contentHash: fb27aaf3c487a01d8acd1fce52773d52ae68e9d4566f804c7d95eca07c3065cc
+            ref: docs/superpowers/plans/align-open-validation.md
+          taskRevision: a8b6efe8abc0a7297c904c9debe783f092d32960b1b166957ca22920bcc9c6a8
+      - sequence: 25
         value:
-          contentHash: eded592b30b9f4bde09e7631da951f619826f23d2d3ba71087cb80910bbf652d
-    children: []
-    lineage: []
-  sourceRevision: 24
-  sourceHash: af9a1f138108abfff6635184b82c93500d906214c8c10704efd551a5312db468
-check_epoch: 3
+          contentHash: fb27aaf3c487a01d8acd1fce52773d52ae68e9d4566f804c7d95eca07c3065cc
+          ref: docs/superpowers/plans/align-open-validation.md
+      - sequence: 26
+        value:
+          event: build-complete
+      - sequence: 27
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/planning-workspace-observation.test.ts
+            - test/cli-continuation.test.ts
+            - test/specification.test.ts
+            - test/e2e/specification-validation-authority.e2e.test.ts
+            - --maxWorkers
+            - "2"
+          changedDuringExecution:
+            - verification/align-open-validation/verification-report.md
+          checkEpoch: 5
+          contentHash: 9e94182d9a6149ea63979fc6290ed75d9874af70bb9bd1e4a1b4671a8dafb9a2
+          cwd: .
+          environment: 82334f488b3e551c7f210948aefc3836749b07b44354740e3d14f74718da4438
+          exitCode: 0
+          inputAfter: 26fc65510a54d819249b41bc5a6730f6d44a0a87601f1b5dafbdca20d78b2889
+          inputBefore: dadd1ab319622f62afe18c086a94dd149c05b393f5f747afa40fd0b6ebaf0b2d
+          manifestHash: 2847335210aa4dd6ef8454efbc73104113f8edc68b711fe0f2b56e7eaa9cb0af
+          manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/bf0f837f-8117-49b2-8e1e-9ad613969467.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/8529f505-174f-48be-ba26-f16e9d9b09c7.log
+          reusable: false
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 28
+        value:
+          event: build-complete
+      - sequence: 29
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/planning-workspace-observation.test.ts
+            - test/cli-continuation.test.ts
+            - --maxWorkers
+            - "2"
+          changedDuringExecution: []
+          checkEpoch: 5
+          contentHash: 9a5cd20723ce45f42d97629c2b76f83ba4a9c7e3cacf0dd6c59abbbb94cf3229
+          cwd: .
+          environment: 15290b47b529bae4155c14ecdf403980ec43113bcdef1de68eceb18994e13370
+          exitCode: 0
+          inputAfter: 41206b4f5096021b1c26063e0573e15509878ded3ac4ab4231d7964abedea167
+          inputBefore: 41206b4f5096021b1c26063e0573e15509878ded3ac4ab4231d7964abedea167
+          manifestHash: f9d744b66e94bbc856c0b150b10304316388b206b4103afcbf2a104954a66ea9
+          manifestRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/da6048d5-e919-4d42-99fa-2d111ac9f6fb.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/af3937a0-d9e8-4a9c-868c-ed2d78e5287f.log
+          reusable: false
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 30
+        value:
+          contentHash: 9a5cd20723ce45f42d97629c2b76f83ba4a9c7e3cacf0dd6c59abbbb94cf3229
+          ref: .comet/runtime/classic-sdk-checks/4c8013ceadd63757ac5b11d355de729ab1f13f7fb0237e065f9b2d80ade2f5df/af3937a0-d9e8-4a9c-868c-ed2d78e5287f.log
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.build.check
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 14
+        left: 32
+        right: 33
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 34
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 35
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 25
+        height: 5
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 16
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: null
+        right: 39
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 38
+        right: 40
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 41
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 42
+        height: 5
+      - key: full.verify.check
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 15
+        left: 44
+        right: 39
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 38
+        right: 45
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 46
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 36
+        right: 47
+        height: 5
+      - key: full.design.handoff
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 18
+        left: null
+        right: 49
+        height: 2
+      - key: full.design.confirm
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 20
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 19
+        left: 52
+        right: null
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 51
+        right: 53
+        height: 3
+      - key: full.build.plan
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 22
+        left: 55
+        right: 56
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 57
+        right: 53
+        height: 3
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 21
+        left: 59
+        right: null
+        height: 2
+      - key: full.build.plan.evidence
+        value: 22
+        left: 60
+        right: 56
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 61
+        right: 53
+        height: 4
+      - key: full.build.check
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 12
+        left: 63
+        right: 64
+        height: 2
+      - key: full.build.plan.evidence
+        value: 22
+        left: 65
+        right: 56
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 66
+        right: 53
+        height: 4
+      - key: full.build.check.evidence
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 24
+        left: null
+        right: 68
+        height: 2
+      - key: full.build.plan.evidence
+        value: 22
+        left: 64
+        right: 56
+        height: 2
+      - key: full.build.execute
+        value: 12
+        left: 69
+        right: 70
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 71
+        right: 53
+        height: 4
+      - key: full.build.configure
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 27
+        left: 73
+        right: 74
+        height: 2
+      - key: full.design.evidence
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 31
+        left: 76
+        right: 77
+        height: 2
+      - key: full.open.revalidate
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 34
+        left: null
+        right: 79
+        height: 2
+      - key: full.open.confirm
+        value: 33
+        left: 78
+        right: 80
+        height: 3
+      - key: full.design.document
+        value: 29
+        left: 75
+        right: 81
+        height: 4
+      - key: full.build.plan
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 37
+        left: 83
+        right: 84
+        height: 2
+      - key: full.build.confirm
+        value: 27
+        left: 73
+        right: 85
+        height: 3
+      - key: full.design.document
+        value: 29
+        left: 86
+        right: 81
+        height: 4
+      - key: full.build.execute
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 27
+        left: 73
+        right: 88
+        height: 2
+      - key: full.build.plan.evidence
+        value: 37
+        left: null
+        right: 84
+        height: 2
+      - key: full.build.plan
+        value: 36
+        left: 89
+        right: 90
+        height: 3
+      - key: full.design.document
+        value: 29
+        left: 91
+        right: 81
+        height: 4
+      - key: full.build.check
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 40
+        left: 93
+        right: 94
+        height: 2
+      - key: full.build.confirm
+        value: 27
+        left: 95
+        right: 88
+        height: 3
+      - key: full.build.plan
+        value: 36
+        left: 96
+        right: 90
+        height: 4
+      - key: full.design.document
+        value: 29
+        left: 97
+        right: 81
+        height: 5
+      - key: full.open.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 41
+        left: null
+        right: 100
+        height: 2
+      - key: full.open.revalidate
+        value: 35
+        left: 99
+        right: 101
+        height: 3
+      - key: full.open.confirm
+        value: 33
+        left: 78
+        right: 102
+        height: 4
+      - key: full.design.document
+        value: 29
+        left: 97
+        right: 103
+        height: 5
+      - key: full.verify.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 41
+        left: 105
+        right: 100
+        height: 2
+      - key: full.open.revalidate
+        value: 35
+        left: 99
+        right: 106
+        height: 3
+      - key: full.open.confirm
+        value: 33
+        left: 78
+        right: 107
+        height: 4
+      - key: full.design.document
+        value: 29
+        left: 97
+        right: 108
+        height: 5
+      - key: full.design.handoff
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 44
+        left: null
+        right: 110
+        height: 2
+      - key: full.design.confirm
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 45
+        left: 113
+        right: null
+        height: 2
+      - key: full.design.document
+        value: 46
+        left: 112
+        right: 114
+        height: 3
+      - key: full.build.plan
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 49
+        left: 116
+        right: 117
+        height: 2
+      - key: full.design.document
+        value: 46
+        left: 118
+        right: 114
+        height: 3
+      - key: full.build.execute
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 48
+        left: 120
+        right: null
+        height: 2
+      - key: full.build.plan.evidence
+        value: 49
+        left: 121
+        right: 117
+        height: 3
+      - key: full.design.document
+        value: 46
+        left: 122
+        right: 114
+        height: 4
+      - key: full.build.check
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 50
+        left: 124
+        right: 125
+        height: 2
+      - key: full.build.plan.evidence
+        value: 49
+        left: 126
+        right: 117
+        height: 3
+      - key: full.design.document
+        value: 46
+        left: 127
+        right: 114
+        height: 4
+      - key: full.build.execute
+        value: 52
+        left: 124
+        right: 125
+        height: 2
+      - key: full.build.plan.evidence
+        value: 49
+        left: 129
+        right: 117
+        height: 3
+      - key: full.design.document
+        value: 46
+        left: 130
+        right: 114
+        height: 4
+      - key: full.build.check.evidence
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 53
+        left: null
+        right: 132
+        height: 2
+      - key: full.build.plan.evidence
+        value: 49
+        left: 125
+        right: 117
+        height: 2
+      - key: full.build.execute
+        value: 52
+        left: 133
+        right: 134
+        height: 3
+      - key: full.design.document
+        value: 46
+        left: 135
+        right: 114
+        height: 4
+      - key: full.open
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 33
+        left: 137
+        right: 138
+        height: 2
+      - key: full.open.revalidate
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 34
+        left: null
+        right: 140
+        height: 2
+      - key: full.open.confirm
+        value: 33
+        left: 137
+        right: 141
+        height: 3
+      - key: full.design.confirm
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 31
+        left: 143
+        right: 144
+        height: 2
+      - key: full.open.confirm
+        value: 33
+        left: 145
+        right: 141
+        height: 3
+      - key: full.design.confirm
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 29
+        left: 147
+        right: 148
+        height: 2
+      - key: full.design.handoff
+        value: 31
+        left: 149
+        right: 144
+        height: 3
+      - key: full.open.confirm
+        value: 33
+        left: 150
+        right: 141
+        height: 4
+      - key: full.build.check
+        value: 53
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 54
+        left: 152
+        right: 153
+        height: 2
+      - key: full.build.execute
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 44
+        left: 156
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 48
+        left: 155
+        right: 157
+        height: 3
+      - key: full.build.confirm
+        value: 27
+        left: 154
+        right: 158
+        height: 4
+      - key: full.design.evidence
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 45
+        left: 160
+        right: 144
+        height: 2
+      - key: full.open.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 41
+        left: 163
+        right: 164
+        height: 2
+      - key: full.open.revalidate
+        value: 35
+        left: 162
+        right: 165
+        height: 3
+      - key: full.open.confirm
+        value: 33
+        left: 161
+        right: 166
+        height: 4
+      - key: full.design.document
+        value: 46
+        left: 159
+        right: 167
+        height: 5
+      - key: full.open.evidence
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 32
+        left: null
+        right: 169
+        height: 2
+      - key: full.design.handoff
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 34
+        left: 172
+        right: 173
+        height: 2
+      - key: full.open
+        value: 32
+        left: 171
+        right: 174
+        height: 3
+      - key: full.build.configure
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 30
+        left: 177
+        right: 178
+        height: 2
+      - key: full.design.confirm
+        value: 28
+        left: 176
+        right: 179
+        height: 3
+      - key: full.open
+        value: 32
+        left: 180
+        right: 174
+        height: 4
+      - key: full.design.handoff
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 29
+        left: 184
+        right: 185
+        height: 2
+      - key: full.open.confirm
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 34
+        left: 187
+        right: 188
+        height: 2
+      - key: full.open
+        value: 32
+        left: 186
+        right: 189
+        height: 3
+      - key: full.build.configure
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 27
+        left: 191
+        right: 192
+        height: 2
+      - key: full.design.document
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 30
+        left: 194
+        right: 195
+        height: 2
+      - key: full.design.confirm
+        value: 28
+        left: 193
+        right: 196
+        height: 3
+      - key: full.open
+        value: 32
+        left: 197
+        right: 189
+        height: 4
+      - key: full.build.check
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 26
+        left: 199
+        right: null
+        height: 2
+      - key: full.build.execute
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 36
+        left: 201
+        right: 202
+        height: 2
+      - key: full.build.confirm
+        value: 27
+        left: 200
+        right: 203
+        height: 3
+      - key: full.open
+        value: 32
+        left: 196
+        right: 189
+        height: 3
+      - key: full.design.confirm
+        value: 28
+        left: 204
+        right: 205
+        height: 4
+      - key: full.build.check
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 40
+        left: 207
+        right: 208
+        height: 2
+      - key: full.build.confirm
+        value: 27
+        left: 209
+        right: 203
+        height: 3
+      - key: full.verify.run
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 35
+        left: null
+        right: 211
+        height: 2
+      - key: full.open.evidence
+        value: 34
+        left: 187
+        right: 212
+        height: 3
+      - key: full.open
+        value: 32
+        left: 196
+        right: 213
+        height: 4
+      - key: full.design.confirm
+        value: 28
+        left: 210
+        right: 214
+        height: 5
+      - key: full.design.confirm
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 46
+        left: 216
+        right: 217
+        height: 2
+      - key: full.build.plan
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 44
+        left: 219
+        right: null
+        height: 2
+      - key: full.design.evidence
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 45
+        left: 221
+        right: null
+        height: 2
+      - key: full.design.document
+        value: 46
+        left: 220
+        right: 222
+        height: 3
+      - key: full.build.execute
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 53
+        left: null
+        right: 224
+        height: 2
+      - key: full.build.plan.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 44
+        left: 226
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 48
+        left: 225
+        right: 227
+        height: 3
+      - key: full.design.document
+        value: 46
+        left: 228
+        right: 222
+        height: 4
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 37
+      - 43
+      - 48
+      - 50
+      - 54
+      - 58
+      - 62
+      - 67
+      - 72
+      - 82
+      - 87
+      - 92
+      - 98
+      - 104
+      - 109
+      - 111
+      - 115
+      - 119
+      - 123
+      - 128
+      - 131
+      - 136
+      - 139
+      - 142
+      - 146
+      - 151
+      - 168
+      - 170
+      - 175
+      - 181
+      - 182
+      - 183
+      - 190
+      - 198
+      - 206
+      - 215
+      - 218
+      - 223
+      - 229
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "12"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actions
+          - "13"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "14"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actions
+          - "15"
+          - input
+          - outputs
+        map: 14
+      - path:
+          - actions
+          - "16"
+          - input
+          - outputs
+        map: 15
+      - path:
+          - actions
+          - "17"
+          - input
+          - outputs
+        map: 15
+      - path:
+          - actions
+          - "18"
+          - input
+          - outputs
+        map: 16
+      - path:
+          - actionContexts
+          - align-open-validation:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - align-open-validation:11
+          - results
+        map: 17
+      - path:
+          - actionContexts
+          - align-open-validation:13
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - align-open-validation:14
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - align-open-validation:16
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - align-open-validation:18
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - align-open-validation:19
+          - results
+        map: 22
+      - path:
+          - actionContexts
+          - align-open-validation:20
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - align-open-validation:22
+          - results
+        map: 23
+      - path:
+          - actionContexts
+          - align-open-validation:24
+          - results
+        map: 24
+      - path:
+          - actionContexts
+          - align-open-validation:26
+          - results
+        map: 25
+      - path:
+          - actionContexts
+          - align-open-validation:27
+          - results
+        map: 26
+      - path:
+          - actionContexts
+          - align-open-validation:28
+          - results
+        map: 27
+      - path:
+          - actionContexts
+          - align-open-validation:29
+          - results
+        map: 28
+      - path:
+          - actionContexts
+          - align-open-validation:31
+          - results
+        map: 29
+      - path:
+          - actionContexts
+          - align-open-validation:4
+          - results
+        map: 30
+      - path:
+          - actionContexts
+          - align-open-validation:5
+          - results
+        map: 31
+      - path:
+          - actionContexts
+          - align-open-validation:7
+          - results
+        map: 32
+      - path:
+          - actionContexts
+          - align-open-validation:9
+          - results
+        map: 33
+      - path:
+          - outputs
+        map: 34
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 35
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 36
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 37
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 38
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 39
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 40
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 41
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 42
+      - path:
+          - evidenceWaits
+          - "4"
+          - results
+        map: 43
+      - path:
+          - evidenceWaits
+          - "5"
+          - results
+        map: 44
+      - path:
+          - evidenceWaits
+          - "6"
+          - results
+        map: 45
+      - path:
+          - evidenceWaits
+          - "7"
+          - results
+        map: 46
+  storageHash: d3ed51925cc04d3838cba5c869587dccdf10e6f0d3db7e99afc275d4ae62a555
+check_epoch: 6

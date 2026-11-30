@@ -3,7 +3,7 @@
 - Change: align-open-validation
 - Phase: design
 - Mode: compact
-- Context hash: 2c5c7e5d34101a1155eac0280f5103f60df6cc221b30515aec857e4c07e9fdac
+- Context hash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
 
 Generated-by: comet-handoff.sh
 Task hash policy: task-content-v1. Read tasks.md for live completion; excerpts are design-time context.
@@ -74,13 +74,13 @@ canonical_spec: openspec
 ```md
 ## 1. Open 精确预检和返工
 
-- [ ] 1.1 复现并修复 Open 成品规格校验，覆盖原始短 Purpose、合法边界及其他合并错误。 <!-- comet-task:fbfa4acb-999a-4cbd-bfff-72fd095673ba -->
+- [x] 1.1 复现并修复 Open 成品规格校验，覆盖原始短 Purpose、合法边界及其他合并错误。 <!-- comet-task:fbfa4acb-999a-4cbd-bfff-72fd095673ba -->
   **Acceptance:** 真实 Provider 能在读操作中拒绝坏规格，并允许满足严格规则的规格。
   **Requirements:** specification-authority#open-预检成品规格并交付可操作的返工信息
-- [ ] 1.2 贯通任务和工作区的返工诊断，保留临时错误、恢复及审批边界。 <!-- comet-task:cdd6ed35-6a15-4f95-bd22-a0109bf25840 -->
+- [x] 1.2 贯通任务和工作区的返工诊断，保留临时错误、恢复及审批边界。 <!-- comet-task:cdd6ed35-6a15-4f95-bd22-a0109bf25840 -->
   **Acceptance:** 宿主可从公开工作状态定位文件、条件与下一步动作。
   **Requirements:** specification-authority#open-预检成品规格并交付可操作的返工信息
-- [ ] 1.3 安装候选包并运行验收，记录上游实现来源与回归证据。 <!-- comet-task:2de8da72-3313-49e4-b5c4-362eb56e1360 -->
+- [x] 1.3 安装候选包并运行验收，记录上游实现来源与回归证据。 <!-- comet-task:2de8da72-3313-49e4-b5c4-362eb56e1360 -->
   **Acceptance:** 三组真实失败输入得到正确反馈，修复后能够继续。
   **Requirements:** specification-authority#open-预检成品规格并交付可操作的返工信息
 
@@ -101,8 +101,8 @@ created: 2026-11-30
 ## openspec/changes/align-open-validation/specs/specification-authority/spec.md
 
 - Source: openspec/changes/align-open-validation/specs/specification-authority/spec.md
-- Lines: 1-20
-- SHA256: cd9f976e640ca82770b0e89fc784b67e929bfb607a22ab718c262e9cd8f3067b
+- Lines: 1-25
+- SHA256: 0353b461cf2c8895d01e6e85befa78573a5626d2085bdc0ce2733626ca61570d
 
 ```md
 ## ADDED Requirements
@@ -120,6 +120,11 @@ Runtime MUST 在请求 Open 人工审批前以只读方式应用当前 delta 及
 
 - **WHEN** 任务不可解析、缺少 Acceptance 或 Requirements、映射错误，或工作区未提交或发布
 - **THEN** next 与 status 给出当前返工的原因、位置和动作，旧工作与批准不能被重放
+
+#### Scenario: Design 成果已接受但规划工作区尚未准备审批
+
+- **WHEN** Design Work 成果已接受，工作区有未提交的规划文件、尚未推送的提交或检出了错误分支
+- **THEN** Runtime 在同一 Run 的 next、status 与 resume 提供具体 Git 状态及操作，保留已接受的 Design 成果和 Open 决定；恢复后 next 可请求独立 Design 审批
 
 #### Scenario: 临时观测错误
 
