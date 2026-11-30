@@ -140,6 +140,7 @@ function fixture(
   const assertCurrentProposal = vi.fn(() => Promise.resolve({ approval, validation }));
   let changedDocumentDigest: `sha256:${string}` | undefined;
   const openCodeArtsReview = vi.fn(() => Promise.resolve());
+  const showTerminalReview = vi.fn(() => Promise.resolve());
   const commitGuarded: RunStorePort['commitGuarded'] = async (_id, operation) => {
     const result = await operation({ state, trajectory: events, workflow: workflowFixture() });
     if (result.event && result.state) {
@@ -151,6 +152,7 @@ function fixture(
   const service = new LifecycleHumanDecisions({
     workspaceRoot: '/project',
     openCodeArtsReview,
+    showTerminalReview,
     store: {
       commitGuarded,
       recover: () => Promise.resolve(false),
@@ -204,6 +206,7 @@ function fixture(
     service,
     response,
     openCodeArtsReview,
+    showTerminalReview,
     changeDocument: () => {
       changedDocumentDigest = hash('7');
     },
@@ -283,6 +286,10 @@ describe('Lifecycle Human Decision authority facade', () => {
         ]),
       );
       expect(f.apply).not.toHaveBeenCalled();
+      const eventCount = f.events.length;
+      await f.service.present(input, true);
+      expect(f.showTerminalReview).toHaveBeenCalledOnce();
+      expect(f.events).toHaveLength(eventCount);
       f.changeDocument();
       expect((await f.service.read(input)).presentation?.codearts?.status).toBe('pending');
       await expect(f.service.submit({ runId: 'run-b', response, actor })).rejects.toThrow(

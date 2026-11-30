@@ -62,10 +62,11 @@ export async function presentCodeArtsFiles(
           'The CodeArts presentation request has changed; read the current decision.',
         );
       const previous = currentPresentationState(trajectory, identity);
+      // Explicit terminal review always prints the documents, including after closing the IDE.
+      if (terminal) await open();
       if (previous === 'opened' || (status === 'opening' && previous === 'opening'))
         return { value: false };
-      if (terminal) await open();
-      else if (status !== 'opening' && previous !== 'opening')
+      if (!terminal && status !== 'opening' && previous !== 'opening')
         throw new Error('CodeArts presentation has no current opening intent');
       const timestamp = new Date().toISOString();
       const nextState = { ...state, stateVersion: state.stateVersion + 1, updatedAt: timestamp };

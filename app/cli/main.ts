@@ -1859,10 +1859,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     ) {
       throw new Error(`Change Run ${lifecycle.phase} proposal is stale or unavailable`);
     }
-    if (
-      decisionView.presentation?.codearts &&
-      decisionView.presentation.codearts.status !== 'opened'
-    ) {
+    if (decisionView.presentation?.codearts) {
       const shown = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
         'run.decision.present-terminal',
         { runId, requestId: decisionView.requestId, proposalHash: decisionView.proposalHash },
