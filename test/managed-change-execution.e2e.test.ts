@@ -1084,11 +1084,11 @@ describe('managed Change execution production composition', () => {
         const originalChangeBranch = application.context.project.changeBranch.bind(
           application.context.project,
         );
+        const beforeUnavailable = await status();
         const transientDesignFailure = vi
           .spyOn(application.context.project, 'changeBranch')
           .mockRejectedValueOnce(new Error('simulated transient remote lookup failure'))
           .mockImplementation(originalChangeBranch);
-        const beforeUnavailable = await status();
         const deferredDesign = await next();
         expect(deferredDesign.value.continuation?.continuation).toBe('reobserve');
         expect(deferredDesign.value.state.changeLifecycle).toEqual(

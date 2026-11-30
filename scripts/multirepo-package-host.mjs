@@ -451,7 +451,7 @@ function build(claim) {
       '\n## Verification and recovery\n\nUse independent marker packages with real RED/GREEN checks. Resume the same Run after the first completed package. Verify exact contents and recover a lost specification PR response.\n';
     fs.appendFileSync(path.join(workspace, relative), text);
     cli('design-spec-validation', ['spec', 'validate', '--change', changeId]);
-    commit(workspaceId, 'docs: detail isolated Verify and Archive acceptance', [relative]);
+
     message =
       'Read the Design Action and method. Reviewed the exact Verify argv, file ownership and separate target branches. Documented independent packages, Verify checks, and cold recovery in the existing Design.';
   } else if (kind === 'build.configure') {
@@ -1227,6 +1227,42 @@ for (let step = 0; step < 40; step++) {
   const claim = claimCurrent();
   inspectPacket(claim);
   build(claim);
+  if (current.currentWork.kind === 'specification.plan') {
+    const accepted = status().state;
+    assert(accepted.workExecution.acceptedSubmission?.payloadDigest);
+    assert(current.openApprovalDigest);
+    for (const reason of ['workspace-dirty', 'workspace-unpublished']) {
+      const deferred = pull('next');
+      assert.equal(deferred.result.continuation.continuation, 'awaiting-correction');
+      assert.equal(deferred.result.continuation.reason, reason);
+      for (const action of ['status', 'resume']) {
+        const observed = pull(action);
+        assert.deepEqual(observed.result.continuation, deferred.result.continuation);
+        assert(observed.nextActions.some((instruction) => /run next/.test(instruction)));
+      }
+      assert(
+        deferred.diagnostics.some(
+          ({ code, message }) => code === 'planning.' + reason && /publish/i.test(message),
+        ),
+      );
+      assert.equal(deferred.result.state.runId, accepted.runId);
+      assert.deepEqual(deferred.result.state.workExecution, accepted.workExecution);
+      assert.equal(lifecycle(deferred.result).openApprovalDigest, current.openApprovalDigest);
+      assert.equal(lifecycle(deferred.result).currentWork.workId, current.currentWork.workId);
+      if (reason === 'workspace-dirty') {
+        git(workspaceId, 'add', '--', 'openspec/changes/' + changeId + '/design.md');
+        git(
+          workspaceId,
+          'commit',
+          '--no-gpg-sign',
+          '-m',
+          'docs: detail isolated Verify and Archive acceptance',
+        );
+      } else {
+        git(workspaceId, 'push');
+      }
+    }
+  }
   if (current.currentWork.kind === 'specification.close') {
     assert.equal(publish().stage, 'specification-closed');
   }

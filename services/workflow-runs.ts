@@ -741,8 +741,10 @@ export class WorkflowRuns extends Service {
   status(runId: string, signal?: AbortSignal): Promise<RunStatusView> {
     return this.operations.run({ cancellable: true, signal }, async () => {
       const status = await this.coordinator.status(runId);
+      const continuation = await this.observedDesignWorkspace(status);
       return {
         ...status,
+        ...(continuation ? { continuation } : {}),
         skillCompatibility: await this.skillCompatibility(runId, signal),
         specificationCompatibility: await this.specificationCompatibility(runId),
       };
@@ -1616,6 +1618,44 @@ export class WorkflowRuns extends Service {
         snapshot: null,
         ...context,
       };
+    }
+  }
+
+  private designWorkspaceContinuation(state: RunState, error: unknown): WorkExecutionRecovery {
+    const correction = error instanceof PlanningWorkspaceError ? error : null;
+    return {
+      schemaVersion: 2,
+      continuation: correction ? 'awaiting-correction' : 'reobserve',
+      reason: correction?.reasonCode ?? 'evidence-observation-unavailable',
+      workId: state.changeLifecycle?.currentWork?.workId ?? null,
+      checkEpoch: state.changeLifecycle?.checkEpoch ?? null,
+      attempt: state.workExecution?.attempt ?? null,
+      ...(correction ? { workspaceCorrection: correction.message } : {}),
+    };
+  }
+
+  private async observedDesignWorkspace(
+    view: RunStatusView,
+  ): Promise<WorkExecutionRecovery | undefined> {
+    const { state } = view;
+    const lifecycle = state.changeLifecycle;
+    const execution = state.workExecution;
+    if (
+      state.reconciliationRequired ||
+      lifecycle?.phase !== 'design' ||
+      state.status !== 'running' ||
+      lifecycle.currentWork?.kind !== 'specification.plan' ||
+      execution?.workId !== lifecycle.currentWork.workId ||
+      execution.checkEpoch !== lifecycle.checkEpoch ||
+      !execution.acceptedSubmission ||
+      execution.actionOutcome?.status !== 'succeeded'
+    )
+      return;
+    try {
+      await this.loadChangePlanningContext(state, lifecycle, 'design');
+      return;
+    } catch (error) {
+      return this.designWorkspaceContinuation(state, error);
     }
   }
 
@@ -4379,6 +4419,18 @@ export class WorkflowRuns extends Service {
             assessment.status === 'blocked' &&
             !assessment.observation
           ) {
+            const error =
+              'observationUnavailable' in evaluated ? evaluated.observationUnavailable : undefined;
+            if (error instanceof PlanningWorkspaceError) {
+              const view = await this.coordinator.status(runId);
+              return {
+                value: {
+                  ...view,
+                  continuation: this.designWorkspaceContinuation(view.state, error),
+                },
+                diagnostics: [],
+              };
+            }
             return this.planningObservationUnavailable(runId);
           }
           const { projectSnapshot, projectConfigDigest, workspaceRepositoryId } = evaluated;
@@ -8634,7 +8686,11 @@ export class WorkflowRuns extends Service {
         currentProjectSnapshot,
         ...(priorAuthorization ? { authorizedReconciliation: priorAuthorization } : {}),
       });
-      let execution = await this.ctx.workExecutionAuthority.recovery(options.runId);
+      const designRecovery = result.value.reconciliation?.requiresReconciliation
+        ? undefined
+        : await this.observedDesignWorkspace(result.value);
+      let execution =
+        designRecovery ?? (await this.ctx.workExecutionAuthority.recovery(options.runId));
       if (result.value.reconciliation?.requiresReconciliation) {
         execution = { ...execution, continuation: 'reconcile', reason: 'project-drift' };
       } else if (
@@ -8658,6 +8714,7 @@ export class WorkflowRuns extends Service {
           ...result.value,
           skillCompatibility,
           specificationCompatibility,
+          ...(designRecovery ? { continuation: designRecovery } : {}),
           execution,
         },
       };
