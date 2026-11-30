@@ -10,6 +10,8 @@ canonical_spec: openspec
 
 Design Work 结果已接受时，Git 的确定性状态通过 next、status、resume 的恢复提示交付。Host 修正指定工作区后继续同一 Run。Runtime 保留成果与 Open 决定，直到独立 Design 审批验证当前已发布内容。
 
+Open 的严格修复 Work 保存 Provider 变更摘要、校验证据及可执行的校验参数。成功回传先作为候选保存。相同错误和证据仍存在时，用原提交拒绝机制保留可写 invocation 和 epoch。Provider 不可读时恢复同一候选。证据改变时经原有 Open 门禁重新确认，成功后请求独立人工审批。
+
 ## 取舍
 
 复制长度常数无法发现已有能力合成后的其他错误。克隆后执行归档会写入临时仓库，增加每次状态观察的进程、复制与清理成本。在已锁版本的 Provider 边界隔离 OpenSpec 读取器 API；包级回归覆盖其内部模块契约。

@@ -3,7 +3,7 @@
 - Change: align-open-validation
 - Phase: design
 - Mode: compact
-- Context hash: 6b6997869f2b3f3553ff266ed619e5a168a65c7012bd82f5c02d1b5bf17e3273
+- Context hash: e5a51401d91053d677be9fdb1a387bacaf58f85ee8e6689642313899302a160d
 
 Generated-by: comet-handoff.sh
 Task hash policy: task-content-v1. Read tasks.md for live completion; excerpts are design-time context.
@@ -41,8 +41,8 @@ OpenSpec remains the canonical capability spec. This handoff is a deterministic,
 ## openspec/changes/align-open-validation/design.md
 
 - Source: openspec/changes/align-open-validation/design.md
-- Lines: 1-17
-- SHA256: f180e1d6458ce424af378a747d881aaef204eb384d9524bde8dab84be9b29219
+- Lines: 1-21
+- SHA256: a47871e90102592688b6149d793e7d3ad2890ff49db13d7d44bb41d00a1dfcd8
 
 ```md
 ---
@@ -54,6 +54,10 @@ canonical_spec: openspec
 ## 方案
 
 在 Provider 适配层调用锁定的 OpenSpec 1.14.3 的只读 delta 合成器及严格内容校验器，校验和归档采用相同的 Purpose 选择与占位替换。运行期观测错误保留原动作。确定性失败记录在新的 Open Work 中，随不可变输入与当前状态一并交付，保留已有 epoch、revision、approval hash 防线。
+
+Design Work 结果已接受时，Git 的确定性状态通过 next、status、resume 的恢复提示交付。Host 修正指定工作区后继续同一 Run。Runtime 保留成果与 Open 决定，直到独立 Design 审批验证当前已发布内容。
+
+Open 的严格修复 Work 保存 Provider 变更摘要、校验证据及可执行的校验参数。成功回传先作为候选保存。相同错误和证据仍存在时，用原提交拒绝机制保留可写 invocation 和 epoch。Provider 不可读时恢复同一候选。证据改变时经原有 Open 门禁重新确认，成功后请求独立人工审批。
 
 ## 取舍
 
@@ -101,8 +105,8 @@ created: 2026-11-30
 ## openspec/changes/align-open-validation/specs/specification-authority/spec.md
 
 - Source: openspec/changes/align-open-validation/specs/specification-authority/spec.md
-- Lines: 1-25
-- SHA256: 0353b461cf2c8895d01e6e85befa78573a5626d2085bdc0ce2733626ca61570d
+- Lines: 1-30
+- SHA256: 0200a64b1311d7225453e5c0d1ba66cb6795717fa136d885e8090459a9860e9d
 
 ```md
 ## ADDED Requirements
@@ -120,6 +124,11 @@ Runtime MUST 在请求 Open 人工审批前以只读方式应用当前 delta 及
 
 - **WHEN** 任务不可解析、缺少 Acceptance 或 Requirements、映射错误，或工作区未提交或发布
 - **THEN** next 与 status 给出当前返工的原因、位置和动作，旧工作与批准不能被重放
+
+#### Scenario: Open 修复未改变已证实的严格校验证据
+
+- **WHEN** Host 已领取针对严格校验失败的 Open 修复 Work，提交成功候选时相同工件与 Provider 校验证据仍不合格
+- **THEN** Runtime 保留同一个 Run、Work、epoch 和可写 invocation，用现有 correction 状态返回具名问题及严格校验命令。Host 能在原授权下修文件并用新 submission ID 重交。证据变化后重新评估，校验通过后才请求 Open 审批。临时不可读时保留待验候选并重新观测。
 
 #### Scenario: Design 成果已接受但规划工作区尚未准备审批
 
