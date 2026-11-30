@@ -36,6 +36,7 @@ function alias(prefix: string) {
   };
 }
 function availability(reason: unknown, gate: unknown) {
+  if (gate === 'satisfied') return 'available';
   if (
     [
       'evidence-unavailable',
@@ -51,8 +52,7 @@ function availability(reason: unknown, gate: unknown) {
   if (
     reason === 'implementation-failure' ||
     reason === 'implementation-failed' ||
-    reason === 'verify-repair' ||
-    gate === 'satisfied'
+    reason === 'verify-repair'
   )
     return 'available';
   return UNKNOWN;

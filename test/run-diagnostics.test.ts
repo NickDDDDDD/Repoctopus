@@ -233,6 +233,23 @@ it('retains a confirmed Gate and its cause while reporting the independent reobs
   expect(JSON.stringify(wire([start, deferred], false))).not.toContain('private-b');
 });
 
+it('keeps satisfied Evidence available while protected acceptance waits for another observation', () => {
+  const deferred = event(2, 'continuation.selected', {
+    workId: 'private-source',
+    reason: 'evidence-observation-unavailable',
+    continuation: 'reobserve',
+    observedVerifyGate: {
+      attemptId: 'private-a',
+      bundleId: 'private-b',
+      status: 'satisfied',
+      failureKind: 'none',
+    },
+  });
+  const report = formatRunDiagnostics(project(wire([start, deferred])).changes[0]!);
+  expect(report).toMatch(/当前阻塞或等待：.*evidence-observation-unavailable/u);
+  expect(report).toContain('Evidence：available · Attempt-1 · Gate-1 · satisfied');
+});
+
 it('preserves the reported decision when a legacy Verify Gate lacks report correlation', () => {
   for (const [kind, decision] of [
     ['verify-gate-satisfied', 'satisfied'],
