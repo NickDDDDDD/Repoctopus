@@ -248,7 +248,7 @@
       "source": "domains/comet-classic/classic-store.ts",
       "sourceSha256": "700a7e986f13b21d8fa35c40232ba221b70122b9b83ed8f5b761338ea6476388",
       "target": "platform/runtime/recoverable-file-transition.ts",
-      "sha256": "42ff6352f221f168ed3909ee9c608723a730069fbe4baad627b877efc5bc0e9f",
+      "sha256": "ac35bb11f7f61616e6cd642dc0c2f1932068f7a24206841809ca0057a19d74de",
       "adoption": "modified"
     }
   ]
