@@ -178,7 +178,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   const change = 'openspec/changes/host-decision';
   await write(
     `${change}/proposal.md`,
-    '# Proposal\n\n## Why\nTest real Host decisions.\n\n## What Changes\n- Add a demo behavior.\n\n## Capabilities\n### New Capabilities\n- `demo`: demo behavior.\n\n## Impact\nFixture only.\n',
+    '# Proposal\n\n## Why\nTest real Host decisions.\n\n## What Changes\n- Add a demo behavior.\n\n## Capabilities\n### New Capabilities\n- `demo`: Expose the requested demo behavior for reviewing decisions from an external Host.\n\n## Impact\nFixture only.\n',
   );
   await write(
     `${change}/design.md`,

@@ -67,7 +67,26 @@ import {
   previewCanonicalSpecs,
 } from './openspec-preview.js';
 
-class TaskDocumentError extends Error {}
+class PlanningDocumentError extends Error {
+  constructor(
+    readonly artifactId: 'tasks' | 'specs',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function readRequirements(workspace: string, file: string, id: string, source: string) {
+  try {
+    return parseRequirementIdentities(id, source);
+  } catch (error) {
+    const location = path.relative(workspace, file).split(path.sep).join('/');
+    throw new PlanningDocumentError(
+      'specs',
+      `${location}: ${error instanceof Error ? error.message : String(error)}. Use a distinct, identifiable title for each requirement.`,
+    );
+  }
+}
 
 interface OpenSpecProviderConfig {
   workspaceRoot: string;
@@ -590,7 +609,8 @@ export class OpenSpecProvider extends Specification {
     paths: unknown,
   ): Promise<SpecificationTaskSet> {
     if (Array.isArray(paths) && !paths.length) {
-      throw new TaskDocumentError(
+      throw new PlanningDocumentError(
+        'tasks',
         `openspec/changes/${changeId}/tasks.md is missing. Create numbered checkbox tasks with explicit **Acceptance:** and **Requirements:** lines.`,
       );
     }
@@ -623,7 +643,8 @@ export class OpenSpecProvider extends Specification {
         requirements,
       );
     } catch (error) {
-      throw new TaskDocumentError(
+      throw new PlanningDocumentError(
+        'tasks',
         `openspec/changes/${changeId}/tasks.md: ${error instanceof Error ? error.message : String(error)}. Use numbered checkbox tasks (e.g. - [ ] 1.1 Action) with indented **Acceptance:** and **Requirements:** metadata.`,
       );
     }
@@ -660,18 +681,16 @@ export class OpenSpecProvider extends Specification {
   ): Promise<RequirementIdentity[]> {
     const byIdentity = new Map<string, RequirementIdentity>();
     const roots = [
-      { root: path.join(workspace, 'openspec', 'specs'), operation: 'CURRENT' as const },
-      {
-        root: path.join(workspace, 'openspec', 'changes', changeId, 'specs'),
-        operation: 'CURRENT' as const,
-      },
+      path.join(workspace, 'openspec', 'specs'),
+      path.join(workspace, 'openspec', 'changes', changeId, 'specs'),
     ];
-    for (const { root, operation } of roots) {
+    for (const root of roots) {
       for (const { id, specFile } of await discoverCapabilitySpecs(root)) {
-        for (const requirement of parseRequirementIdentities(
+        for (const requirement of readRequirements(
+          workspace,
+          specFile,
           id,
           await readFile(specFile, 'utf8'),
-          operation,
         )) {
           byIdentity.set(requirement.identity, requirement);
         }
@@ -694,7 +713,7 @@ export class OpenSpecProvider extends Specification {
         capabilityId: id,
         existed: await exists(path.join(workspace, 'openspec', 'specs', id, 'spec.md')),
         purpose: specificationPurpose(source) ?? descriptions.get(id)?.trim() ?? null,
-        requirements: parseRequirementIdentities(id, source),
+        requirements: readRequirements(workspace, specFile, id, source),
       });
     }
     return analyzeSpecificationClosure(capabilities);
@@ -922,7 +941,7 @@ export class OpenSpecProvider extends Specification {
                     (error: unknown) => {
                       // The malformed document still has an identity for repair. Only a
                       // strict, valid task projection may pass the approval gate.
-                      if (!(error instanceof TaskDocumentError)) throw error;
+                      if (!(error instanceof PlanningDocumentError)) throw error;
                       return artifactDigest(workspace, outputs);
                     },
                   )
@@ -1022,28 +1041,28 @@ export class OpenSpecProvider extends Specification {
       });
     }
     if (valid && options.strict !== false) {
-      const preflight = await this.closurePreflightAt(workspace, changeId);
-      closurePreflightDigest = preflight.digest;
-      const changeRoot = `openspec/changes/${changeId}`;
-      for (const message of preflight.diagnostics) {
-        findings.push({
-          code: 'repoctopus.closure-preflight-invalid',
-          severity: 'error',
-          artifactId: 'specs',
-          message: `${changeRoot}/specs: ${message}. Check the capability's spec.md and its description in ${changeRoot}/proposal.md.`,
-        });
-      }
-      if (preflight.valid)
-        findings.push(
-          ...(await previewCanonicalSpecs(
-            workspace,
-            changeId,
-            preflight.newCapabilityPurposes,
-            preflight.retiredCapabilities,
-          )),
-        );
-      const taskPath = `${changeRoot}/tasks.md`;
       try {
+        const preflight = await this.closurePreflightAt(workspace, changeId);
+        closurePreflightDigest = preflight.digest;
+        const changeRoot = `openspec/changes/${changeId}`;
+        for (const message of preflight.diagnostics) {
+          findings.push({
+            code: 'repoctopus.closure-preflight-invalid',
+            severity: 'error',
+            artifactId: 'specs',
+            message: `${changeRoot}/specs: ${message}. Check the capability's spec.md and its description in ${changeRoot}/proposal.md.`,
+          });
+        }
+        if (preflight.valid)
+          findings.push(
+            ...(await previewCanonicalSpecs(
+              workspace,
+              changeId,
+              preflight.newCapabilityPurposes,
+              preflight.retiredCapabilities,
+            )),
+          );
+        const taskPath = `${changeRoot}/tasks.md`;
         const tasks = await this.tasksAt(workspace, changeId, options.signal);
         for (const task of tasks.tasks) {
           if (!task.acceptanceCriteria.length)
@@ -1062,11 +1081,14 @@ export class OpenSpecProvider extends Specification {
             });
         }
       } catch (error) {
-        if (!(error instanceof TaskDocumentError)) throw error;
+        if (!(error instanceof PlanningDocumentError)) throw error;
         findings.push({
-          code: 'repoctopus.task-document-invalid',
+          code:
+            error.artifactId === 'tasks'
+              ? 'repoctopus.task-document-invalid'
+              : 'repoctopus.requirement-identity-invalid',
           severity: 'error',
-          artifactId: 'tasks',
+          artifactId: error.artifactId,
           message: error.message,
         });
       }
@@ -1270,7 +1292,7 @@ export class OpenSpecProvider extends Specification {
     const parsed = parseJson<ValidationResult>(result.stdout, args.join(' '));
     if (
       result.exitCode !== 0 ||
-      !parsed.items?.length ||
+      !Array.isArray(parsed.items) ||
       parsed.items.some((item) => item.valid !== true)
     ) {
       throw new Error('Archived Specification Store failed strict validation');

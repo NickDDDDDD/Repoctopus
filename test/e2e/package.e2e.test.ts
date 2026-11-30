@@ -49,7 +49,7 @@ Verify the installed package against a self-contained OpenSpec change.
 
 ### New Capabilities
 
-- \`package-contract\`: Verify the packaged Specification Provider.
+- \`package-contract\`: Verify that the packaged Specification Provider can inspect and validate each workspace-owned change.
 
 ## Impact
 
@@ -75,6 +75,7 @@ Use a change owned by the temporary test workspace.
 
 - [ ] 1.1 Validate the installed package.
   **Acceptance:** The installed package validates its workspace-owned OpenSpec change
+  **Requirements:** package-contract#installed-package-exposes-the-specification-provider
 `,
     ),
     writeFile(
