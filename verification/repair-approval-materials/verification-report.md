@@ -2,15 +2,15 @@
 
 ## 验证对象
 
-Tested implementation commit: `8f60cae77fa7bc242323a2078ebb8c8cd0fc2f03`
+Tested implementation commit: `460ed43fc9def6c980e59ea900991ff38141c0b9`
 
-Package content SHA-256: `3d29db9fcd30540fec852b9428acdb82712e750b398fcc23e9893483fe5d8b41`
+Package content SHA-256: `4f8292172d417097bbca139d60a8d60f72951331b370bd6cf43556b167bf9c79`
 
 Package files: `502`
 
-Package content bytes: `7112752`
+Package content bytes: `7112830`
 
-Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `96a21395077272f84b945e97e6572ce0e4a867520fbd396fc993c743c4a9d76a`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `40b085e77ffb3c0da232ba5819a39e5e42deb231`。
+Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `30d7bf3436a259a606c931ccdf05ab800775b99570798fce62b99dea81323399`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `40b085e77ffb3c0da232ba5819a39e5e42deb231`。
 
 ## 规格与证据
 
@@ -24,7 +24,7 @@ Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓
 - 第三个失败发生在同一个 Run 的两次 `next` 并发进入 Open 审批时。用两次真实锁定事务的合法替换稳定重现 `RaceSafeReadError: file changed while opening`。将无锁步骤收窄为 `lstat` 探测后，锁内从最新 journal 验证、恢复且只应用一次，缺失返回无工作，非普通文件仍拒绝。两个聚焦测试在 1 秒内通过。
 - 独立复核发现 CLI 文字示例丢失带空格的 runner 参数边界。修订后对普通空格加双引号，遇到特殊字符显示完整 JSON argv。CodeArts 的 `  - **Acceptance:**` 导致三次无效纠正；测试重放该样例后确认只有 Acceptance 缺失，Requirements 的旧语法仍有效。Open Skill 与 Provider 缺项诊断给出同一三行格式，修复后真实 Provider 校验通过。两项均先 RED，再在 43 个相关测试中通过。Host、日志和恢复的另四个文件共 99 个测试通过。
 - 新增 CodeArts 原生导出证实该宿主曾把四份材料压缩为四个无链接的粗体名。普通聊天的相对路径与 `file:///` 均经实际点击打开正确文件；在两个独立工作区窗口中，带明确工作区和四份 Provider 绝对文件名的官方 CLI 只在目标窗口打开四个真实标签。产品把成功的实际呈现记录绑定 Run、请求和当前文件摘要；有界测试包括未呈现时拒绝回传、呈现本身不会批准、共享批准的隔离、不重复打开及原哈希下实文变更。三个相关文件 62 项通过。独审在 9cae7b36 发现 IDE 已打开后用户主动执行终端回退只看到摘要。Open/Design 两项确定性 RED 后，终端每次都显示当前完整原文；已有呈现记录时没有追加事件或重新打开 IDE。独立复核在 `e87fd091` 重跑两项回归通过。正式 Windows ConPTY 实验在同版安装包先显示四份全文并通过 Ctrl+C 中断；同一请求第二次打印同样全文，真实终端选择修改后返回 Open Work，两次总共只有一条呈现记录。原始收据 `rp-native-review-delivery-1130/formal/tty-receipt.json` 与该目录两次转录由集成验收保留。最终变动只更新来源摘要与能力归属登记，架构、来源和产物检查均通过。
-- 真实 CodeArts 连续取得批准和隔离选择后，错误生成 `selectedIsolation`、`codearts-native` 和 `user-click`。原始回复在同一安装包被正式入口拒为未知字段，IDE 的点文件保护又阻断了二次编辑。以原请求身份、摘要与原字段重放最小红例后，增加 Runtime 对每种可选组合生成的无文件 argv，固定用户答复授权。空白包裹的未填引用同样有先红后绿的回归。39 项域与服务测试通过，真实外部 CLI 集成用例完成 Open 选择、冷读取、原文件接口幂等重放、独立 Design 选择并推进 Build，耗时 181 秒。集成模拟 Host 的答复，原生真实点击与窗口证据由宿主验收单独保留。
+- 真实 CodeArts 连续取得批准和隔离选择后，错误生成 `selectedIsolation`、`codearts-native` 和 `user-click`。原始回复在同一安装包被正式入口拒为未知字段，IDE 的点文件保护又阻断了二次编辑。以原请求身份、摘要与原字段重放最小红例后，增加 Runtime 对每种可选组合生成的无文件 argv，固定用户答复授权。空白包裹的未填引用同样有先红后绿的回归。39 项域与服务测试通过，真实外部 CLI 集成用例完成 Open 选择、冷读取、原文件接口幂等重放、独立 Design 选择并推进 Build，耗时 181 秒。独审另复现单独传请求身份会误入终端、混传身份与文件会读文件；修正后这两项及其他 CLI preflight 共 14 项通过。集成模拟 Host 的答复，原生真实点击与窗口证据由宿主验收单独保留。
 - 全量回归由此 Run 的正式 Verify Guard 执行 `npm.cmd run verify`，实际结论以其收据为准。候选联合包的独立原生宿主和 Windows 安装包输出由集成验收保留，见本目录后续验收证据。
 
 ## 边界
