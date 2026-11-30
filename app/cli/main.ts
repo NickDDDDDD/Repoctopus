@@ -1674,6 +1674,8 @@ async function runWorkReconcile(parsed: ParsedArguments): Promise<CliEnvelope<un
 async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const fromFile = parsed.flags.has('response-file');
   const inlineChoice = [
+    'request-id',
+    'proposal-hash',
     'choice',
     'phase',
     'decision-kind',
