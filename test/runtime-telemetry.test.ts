@@ -25,6 +25,10 @@ describe('authoritative workflow telemetry', () => {
       compositionFixture(),
       () => new Date(Date.UTC(2026, 10, 2, 0, 0, second++)),
       () => `event-${second}`,
+      undefined,
+      undefined,
+      undefined,
+      '2.4.8',
     );
     const runId = 'runtime-telemetry';
     await runtime.start({
@@ -58,6 +62,7 @@ describe('authoritative workflow telemetry', () => {
       (event) => event.type === 'action.completed' && event.data.workflowRunResult === 'completed',
     );
     expect(started.data).toMatchObject({
+      runtimeVersion: '2.4.8',
       workflowName: 'test-flow',
       workflowVersion: '1.0.0',
       workflowRunResult: 'started',

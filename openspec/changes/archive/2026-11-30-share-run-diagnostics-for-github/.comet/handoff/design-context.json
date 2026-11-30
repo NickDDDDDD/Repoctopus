@@ -1,0 +1,16 @@
+{
+  "change": "share-run-diagnostics-for-github",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "59ed55073e2db57dc9ab38bd12082a0dd083d97fba7c65dae3c7bad03eee96b5",
+  "files": [
+    { "path": "openspec/changes/share-run-diagnostics-for-github/proposal.md", "sha256": "db968bbfcaa4032524de79611f61810c59d31b53699e875cedb7e46970fb8bf6" },
+    { "path": "openspec/changes/share-run-diagnostics-for-github/design.md", "sha256": "92b95344f7584cc9311ef4d2be7b467ed7f939a47821144ac2422925fff5e129" },
+    { "path": "openspec/changes/share-run-diagnostics-for-github/tasks.md", "sha256": "f368bf5a8681fc7aa57202608e4b02c879db0c685a03b86957d219f1126c723e" },
+    { "path": "openspec/changes/share-run-diagnostics-for-github/.openspec.yaml", "sha256": "8b9ca21166cdd3c46632a2940df3f168401ed9ca6c4739046c69727cb80aad68" },
+    { "path": "openspec/changes/share-run-diagnostics-for-github/specs/desktop-observability-dashboard/spec.md", "sha256": "d9f4f6e9e0b1c78d1d278752bd5801083668058967172c7209de4d52e3f6f55b" }
+  ]
+}

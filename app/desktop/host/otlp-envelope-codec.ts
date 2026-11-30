@@ -34,9 +34,12 @@ function isOtlpScalar(value: unknown): value is OtlpScalar {
   );
 }
 
-function eventAttributes(envelope: ObservationEnvelope) {
+function eventAttributes(envelope: ObservationEnvelope, includeDesktopDiagnostics = false) {
+  const { desktopDiagnostics, ...canonical } = envelope;
   const values: Record<string, OtlpScalar> = {
-    [ENVELOPE_ATTRIBUTE]: JSON.stringify(envelope),
+    [ENVELOPE_ATTRIBUTE]: JSON.stringify(
+      includeDesktopDiagnostics && desktopDiagnostics ? envelope : canonical,
+    ),
     'repoctopus.observation.schema_version': envelope.schemaVersion,
     'repoctopus.observation.envelope_id': envelope.envelopeId,
     'repoctopus.observation.digest': envelope.digest,
@@ -394,6 +397,7 @@ export function encodeObservationOtlpJson(
   envelopes: readonly ObservationEnvelope[],
   signal: OtlpSignal,
   options: {
+    includeDesktopDiagnostics?: boolean;
     resourceAttributes?: Readonly<Record<string, string | number | boolean>>;
   } = {},
 ): Uint8Array {
@@ -414,7 +418,7 @@ export function encodeObservationOtlpJson(
                   ),
                   eventName: `repoctopus.${envelope.eventType}`,
                   body: { stringValue: 'Repoctopus observation' },
-                  attributes: eventAttributes(envelope),
+                  attributes: eventAttributes(envelope, options.includeDesktopDiagnostics),
                 })),
               },
             ],
@@ -444,7 +448,7 @@ export function encodeObservationOtlpJson(
                   endTimeUnixNano: String(
                     BigInt(new Date(envelope.observedAt).getTime()) * 1_000_000n,
                   ),
-                  attributes: eventAttributes(envelope),
+                  attributes: eventAttributes(envelope, options.includeDesktopDiagnostics),
                 })),
               },
             ],

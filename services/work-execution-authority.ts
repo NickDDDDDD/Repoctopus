@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
+import type { ObservedVerifyGate } from '../domains/change-lifecycle/verify-gate.js';
 
 import type {
   ActionIntent,
@@ -2091,6 +2092,7 @@ export class WorkExecutionAuthority extends Service {
     runId: string,
     recovery: WorkExecutionRecovery,
     verifyCheckpointOnly = false,
+    observedVerifyGate?: ObservedVerifyGate,
   ): Promise<void> {
     await this.ctx.runStore.commitGuarded(runId, ({ state, trajectory }) => {
       if (state.reconciliationRequired && recovery.reason !== 'project-drift')
@@ -2143,6 +2145,7 @@ export class WorkExecutionAuthority extends Service {
               attempt: recovery.attempt,
               checkEpoch: recovery.checkEpoch,
               ...(recovery.observationStage ? { observationStage: recovery.observationStage } : {}),
+              ...(observedVerifyGate ? { observedVerifyGate } : {}),
               result: 'suppressed',
               dispatchSuppressed: true,
             },
@@ -2176,6 +2179,7 @@ export class WorkExecutionAuthority extends Service {
             attempt: recovery.attempt,
             checkEpoch: recovery.checkEpoch,
             ...(recovery.observationStage ? { observationStage: recovery.observationStage } : {}),
+            ...(observedVerifyGate ? { observedVerifyGate } : {}),
             result: 'selected',
             dispatchSuppressed: false,
             ...(openObservationUnavailable

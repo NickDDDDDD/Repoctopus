@@ -7,6 +7,7 @@ import type { SpecificationTask } from '../specification/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import { assertVerificationInput, type VerificationInput } from './verification-input.js';
 import { assertVerifyRepair, type VerifyRepair } from './verify-repair.js';
+import type { ObservedVerifyGate } from './verify-gate.js';
 import type { ArchiveDeliveryInput } from './archive-input.js';
 import type { PublicationReceipt } from '../delivery/publication-receipt.js';
 import { assertPublicationReceipt } from '../delivery/publication-receipt.js';
@@ -2502,6 +2503,8 @@ export function projectChangeRun(
 }
 
 export interface LifecycleRecoveryMaterialization {
+  /** A Gate that Runtime actually evaluated before applying this recovery. */
+  observedVerifyGate?: ObservedVerifyGate;
   work: WorkDescriptor;
   inputDigest?: `sha256:${string}`;
   evidenceIds: readonly string[];

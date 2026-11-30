@@ -1,4 +1,11 @@
 import { createHash } from 'node:crypto';
+import {
+  allowed,
+  DIAGNOSTIC_REASONS,
+  DIAGNOSTIC_ACTIONS,
+  runtimeVersion,
+  type DesktopDiagnosticDetails,
+} from './diagnostic-facts.js';
 
 import {
   CHANGE_PHASES,
@@ -93,6 +100,8 @@ export interface ObservationCorrelation {
 }
 
 export interface ObservationEnvelope {
+  /** Local sidecar, excluded from the canonical payload and all remote signals. */
+  desktopDiagnostics?: DesktopDiagnosticDetails;
   schemaVersion: typeof OBSERVATION_SCHEMA_VERSION;
   envelopeId: `sha256:${string}`;
   digest: `sha256:${string}`;
@@ -663,7 +672,66 @@ function workflowHealthAttributes(
   return { ...result, ...computed };
 }
 
+function desktopDetails(event: TrajectoryEvent): { desktopDiagnostics?: DesktopDiagnosticDetails } {
+  if (event.type === 'run.started') {
+    const version = runtimeVersion(event.data.runtimeVersion);
+    return version ? { desktopDiagnostics: { runtimeVersion: version } } : {};
+  }
+  const isContinuation = event.type === 'continuation.selected';
+  if (!isContinuation && event.type !== 'change.lifecycle.transitioned') return {};
+  const transition = nestedTransition(event);
+  const observation = record(event.data.observation);
+  const kind = event.data.observationKind;
+  const verifyObservation = kind === 'verify-gate-satisfied' || kind === 'verify-gate-rejected';
+  const repair =
+    kind === 'verify-repair-decision-required'
+      ? record(record(observation?.wait)?.verifyRepair)
+      : undefined;
+  const recovery = transition?.recovery ?? record(event.data.recoveryDecision);
+  const source = verifyObservation
+    ? observation
+    : (repair ?? record(event.data.observedVerifyGate) ?? record(event.data.verifyRepair));
+  const action = allowed(recovery?.action, DIAGNOSTIC_ACTIONS);
+  const reason =
+    (isContinuation ? allowed(event.data.reason, DIAGNOSTIC_REASONS) : null) ??
+    allowed(recovery?.reasonCode, DIAGNOSTIC_REASONS) ??
+    (verifyObservation ? allowed(observation?.result, DIAGNOSTIC_REASONS) : null) ??
+    (repair ? 'verify-repair' : null);
+  const details: DesktopDiagnosticDetails = {};
+  const epoch = integer(transition?.from?.checkEpoch);
+  if (epoch !== undefined && (reason || action || source)) details.sourceEpoch = epoch;
+  if (action) details.action = action;
+  if (reason) details.reason = reason;
+  if (source) {
+    const attempt = id(source.attemptId);
+    const gate = id(source.bundleId);
+    const work =
+      id(observation?.workId) ??
+      id(source.workId) ??
+      id(record(event.data.executionRetirement)?.retiredWorkId);
+    if (attempt) details.attemptId = attempt;
+    if (gate) details.gateId = gate;
+    if (work) details.sourceWorkId = work;
+    details.gate =
+      allowed(source.status, ['satisfied', 'blocked']) ??
+      (kind === 'verify-gate-satisfied' ? 'satisfied' : 'blocked');
+    switch (source.failureKind) {
+      case 'implementation':
+        details.gateReason = 'implementation-failure';
+        break;
+      case 'unavailable':
+        details.gateReason = 'evidence-unavailable';
+        break;
+      case 'input-drift':
+        details.gateReason = 'evidence-drift';
+        break;
+    }
+  }
+  return Object.keys(details).length ? { desktopDiagnostics: details } : {};
+}
+
 function canonicalEnvelope(input: {
+  desktopDiagnostics?: DesktopDiagnosticDetails;
   eventId: string;
   runId: string;
   sequence: number;
@@ -686,7 +754,12 @@ function canonicalEnvelope(input: {
     runId: input.runId,
     sequence: input.sequence,
   });
-  return { ...payload, envelopeId, digest: digest({ ...payload, envelopeId }) };
+  return {
+    ...payload,
+    envelopeId,
+    digest: digest({ ...payload, envelopeId }),
+    ...(input.desktopDiagnostics ? { desktopDiagnostics: input.desktopDiagnostics } : {}),
+  };
 }
 
 /** Maps one persisted Runtime fact into the only canonical observation representation. */
@@ -702,6 +775,7 @@ export function createObservationEnvelope(
     eventType: event.type,
     correlation: correlation(event, context),
     attributes: attributes(event, context),
+    ...desktopDetails(event),
   });
 }
 
@@ -740,6 +814,7 @@ export function createWorkflowObservationEnvelopes(
         ...(health.get(event.eventId) ? { phase: health.get(event.eventId)!.phase } : {}),
       },
       attributes: { ...attributes(event, context), ...health.get(event.eventId)?.attributes },
+      ...desktopDetails(event),
     }),
   );
 }

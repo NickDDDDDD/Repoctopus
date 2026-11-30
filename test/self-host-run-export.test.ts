@@ -69,6 +69,7 @@ describe('self-host Run exporter', () => {
       requestCount: 2,
     });
     expect(requests).toHaveLength(2);
+    expect(requests[0]?.redirect).toBe('error');
     expect(requests[0]?.url).toBe('http://127.0.0.1:4318/v1/logs');
     expect(requests[0]?.headers.get('authorization')).toBe(
       'Bearer test-session-token-at-least-24-characters',
