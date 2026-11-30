@@ -1144,6 +1144,9 @@ export class WorkExecutionAuthority extends Service {
             attempt: intent.attempt,
             invocationId: invocation.invocationId,
             hostId: invocation.host.id,
+            ...(invocation.skillReferenceHost
+              ? { skillReferenceHost: invocation.skillReferenceHost }
+              : {}),
             packetDigest: invocation.packet.packetDigest,
           },
         }),

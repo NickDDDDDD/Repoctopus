@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { presentPlanningReview } from '../domains/change-lifecycle/planning-review.js';
+import {
+  presentPlanningReview,
+  planningMessageMarkdown,
+} from '../domains/change-lifecycle/planning-review.js';
 import type {
   PlanningArtifactSnapshot,
   PlanningReviewDocument,
@@ -61,6 +64,47 @@ describe('planning approval presentation', () => {
       );
       expect(review.review).toContainEqual(expect.stringContaining(file.summary));
     }
+  });
+  it('renders a complete Chinese CodeArts message with an actual file URI for every Provider document', () => {
+    const current = ['proposal', 'delta-specs', 'design', 'tasks'].map((kind, index) => {
+      const name = ['proposal.md', 'specs/能力 (1)/spec.md', 'design.md', 'tasks.md'][index]!;
+      return {
+        ...doc(kind as PlanningArtifactSnapshot['kind'], name, String(index)),
+        absolutePath: 'C:\\工作区\\sample\\' + name,
+        summary: '已确认的行为',
+      };
+    });
+    const result = presentPlanningReview(
+      'open',
+      [],
+      current,
+      {
+        clarification: {
+          schemaVersion: 1,
+          kind: 'open-clarification',
+          mode: 'confirmed-answers',
+          answers: [{ question: '哪个字段？', answer: 'disabled。' }],
+        },
+      },
+      'codearts',
+    );
+    const message = planningMessageMarkdown(result, {
+      phase: 'open',
+      changeId: 'sample',
+      language: 'zh',
+      codearts: true,
+      isolationOnly: false,
+      choices: ['approve', 'revise', 'reject'],
+    });
+    for (const file of current) expect(message).toContain(`[${file.path}](file:///C:/`);
+    expect(message).toContain('%281%29');
+    expect(message).toContain('哪个字段？');
+    expect(message).toContain('disabled。');
+    expect(message).toContain('批准');
+    expect(message).toContain('工作树');
+    expect(result.review.every((line, index) => index >= 4 || line.includes('file:///C:/'))).toBe(
+      true,
+    );
   });
   it('keeps a confirmed business answer in the approval card and labels an official skip', () => {
     const clarification = {

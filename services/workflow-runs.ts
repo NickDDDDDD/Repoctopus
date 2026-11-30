@@ -22,6 +22,8 @@ import {
   type ReadLifecycleDecisionInput,
   type LifecycleHumanDecisionView,
 } from './lifecycle-human-decisions.js';
+import { codeArtsPlanningHost } from './codearts-planning-presentation.js';
+import { openCodeArtsReview, showTerminalReview } from '../platform/process/codearts-review.js';
 import { parseOpenClarification } from '../domains/change-lifecycle/open-clarification.js';
 import type { HumanDecisionInteraction } from '../domains/change-lifecycle/human-decision.js';
 import type { SkillDefinition } from '@deepseek-ai/dsh-skill';
@@ -405,6 +407,9 @@ export class WorkflowRuns extends Service {
       PRODUCT_VERSION,
     );
     this.humanDecisions = new LifecycleHumanDecisions({
+      workspaceRoot: this.workspaceRoot,
+      openCodeArtsReview,
+      showTerminalReview,
       store: context.runStore,
       planning: context.specificationPlanning,
       apply: (input) => this.applyChangeDecision(input),
@@ -763,6 +768,12 @@ export class WorkflowRuns extends Service {
   ): Promise<LifecycleHumanDecisionView> {
     return this.operations.run({ cancellable: false, signal }, () =>
       this.humanDecisions.read(input),
+    );
+  }
+
+  presentHumanDecision(input: ReadLifecycleDecisionInput, terminal = false) {
+    return this.operations.run({ cancellable: false }, () =>
+      this.humanDecisions.present(input, terminal),
     );
   }
 
@@ -3987,6 +3998,9 @@ export class WorkflowRuns extends Service {
       state.runId,
       {
         kind: 'open-gate',
+        ...(codeArtsPlanningHost(state.workExecution)
+          ? { presentationHost: 'codearts' as const }
+          : {}),
         ...(!approvalWait && result?.kind === 'open-clarification'
           ? { clarification: parseOpenClarification(result) }
           : {}),
@@ -6518,6 +6532,9 @@ export class WorkflowRuns extends Service {
             runId,
             {
               kind: 'design-gate',
+              ...(codeArtsPlanningHost(current.workExecution)
+                ? { presentationHost: 'codearts' as const }
+                : {}),
               ...(assessment.status !== 'blocked'
                 ? { strategyProposal: this.strategyProposal(current, lifecycle) }
                 : {}),

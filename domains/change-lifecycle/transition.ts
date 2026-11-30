@@ -466,6 +466,7 @@ export type ChangeLifecycleObservation =
     }
   | (OpenReviewReference & {
       kind: 'open-gate';
+      presentationHost?: 'codearts';
       result: 'blocked' | 'waiting' | 'approved';
       reason: string;
       evidenceIds: readonly string[];
@@ -499,6 +500,7 @@ export type ChangeLifecycleObservation =
     }
   | {
       kind: 'design-gate';
+      presentationHost?: 'codearts';
       strategyProposal?: BuildStrategyProposal;
       result: 'blocked' | 'waiting' | 'approved';
       reason: string;

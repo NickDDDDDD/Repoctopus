@@ -32,6 +32,7 @@ export type TrajectoryEventType =
   | 'work.claim-capability-rejected'
   | 'work.claimed'
   | 'work.context-delivered'
+  | 'planning.review-presentation'
   | 'work.host-started'
   | 'work.host-completed'
   | 'work.outcome-submitted'

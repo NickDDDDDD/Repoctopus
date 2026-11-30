@@ -107,7 +107,7 @@ const PRODUCT_ROOT = realpathSync.native(
     : path.resolve(DIST_DIR, '..', '..'),
 );
 const USAGE =
-  'Usage: repoctopus project <init|detect|prepare|install-entry-skills|configure-verify|decision|review> | skill <list|get|preview|project|install-init> | spec <inspect|validate|approval prepare|approval status|approval review> | evidence <plan|run|status|resume|inspect|clean> | run <start|status|next|verify|decision|decide|revise-strategy|record|resume|work-claim|work-content|work-activity|work-outcome|work-reconcile|archive-prepare|archive-publish> | change reconcile | delivery <checkpoint|prepare|status|publish|resume|refresh|migration-plan> | approval review | browser <doctor|install> | doctor';
+  'Usage: repoctopus project <init|detect|prepare|install-entry-skills|configure-verify|decision|review> | skill <list|get|preview|project|install-init> | spec <inspect|validate|approval prepare|approval status|approval review> | evidence <plan|run|status|resume|inspect|clean> | run <start|status|next|verify|decision|present|decide|revise-strategy|record|resume|work-claim|work-content|work-activity|work-outcome|work-reconcile|archive-prepare|archive-publish> | change reconcile | delivery <checkpoint|prepare|status|publish|resume|refresh|migration-plan> | approval review | browser <doctor|install> | doctor';
 const COMMANDS = new Set([
   'project init',
   'project detect',
@@ -146,6 +146,7 @@ const COMMANDS = new Set([
   'run decide',
   'run revise-strategy',
   'run decision',
+  'run present',
   'run record',
   'run resume',
   'change reconcile',
@@ -199,6 +200,7 @@ const CLI_FLAGS = new Set([
   'consumed-layers',
   'host-capabilities',
   'skill-reference-host',
+  'language',
   'layer-index',
   'result-file',
   'response-file',
@@ -237,6 +239,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['run next', ['run']],
   ['run verify', ['run']],
   ['run decision', ['run']],
+  ['run present', ['run', 'request-id', 'proposal-hash']],
   ['run decide', ['run']],
   ['run revise-strategy', ['run']],
   [
@@ -1856,6 +1859,19 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     ) {
       throw new Error(`Change Run ${lifecycle.phase} proposal is stale or unavailable`);
     }
+    if (
+      decisionView.presentation?.codearts &&
+      decisionView.presentation.codearts.status !== 'opened'
+    ) {
+      const shown = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
+        'run.decision.present-terminal',
+        { runId, requestId: decisionView.requestId, proposalHash: decisionView.proposalHash },
+      );
+      if (shown.presentation?.codearts?.status !== 'opened')
+        throw new Error(
+          'Planning documents changed during presentation. Read the current request.',
+        );
+    }
     const selected = await reviewSpecificationApproval({
       request: approval.decisionRequest,
       review: decisionView.presentation!.review,
@@ -1895,7 +1911,10 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   }
 }
 
-async function runDecision(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+async function runDecision(
+  parsed: ParsedArguments,
+  present = false,
+): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const requestId = stringFlag(parsed, 'request-id');
@@ -1904,11 +1923,34 @@ async function runDecision(parsed: ParsedArguments): Promise<CliEnvelope<unknown
     throw new Error('--request-id and --proposal-hash must be provided together');
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute('run.decision', {
+    const language = stringFlag(parsed, 'language');
+    if (language && !['en', 'zh', 'zh-CN'].includes(language))
+      throw new Error('--language must be en or zh');
+    const host = skillReferenceHost(parsed);
+    const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
+      present ? 'run.decision.present' : 'run.decision',
+      {
+        runId,
+        ...(language ? { language: language === 'en' ? 'en' : 'zh' } : {}),
+        ...(host === 'codearts' ? { presentationHost: 'codearts' } : {}),
+        ...(requestId ? { requestId, proposalHash } : {}),
+      },
+    );
+    const display = result.presentation?.codearts;
+    return successEnvelope({
+      command: present ? 'run present' : 'run decision',
       runId,
-      ...(requestId ? { requestId, proposalHash } : {}),
+      result,
+      ...(display && display.status !== 'opened'
+        ? {
+            nextActions: [
+              display.status === 'opening'
+                ? 'An editor opening is in progress or its result is unknown. Read this request again or use interactive run decide to inspect the full documents.'
+                : 'Open the current Provider files with ' + JSON.stringify(display.presentArgv),
+            ],
+          }
+        : {}),
     });
-    return successEnvelope({ command: 'run decision', runId, result });
   } finally {
     await app.close();
   }
@@ -2111,6 +2153,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run work-reconcile') return runWorkReconcile(parsed);
   if (command === 'run decide') return runDecide(parsed);
   if (command === 'run decision') return runDecision(parsed);
+  if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
   if (command === 'run resume') return runResume(parsed);

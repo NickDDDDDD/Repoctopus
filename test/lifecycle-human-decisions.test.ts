@@ -15,6 +15,7 @@ import type {
   SpecificationApprovalState,
   SpecificationValidation,
 } from '../domains/specification/types.js';
+import type { RunStorePort } from '../domains/runtime/types.js';
 import type { TrajectoryEvent } from '../domains/trajectory/types.js';
 import {
   compositionFixture,
@@ -137,8 +138,21 @@ function fixture(
   });
   const status = vi.fn(() => Promise.resolve(approval));
   const assertCurrentProposal = vi.fn(() => Promise.resolve({ approval, validation }));
+  let changedDocumentDigest: `sha256:${string}` | undefined;
+  const openCodeArtsReview = vi.fn(() => Promise.resolve());
+  const commitGuarded: RunStorePort['commitGuarded'] = async (_id, operation) => {
+    const result = await operation({ state, trajectory: events, workflow: workflowFixture() });
+    if (result.event && result.state) {
+      events.push(result.event);
+      Object.assign(state, result.state);
+    }
+    return result.value;
+  };
   const service = new LifecycleHumanDecisions({
+    workspaceRoot: '/project',
+    openCodeArtsReview,
     store: {
+      commitGuarded,
       recover: () => Promise.resolve(false),
       loadRun: () => Promise.resolve(state),
       loadTrajectory: () => Promise.resolve(events),
@@ -154,7 +168,7 @@ function fixture(
             path: artifact.id + '.md',
             absolutePath: '/project/' + artifact.id + '.md',
             summary: 'Review ' + artifact.kind,
-            digest: artifact.digest,
+            digest: changedDocumentDigest ?? artifact.digest,
           })),
         ),
     },
@@ -189,6 +203,10 @@ function fixture(
     assertCurrentProposal,
     service,
     response,
+    openCodeArtsReview,
+    changeDocument: () => {
+      changedDocumentDigest = hash('7');
+    },
     approveShared: () => {
       approval = recordSpecificationApprovalDecision({
         state: approval,
@@ -210,6 +228,72 @@ function fixture(
 }
 
 describe('Lifecycle Human Decision authority facade', () => {
+  it.each(['open', 'design'] as const)(
+    'binds CodeArts editor launch to the pending %s request, and never to a Host attestation',
+    async (phase) => {
+      const f = fixture(phase);
+      const response = f.response();
+      f.events.push({
+        schemaVersion: 1,
+        sequence: 1,
+        eventId: 'gate',
+        timestamp: '2026-11-30T00:00:00Z',
+        type: 'change.lifecycle.transitioned',
+        runId: 'run-b',
+        stateVersion: f.state.stateVersion,
+        compositionDigest: f.state.composition.compositionDigest,
+        data: {
+          observation: {
+            kind: phase + '-gate',
+            requestId: response.requestId,
+            proposalDigest: response.proposalHash,
+            presentationHost: 'codearts',
+          },
+        },
+      });
+      const input = {
+        runId: 'run-b',
+        requestId: response.requestId,
+        proposalHash: response.proposalHash,
+      };
+      const pending = await f.service.read(input);
+      expect(pending.presentation?.codearts?.status).toBe('pending');
+      expect(pending.presentation?.messageMarkdown).toContain('file:///');
+      expect(f.openCodeArtsReview).not.toHaveBeenCalled();
+      await expect(f.service.submit({ runId: 'run-b', response, actor })).rejects.toThrow(
+        /must open the current planning documents/u,
+      );
+      await expect(f.service.present({ ...input, requestId: 'stale' })).rejects.toThrow(
+        /No current CodeArts/u,
+      );
+      expect(f.openCodeArtsReview).not.toHaveBeenCalled();
+      f.openCodeArtsReview.mockRejectedValueOnce(new Error('IDE missing'));
+      await expect(f.service.present(input)).rejects.toThrow('IDE missing');
+      expect((await f.service.read(input)).presentation?.codearts?.status).toBe('failed');
+      expect((await f.service.present(input)).presentation?.codearts?.status).toBe('opened');
+      await f.service.present(input);
+      expect(f.openCodeArtsReview).toHaveBeenCalledTimes(2);
+      expect(f.openCodeArtsReview).toHaveBeenLastCalledWith(
+        '/project',
+        expect.arrayContaining([
+          '/project/proposal.md',
+          '/project/design.md',
+          '/project/specs.md',
+          '/project/tasks.md',
+        ]),
+      );
+      expect(f.apply).not.toHaveBeenCalled();
+      f.changeDocument();
+      expect((await f.service.read(input)).presentation?.codearts?.status).toBe('pending');
+      await expect(f.service.submit({ runId: 'run-b', response, actor })).rejects.toThrow(
+        'must open the current planning documents',
+      );
+      await f.service.present(input);
+      if (phase === 'open') f.approveShared();
+      await f.service.submit({ runId: 'run-b', response, actor });
+      expect(f.apply).toHaveBeenCalledOnce();
+    },
+  );
   it('explains the current approval choices and the resulting isolation without changing their IDs', async () => {
     const f = fixture();
     const current = await f.service.read({ runId: f.state.runId });
