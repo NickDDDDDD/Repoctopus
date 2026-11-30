@@ -1,7 +1,7 @@
 {
   "kind": "WindowsMultirepoPackageE2E",
   "status": "passed",
-  "startedAt": "2026-11-30T07:42:08.687Z",
+  "startedAt": "2026-11-30T08:07:12.130Z",
   "checks": [
     {
       "id": "init-to-archive",
@@ -23,9 +23,9 @@
   "candidate": {
     "name": "repoctopus-0.1.6.tgz",
     "size": 1496049,
-    "digest": "sha256:94a379c1cb891a89c8e1aca799144e7fbbbf9dfa9ec856e7ed493952e8f757c6"
+    "digest": "sha256:c63e5312af97424d8eaef77293d33438846f25bcae85b4e03b0326464287e651"
   },
   "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
   "finalStatus": "completed",
-  "durationMs": 453063
+  "durationMs": 498885
 }
