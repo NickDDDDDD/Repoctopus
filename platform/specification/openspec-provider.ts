@@ -572,10 +572,13 @@ export class OpenSpecProvider extends Specification {
       const files = (
         await Promise.all((outputs as string[]).map((file) => readOfficialFile(workspace, file)))
       ).sort((a, b) => a.relative.localeCompare(b.relative));
-      const digest =
+      const tasks =
         artifact.kind === 'tasks'
-          ? (await this.taskSetFromContents(workspace, changeId, files[0]!.contents)).digest
-          : sha256(files.map((file) => ({ path: file.relative, digest: file.rawDigest.slice(7) })));
+          ? await this.taskSetFromContents(workspace, changeId, files[0]!.contents)
+          : undefined;
+      const digest =
+        tasks?.digest ??
+        sha256(files.map((file) => ({ path: file.relative, digest: file.rawDigest.slice(7) })));
       if (digest !== artifact.digest)
         throw new Error(
           `Review documents drifted for ${artifact.kind}; refresh the current decision`,
@@ -587,7 +590,13 @@ export class OpenSpecProvider extends Specification {
           path: file.relative,
           absolutePath: file.absolute,
           digest: file.rawDigest,
-          summary: reviewSummary(artifact.kind, file.contents),
+          summary: tasks
+            ? tasks.tasks
+                .slice(0, 2)
+                .map((task) => `${task.taskId} ${task.title}`)
+                .join(' · ')
+                .slice(0, 320)
+            : reviewSummary(artifact.kind, file.contents),
         });
     }
     return documents;

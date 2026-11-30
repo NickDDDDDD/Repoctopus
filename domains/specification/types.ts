@@ -324,6 +324,7 @@ export interface SpecificationApprovalRecord {
   actorId: string;
   source: SpecificationApprovalActor['source'];
   decidedAt: string;
+  documentBaseline?: Pick<PlanningReviewDocument, 'path' | 'digest'>[];
   comment?: string;
   recordedViaRunId?: string;
   isolation?: ExecutionIsolation;

@@ -219,7 +219,9 @@ export class LifecycleHumanDecisions {
         const open = source.findLast(
           (observation) =>
             observation?.kind === 'open-gate' &&
-            Array.isArray(observation.documentBaseline) &&
+            (approvalPhase === 'open'
+              ? Boolean(observation.clarification)
+              : observation.result === 'approved' && Array.isArray(observation.documentBaseline)) &&
             observation.inputDigest ===
               (approvalPhase === 'open' ? approval.snapshot.digest : lifecycle.openApprovalDigest),
         ) as OpenReviewReference | undefined;

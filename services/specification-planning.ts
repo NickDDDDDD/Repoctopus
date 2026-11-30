@@ -615,7 +615,15 @@ export class SpecificationPlanning extends Service {
   }): Promise<SpecificationApprovalState> {
     const current = await this.store.load(input.changeId, input.approvalPhase ?? 'design');
     if (!current) throw new Error(`Specification approval does not exist: ${input.changeId}`);
+    const documentBaseline =
+      current.approvalPhase === 'open' && input.response.decision === 'approve' && !current.decision
+        ? (await this.reviewDocuments(current.snapshot)).map(({ path, digest }) => ({
+            path,
+            digest,
+          }))
+        : undefined;
     let next = recordSpecificationApprovalDecision({
+      ...(documentBaseline ? { documentBaseline } : {}),
       state: current,
       response: input.response,
       actor: input.actor,

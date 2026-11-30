@@ -325,6 +325,21 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId])).result!.decision,
   ).toBeNull();
   await write(`${change}/design.md`, beforeDrift);
+  // The planning authority intentionally excludes non-task prose. Capture the
+  // bytes actually approved, even if the request predated this publication.
+  const taskPath = path.join(workspace, change, 'tasks.md');
+  const earlierTasks = await readFile(taskPath, 'utf8');
+  await write(
+    `${change}/tasks.md`,
+    earlierTasks.replace('# Tasks', '# Tasks\n\nWorkspace notes updated before approval.'),
+  );
+  await git(['add', '.']);
+  await git(['commit', '-m', 'docs: annotate unchanged task semantics before Open approval']);
+  await git(['push']);
+  const updated = (await cli<LifecycleHumanDecisionView>(['run', 'decision', '--run', runId]))
+    .result!;
+  expect(updated.proposalHash).toBe(view.result!.proposalHash);
+  expect(updated.presentation?.review).toEqual(view.result!.presentation?.review);
   await writeFile(responseFile, JSON.stringify(response));
   const accepted = await cli<LifecycleHumanDecisionView>([
     'run',

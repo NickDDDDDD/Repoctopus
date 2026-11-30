@@ -3940,28 +3940,17 @@ export class WorkflowRuns extends Service {
         await this.coordinator.bindSkill(state.runId, skill);
       }
     }
-    // Capture the Run's Open reference once. Shared approval may subsequently be replaced
-    // by another Run, so Design compares to this observation, never to the latest Store entry.
-    let openReview;
-    if (!approvalWait && assessment.snapshot && assessment.approval) {
-      try {
-        const documents = await this.ctx.specificationPlanning.reviewDocuments(assessment.snapshot);
-        const result = state.workExecution?.acceptedSubmission?.outcome.result;
-        openReview = {
-          documentBaseline: documents.map(({ path, digest }) => ({ path, digest })),
-          ...(result?.kind === 'open-clarification'
-            ? { clarification: parseOpenClarification(result) }
-            : {}),
-        };
-      } catch (error) {
-        return this.openObservationUnavailable(state.runId, error, 'planning-gate');
-      }
-    }
+    const result = state.workExecution?.acceptedSubmission?.outcome.result;
+    // Design follows the Open decision this Run adopted, even after a later shared request.
+    const documentBaseline = assessment.approval?.decision?.documentBaseline;
     const advanced = await this.coordinator.acceptChangeObservation(
       state.runId,
       {
         kind: 'open-gate',
-        ...openReview,
+        ...(!approvalWait && result?.kind === 'open-clarification'
+          ? { clarification: parseOpenClarification(result) }
+          : {}),
+        ...(assessment.status === 'approved' && documentBaseline ? { documentBaseline } : {}),
         result: assessment.status,
         reason: assessment.reason,
         evidenceIds: assessment.evidenceDigests,

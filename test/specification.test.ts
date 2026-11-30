@@ -219,6 +219,18 @@ describe('Specification authority', () => {
           }),
         ]),
       );
+      const task = documents.find((file) => file.kind === 'tasks')!;
+      const original = await readFile(task.absolutePath, 'utf8');
+      await write(
+        task.path,
+        original.replace('# Tasks', '# Tasks\n\nIncidental status note.'),
+        fixture.workspace,
+      );
+      const revised = (await context.specification.reviewDocuments('sample', artifacts)).find(
+        (file) => file.kind === 'tasks',
+      )!;
+      expect(revised.digest).not.toBe(task.digest);
+      expect(revised.summary).toBe(task.summary);
       await write(second, 'Changed since this snapshot.', fixture.workspace);
       await expect(context.specification.reviewDocuments('sample', artifacts)).rejects.toThrow(
         /drift/i,
