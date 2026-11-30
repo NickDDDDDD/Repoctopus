@@ -1,3 +1,9 @@
+---
+comet_change: share-run-diagnostics-for-github
+role: technical-design
+canonical_spec: openspec
+---
+
 # Design
 
 ## Context
