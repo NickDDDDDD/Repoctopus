@@ -24,7 +24,21 @@ Design 审批会再次列出完整材料，并指出相对于已批准 Open 的�
 
 团队升级 CLI 后，也请更新已有 Workspace 中对应宿主的入口 Skill。这样，CodeArts、Codex 等宿主发起审批时会使用当前的展示指引。[更新 Workspace Skill](skills.md#在宿主中调用-repoctopus)
 
-Host 使用当前请求的 `presentation.review` 展示材料和选项，取得答复后填写 `responseTemplate`，保存为本机响应文件并提交：
+Host 先在普通聊天逐字转发 `presentation.messageMarkdown`，保留所有文件链接，再用原生选项或对话收集选择。读取请求时可用 `--language zh` 或 `--language en` 选择消息语言。分项数据仍在 `presentation.review` 中。
+
+### 在 CodeArts 中打开规划文档
+
+Windows 上的 CodeArts 聊天支持 `file:///` 链接。由该宿主领取的 Open 或 Design 到达审批时，`presentation.codearts.presentArgv` 给出当前请求的打开命令。Host 在提问前执行它，将这个 Workspace 和全部 Provider 文件一起交给安装的 CodeArts。项目原窗口会同时打开各份文档。
+
+```powershell
+repoctopus.cmd run present --workspace . --run '<run-id>' --request-id '<request-id>' --proposal-hash '<proposal-hash>' --json
+```
+
+`presentation.codearts.status` 为 `opened` 后，可以对照文件和审批消息作出选择。查询请求或恢复已打开的同一组文件不会再次打开标签。文件改变后应读取当前请求并重新呈现。若 IDE 没有安装、打开失败，或中断后状态停在 `opening`，可在该工作区的真实交互终端运行 `repoctopus.cmd run decide --run '<run-id>'`，逐份查看 Runtime 校验过的全文，然后完成原有选择。只读的 `run decision` 不会打开窗口。展示记录只证明 Runtime 执行了呈现动作，批准仍来自你的独立答复。
+
+### 回传决定
+
+取得答复后，Host 填写 `responseTemplate`，保存为本机响应文件并提交。
 
 ```powershell
 repoctopus.cmd run decide --workspace . --run '<run-id>' --response-file ./response.json --json
