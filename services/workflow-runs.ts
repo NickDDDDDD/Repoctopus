@@ -3757,7 +3757,24 @@ export class WorkflowRuns extends Service {
       changeId: input.lifecycle.identity.changeId,
       definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
       kind: 'change.intake',
-      openRepair: { source: input.source, reasonCode: input.reasonCode, findings: input.findings },
+      openRepair: {
+        source: input.source,
+        reasonCode: input.reasonCode,
+        findings: input.findings,
+        ...(input.source === 'strict-validation' ? { strictEvidenceIds: input.evidenceIds } : {}),
+        validateArgv: [
+          'repoctopus',
+          'spec',
+          'validate',
+          '--workspace',
+          '.',
+          '--change',
+          input.lifecycle.identity.changeId,
+          '--run',
+          input.state.runId,
+          '--json',
+        ],
+      },
       actionSkill: skills.actionSkill,
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
@@ -4127,6 +4144,50 @@ export class WorkflowRuns extends Service {
                 },
               ],
             };
+          }
+          if (work?.openRepair?.strictEvidenceIds && submission?.outcome.status === 'succeeded') {
+            const intent = await this.ctx.workExecutionAuthority.loadIntent(runId);
+            const changeId = state.changeLifecycle.identity.changeId;
+            let change: SpecificationChange;
+            let validation: SpecificationValidation;
+            try {
+              [change, validation] = await Promise.all([
+                this.ctx.specification.inspect(changeId, signal),
+                this.ctx.specification.validate(changeId, {
+                  strict: true,
+                  ...(signal ? { signal } : {}),
+                }),
+              ]);
+            } catch (error) {
+              if (error instanceof ChangeStartBindingError) throw error;
+              return this.openObservationUnavailable(runId, error, 'provider-validation');
+            }
+            const evidence = work.openRepair.strictEvidenceIds;
+            if (
+              (!validation.strict || !validation.valid) &&
+              evidence.includes(change.changeDigest) &&
+              evidence.includes(validation.validationDigest)
+            ) {
+              const diagnostic =
+                'The same strict Open validation findings remain. Correct the planning files in this Work and re-run the supplied validateArgv before resubmitting on this invocation.';
+              await this.ctx.workExecutionAuthority.rejectHostSubmission({
+                intent,
+                expectedPending: submission,
+                reasonCode: 'output-invalid',
+                diagnostic,
+              });
+              return {
+                value: await this.coordinator.status(runId),
+                diagnostics: [
+                  { level: 'warning', code: 'change.open-repair-unchanged', message: diagnostic },
+                ],
+              };
+            }
+            await this.ctx.workDispatcher.acceptOutcome(
+              this.ctx.workDispatcher.outcome(intent, 'succeeded', submission.outcome.summary),
+              submission,
+            );
+            return this.validateOpenWork(await this.ctx.runStore.loadRun(runId), signal);
           }
           if (work && submission?.outcome.status === 'failed') {
             const intent = await this.ctx.workExecutionAuthority.loadIntent(runId);

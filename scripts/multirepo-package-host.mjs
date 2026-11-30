@@ -342,7 +342,7 @@ function inputFor(claim) {
   const layer = claim.packet.context.layers.find((x) => x.kind === 'change-inputs');
   return JSON.parse(layer.content);
 }
-function submit(claim, structured, message, outcomeStatus = 'succeeded') {
+function submit(claim, structured, message, outcomeStatus = 'succeeded', submission = '1') {
   const i = claim.invocation;
   const layers = claim.packet.context.layers.filter((x) =>
     ['action-skill', 'augmentation-skill'].includes(x.kind),
@@ -354,7 +354,7 @@ function submit(claim, structured, message, outcomeStatus = 'succeeded') {
   return pull(
     'work-outcome',
     '--submission-id',
-    i.invocationId + ':1',
+    i.invocationId + ':' + submission,
     '--invocation-id',
     i.invocationId,
     '--host-id',
@@ -422,9 +422,55 @@ function build(claim) {
       ['specs/' + capability + '/spec.md']:
         '# Acceptance markers\n\n## Purpose\n\nProvide machine-verifiable workflow acceptance markers in isolated repositories.\n\n## ADDED Requirements\n\n### Requirement: Exact markers\nEach selected repository MUST expose its approved diagnostic marker as exactly one line.\n\n#### Scenario: Evaluate acceptance markers\n- **WHEN** the Verify profile reads both selected repositories\n- **THEN** each marker file exactly matches the approved repository-specific line followed by a newline\n',
     };
+    if (l.currentWork.openRepair) {
+      assert.equal(l.currentWork.openRepair.source, 'strict-validation');
+      assert.equal(l.currentWork.openRepair.reasonCode, 'strict-validation-invalid');
+      for (const submission of ['unchanged-1', 'unchanged-2']) {
+        submit(
+          claim,
+          undefined,
+          'Unchanged invalid tasks, submitting the same repair evidence.',
+          'succeeded',
+          submission,
+        );
+        const repeated = pull('next').result;
+        assert.equal(repeated.continuation.continuation, 'awaiting-correction');
+        assert.equal(
+          repeated.state.workExecution.hostInvocation.invocationId,
+          claim.invocation.invocationId,
+        );
+        assert.equal(repeated.state.changeLifecycle.checkEpoch, l.checkEpoch);
+        assert.equal(repeated.state.changeLifecycle.currentWork.workId, l.currentWork.workId);
+        assert.equal(repeated.state.workExecution.acceptedSubmission, undefined);
+        assert.equal(
+          repeated.state.workExecution.rejectedSubmissions.at(-1).submissionId,
+          claim.invocation.invocationId + ':' + submission,
+        );
+      }
+      assert.deepEqual(l.currentWork.openRepair.validateArgv, [
+        'repoctopus',
+        'spec',
+        'validate',
+        '--workspace',
+        '.',
+        '--change',
+        changeId,
+        '--run',
+        state.runId,
+        '--json',
+      ]);
+    } else {
+      draft['tasks.md'] = draft['tasks.md']
+        .replaceAll('  **Acceptance:**', '  - **Acceptance:**')
+        .replaceAll('  **Requirements:**', '  - **Requirements:**');
+    }
     for (const [filename, text] of Object.entries(draft))
       fs.writeFileSync(path.join(spec, filename), text);
-    cli('open-spec-validation', ['spec', 'validate', '--change', changeId]);
+    cli(
+      'open-spec-validation',
+      ['spec', 'validate', '--change', changeId],
+      !!l.currentWork.openRepair,
+    );
     commit(workspaceId, 'docs: define isolated workflow acceptance', [relative]);
     message =
       'Read the delivered Open Action and method. Confirmed the Store and both repositories; README files exist and the marker paths are unused. Created and strictly validated the four OpenSpec artifact types.';
@@ -927,6 +973,7 @@ function verifyTerminal() {
   assert.deepEqual(
     records('skills.jsonl').map((item) => item.kind),
     [
+      'change.intake',
       'change.intake',
       'specification.plan',
       'build.configure',

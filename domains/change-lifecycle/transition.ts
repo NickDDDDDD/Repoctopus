@@ -206,6 +206,8 @@ export interface WorkDescriptor {
     source: OpenRepairSource;
     reasonCode: OpenRepairReasonCode;
     findings: readonly { code: string; message: string; artifactId?: string }[];
+    strictEvidenceIds?: readonly string[];
+    validateArgv?: readonly string[];
   };
   workId: string;
   checkEpoch: number;
