@@ -275,6 +275,12 @@ function nextActions(status: RunStatusView): string[] {
   const lifecycle = status.changeLifecycle;
   if (lifecycle) {
     if (['completed', 'failed', 'migration_required'].includes(lifecycle.status)) return [];
+    if (status.continuation?.workspaceCorrection) {
+      return [
+        status.continuation.workspaceCorrection,
+        `repoctopus run next --run ${status.state.runId} --json`,
+      ];
+    }
     const work = lifecycle.currentWork?.kind;
     if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision') {
       return [`repoctopus run decision --run ${status.state.runId} --json`];
@@ -1920,7 +1926,9 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       command: 'run resume',
       runId,
       result: result.value,
-      diagnostics: result.diagnostics,
+      diagnostics: result.value.continuation?.workspaceCorrection
+        ? [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)]
+        : result.diagnostics,
       nextActions:
         result.value.continuation?.continuation !== 'done' &&
         result.value.state.reconciliationRequired

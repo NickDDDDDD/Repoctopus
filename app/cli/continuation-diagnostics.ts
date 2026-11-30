@@ -6,6 +6,15 @@ export function continuationDiagnostics(
   continuation: WorkExecutionRecovery | undefined,
 ): RuntimeDiagnostic[] {
   if (!continuation) return [];
+  if (continuation.workspaceCorrection) {
+    return [
+      {
+        level: 'warning',
+        code: `planning.${continuation.reason}`,
+        message: continuation.workspaceCorrection,
+      },
+    ];
+  }
   if (continuation.continuation === 'reconcile') {
     return [
       {
