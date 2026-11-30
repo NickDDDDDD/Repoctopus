@@ -2,6 +2,8 @@
 comet_change: align-open-validation
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-01-align-open-validation
+status: final
 ---
 
 ## 方案
