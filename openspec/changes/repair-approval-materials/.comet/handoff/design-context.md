@@ -3,7 +3,7 @@
 - Change: repair-approval-materials
 - Phase: design
 - Mode: compact
-- Context hash: 4a269ead576f3a7aa1e3747f69228cb8e7a6dc897b07a7646a40ac749fe2e0a3
+- Context hash: c64675c24730628f8b877818ebfb02282872e403909a2a44107f2086d137ebfa
 
 Generated-by: comet-handoff.sh
 Task hash policy: task-content-v1. Read tasks.md for live completion; excerpts are design-time context.
@@ -44,8 +44,8 @@ v0.1.6 复现中，CSV 修复的 Design 审批消息没有任何文件链接。�
 ## openspec/changes/repair-approval-materials/design.md
 
 - Source: openspec/changes/repair-approval-materials/design.md
-- Lines: 1-25
-- SHA256: eb5f56e314cca194fbfb5528e73bc2261fa539d95b0a4f8304a39bb8dba05fdb
+- Lines: 1-27
+- SHA256: f61c831ea12ec525ccdac1143cd386ba3cf8b883f0ede61e68e4b68188bfbd95
 
 ```md
 ---
@@ -69,6 +69,8 @@ Provider 已从 OpenSpec status 获得每个实际文件。复用其安全文件
 外部宿主收到 CLI 成功响应后依据 Runtime 收据推进。Runtime 从当前 Work、attempt、checkEpoch、权威 invocation 与 packet 重建拒绝的原因及公开纠正 argv。Skill 消费校验报告缺少和多交的层；正常规划上下文不会作为 action 或 augmentation 的消费证明。受限诊断在异常大集合下保留总数与样例，宿主可读取完整冻结 packet 对照。
 
 Verify 在同一 Run 两次并发进入 Open 等待时发现事务日志探测的竞态。锁外仅用 lstat 检查路径是否存在，正式取得事务锁后再用同一文件描述符核验内容和身份。已消失的日志表示没有遗留恢复工作。
+
+CodeArts 原生导出证实模型将审批压缩为粗体标签。它在普通聊天中支持 `file:///` 和相对链接。Runtime 为当前请求生成可直接转发的 Markdown，按创建该 gate 的已接收 Host 绑定呈现。同一工作区和全部 Provider 文件用参数数组交给已安装的 CodeArts 可执行文件。重复呈现复用成功结果；请求或实文摘要改变则重新校验。回退至真实交互终端时，先逐份核验并输出全文。两种呈现都不代表用户读过、都不能产生批准。已有 Run 的关联只追溯当前请求前相同阶段、Work 与 attempt 的已接受调用。
 
 ## Risks / Trade-offs
 
@@ -107,8 +109,8 @@ created: 2026-11-30
 ## openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md
 
 - Source: openspec/changes/repair-approval-materials/specs/change-lifecycle/spec.md
-- Lines: 1-26
-- SHA256: 138df70846712194af930ea0bc8d7d386d8525dc74c5ceb3dac6a29fb24e4eca
+- Lines: 1-31
+- SHA256: bd76b6b0274b0624aae57df7b2fc55383358279b8963fa6c1c188cb55eaad6f2
 
 ```md
 ## ADDED Requirements
@@ -137,5 +139,10 @@ Runtime SHALL 为每个 Open 和 Design 审批提供当前快照的全部 Provid
 #### Scenario: 同一 Run 并发进入 Open 审批
 - **WHEN** 两个 next 同时恢复已验证 Open，另一写者在恢复探测期间完成或替换事务日志
 - **THEN** Runtime 在事务锁内读取最新日志并核验其内容，两次调用均能观察到同一待审请求
+
+#### Scenario: CodeArts 原生提问省略文件链接
+- **WHEN** 已确认由 CodeArts 执行的 Open 或 Design 进入人审
+- **THEN** 普通查询返回同一条可直接转发的审批消息与原文链接；独立呈现命令在正确工作区打开每份真实 Provider 文件并记录该请求和文件摘要
+- **AND** 新的批准或本地隔离选择须有本 Run 当前材料的实际呈现和真实答复，重复查询及已成功的呈现不会再次打开文件；真实交互终端可以在选择前显示校验过的全文
 
 ```

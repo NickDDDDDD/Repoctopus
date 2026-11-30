@@ -2,15 +2,15 @@
 
 ## 验证对象
 
-Tested implementation commit: `1bca6c448fa1e242328c5cba4b25a29c63b25c27`
+Tested implementation commit: `c507ebca5b0d1c1d041547b7dee8e07ea4ea19ac`
 
-Package content SHA-256: `b0589cd0e79af291f51304418c6cd121a67dd66ad69d2506815be016d76304b7`
+Package content SHA-256: `132123f2f97c5f899c83ee7c1272fa686a7ca052688d785db3369805ab3e2e1d`
 
-Package files: `500`
+Package files: `502`
 
-Package content bytes: `7062880`
+Package content bytes: `7104109`
 
-Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `9691db6c9ff8e01062bcffa9d9b2fc442798b6404bc073c99e6dede0a4e00538`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `40b085e77ffb3c0da232ba5819a39e5e42deb231`。
+Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓库的 package-content-digest 对实际 tar 内容计算摘要。CLI 仍为 0.1.6，联合候选 tar SHA-256 为 `9803307410fcdba50a980caa57a594c4760032608a81781f63e27a3849f17f2b`。用于复算的临时压缩包已删除。B 的规划校验修复基线为 `40b085e77ffb3c0da232ba5819a39e5e42deb231`。
 
 ## 规格与证据
 
@@ -23,6 +23,7 @@ Windows 上独立构建并执行 `npm.cmd pack --json --ignore-scripts`，用仓
 - 对首轮候选 `ca2ac023` 的正式 Verify 在 1384 passed、3 failed、4 skipped 后回到 Build。一个 Windows Desktop 场景的 Electron 可执行文件在测试时未安装完成，另一个 Archive API 场景超过单例 60 秒时限。隔离重跑两套测试得到 7/7，通过真实 Electron 和本机 OTLP。
 - 第三个失败发生在同一个 Run 的两次 `next` 并发进入 Open 审批时。用两次真实锁定事务的合法替换稳定重现 `RaceSafeReadError: file changed while opening`。将无锁步骤收窄为 `lstat` 探测后，锁内从最新 journal 验证、恢复且只应用一次，缺失返回无工作，非普通文件仍拒绝。两个聚焦测试在 1 秒内通过。
 - 独立复核发现 CLI 文字示例丢失带空格的 runner 参数边界。修订后对普通空格加双引号，遇到特殊字符显示完整 JSON argv。CodeArts 的 `  - **Acceptance:**` 导致三次无效纠正；测试重放该样例后确认只有 Acceptance 缺失，Requirements 的旧语法仍有效。Open Skill 与 Provider 缺项诊断给出同一三行格式，修复后真实 Provider 校验通过。两项均先 RED，再在 43 个相关测试中通过。Host、日志和恢复的另四个文件共 99 个测试通过。
+- 新增 CodeArts 原生导出证实该宿主曾把四份材料压缩为四个无链接的粗体名。普通聊天的相对路径与 `file:///` 均经实际点击打开正确文件；在两个独立工作区窗口中，带明确工作区和四份 Provider 绝对文件名的官方 CLI 只在目标窗口打开四个真实标签。产品把成功的实际呈现记录绑定 Run、请求和当前文件摘要；有界测试包括未呈现时拒绝回传、呈现本身不会批准、共享批准的隔离、不重复打开及原哈希下实文变更。三个相关文件 62 项通过。独审在 9cae7b36 发现 IDE 已打开后用户主动执行终端回退只看到摘要。Open/Design 两项确定性 RED 后，终端每次都显示当前完整原文；已有呈现记录时没有追加事件或重新打开 IDE。独立复核在 `e87fd091` 重跑两项回归通过。正式 Windows ConPTY 实验在同版安装包先显示四份全文并通过 Ctrl+C 中断；同一请求第二次打印同样全文，真实终端选择修改后返回 Open Work，两次总共只有一条呈现记录。原始收据 `rp-native-review-delivery-1130/formal/tty-receipt.json` 与该目录两次转录由集成验收保留。最终变动只更新来源摘要与能力归属登记，架构、来源和产物检查均通过。
 - 全量回归由此 Run 的正式 Verify Guard 执行 `npm.cmd run verify`，实际结论以其收据为准。候选联合包的独立原生宿主和 Windows 安装包输出由集成验收保留，见本目录后续验收证据。
 
 ## 边界
