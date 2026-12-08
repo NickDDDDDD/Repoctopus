@@ -318,6 +318,43 @@ it('does not replay an unknown producer or reuse a Receipt without its completio
   expect(await readFile(path.join(app, 'dist', 'value.txt'), 'utf8')).toBe('one');
 }, 60_000);
 
+it('completes default multi-repository Verify when parallel checks rewrite ignored build outputs', async () => {
+  const { workspace, app } = await fixture();
+  const configPath = path.join(workspace, 'repoctopus.yaml');
+  const config = JSON.parse(await readFile(configPath, 'utf8')) as SharedProjectConfig;
+  config.profiles[0]!.nodes = [
+    ['app-build', 'app', 'target/classes/Example.class'],
+    ['workspace-build', 'workspace', 'target/test-reports/result.xml'],
+  ].map(([id, repository, output]) => ({
+    id: id!,
+    type: 'command',
+    repository: repository!,
+    dependsOn: [],
+    required: true,
+    cache: true,
+    cacheTtlMs: 120_000,
+    executable: process.execPath,
+    args: [
+      '-e',
+      "const fs = require('node:fs'); const p = process.argv[1]; fs.mkdirSync(require('node:path').dirname(p), { recursive: true }); fs.writeFileSync(p, 'new output');",
+      output!,
+    ],
+    timeoutMs: 5000,
+  }));
+  for (const repository of [app, workspace]) {
+    await writeFile(path.join(repository, '.gitignore'), '/target/\n');
+  }
+  await writeFile(configPath, JSON.stringify(config));
+  const evidence = await boot(workspace);
+  const result = await evidence.run('verify', 'generated-outputs');
+  expect(result.bundle.outcome).toBe('passed');
+  expect(result.bundle.checks).toHaveLength(2);
+  expect(await readFile(path.join(app, 'target/classes/Example.class'), 'utf8')).toBe('new output');
+  expect(await readFile(path.join(workspace, 'target/test-reports/result.xml'), 'utf8')).toBe(
+    'new output',
+  );
+}, 60_000);
+
 it('binds only declared environment and Git inputs using the production observer', async () => {
   const { workspace, app } = await fixture();
   const file = path.join(workspace, 'repoctopus.yaml');

@@ -97,9 +97,6 @@ export async function collectEvidenceInputFiles(input: {
         for (const entry of await readdir(root)) if (entry !== '.git') await visit(entry);
       }
     }
-    if (!input.files) {
-      for (const entry of await readdir(root)) if (entry !== '.git') await visit(entry);
-    }
     const paths = [...candidates]
       .filter((candidate) => {
         validateEvidenceInputPath(candidate);
