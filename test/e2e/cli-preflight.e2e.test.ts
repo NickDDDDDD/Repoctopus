@@ -34,6 +34,27 @@ describe('CLI preflight', () => {
     expect(await readdir(cwd)).toEqual([]);
   });
 
+  it('summarizes command families and lists only the requested family for scoped help', async () => {
+    const cwd = await temporaryDirectory('repoctopus-cli-help-');
+    cleanup.push(cwd);
+    const showHelp = async (...args: string[]) =>
+      (await execFileAsync(process.execPath, [entry, ...args, '--help'], { cwd })).stdout;
+    const summary = await showHelp();
+    expect(summary).toContain('Usage: repoctopus <command> [options]');
+    expect(summary).toMatch(/^ {2}project +.+$/mu);
+    expect(summary).toMatch(/^ {2}run +.+$/mu);
+    expect(summary).toContain('repoctopus <command> --help');
+    expect(summary.split(/\r?\n/u).every((line) => line.length <= 80)).toBe(true);
+    const runHelp = await showHelp('run');
+    expect(runHelp).toMatch(/^ {2}run start$/mu);
+    expect(runHelp).toMatch(/^ {2}run archive-publish$/mu);
+    expect(runHelp).not.toContain('project init');
+    const approvalHelp = await showHelp('spec', 'approval');
+    expect(approvalHelp).toMatch(/^ {2}spec approval prepare$/mu);
+    expect(approvalHelp).not.toContain('spec validate');
+    expect(await readdir(cwd)).toEqual([]);
+  });
+
   it.each([['--help'], ['--version'], ['run', 'start', '--help']])(
     'answers %s without booting a composition',
     async (...args) => {

@@ -107,8 +107,28 @@ const PRODUCT_ROOT = realpathSync.native(
     ? path.resolve(DIST_DIR, '..')
     : path.resolve(DIST_DIR, '..', '..'),
 );
-const USAGE =
-  'Usage: repoctopus project <init|detect|prepare|install-entry-skills|configure-verify|decision|review> | skill <list|get|preview|project|install-init> | spec <inspect|validate|approval prepare|approval status|approval review> | evidence <plan|run|status|resume|inspect|clean> | run <start|status|next|verify|decision|present|decide|revise-strategy|record|resume|work-claim|work-content|work-activity|work-outcome|work-reconcile|archive-prepare|archive-publish> | change reconcile | delivery <checkpoint|prepare|status|publish|resume|refresh|migration-plan> | approval review | browser <doctor|install> | doctor';
+const USAGE = [
+  'Usage: repoctopus <command> [options]',
+  '',
+  'Commands:',
+  '  project   Set up a workspace, repositories, and Verify profiles.',
+  '  run       Start or resume a Change, handle decisions, and archive it.',
+  '  spec      Inspect, validate, and review OpenSpec artifacts.',
+  '  skill     Find, preview, and install workflow skills.',
+  '  evidence  Plan and run checks, then inspect their results.',
+  '  delivery  Prepare, publish, and recover delivery for a Change.',
+  '  change    Check for drift in a Change.',
+  '  approval  Review a pending delivery approval.',
+  '  browser   Set up or diagnose browser checks.',
+  '  doctor    Check the CLI installation.',
+  '',
+  'Options:',
+  '  --help     Show help.',
+  '  --version  Show the installed version.',
+  '  --json     Return command results as JSON.',
+  '',
+  'Run repoctopus <command> --help to list commands in a group.',
+].join('\n');
 const COMMANDS = new Set([
   'project init',
   'project detect',
@@ -163,6 +183,20 @@ const COMMANDS = new Set([
   'browser install',
   'doctor',
 ]);
+
+function renderCliHelp(command: string): string {
+  const commands = [...COMMANDS].filter(
+    (candidate) => candidate === command || candidate.startsWith(`${command} `),
+  );
+  if (commands.length === 0) return USAGE;
+  if (COMMANDS.has(command)) return `Usage: repoctopus ${command} [options]`;
+  return [
+    `Usage: repoctopus ${command} <command> [options]`,
+    '',
+    'Commands:',
+    ...commands.map((candidate) => `  ${candidate}`),
+  ].join('\n');
+}
 const CLI_FLAGS = new Set([
   'help',
   'json',
@@ -2271,7 +2305,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     command = parsed.command.join(' ') || 'help';
     const showVersion = booleanFlag(parsed, 'version');
     if (booleanFlag(parsed, 'help') || (command === 'help' && !showVersion)) {
-      process.stdout.write(`${USAGE}\n`);
+      process.stdout.write(`${renderCliHelp(command)}\n`);
       return 0;
     }
     if (showVersion) {
