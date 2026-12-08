@@ -58,16 +58,21 @@ it('rejects a collection that changes while it is captured', async () => {
   ).rejects.toThrow(/changed/u);
 });
 
-it('includes unknown ignored files in the default conservative scope', async () => {
+it('omits ignored untracked files from the default scope but binds them when tracked', async () => {
   const root = await temporaryDirectory('evidence-ignored-default-');
   cleanup.push(root);
   const repo = await createGitRepository(root, 'app');
   await writeFile(path.join(repo, '.gitignore'), '.env\n');
   await writeFile(path.join(repo, '.env'), 'MODE=one');
   const first = await collectEvidenceInputFiles({ root: repo });
-  expect(first.some((file) => file.path === '.env')).toBe(true);
+  expect(first.some((file) => file.path === '.env')).toBe(false);
   await writeFile(path.join(repo, '.env'), 'MODE=two');
-  expect(await collectEvidenceInputFiles({ root: repo })).not.toEqual(first);
+  expect(await collectEvidenceInputFiles({ root: repo })).toEqual(first);
+  await git('git', ['add', '--force', '.env'], { cwd: repo });
+  const tracked = await collectEvidenceInputFiles({ root: repo });
+  expect(tracked.some((file) => file.path === '.env')).toBe(true);
+  await writeFile(path.join(repo, '.env'), 'MODE=three');
+  expect(await collectEvidenceInputFiles({ root: repo })).not.toEqual(tracked);
 });
 
 it('rejects directory junctions in explicit input prefixes instead of silently omitting contents', async () => {
