@@ -152,6 +152,28 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   expect(isolation.result).toMatchObject({ selection: 'current', reason: 'clean-default' });
   const parallel = await cli(['run', 'isolation', '--change', 'host-decision', '--parallel']);
   expect(parallel.result).toMatchObject({ selection: 'worktree', reason: 'parallel' });
+  const equalBranch = await cli([
+    'run',
+    'isolation',
+    '--change',
+    'host-decision',
+    '--target',
+    'change/host-decision',
+  ]);
+  expect(equalBranch.result).toMatchObject({
+    selection: 'branch',
+    reason: 'source-needs-branch',
+    options: ['branch', 'worktree'],
+  });
+  const otherChange = 'openspec/changes/unrelated-change';
+  await write(otherChange + '/proposal.md', '# Unrelated change\n');
+  const active = await cli(['run', 'isolation', '--change', 'host-decision']);
+  expect(active.result).toMatchObject({
+    selection: null,
+    reason: 'needs-choice',
+    otherChanges: ['unrelated-change'],
+  });
+  await rm(path.join(workspace, otherChange, 'proposal.md'));
   await writeFile(path.join(workspace, 'dirty.txt'), 'Uncommitted work');
   const dirty = await cli(['run', 'isolation', '--change', 'host-decision']);
   expect(dirty.result).toMatchObject({ selection: null, reason: 'needs-choice' });

@@ -10,6 +10,10 @@ import {
   parseExecutionIsolation,
   selectExecutionIsolation,
 } from '../../domains/change-lifecycle/isolation-selection.js';
+import {
+  isProtectedBranch,
+  normalizeProtectedBranchPatterns,
+} from '../../domains/delivery/branch-policy.js';
 import { inspectExecutionCheckout } from '../../platform/git/execution-workspace.js';
 
 import { parse } from 'yaml';
@@ -1203,13 +1207,15 @@ async function evidenceClean(parsed: ParsedArguments): Promise<CliEnvelope<unkno
 async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change', { required: true })!;
+  const target = stringFlag(parsed, 'target');
   const explicit = parsed.flags.has('isolation')
     ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
     : undefined;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
+    const config = await loadProjectConfig(workspace);
     const [snapshot, changes] = await Promise.all([
-      currentWorkspaceSnapshot(app, workspace),
+      deliveryProject(app, { workspace, config }),
       app.context.specification.activeChanges(),
     ]);
     if (snapshot.diagnostics.length)
@@ -1221,6 +1227,18 @@ async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknow
       .filter((repo) => repo.worktree.dirty)
       .map((repo) => repo.id);
     const otherChanges = changes.filter((name) => name !== changeId).sort();
+    const source = snapshot.repositories.find(
+      ({ id }) => id === config.shared.workspace.repositoryId,
+    )?.branch;
+    const protectedSource =
+      !source ||
+      isProtectedBranch(
+        source,
+        normalizeProtectedBranchPatterns(
+          config.shared.delivery?.checkpoint.protectedBranches ?? [],
+          target,
+        ),
+      );
     const result = selectExecutionIsolation({
       ...(explicit ? { explicit } : {}),
       parallel: booleanFlag(parsed, 'parallel'),
@@ -1228,6 +1246,7 @@ async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknow
       dirtyRepositoryIds,
       otherChanges,
       linkedCheckout: checkouts.some((checkout) => !!checkout.worktreeId),
+      protectedSource,
     });
     return successEnvelope({
       command: 'run isolation',

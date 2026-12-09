@@ -12,9 +12,10 @@ export function selectExecutionIsolation(input: {
   dirtyRepositoryIds: readonly string[];
   otherChanges: readonly string[];
   linkedCheckout: boolean;
+  protectedSource: boolean;
 }) {
   const options: ExecutionIsolation[] = [
-    ...(input.linkedCheckout ? [] : ['current' as const]),
+    ...(input.linkedCheckout || input.protectedSource ? [] : ['current' as const]),
     ...(input.dirtyRepositoryIds.length ? [] : ['branch' as const]),
     'worktree',
   ];
@@ -32,5 +33,7 @@ export function selectExecutionIsolation(input: {
   ) {
     return { selection: null, reason: 'needs-choice', options } as const;
   }
-  return { selection: 'current', reason: 'clean-default', options } as const;
+  return input.protectedSource
+    ? ({ selection: 'branch', reason: 'source-needs-branch', options } as const)
+    : ({ selection: 'current', reason: 'clean-default', options } as const);
 }
