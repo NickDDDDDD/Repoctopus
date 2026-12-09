@@ -218,6 +218,7 @@ const CLI_FLAGS = new Set([
   'profile',
   'execution-mode',
   'tdd-mode',
+  'mode',
   'workflow',
   'run',
   'attempt',
@@ -1260,6 +1261,11 @@ async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknow
 async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change');
+  const mode = parsed.flags.has('mode')
+    ? stringFlag(parsed, 'mode', { required: true })
+    : undefined;
+  if (mode !== undefined && (!changeId || (mode !== 'hotfix' && mode !== 'full')))
+    throw new Error('Use --mode full|hotfix when starting a Change');
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
@@ -1286,6 +1292,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           executionMode?: 'autonomous' | 'subagent-driven-development';
           tddMode?: 'tdd' | 'direct';
           isolation?: ReturnType<typeof parseExecutionIsolation>;
+          mode?: 'full' | 'hotfix';
           protectedBranches?: readonly string[];
         },
         RuntimeResult<RunStatusView>
@@ -1303,6 +1310,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           'profile',
           parsed.flags.has('profile') ? { required: true } : { fallback: 'verify' },
         )!,
+        ...(mode ? { mode } : {}),
         ...(parsed.flags.has('profile') ? { verificationProfileExplicit: true } : {}),
         executionCheckouts: projectSnapshot.repositories.map((repository) => ({
           repositoryId: repository.id,
@@ -1750,12 +1758,18 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
 async function runReviseStrategy(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
+  const mode = parsed.flags.has('mode')
+    ? stringFlag(parsed, 'mode', { required: true })
+    : undefined;
+  if (mode !== undefined && mode !== 'full')
+    throw new Error('Use --mode full to upgrade Hotfix to the full workflow');
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const outcome = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
       'run.change.revise-strategy',
       {
         runId,
+        ...(mode === 'full' ? { upgradeHotfix: true } : {}),
         ...(parsed.flags.has('execution-mode')
           ? { executionMode: stringFlag(parsed, 'execution-mode', { required: true }) }
           : {}),
@@ -2018,6 +2032,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       output: process.stdout,
       selectIsolation: decisionView.requiredInputs.approve.includes('isolation'),
       plannedIsolation: decisionView.plannedIsolation ?? null,
+      hotfix: lifecycle.mode === 'hotfix',
       isolationOnly: decisionView.status === 'accepted' && decisionView.requiresSubmission,
     });
     const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(

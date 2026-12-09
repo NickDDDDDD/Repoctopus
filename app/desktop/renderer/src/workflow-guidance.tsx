@@ -48,7 +48,7 @@ function approvalGuidance(change: ProjectedChange) {
     lifecycle.phase === 'design'
       ? '在当前 Agent 会话审阅方案和推荐执行策略。批准后进入实现。'
       : lifecycle.phase === 'open'
-        ? '在当前 Agent 会话审阅需求、验收标准和变更范围。批准后进入设计。'
+        ? '在当前 Agent 会话审阅需求、验收标准和变更范围，再决定是否批准。'
         : '在当前 Agent 会话查看当前请求、相关材料和可选操作。';
   return { title, description, decisionId: lifecycle.decisionId };
 }

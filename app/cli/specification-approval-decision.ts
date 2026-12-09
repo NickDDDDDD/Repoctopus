@@ -25,6 +25,7 @@ export async function reviewSpecificationApproval(options: {
   selectIsolation?: boolean;
   isolationOnly?: boolean;
   plannedIsolation?: ExecutionIsolation | null;
+  hotfix?: boolean;
 }): Promise<{
   decision: SpecificationApprovalDecision;
   comment?: string;
@@ -34,6 +35,8 @@ export async function reviewSpecificationApproval(options: {
     options.request.approvalPhase === 'open' ? 'specification-open' : 'specification-design',
     options.request.options,
     options.isolationOnly,
+    options.plannedIsolation ?? undefined,
+    options.hotfix,
   );
   const terminal = createInterface({ input: options.input, output: options.output });
   const choices = options.isolationOnly ? '' : menu(presentation.options);

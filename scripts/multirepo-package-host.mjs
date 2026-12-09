@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const { root, evidence, packageRoot, gitPort, apiPort } = fixture;
+const hotfix = fixture.hotfix === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const entry = path.join(packageRoot, 'bin', 'repoctopus.js');
 const supervisor = path.join(import.meta.dirname, 'package-e2e-command.mjs');
@@ -43,7 +44,7 @@ const business = ['web-front', observer === 'backend' ? 'framework' : 'backend']
 const participants = observer ? [...business, observer] : business;
 const expectedDecisions = [
   'specification-open',
-  'specification-design',
+  ...(hotfix ? [] : ['specification-design']),
   ...(readConsumer ? ['build-plan-risk'] : []),
 ];
 const names = [workspaceId, ...participants];
@@ -282,10 +283,9 @@ function initialize() {
     changeId,
     '--target',
     target,
-    '--execution-mode',
-    'autonomous',
-    '--tdd-mode',
-    'tdd',
+    ...(hotfix
+      ? ['--mode', 'hotfix', '--isolation', 'branch']
+      : ['--execution-mode', 'autonomous', '--tdd-mode', 'tdd']),
   ]);
   state.runId = started.runId;
   assert.equal(typeof state.runId, 'string');
@@ -532,7 +532,9 @@ function build(claim) {
           completionContract: {
             schemaVersion: 1,
             behaviorSlice: name + '-marker',
-            requiredEvidence: ['acceptance', 'implementation', 'red', 'green', 'regression'],
+            requiredEvidence: hotfix
+              ? ['acceptance', 'implementation', 'test', 'regression']
+              : ['acceptance', 'implementation', 'red', 'green', 'regression'],
           },
         };
       }),
@@ -654,11 +656,15 @@ function build(claim) {
       packageId: selected.packageId,
       acceptanceEvidenceIds: [invocation + '-green'],
       testEvidenceIds: [invocation + '-regression'],
-      tddEvidence: {
-        redEvidenceId: invocation + '-red',
-        greenEvidenceId: invocation + '-green',
-        regressionEvidenceId: invocation + '-regression',
-      },
+      ...(hotfix
+        ? {}
+        : {
+            tddEvidence: {
+              redEvidenceId: invocation + '-red',
+              greenEvidenceId: invocation + '-green',
+              regressionEvidenceId: invocation + '-regression',
+            },
+          }),
       implementationDigest: hash(fs.readFileSync(absolute)),
     };
     message =
@@ -759,6 +765,10 @@ function checkPlanningReview(decision) {
     assert.equal(decision.materials.clarification.mode, 'no-questions');
     for (const fact of decision.materials.clarification.facts)
       assert(review.includes(fact.finding), 'Approval omitted clarification evidence');
+    if (hotfix) {
+      const message = decision.presentation.messageMarkdown;
+      assert(message.includes('Hotfix') && /continue to Build|进入 Build/i.test(message));
+    }
   }
 }
 
@@ -1115,7 +1125,7 @@ function inspectPacket(claim) {
   const method = {
     'change.intake': 'grilling',
     'specification.plan': 'codebase-design',
-    'build.execute': 'tdd',
+    'build.execute': hotfix ? undefined : 'tdd',
     'evidence.verify': 'code-review',
   }[kind];
   if (method) assert(layers.some((layer) => layer.source === method));
@@ -1211,6 +1221,11 @@ let reachedBoundary = false;
 for (let step = 0; step < 40; step++) {
   const view = pull('next').result;
   const current = lifecycle(view);
+  if (hotfix) {
+    assert.equal(current.mode, 'hotfix');
+    assert.notEqual(current.phase, 'design');
+    if (current.buildProtocol) assert.equal(current.buildProtocol.strategy.tddMode, 'direct');
+  }
   process.stdout.write(
     JSON.stringify({
       phase: current.phase,
@@ -1249,6 +1264,50 @@ for (let step = 0; step < 40; step++) {
     pull('decide', '--response-file', write('decision-response', response));
     log('decisions.jsonl', { kind: decision.decisionKind, requestId: decision.requestId });
     continue;
+  }
+  if (fixture.hotfixUpgrade && current.currentWork?.kind === 'build.configure') {
+    const proposal = 'openspec/changes/' + changeId + '/proposal.md';
+    fs.appendFileSync(path.join(workspace, proposal), '\nScope changed after Open.\n');
+    commit(workspaceId, 'spec: expand the reviewed scope', [proposal]);
+    const stopped = pull('next');
+    assert(stopped.diagnostics.some(({ code }) => code === 'change.hotfix-scope-changed'));
+    assert.equal(stopped.result.continuation.continuation, 'reobserve');
+    assert.equal(lifecycle(stopped.result).currentWork.workId, current.currentWork.workId);
+    assert.equal(lifecycle(stopped.result).mode, 'hotfix');
+    const rejectedClaim = cli(
+      'hotfix-claim-denied',
+      [
+        'run',
+        'work-claim',
+        '--run',
+        state.runId,
+        '--runner',
+        'package-fixture-host',
+        '--adapter',
+        'manual',
+        '--attempt',
+        '1',
+      ],
+      false,
+    );
+    assert.equal(rejectedClaim.ok, false);
+    const upgraded = pull('revise-strategy', '--mode', 'full').result;
+    assert.equal(upgraded.state.runId, state.runId);
+    assert.equal(lifecycle(upgraded).mode, undefined);
+    assert.equal(lifecycle(upgraded).phase, 'design');
+    assert.equal(lifecycle(upgraded).openApprovalDigest, current.openApprovalDigest);
+    const claim = claimCurrent();
+    inspectPacket(claim);
+    build(claim);
+    commit(workspaceId, 'spec: publish the revised design', [
+      'openspec/changes/' + changeId + '/design.md',
+    ]);
+    const waiting = pull('next').result;
+    assert.equal(waiting.state.status, 'waiting');
+    assert.equal(pull('decision').result.decisionKind, 'specification-design');
+    write('hotfix-upgrade', { runId: state.runId, phase: 'design', status: 'waiting' });
+    reachedBoundary = true;
+    break;
   }
   if (current.phase === 'archive' && !current.currentWork) {
     prepareArchive();

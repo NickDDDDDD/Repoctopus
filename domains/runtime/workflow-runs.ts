@@ -120,6 +120,7 @@ function lifecycleState(snapshot: ChangeLifecycleSnapshot): ChangeLifecycleState
     revision: snapshot.revision,
     checkEpoch: snapshot.checkEpoch,
     phase: snapshot.phase,
+    ...(snapshot.mode ? { mode: snapshot.mode } : {}),
     currentWork: structuredClone(snapshot.currentWork),
     waitCondition: structuredClone(snapshot.waitCondition),
     blocker: structuredClone(snapshot.blocker),

@@ -92,6 +92,8 @@ repoctopus.cmd skill preview --workspace .
 
 先确认需求范围与实施方案，再由 Agent 执行。Repoctopus 按项目配置运行验证并保存证据，交付获批后归档规格并发布 MR。团队在托管平台审查并合入。[状态与恢复](docs/runtime-state.md) · [交付指南](docs/delivery.md)
 
+修复范围明确的已有缺陷时，可以对 Agent 说「用 Hotfix 修这个问题」。批准 Open 后直接进入 Build，仍须通过回归验证并完成归档。并行处理多个 Change 时，可以明确要求独立 worktree。[隔离与 Hotfix 用法](docs/self-hosting.md)
+
 ## 接入团队自定义 Skill
 
 团队可以把自己的审查规则或开发指南绑定到指定的工作流步骤。下面在已接入的 Workspace 为 Build Check 加一项 API 兼容性审查。多仓项目也在 Workspace 根配置。

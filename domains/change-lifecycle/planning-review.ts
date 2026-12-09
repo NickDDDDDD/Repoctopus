@@ -91,6 +91,7 @@ export function planningMessageMarkdown(
     isolationOnly: boolean;
     choices: readonly string[];
     plannedIsolation?: string;
+    hotfix?: boolean;
     strategy?: { executionMode: string; tddMode: string };
   },
 ): string {
@@ -155,14 +156,21 @@ export function planningMessageMarkdown(
         ? `实施策略：${input.strategy.executionMode}，${input.strategy.tddMode}。`
         : `Implementation strategy: ${input.strategy.executionMode}, ${input.strategy.tddMode}.`,
     );
+  if (input.hotfix)
+    lines.push(
+      zh
+        ? '本次使用 Hotfix。批准后进入 Build，完成根因修复与回归检查，再进入 Verify 和 Archive。'
+        : 'This Run uses Hotfix. Approval starts Build, including a root-cause fix and regression check, followed by Verify and Archive.',
+    );
+  const nextPhase = input.phase === 'open' && !input.hotfix ? 'Design' : 'Build';
   const decisions: Record<string, string> = zh
     ? {
-        approve: `批准并进入 ${input.phase === 'open' ? 'Design' : 'Build'}`,
+        approve: `批准并进入 ${nextPhase}`,
         revise: `修改后重新审阅 ${phase}`,
         reject: '拒绝并停止本审批',
       }
     : {
-        approve: `Approve and continue to ${input.phase === 'open' ? 'Design' : 'Build'}`,
+        approve: `Approve and continue to ${nextPhase}`,
         revise: `Request changes and review ${phase} again`,
         reject: 'Reject and stop this approval',
       };

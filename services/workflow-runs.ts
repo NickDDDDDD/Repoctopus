@@ -128,6 +128,7 @@ import {
   revalidateSuspendedBuildProtocol,
   validateBuildPlan,
   type BuildStrategy,
+  type BuildProtocolState,
   type ExecutionBinding,
   type BuildExecutionMode,
   type BuildTddMode,
@@ -213,6 +214,7 @@ import {
 } from './desktop-launcher.js';
 import { BuildWorkOutcomeAcceptanceCoordinator } from './build-work-outcome-acceptance.js';
 import { parseExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
+import type { WorkClaimRequest } from '../domains/action/types.js';
 
 export interface StartChangeRunInput {
   workspaceId: string;
@@ -229,6 +231,7 @@ export interface StartChangeRunInput {
   executionMode?: BuildExecutionMode;
   tddMode?: BuildTddMode;
   isolation?: ExecutionIsolation;
+  mode?: 'full' | 'hotfix';
   protectedBranches?: readonly string[];
 }
 
@@ -515,6 +518,10 @@ export class WorkflowRuns extends Service {
       const runId = changeRunId({ workspaceId, changeId });
       const plannedIsolation =
         input.isolation === undefined ? undefined : parseExecutionIsolation(input.isolation);
+      if (input.mode !== undefined && input.mode !== 'full' && input.mode !== 'hotfix')
+        throw new Error('Change Run mode must be full or hotfix');
+      if (input.mode === 'hotfix' && (!plannedIsolation || executionMode || tddMode))
+        throw new Error('Hotfix needs a prepared isolation and uses autonomous + direct');
       if (plannedIsolation) {
         await this.ctx.executionWorkspace.bind({
           intent: createExecutionWorkspaceIntent({
@@ -557,6 +564,7 @@ export class WorkflowRuns extends Service {
         },
       });
       const openSkills = await this.resolveLifecycleWorkSkills('change.intake', signal);
+      if (input.mode === 'hotfix') lifecycle.mode = 'hotfix';
       lifecycle.skillCompositionDigest = openSkills.effectiveComposition.digest;
       lifecycle.currentWork = createLifecyclePhaseWork({
         runId,
@@ -591,6 +599,7 @@ export class WorkflowRuns extends Service {
         },
         specificationProvider: this.ctx.specification.identity(),
         ...(plannedIsolation ? { plannedIsolation } : {}),
+        ...(input.mode === 'hotfix' ? { workflowMode: 'hotfix' } : {}),
         executionCheckouts: input.executionCheckouts.map((checkout) => ({
           repositoryId: checkout.repositoryId,
           checkoutPath: checkout.checkoutPath,
@@ -827,35 +836,52 @@ export class WorkflowRuns extends Service {
     runId: string;
     executionMode?: BuildStrategy['executionMode'];
     tddMode?: BuildStrategy['tddMode'];
+    upgradeHotfix?: boolean;
     actor: SpecificationApprovalActor;
   }) {
     return this.operations.run({ cancellable: false }, async () => {
       if (!input.actor.authenticated || !input.actor.actorId.trim())
         throw new Error('Strategy revision requires a trusted actor');
       assertStrategyModes(input);
-      if (input.executionMode === undefined && input.tddMode === undefined)
+      if (!input.upgradeHotfix && input.executionMode === undefined && input.tddMode === undefined)
         throw new Error('Strategy revision requires at least one explicit axis');
       const state = await this.ctx.runStore.loadRun(input.runId);
       const lifecycle = state.changeLifecycle;
+      if (input.upgradeHotfix && lifecycle?.mode !== 'hotfix')
+        throw new Error('Switching to full requires an active Hotfix Run');
+      if (!input.upgradeHotfix && lifecycle?.mode === 'hotfix')
+        throw new Error('Use run revise-strategy --mode full to change a Hotfix strategy');
       const prior =
         lifecycle?.buildProtocol?.strategy ??
         lifecycle?.strategyProposal?.strategy ??
         lifecycle?.strategyRevisionRequest?.baselineStrategy;
       if (
         !lifecycle ||
-        !['design', 'build', 'verify'].includes(lifecycle.phase) ||
+        (!['design', 'build', 'verify'].includes(lifecycle.phase) &&
+          !(input.upgradeHotfix && lifecycle.phase === 'archive')) ||
         ['completed', 'failed', 'migration_required'].includes(state.status) ||
         !prior
       )
         throw new Error(
           'Strategy revision requires a nonterminal Design, Build or Verify strategy',
         );
+      if (
+        lifecycle.phase === 'archive' &&
+        (lifecycle.specificationClosure ||
+          (await this.ctx.specification.closureExecutionStarted(lifecycle.identity.changeId)))
+      ) {
+        throw new Error('Settle the existing Archive closure before changing the workflow mode');
+      }
       const preference = {
         schemaVersion: 2 as const,
         executionMode: input.executionMode ?? prior.executionMode,
         tddMode: input.tddMode ?? prior.tddMode,
       };
-      if (preference.executionMode === prior.executionMode && preference.tddMode === prior.tddMode)
+      if (
+        !input.upgradeHotfix &&
+        preference.executionMode === prior.executionMode &&
+        preference.tddMode === prior.tddMode
+      )
         return { value: await this.coordinator.status(input.runId), diagnostics: [] };
       const request: StrategyRevisionRequest = {
         schemaVersion: 1,
@@ -885,7 +911,10 @@ export class WorkflowRuns extends Service {
       )
         return { value: await this.coordinator.status(input.runId), diagnostics: [] };
       await this.assertStrategyRevisionSafe(state);
-      return this.createDesignWork(state, undefined, { revision: request });
+      return this.createDesignWork(state, undefined, {
+        revision: request,
+        ...(input.upgradeHotfix ? { upgradeHotfix: true } : {}),
+      });
     });
   }
 
@@ -906,6 +935,22 @@ export class WorkflowRuns extends Service {
       throw new Error(
         'Strategy revision requires settling the current invocation, command or unknown result first',
       );
+  }
+
+  async claimWork(input: WorkClaimRequest) {
+    const state = await this.ctx.runStore.loadRun(input.runId);
+    const lifecycle = state.changeLifecycle;
+    if (lifecycle?.mode === 'hotfix' && ['build', 'verify'].includes(lifecycle.phase)) {
+      const planning = await this.observeChangePlanning(state, lifecycle);
+      if (planning.status !== 'authorized') {
+        throw new Error(
+          planning.status === 'invalid'
+            ? 'Hotfix planning changed. Restore the approved scope or ask the user to switch this Run to full.'
+            : planning.reason,
+        );
+      }
+    }
+    return this.ctx.managedWorkExecutor.claimExternal(input);
   }
 
   submitHumanDecision(
@@ -1419,13 +1464,13 @@ export class WorkflowRuns extends Service {
         decisionRunId: state.runId,
         approvalPhase,
         changeBranch,
-        ...(approvalPhase === 'design'
+        ...(approvalPhase === 'design' || lifecycle.mode === 'hotfix'
           ? {
               buildStrategyDigest: this.buildStrategy(state, lifecycle).semanticDigest,
               preflight: async () => {
                 const profileId = state.trigger?.facts.verificationProfileId;
                 if (typeof profileId !== 'string' || !profileId.trim()) {
-                  throw new Error('Design preflight requires a verification profile');
+                  throw new Error('Planning preflight requires a verification profile');
                 }
                 const [taskSet, config] = await Promise.all([
                   this.ctx.specification.tasks(lifecycle.identity.changeId, signal),
@@ -1536,6 +1581,18 @@ export class WorkflowRuns extends Service {
   private buildStrategy(state: RunState, lifecycle: ChangeLifecycleState): BuildStrategy {
     if (lifecycle.phase === 'design') return this.strategyProposal(state, lifecycle).strategy;
     if (lifecycle.buildProtocol?.strategy) return lifecycle.buildProtocol.strategy;
+    if (lifecycle.phase === 'open' && lifecycle.mode === 'hotfix') {
+      return createBuildStrategy({
+        runId: state.runId,
+        revision: 1,
+        executionMode: 'autonomous',
+        tddMode: 'direct',
+        reviewMode: 'standard',
+        isolationIntent:
+          lifecycle.workspaceIntent?.isolation ??
+          parseExecutionIsolation(state.trigger?.facts.plannedIsolation),
+      });
+    }
     throw new Error('Build requires its approved Strategy');
   }
   private async loadChangePlanningBase(
@@ -1618,7 +1675,8 @@ export class WorkflowRuns extends Service {
     if (!lifecycle.planningDigest) {
       throw new Error('Later-phase Change Run has no approved planning digest');
     }
-    const base = await this.loadChangePlanningBase(state, lifecycle, 'design');
+    const approvalPhase = lifecycle.mode === 'hotfix' ? 'open' : 'design';
+    const base = await this.loadChangePlanningBase(state, lifecycle, approvalPhase);
     const context = {
       projectSnapshot: base.projectSnapshot,
       projectConfigDigest: base.projectConfigDigest,
@@ -1628,7 +1686,7 @@ export class WorkflowRuns extends Service {
     try {
       const observation = await this.ctx.specificationPlanning.observeAuthority({
         changeId: lifecycle.identity.changeId,
-        approvalPhase: 'design',
+        approvalPhase,
         expectedPlanningDigest: lifecycle.planningDigest,
         buildStrategyDigest,
         ...(signal ? { signal } : {}),
@@ -1730,6 +1788,42 @@ export class WorkflowRuns extends Service {
     }
     if (observation.status !== 'invalid') {
       throw new Error('Design revision requires confirmed planning invalidation');
+    }
+    if (lifecycle.mode === 'hotfix') {
+      const execution = state.workExecution;
+      if (execution?.pendingSubmission && execution.workId === lifecycle.currentWork?.workId) {
+        const intent = await this.ctx.workExecutionAuthority.loadIntent(state.runId);
+        await this.ctx.workExecutionAuthority.rejectHostSubmission({
+          intent,
+          expectedPending: execution.pendingSubmission,
+          reasonCode: 'outcome-rejected',
+          diagnostic: 'The submission used a Hotfix scope that is no longer approved.',
+        });
+      }
+      const value = await this.coordinator.status(state.runId);
+      const reason =
+        'Hotfix planning or approval changed. Restore the approved scope, or get user approval to switch this Run to full with run revise-strategy --mode full.';
+      return {
+        value: {
+          ...value,
+          continuation: {
+            schemaVersion: 2,
+            continuation: 'reobserve',
+            reason: 'project-drift',
+            workId: lifecycle.currentWork?.workId ?? null,
+            checkEpoch: lifecycle.checkEpoch,
+            attempt: execution?.attempt ?? null,
+            workspaceCorrection: reason,
+          },
+        },
+        diagnostics: [
+          {
+            level: 'warning',
+            code: 'change.hotfix-scope-changed',
+            message: reason,
+          },
+        ],
+      };
     }
     const skills = await this.resolveLifecycleWorkSkills(
       'specification.plan',
@@ -2770,6 +2864,12 @@ export class WorkflowRuns extends Service {
         ...revised,
         value: { ...revised.value, reconciliation: result.value.reconciliation },
       };
+      if (revised.value.continuation?.workspaceCorrection) {
+        return {
+          ...result,
+          value: { ...result.value, execution: revised.value.continuation },
+        };
+      }
     }
     const recovery = await this.ctx.workExecutionAuthority.recovery(runId);
     const finalStatus = await this.coordinator.status(runId);
@@ -3264,7 +3364,14 @@ export class WorkflowRuns extends Service {
           planning.workspaceRepositoryId,
           signal,
         );
-        return complete(revised.diagnostics);
+        const restored = await complete(revised.diagnostics);
+        const continuation = revised.value.continuation;
+        return continuation?.workspaceCorrection
+          ? {
+              ...restored,
+              value: { ...restored.value, continuation, execution: continuation },
+            }
+          : restored;
       }
       const refreshed = await this.ctx.evidenceCoordinator.plan(
         active.verificationInput!.evidenceProfile.id,
@@ -3522,6 +3629,7 @@ export class WorkflowRuns extends Service {
     correction?: {
       repairOf?: { workId: string; submissionDigest: string };
       revision?: StrategyRevisionRequest;
+      upgradeHotfix?: true;
     },
   ): Promise<RuntimeResult<RunStatusView>> {
     const lifecycle = state.changeLifecycle;
@@ -3573,7 +3681,12 @@ export class WorkflowRuns extends Service {
     const created = await this.coordinator.acceptChangeObservation(
       state.runId,
       revision
-        ? { kind: 'strategy-revision-requested', request: revision, work }
+        ? {
+            kind: 'strategy-revision-requested',
+            request: revision,
+            work,
+            ...(correction?.upgradeHotfix ? { upgradeHotfix: true } : {}),
+          }
         : {
             kind: 'design-work-ready',
             work,
@@ -3849,6 +3962,9 @@ export class WorkflowRuns extends Service {
           approvalPhase: 'open',
           changeBranch: approval.snapshot.changeBranch,
           expectedSnapshotDigest: approvalWait.inputDigest,
+          ...(lifecycle.mode === 'hotfix'
+            ? { buildStrategyDigest: this.buildStrategy(state, lifecycle).semanticDigest }
+            : {}),
           ...(signal ? { signal } : {}),
         });
         if (revalidation.observation) {
@@ -4000,15 +4116,54 @@ export class WorkflowRuns extends Service {
       (`sha256:${createHash('sha256')
         .update(canonicalJson({ phase: 'open', reason: assessment.reason }))
         .digest('hex')}` as const);
-    let designWork: WorkDescriptor | undefined;
-    if (assessment.status === 'approved') {
+    let nextWork: WorkDescriptor | undefined;
+    let hotfixBuild:
+      | { tasks: readonly SpecificationTask[]; protocol: BuildProtocolState }
+      | undefined;
+    if (assessment.status === 'approved' && lifecycle.mode === 'hotfix') {
+      const approvalHash = assessment.approval?.decision?.approvalHash;
+      const planningDigest = assessment.snapshot?.planningManifestDigest;
+      if (!approvalHash || !planningDigest)
+        throw new Error('Hotfix Build requires its accepted Open planning authority');
+      const [skills, taskSet] = await Promise.all([
+        this.resolveLifecycleWorkSkills('build.configure', signal, [], state.runId),
+        this.ctx.specification.tasks(lifecycle.identity.changeId, signal),
+      ]);
+      const strategy = this.buildStrategy(state, lifecycle);
+      const build = createInitialBuildWork({
+        runId: state.runId,
+        checkEpoch: lifecycle.checkEpoch + 1,
+        definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+        actionSkill: skills.actionSkill,
+        augmentationSkills: skills.augmentationSkills,
+        skillComposition: skills.skillComposition,
+        taskSet,
+        approvalHash,
+        compositionDigest: state.composition.compositionDigest,
+        projectConfigDigest: evaluated.projectConfigDigest,
+        projectSnapshotDigest: state.projectSnapshotDigest,
+        workspaceRepositoryId: evaluated.workspaceRepositoryId,
+        repositoryIds: evaluated.projectSnapshot.repositories.map((repository) => repository.id),
+        strategyId: strategy.strategyId,
+        executionMode: strategy.executionMode,
+        tddMode: strategy.tddMode,
+      });
+      nextWork = build.work;
+      hotfixBuild = {
+        tasks: build.tasks,
+        protocol: createBuildProtocolState({ runId: state.runId, planningDigest, strategy }),
+      };
+      for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
+        await this.coordinator.bindSkill(state.runId, skill);
+      }
+    } else if (assessment.status === 'approved') {
       const skills = await this.resolveLifecycleWorkSkills(
         'specification.plan',
         signal,
         [],
         state.runId,
       );
-      designWork = createLifecyclePhaseWork({
+      nextWork = createLifecyclePhaseWork({
         runId: state.runId,
         checkEpoch: lifecycle.checkEpoch + 1,
         changeId: lifecycle.identity.changeId,
@@ -4052,14 +4207,20 @@ export class WorkflowRuns extends Service {
               proposalDigest: assessment.approval.decisionRequest.proposalHash,
             }
           : {}),
-        ...(designWork ? { work: designWork } : {}),
+        ...(nextWork ? { work: nextWork } : {}),
+        ...(hotfixBuild ? { hotfixBuild } : {}),
       },
       assessment.status === 'approved'
-        ? this.specificationGateAcceptance(lifecycle, 'open', assessment, signal)
+        ? this.specificationGateAcceptance(
+            lifecycle,
+            'open',
+            assessment,
+            signal,
+            hotfixBuild?.tasks,
+          )
         : undefined,
     );
-    if (designWork)
-      await this.ctx.workExecutionAuthority.recordWorkCreated(state.runId, designWork);
+    if (nextWork) await this.ctx.workExecutionAuthority.recordWorkCreated(state.runId, nextWork);
     return { ...advanced, value: await this.coordinator.status(state.runId) };
   }
 
@@ -4261,7 +4422,10 @@ export class WorkflowRuns extends Service {
           let completedBuildDispatch = false;
           if (dispatchable) {
             const lifecycle = state.changeLifecycle;
-            if (lifecycle.phase === 'build' && work.kind !== 'build.plan') {
+            if (
+              (lifecycle.phase === 'build' && work.kind !== 'build.plan') ||
+              (lifecycle.mode === 'hotfix' && ['build', 'verify'].includes(lifecycle.phase))
+            ) {
               const planning = await this.observeChangePlanning(state, lifecycle, signal);
               if (planning.status === 'unavailable')
                 return this.planningObservationUnavailable(runId);
@@ -8327,7 +8491,7 @@ export class WorkflowRuns extends Service {
         };
         const planningApproval = await this.ctx.specificationPlanning.status(
           lifecycle.identity.changeId,
-          'design',
+          lifecycle.mode === 'hotfix' ? 'open' : 'design',
         );
         const planningCompositionDigest = archive.planningCompositionDigest;
         if (!planningCompositionDigest) {

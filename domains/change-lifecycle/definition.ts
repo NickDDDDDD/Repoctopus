@@ -54,8 +54,9 @@ function validatorProfile(id: string) {
 export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
   schemaVersion: 3,
   id: 'repoctopus-change',
-  version: '4.11.0',
+  version: '4.12.0',
   compatibleDigests: [
+    'sha256:b4dfa220d486e64b691c4e3e54eade9050e7946a696112bd5cc4ae8b2971fa04',
     'sha256:7ed98c7cc6de17182839e862c8ca8c2ec2b213e891209a2ac9b5176574d9d925',
     'sha256:86d4ec7c229b56bee77334004b70a63759fb228ed06d3736f0c8132d7af693b1',
   ],
@@ -276,7 +277,7 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
     },
   ],
   transitions: [
-    ...(['design', 'build', 'verify'] as const).map<ChangeLifecycleTransitionDefinition>(
+    ...(['design', 'build', 'verify', 'archive'] as const).map<ChangeLifecycleTransitionDefinition>(
       (phase) => ({
         id: `${phase}.strategy-revision-requested`,
         kind: phase === 'design' ? 'self' : 'fallback',
@@ -299,6 +300,14 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
       from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
       to: { phase: 'design', status: 'running' },
       trigger: 'open-valid-and-approved',
+      requiredValidatorProfile: 'open.intake-ready',
+    },
+    {
+      id: 'open.hotfix-approved',
+      kind: 'advance',
+      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
+      to: { phase: 'build', status: 'running' },
+      trigger: 'hotfix-open-valid-and-approved',
       requiredValidatorProfile: 'open.intake-ready',
     },
     {
@@ -988,7 +997,12 @@ export function assertChangeLifecycleDefinition(
     if (fromIndex === undefined || toIndex === undefined) {
       throw new Error(`Lifecycle transition ${transition.id} references an undeclared phase`);
     }
-    if (transition.kind === 'advance' && toIndex !== fromIndex + 1) {
+    const hotfixAdvance =
+      transition.id === 'open.hotfix-approved' &&
+      transition.from.phase === 'open' &&
+      transition.to.phase === 'build' &&
+      transition.requiredValidatorProfile === 'open.intake-ready';
+    if (transition.kind === 'advance' && toIndex !== fromIndex + 1 && !hotfixAdvance) {
       throw new Error(`Lifecycle transition ${transition.id} bypasses a protected phase`);
     }
     if (transition.kind === 'self' && toIndex !== fromIndex) {

@@ -317,6 +317,7 @@ export class LifecycleHumanDecisions {
           (documents.some((file) => /[\u3400-\u9fff]/u.test(file.summary)) ? 'zh' : 'en');
         messageMarkdown = planningMessageMarkdown(planningReview, {
           phase: approvalPhase,
+          ...(lifecycle.mode === 'hotfix' ? { hotfix: true } : {}),
           changeId: view.changeId,
           language,
           codearts,
@@ -475,6 +476,7 @@ export class LifecycleHumanDecisions {
         view.choices,
         view.status === 'accepted',
         plannedIsolation,
+        lifecycle.mode === 'hotfix',
       );
       view.presentation = {
         ...presentation,

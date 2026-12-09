@@ -35,8 +35,7 @@ const plugin = ((context: Context) => {
     const disposers = [
       context.commandRouter.register({
         name: 'run.work.claim',
-        execute: ({ input }) =>
-          context.managedWorkExecutor.claimExternal(input as WorkClaimRequest),
+        execute: ({ input }) => context.workflowRuns.claimWork(input as WorkClaimRequest),
       }),
       context.commandRouter.register({
         name: 'run.work.content',

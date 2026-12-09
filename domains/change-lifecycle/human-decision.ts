@@ -130,6 +130,7 @@ export function presentLifecycleDecision(
   choices: readonly string[],
   isolationOnly = false,
   plannedIsolation?: ExecutionIsolation,
+  hotfix = false,
 ) {
   const copy = decisionCopy[kind];
   const labels = {
@@ -151,7 +152,7 @@ export function presentLifecycleDecision(
         consequence: isolationOnly
           ? 'Use the existing approval with the selected isolation.'
           : id === 'approve' && kind === 'specification-open' && plannedIsolation
-            ? `Accept this scope using the prepared ${plannedIsolation} isolation.`
+            ? `Accept this scope with ${plannedIsolation} isolation and continue to ${hotfix ? 'Build in Hotfix mode' : 'Design'}.`
             : copy[id],
       })),
     isolationOptions:

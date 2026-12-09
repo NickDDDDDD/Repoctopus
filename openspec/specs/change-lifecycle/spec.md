@@ -27,7 +27,7 @@ Repoctopus MUST 为一个 Workspace 中的一个 change 建立至多一个权威
 
 ### Requirement: Change 生命周期使用固定五阶段
 
-内置 Change lifecycle MUST 按 `Open → Design → Build → Verify → Archive` 的顺序推进，并只允许定义声明的自循环或回退；分支发布、MR 创建和规格关闭 MUST 作为 Archive 工作表达，不得增加独立 Deliver、Post-merge 或 Consistency 阶段。MR 合入状态不得成为 Archive 等待条件或 Change Run 终态前置事实。
+完整 Change lifecycle MUST 按 `Open → Design → Build → Verify → Archive` 的顺序推进。显式选择的 Hotfix MUST 按 `Open → Build → Verify → Archive` 推进，受相同的 Open 审批守卫约束。自循环和回退必须由定义声明。分支发布、MR 创建和规格关闭 MUST 作为 Archive 工作表达。MR 合入状态不得成为 Archive 等待条件或 Change Run 终态前置事实。
 
 #### Scenario: Design 尚未批准
 
@@ -372,7 +372,7 @@ Change Run MUST 维护从零开始且只由 Runtime 写入的 `checkEpoch`；每
 
 ### Requirement: Open 与 Design 必须分别形成受审查边界
 
-Change Run MUST 把 Open 和 Design 实现为两个独立的受管阶段。Open 必须在核对仓库、现有规格和输入事实后创建或修复 proposal、delta specs、design、tasks 四类 OpenSpec 工件协议，经 Provider 确认各类为 `ready` 或依据官方 schema 规则为 `skipped`，并在严格校验后建立绑定其语义摘要的 Human Decision；只有可信批准且批准后重新观察的摘要、Provider/schema identity 与 strict validation仍匹配才能进入 Design。Design 必须从已批准 Open 基线深化同一四类工件，经独立校验和第二个 Human Decision 批准后才能进入 Build。两个批准不得互相替代、合并或由 `auto_transition`、文件存在和 checkbox 状态推断。
+完整流程 MUST 把 Open 和 Design 实现为两个独立的受管阶段。两种模式的 Open 都必须在核对仓库、现有规格和输入事实后创建或修复 proposal、delta specs、design、tasks 四类 OpenSpec 工件协议，经 Provider 确认各类为 `ready` 或依据官方 schema 规则为 `skipped`，并在严格校验后建立绑定其语义摘要的 Human Decision。只有可信批准且批准后重新观察的摘要、Provider/schema identity 与 strict validation 仍匹配才能离开 Open。完整流程的 Design 必须从已批准 Open 基线深化同一四类工件，经独立校验和第二个 Human Decision 批准后才能进入 Build。批准不得由 `auto_transition`、文件存在和 checkbox 状态推断。
 
 #### Scenario: Open 四类工件通过严格校验
 
@@ -442,6 +442,22 @@ Runtime MUST 根据当前权威身份、持久化失败事实、输入依赖和�
 
 - **WHEN** Plugin code/descriptor 或 lifecycle definition digest 没有被当前实现精确列为兼容，或者 authority、state schema、effective config 已变化
 - **THEN** Run 保持 `migration_required`，Runtime 不重建 Work且不执行任何外部副作用
+
+### Requirement: 显式选择已有行为缺陷的 Hotfix 流程
+
+Repoctopus MUST 默认使用完整流程。宿主只可在用户主动选择或接受推荐后启动 Hotfix，并由 Runtime 在同一 Run 保留该模式。Hotfix 的 Open MUST 继续完成 Provider 产物的严格校验，展示四类材料，取得绑定当前内容、隔离和预设策略的用户批准。
+
+#### Scenario: Hotfix 通过 Open 后继续开发
+
+- **WHEN** 用户批准当前 Hotfix 的 Open 产物
+- **THEN** Runtime 在原 Run 派发 Build Configure，使用 autonomous、direct 和标准审查，随后保留 Build Check、Verify 和 Archive 的现有守卫
+- **AND** Host 应先复现缺陷或说明无法复现的依据，记录根因及回归结果
+
+#### Scenario: Hotfix 规划范围改变
+
+- **WHEN** Build、Verify 或归档准备发现已批准的 Hotfix 规划语义不再匹配
+- **THEN** Runtime 拦住后续执行和交付，并提示恢复原已批准范围或在用户确认后将同一 Run 切换为完整流程
+- **AND** Runtime 在安全的升级边界派发 Design Work，完整 Design 批准后才能继续 Build
 
 ### Requirement: Open 在规划批准前固定执行隔离意图
 
@@ -627,7 +643,7 @@ Repoctopus MUST 在执行 `specification.close` 或 publication 副作用前，�
 
 ### Requirement: 规划授权失效必须原子恢复 Design checkpoint
 
-当 Build、Verify 或尚未发生不可逆副作用的 Archive 观察到当前 Specification Provider 的规划语义或 trusted Design approval 不再授权 lifecycle 的 planning identity 时，Runtime MUST 通过带 `semantic | approval-authority` 分类的受保护 transition 原子回到 Design。Runtime MUST 在同一次 Run 提交中设置新的 `specification.plan` Work、递增 `checkEpoch`、退役不匹配的 execution checkpoint，并按依赖关系保留或失效 Tasks、Build Configuration、Plan、Package completion、Verification、Archive 与 Closure 输入。
+完整流程的 Build、Verify 或尚未发生不可逆副作用的 Archive 观察到当前 Specification Provider 的规划语义或 trusted Design approval 不再授权 lifecycle 的 planning identity 时，Runtime MUST 通过带 `semantic | approval-authority` 分类的受保护 transition 原子回到 Design。Runtime MUST 在同一次 Run 提交中设置新的 `specification.plan` Work、递增 `checkEpoch`、退役不匹配的 execution checkpoint，并按依赖关系保留或失效 Tasks、Build Configuration、Plan、Package completion、Verification、Archive 与 Closure 输入。Hotfix 以已批准的 Open 为规划权威，出现实质漂移时停止，按 Hotfix 的升级规则处理。
 
 #### Scenario: Verify 收尾提交改变规划语义
 

@@ -303,6 +303,7 @@ export interface ChangeLifecycleState {
   blocker: ChangeRunBlocker | null;
   tasks?: readonly SpecificationTask[];
   workspaceIntent?: ExecutionWorkspaceIntent;
+  mode?: 'hotfix';
   buildProtocol?: BuildProtocolState;
   strategyProposal?: BuildStrategyProposal;
   strategyRevisionRequest?: StrategyRevisionRequest;
@@ -453,7 +454,12 @@ export type OpenRepairReasonCode =
   | 'approval-drift';
 
 export type ChangeLifecycleObservation =
-  | { kind: 'strategy-revision-requested'; request: StrategyRevisionRequest; work: WorkDescriptor }
+  | {
+      kind: 'strategy-revision-requested';
+      request: StrategyRevisionRequest;
+      work: WorkDescriptor;
+      upgradeHotfix?: true;
+    }
   | {
       kind: 'open-work-ready';
       work: WorkDescriptor;
@@ -477,6 +483,10 @@ export type ChangeLifecycleObservation =
       requestId?: string;
       proposalDigest?: `sha256:${string}`;
       work?: WorkDescriptor;
+      hotfixBuild?: {
+        tasks: readonly SpecificationTask[];
+        protocol: BuildProtocolState;
+      };
     })
   | {
       kind: 'open-workspace-intent-selected';
@@ -715,6 +725,8 @@ export function assertChangeLifecycleSnapshot(
   snapshot: ChangeLifecycleSnapshot,
 ): asserts snapshot is ChangeLifecycleSnapshot {
   if (!phaseSet.has(snapshot.phase)) throw new Error(`Unknown Change phase: ${snapshot.phase}`);
+  if (snapshot.mode !== undefined && (snapshot.mode !== 'hotfix' || snapshot.phase === 'design'))
+    throw new Error('Hotfix must be explicitly upgraded before entering Design');
   if (!statusSet.has(snapshot.status))
     throw new Error(`Unknown Change Run status: ${snapshot.status}`);
   if (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0) {
@@ -842,6 +854,7 @@ export function applyChangeLifecycleTransition(options: {
     tasks?: readonly SpecificationTask[];
     workspaceIntent?: ExecutionWorkspaceIntent | null;
     buildProtocol?: BuildProtocolState | null;
+    mode?: null;
     openApprovalDigest?: `sha256:${string}` | null;
     openApprovalInvalidated?: boolean | null;
     planningDigest?: `sha256:${string}` | null;
@@ -905,6 +918,7 @@ export function applyChangeLifecycleTransition(options: {
   else if (options.next.workspaceIntent) {
     snapshot.workspaceIntent = structuredClone(options.next.workspaceIntent);
   }
+  if (options.next.mode === null) delete snapshot.mode;
   if (options.next.buildProtocol === null) delete snapshot.buildProtocol;
   else if (options.next.buildProtocol) {
     snapshot.buildProtocol = structuredClone(options.next.buildProtocol);
@@ -1098,6 +1112,38 @@ export function evolveChangeLifecycle(options: {
       if (!current.workspaceIntent) {
         throw new Error('Approved Open gate requires a trusted Execution Workspace intent');
       }
+      if (current.mode === 'hotfix') {
+        const build = observation.hotfixBuild;
+        const work = observation.work;
+        if (
+          !build ||
+          build.protocol.currentAction !== 'configure' ||
+          build.protocol.strategy.executionMode !== 'autonomous' ||
+          build.protocol.strategy.tddMode !== 'direct' ||
+          work?.kind !== 'build.configure' ||
+          work.phase !== 'build' ||
+          work.strategyId !== build.protocol.strategy.strategyId
+        ) {
+          throw new Error(
+            'Approved Hotfix Open gate requires the Runtime-selected Build Configure Work',
+          );
+        }
+        return applyChangeLifecycleTransition({
+          definition: options.definition,
+          current,
+          transitionId: 'open.hotfix-approved',
+          next: {
+            currentWork: work,
+            waitCondition: null,
+            blocker: null,
+            openApprovalDigest: observation.inputDigest,
+            openApprovalInvalidated: null,
+            planningDigest: build.protocol.planningDigest,
+            buildProtocol: build.protocol,
+            tasks: build.tasks,
+          },
+        });
+      }
       if (
         !observation.work ||
         observation.work.phase !== 'design' ||
@@ -1267,7 +1313,13 @@ export function evolveChangeLifecycle(options: {
       current.strategyProposal?.strategy ??
       current.strategyRevisionRequest?.baselineStrategy;
     if (
-      !['design', 'build', 'verify'].includes(current.phase) ||
+      (!['design', 'build', 'verify'].includes(current.phase) &&
+        !(
+          observation.upgradeHotfix &&
+          current.phase === 'archive' &&
+          !current.specificationClosure
+        )) ||
+      Boolean(observation.upgradeHotfix) !== (current.mode === 'hotfix') ||
       ['completed', 'failed', 'migration_required'].includes(current.status) ||
       !prior ||
       prior.semanticDigest !== observation.request.priorStrategyDigest ||
@@ -1289,9 +1341,11 @@ export function evolveChangeLifecycle(options: {
         blocker: null,
         strategyProposal: null,
         strategyRevisionRequest: observation.request,
+        ...(observation.upgradeHotfix ? { mode: null } : {}),
         planningDigest: null,
         verificationInput: null,
         verificationInvalidation: null,
+        archiveDeliveryInput: null,
         buildProtocol:
           protocol && protocol.status !== 'suspended-for-design'
             ? suspendBuildProtocolForDesign(protocol, {
