@@ -100,7 +100,7 @@ node bin/repoctopus.js run resume --workspace $workspace --run $runId --json
 
 在 Windows x64 上，成功创建或恢复 Change Run 后，Runtime 会自动启动或激活 Desktop Dashboard 并转交当前 Run 上下文。直接运行源码时仍须遵循本节统一的 build、freshness preflight、CLI 顺序；不需要配置 Desktop executable。`unavailable` 或 `unsupported` 诊断不回滚 Run，也不停止远端 OTLP。完整步骤见[启动或恢复 Desktop Dashboard](desktop-activation.md)。
 
-同一 Workspace/change 的 `run start` 总是创建或恢复同一个稳定 runId，不接受 mode 或代次参数。Runner 必须先建立并公开 source branch 或 worktree；Runtime 在任何 Run/Skill/Work/Desktop 成功写入前校验 attached source、target、remote 与多仓 topology，并冻结不含 path、HEAD、dirty 状态和时间的 `ChangeStartBinding`。等价重放直接采用 Store 中的 current Work，不重建候选 Work；绑定漂移返回公共 conflict code，且不修改 checkpoint。Runtime 本版只观察和校验，不创建或切换 checkout。
+同一 Workspace/change 的 `run start` 使用同一个稳定 runId。新 Run 用 `run isolation --change <change-id> --target <branch> --json` 预览隔离。干净、当前分支可承载变更且没有其他活动 Change 时沿用当前检出。若当前检出在目标分支或受保护分支，干净时建议另建分支。显式并行时选 worktree。有未提交改动、其他活动 Change 或未指定方式的隔离要求时，先根据预览选择。Runner 按该选择准备并公开 source branch，再用 `run start --isolation <choice>` 启动。Runtime 检查 checkout、target、remote 和多仓关系，恢复时沿用原绑定。Runtime 负责校验，Runner 负责创建和切换 Git checkout。
 
 不要把四类分支事实混成一个字段：`ChangeStartBinding` 只冻结 Run 启动时 Workspace 的 source/target 坐标；Open 的 `ExecutionWorkspaceIntent` 只记录用户选择的 `current|branch|worktree` 隔离模式；Configure 的 `ExecutionWorkspaceBinding` 逐仓记录各自 branch、HEAD 和 worktree ownership；Delivery intent 最后声明每个发布项的 source/target。branch isolation 不要求全部仓使用 Workspace 的 source branch，也不要求它们位于 delivery target。恢复时 Runtime 比较逐仓 Binding，不能从分支命名推断或回填 Open Intent。
 
