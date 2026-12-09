@@ -22,3 +22,5 @@ The Hotfix Archive preflight and publication use the Open authority bound to the
 - The full workflow with the same implementation also completed a Windows three-repository acceptance and presented separate Open and Design approvals. The packaged provenance manifest was refreshed between this run and the final Hotfix candidate.
 
 The CLI start-contract regression, strict OpenSpec validation, architecture checks, provenance checks and reproducible package hash check passed.
+
+The full Vitest run passed 1,404 tests, skipped four, and flagged one obsolete CLI assertion that expected `--mode` itself to be unknown. The test-only correction checks rejection of the obsolete value instead. That test passed on the final implementation commit. The product package was identical across the suite and the targeted rerun.
