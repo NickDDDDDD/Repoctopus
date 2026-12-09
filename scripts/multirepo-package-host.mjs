@@ -986,7 +986,7 @@ function verifyTerminal() {
     [
       'change.intake',
       'change.intake',
-      'specification.plan',
+      ...(hotfix ? [] : ['specification.plan']),
       'build.configure',
       'build.plan',
       'build.execute',
