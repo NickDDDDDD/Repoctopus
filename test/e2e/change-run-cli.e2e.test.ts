@@ -259,10 +259,10 @@ describe('Change Run CLI', () => {
     expect(await store.loadRun(first.runId!)).toEqual(beforeConflict);
     expect(await store.loadTrajectory(first.runId!)).toEqual(trajectoryBeforeConflict);
 
-    for (const obsolete of [
-      ['--generation', '2'],
-      ['--mode', 'adopt-existing'],
-    ]) {
+    for (const [obsolete, error] of [
+      [['--generation', '2'], /Unknown option/u],
+      [['--mode', 'adopt-existing'], /Use --mode full\|hotfix/u],
+    ] as const) {
       await expect(
         runCli({
           packageRoot,
@@ -280,7 +280,7 @@ describe('Change Run CLI', () => {
           ],
           environment,
         }),
-      ).rejects.toThrow(/Unknown option/u);
+      ).rejects.toThrow(error);
     }
 
     await expect(
