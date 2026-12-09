@@ -38,7 +38,7 @@ repoctopus.cmd run present --workspace . --run '<run-id>' --request-id '<request
 
 ### 回传决定
 
-取得真实答复后，Host 从当前 `presentation.choiceArgv` 取出与 `decision` 及所选 `isolation` 匹配的 `argv`，在当前 Workspace 把参数数组直接交给进程执行，避免将回复拼入 Shell 命令。Open 批准需要等到用户选定工作区隔离。Design 使用它自己的请求和用户选择。每条命令都带上绑定的 Run、阶段、请求与提案摘要。把 `<actual-reply-reference>` 替换为简短且不含敏感内容的原生回复引用，没有标识时可以使用用户确实选择的简短选项原文。用户在普通对话中作答时使用 `--channel conversation`。此入口固定记录 `user-response`，可直接从 IDE 提交，无需写文件。
+取得真实答复后，Host 从当前 `presentation.choiceArgv` 取出与 `decision` 及适用的 `isolation` 匹配的 `argv`，在当前 Workspace 把参数数组直接交给进程执行。Open 审批显示启动时已绑定的隔离方式。只有 `requiredInputs.approve` 含 `isolation` 时，才在审批中收集隔离选择。Design 使用自己的请求和用户选择。每条命令都带上绑定的 Run、阶段、请求与提案摘要。把 `<actual-reply-reference>` 替换为简短且不含敏感内容的原生回复引用，没有标识时可以使用用户确实选择的简短选项原文。用户在普通对话中作答时使用 `--channel conversation`。此入口固定记录 `user-response`，可直接从 IDE 提交，无需写文件。
 
 已有文件接口或明确委托仍可填写 `responseTemplate` 并提交：
 

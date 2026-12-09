@@ -6,6 +6,11 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { presentPlanningReview } from '../../domains/change-lifecycle/planning-review.js';
+import {
+  parseExecutionIsolation,
+  selectExecutionIsolation,
+} from '../../domains/change-lifecycle/isolation-selection.js';
+import { inspectExecutionCheckout } from '../../platform/git/execution-workspace.js';
 
 import { parse } from 'yaml';
 import { PRODUCT_VERSION } from '../../platform/product/version.js';
@@ -154,6 +159,7 @@ const COMMANDS = new Set([
   'evidence inspect',
   'evidence clean',
   'run start',
+  'run isolation',
   'run status',
   'run next',
   'run verify',
@@ -243,6 +249,8 @@ const CLI_FLAGS = new Set([
   'decision-kind',
   'choice',
   'isolation',
+  'parallel',
+  'isolation-requested',
   'channel',
   'interaction-ref',
   'comment',
@@ -1192,6 +1200,44 @@ async function evidenceClean(parsed: ParsedArguments): Promise<CliEnvelope<unkno
   }
 }
 
+async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+  const changeId = stringFlag(parsed, 'change', { required: true })!;
+  const explicit = parsed.flags.has('isolation')
+    ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
+    : undefined;
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  try {
+    const [snapshot, changes] = await Promise.all([
+      currentWorkspaceSnapshot(app, workspace),
+      app.context.specification.activeChanges(),
+    ]);
+    if (snapshot.diagnostics.length)
+      throw new Error('Resolve repository diagnostics before selecting isolation');
+    const checkouts = await Promise.all(
+      snapshot.repositories.map(({ path }) => inspectExecutionCheckout(path)),
+    );
+    const dirtyRepositoryIds = snapshot.repositories
+      .filter((repo) => repo.worktree.dirty)
+      .map((repo) => repo.id);
+    const otherChanges = changes.filter((name) => name !== changeId).sort();
+    const result = selectExecutionIsolation({
+      ...(explicit ? { explicit } : {}),
+      parallel: booleanFlag(parsed, 'parallel'),
+      isolationRequested: booleanFlag(parsed, 'isolation-requested'),
+      dirtyRepositoryIds,
+      otherChanges,
+      linkedCheckout: checkouts.some((checkout) => !!checkout.worktreeId),
+    });
+    return successEnvelope({
+      command: 'run isolation',
+      result: { ...result, dirtyRepositoryIds, otherChanges },
+    });
+  } finally {
+    await app.close();
+  }
+}
+
 async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change');
@@ -1220,6 +1266,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           executionCheckouts: Array<{ repositoryId: string; checkoutPath: string }>;
           executionMode?: 'autonomous' | 'subagent-driven-development';
           tddMode?: 'tdd' | 'direct';
+          isolation?: ReturnType<typeof parseExecutionIsolation>;
           protectedBranches?: readonly string[];
         },
         RuntimeResult<RunStatusView>
@@ -1251,6 +1298,13 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           : {}),
         ...(parsed.flags.has('tdd-mode')
           ? { tddMode: stringFlag(parsed, 'tdd-mode', { required: true }) as BuildTddMode }
+          : {}),
+        ...(parsed.flags.has('isolation')
+          ? {
+              isolation: parseExecutionIsolation(
+                stringFlag(parsed, 'isolation', { required: true }),
+              ),
+            }
           : {}),
         protectedBranches: config.shared.delivery?.checkpoint.protectedBranches ?? [],
       });
@@ -1943,7 +1997,8 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       review: decisionView.presentation!.review,
       input: process.stdin,
       output: process.stdout,
-      selectIsolation: lifecycle.phase === 'open',
+      selectIsolation: decisionView.requiredInputs.approve.includes('isolation'),
+      plannedIsolation: decisionView.plannedIsolation ?? null,
       isolationOnly: decisionView.status === 'accepted' && decisionView.requiresSubmission,
     });
     const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
@@ -2207,6 +2262,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'evidence inspect') return evidenceInspect(parsed);
   if (command === 'evidence clean') return evidenceClean(parsed);
   if (command === 'run start') return runStart(parsed);
+  if (command === 'run isolation') return runIsolation(parsed);
   if (command === 'run status') return runStatus(parsed);
   if (command === 'run next') return runNext(parsed);
   if (command === 'run verify') return runVerify(parsed);

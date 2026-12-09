@@ -132,6 +132,10 @@ export abstract class Specification extends Service implements SpecificationWork
       new Error(`Specification provider ${this.identity().id} cannot verify its root`),
     );
   }
+  activeChanges(signal?: AbortSignal): Promise<readonly string[]> {
+    void signal;
+    return Promise.reject(new Error('Specification Provider cannot list active changes'));
+  }
   planningInstructions(
     changeId: string,
     signal?: AbortSignal,

@@ -377,6 +377,21 @@ export class OpenSpecProvider extends Specification {
     return this.root();
   }
 
+  override async activeChanges(signal?: AbortSignal): Promise<readonly string[]> {
+    await this.assertRoot(this.workspace, signal);
+    const result = await this.process.execute(
+      ['list', '--json', '--store', this.specificationRoot.storeId],
+      { cwd: this.workspace, ...(signal ? { signal } : {}) },
+    );
+    if (result.exitCode !== 0) throw new Error('OpenSpec could not list active changes');
+    const { changes } = parseJson<{ changes?: Array<{ name?: string }> }>(result.stdout, 'list');
+    if (!Array.isArray(changes)) throw new Error('OpenSpec returned an invalid change list');
+    return changes.map(({ name }) => {
+      if (typeof name !== 'string' || !name) throw new Error('OpenSpec returned an invalid change');
+      return name;
+    });
+  }
+
   private async assertRoot(workspace: string, signal?: AbortSignal): Promise<void> {
     const result = await this.process.execute(
       ['context', '--json', '--store', this.specificationRoot.storeId],

@@ -129,6 +129,7 @@ export function presentLifecycleDecision(
   kind: LifecycleDecisionKind,
   choices: readonly string[],
   isolationOnly = false,
+  plannedIsolation?: ExecutionIsolation,
 ) {
   const copy = decisionCopy[kind];
   const labels = {
@@ -149,10 +150,12 @@ export function presentLifecycleDecision(
         label: labels[id],
         consequence: isolationOnly
           ? 'Use the existing approval with the selected isolation.'
-          : copy[id],
+          : id === 'approve' && kind === 'specification-open' && plannedIsolation
+            ? `Accept this scope using the prepared ${plannedIsolation} isolation.`
+            : copy[id],
       })),
     isolationOptions:
-      requiresDecisionIsolation(kind) && choices.includes('approve')
+      requiresDecisionIsolation(kind) && choices.includes('approve') && !plannedIsolation
         ? executionIsolationOptions
         : [],
     pauseWithoutSubmission:
@@ -173,12 +176,13 @@ export function decisionChoiceArgv(
     proposalHash: string;
   },
   presentation: ReturnType<typeof presentLifecycleDecision>,
+  plannedIsolation?: ExecutionIsolation,
 ) {
   return presentation.options.flatMap(({ id: decision }) => {
     const isolations =
       decision === 'approve' && presentation.isolationOptions.length
         ? presentation.isolationOptions.map((option) => option.id)
-        : [undefined];
+        : [decision === 'approve' ? plannedIsolation : undefined];
     return isolations.map((isolation) => ({
       decision,
       ...(isolation ? { isolation } : {}),

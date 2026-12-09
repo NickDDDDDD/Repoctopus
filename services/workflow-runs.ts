@@ -212,6 +212,7 @@ import {
   type DesktopActivationResult,
 } from './desktop-launcher.js';
 import { BuildWorkOutcomeAcceptanceCoordinator } from './build-work-outcome-acceptance.js';
+import { parseExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
 
 export interface StartChangeRunInput {
   workspaceId: string;
@@ -227,6 +228,7 @@ export interface StartChangeRunInput {
   executionCheckouts: readonly ExecutionCheckoutRequest[];
   executionMode?: BuildExecutionMode;
   tddMode?: BuildTddMode;
+  isolation?: ExecutionIsolation;
   protectedBranches?: readonly string[];
 }
 
@@ -511,6 +513,19 @@ export class WorkflowRuns extends Service {
         targetBranch.targetBranch,
       );
       const runId = changeRunId({ workspaceId, changeId });
+      const plannedIsolation =
+        input.isolation === undefined ? undefined : parseExecutionIsolation(input.isolation);
+      if (plannedIsolation) {
+        await this.ctx.executionWorkspace.bind({
+          intent: createExecutionWorkspaceIntent({
+            workspaceId,
+            changeId,
+            isolation: plannedIsolation,
+          }),
+          project: input.projectSnapshot,
+          checkouts: input.executionCheckouts,
+        });
+      }
       let changeStartBinding: ReturnType<typeof createChangeStartBinding>;
       try {
         changeStartBinding = createChangeStartBinding({
@@ -575,6 +590,7 @@ export class WorkflowRuns extends Service {
           ...(tddMode ? { tddMode } : {}),
         },
         specificationProvider: this.ctx.specification.identity(),
+        ...(plannedIsolation ? { plannedIsolation } : {}),
         executionCheckouts: input.executionCheckouts.map((checkout) => ({
           repositoryId: checkout.repositoryId,
           checkoutPath: checkout.checkoutPath,
@@ -1230,6 +1246,9 @@ export class WorkflowRuns extends Service {
         decisionBranch,
       );
       if (lifecycle.phase === 'open' && input.response.decision === 'approve') {
+        const plannedIsolation = state.trigger?.facts.plannedIsolation;
+        if (plannedIsolation !== undefined && input.isolation !== plannedIsolation)
+          throw new Error('Open approval must use the isolation fixed at Change start');
         if (!input.isolation) {
           throw new Error('Open approval requires current, branch, or worktree isolation');
         }

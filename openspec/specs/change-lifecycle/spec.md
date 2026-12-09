@@ -452,6 +452,12 @@ Repoctopus MUST 在接受 Open approval 前验证可信用户选择的 `current|
 - **WHEN** 四类 OpenSpec 工件已有效但当前 Run 没有可信 isolation 决定
 - **THEN** Runtime 保持 `phase=open,status=waiting` 并展示三个模式的实际影响，不创建 Design Work
 
+#### Scenario: 新 Run 在 Open 前选择隔离
+
+- **WHEN** 宿主在启动前请求隔离预览
+- **THEN** Runtime 只读检查实际 checkout 和其他活动 Change，普通干净场景选择 `current`，显式并行场景选择 `worktree`，需要上下文判断时展示可用选项
+- **AND** Runtime 保留启动时选定的隔离，Open 仍独立审查规格，同一 Run 恢复时沿用原选择
+
 #### Scenario: Open 选择与 checkout facts 不兼容
 
 - **WHEN** 当前注册 checkout 是 linked worktree而用户在 Open 决策中选择 `current`

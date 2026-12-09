@@ -4,7 +4,14 @@ export interface ParsedArguments {
   checkoutPaths: string[];
 }
 
-const BOOLEAN_FLAGS = new Set(['help', 'json', 'version', 'preview']);
+const BOOLEAN_FLAGS = new Set([
+  'help',
+  'json',
+  'version',
+  'preview',
+  'parallel',
+  'isolation-requested',
+]);
 
 export function parseArguments(argv: readonly string[]): ParsedArguments {
   const command: string[] = [];

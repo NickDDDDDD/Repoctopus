@@ -24,6 +24,7 @@ export async function reviewSpecificationApproval(options: {
   output: NodeJS.WritableStream;
   selectIsolation?: boolean;
   isolationOnly?: boolean;
+  plannedIsolation?: ExecutionIsolation | null;
 }): Promise<{
   decision: SpecificationApprovalDecision;
   comment?: string;
@@ -53,8 +54,12 @@ export async function reviewSpecificationApproval(options: {
             : (() => {
                 throw new Error('Decision must be 1, 2, or 3');
               })();
-    let isolation: ExecutionIsolation | undefined;
-    if ((options.selectIsolation || options.isolationOnly) && decision === 'approve') {
+    let isolation = decision === 'approve' ? (options.plannedIsolation ?? undefined) : undefined;
+    if (
+      !isolation &&
+      (options.selectIsolation || options.isolationOnly) &&
+      decision === 'approve'
+    ) {
       options.output.write(
         '\nWhere should the Change run?\n' + menu(executionIsolationOptions) + '\n',
       );

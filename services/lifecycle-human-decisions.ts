@@ -20,6 +20,7 @@ import {
 import type { WorkExecutionRecovery } from '../domains/work-execution/types.js';
 import type { HumanDecisionWaitCondition } from '../domains/change-lifecycle/transition.js';
 import type { ExecutionIsolation } from '../domains/change-lifecycle/build-protocol.js';
+import { parseExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
 import type { RunStorePort } from '../domains/runtime/types.js';
 import type {
   PlanningReviewDocument,
@@ -76,6 +77,7 @@ export interface LifecycleHumanDecisionView {
   recordedViaRunId: string | null;
   decision: SpecificationApprovalRecord | LifecycleDecisionProvenance | null;
   selectedIsolation: ExecutionIsolation | null;
+  plannedIsolation?: ExecutionIsolation | null;
   materials: unknown;
   choices: readonly string[];
   presentation:
@@ -320,6 +322,9 @@ export class LifecycleHumanDecisions {
           codearts,
           isolationOnly: !!decision,
           choices: approval.decisionRequest.options,
+          ...(approvalPhase === 'open' && state.trigger?.facts.plannedIsolation !== undefined
+            ? { plannedIsolation: parseExecutionIsolation(state.trigger.facts.plannedIsolation) }
+            : {}),
           ...(approvalPhase === 'design' && lifecycle.strategyProposal
             ? { strategy: lifecycle.strategyProposal.strategy }
             : {}),
@@ -457,17 +462,26 @@ export class LifecycleHumanDecisions {
         decisionKind === 'specification-open' &&
         view.decision?.decision === 'approve' &&
         !view.selectedIsolation);
+    const plannedIsolation =
+      currentRequest &&
+      decisionKind === 'specification-open' &&
+      state.trigger?.facts.plannedIsolation !== undefined
+        ? parseExecutionIsolation(state.trigger.facts.plannedIsolation)
+        : undefined;
+    if (plannedIsolation) view.plannedIsolation = plannedIsolation;
     if (view.requiresSubmission) {
       const presentation = presentLifecycleDecision(
         decisionKind,
         view.choices,
         view.status === 'accepted',
+        plannedIsolation,
       );
       view.presentation = {
         ...presentation,
         choiceArgv: decisionChoiceArgv(
           { runId: input.runId, phase, decisionKind, requestId, proposalHash },
           presentation,
+          plannedIsolation,
         ).filter(
           (option) =>
             option.decision !== 'approve' ||
@@ -480,7 +494,7 @@ export class LifecycleHumanDecisions {
         ...(materialization ? { codearts: materialization } : {}),
       };
       view.requiredInputs = {
-        approve: requiresDecisionIsolation(decisionKind) ? ['isolation'] : [],
+        approve: requiresDecisionIsolation(decisionKind) && !plannedIsolation ? ['isolation'] : [],
       };
       view.responseTemplate = {
         apiVersion: 'repoctopus/v1alpha1',
@@ -491,6 +505,7 @@ export class LifecycleHumanDecisions {
         requestId,
         proposalHash,
         decision: null,
+        ...(plannedIsolation ? { isolation: plannedIsolation } : {}),
         interaction: { channel: null, authorization: null, reference: null },
       };
     }
@@ -635,6 +650,11 @@ export class LifecycleHumanDecisions {
       requestId: input.response.requestId,
       proposalHash: input.response.proposalHash,
     });
+    if (input.response.decision === 'approve' && view.plannedIsolation) {
+      if (input.isolation !== undefined && input.isolation !== view.plannedIsolation)
+        throw new Error('Human Decision must use the isolation fixed at Change start');
+      input = { ...input, isolation: view.plannedIsolation };
+    }
     if (
       assertions &&
       (assertions.phase !== view.phase || assertions.decisionKind !== view.decisionKind)

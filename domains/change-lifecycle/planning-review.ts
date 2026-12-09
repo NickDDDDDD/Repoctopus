@@ -90,6 +90,7 @@ export function planningMessageMarkdown(
     codearts: boolean;
     isolationOnly: boolean;
     choices: readonly string[];
+    plannedIsolation?: string;
     strategy?: { executionMode: string; tddMode: string };
   },
 ): string {
@@ -174,9 +175,13 @@ export function planningMessageMarkdown(
     );
   if (input.phase === 'open' && input.choices.includes('approve'))
     lines.push(
-      zh
-        ? '批准时请选择当前检出目录、同目录独立分支或独立工作树。'
-        : 'For approval, choose the current checkout, a separate branch in this folder, or a separate worktree.',
+      input.plannedIsolation
+        ? zh
+          ? `本次隔离方式：${text(input.plannedIsolation)}。`
+          : `Prepared isolation: ${text(input.plannedIsolation)}.`
+        : zh
+          ? '批准时请选择当前检出目录、同目录独立分支或独立工作树。'
+          : 'For approval, choose the current checkout, a separate branch in this folder, or a separate worktree.',
     );
   return lines.join('\n');
 }
