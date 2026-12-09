@@ -8187,6 +8187,9 @@ export class WorkflowRuns extends Service {
       runId: state.runId,
       changeId: lifecycle.identity.changeId,
       compositionDigest: state.composition.compositionDigest,
+      ...(lifecycle.mode === 'hotfix'
+        ? { hotfixStrategyDigest: this.buildStrategy(state, lifecycle).semanticDigest }
+        : {}),
     };
   }
 

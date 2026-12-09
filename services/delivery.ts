@@ -37,6 +37,7 @@ export interface ArchiveExecutionContext {
   readonly runId: string;
   readonly changeId: string;
   readonly compositionDigest: `sha256:${string}`;
+  readonly hotfixStrategyDigest?: `sha256:${string}`;
 }
 
 export interface ArchiveDeliveryPreparation extends DeliveryPreparation {
