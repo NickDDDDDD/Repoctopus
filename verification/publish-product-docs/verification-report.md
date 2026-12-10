@@ -1,12 +1,12 @@
 # 产品文档站验证
 
-Tested implementation commit: `f957a558ce36086a97bbf9817ad3238dba3f53cb`
+Tested implementation commit: `399c4279d6f1dab0ecf1ed353a92cc7a7c9023dc`
 
-Package content SHA-256: `2b04ad8462671c29d8455bdd06dd5436cca2f427f3c616956c83ba28a1fe5a0c`
+Package content SHA-256: `17573afaad51290c16f7ad4a62609869d92719342a1b31ecbc7d0c281798c867`
 
 Package files: `503`
 
-Package content bytes: `7165857`
+Package content bytes: `7165903`
 
 使用锁定依赖构建 Starlight 静态文档站，校验 12 页的站内链接与锚点。Playwright 验证桌面安装选项标签、中文搜索「隔离」并打开对应页面，以及 390px 移动视口下的可读布局。
 
