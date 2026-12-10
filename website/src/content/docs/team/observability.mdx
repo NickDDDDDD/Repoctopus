@@ -1,0 +1,29 @@
+---
+title: Dashboard 与 SigNoz
+description: 在本机查看当前 Run，用团队看板观察历史和趋势。
+---
+
+import { version } from '../../../lib/release';
+
+## 查看当前 Run
+
+安装 [Windows Dashboard](../../start/install/#安装可选桌面端) 后，启动或恢复 Change 时 CLI 会尝试打开它。Dashboard 可以查看并行 Run、当前阶段、Build 策略、人工等待以及已上报的子 Agent 状态。
+
+要报告问题时，放大目标 Run，在运行与诊断详情中复制摘要。 [提取诊断摘要](../../workflow/recover/#提取诊断摘要)
+
+## 配置团队 SigNoz
+
+向管理员取得 **OTLP/HTTP Collector 基础 URL**，然后在 Workspace 的 `repoctopus.yaml` 配置。下例地址需要替换成开发机和 CI 能访问的实际 Collector。
+
+```yaml
+telemetry:
+  endpoint: https://signoz-collector.example.internal/otlp
+```
+
+自托管直连常用 HTTP 端口 `4318`。Runtime 会基于这个地址添加 `/v1/logs` 等信号路径。网关需要认证时，通过进程环境注入 `OTEL_EXPORTER_OTLP_HEADERS`。
+
+## 导入工作流健康看板
+
+从当前版本取得 <a href={`https://github.com/NickDDDDDD/Repoctopus/blob/v${version}/deploy/signoz/workflow-health.json`}>工作流健康看板 JSON</a>，在 SigNoz 用 **Dashboards → New dashboard → Import JSON** 导入。可以查看 Run 数和策略分布、终态失败率、未结束 Run 的阶段，以及平均回退次数。
+
+本地 Dashboard 和远端 SigNoz 接收同一套 OTLP 事件。Dashboard 面向正在进行的工作，SigNoz 面向团队历史、趋势和流程改进。 [端点配置、字段及校验](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md)

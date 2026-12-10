@@ -1,0 +1,45 @@
+import { globSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import config from '../astro.config.mjs';
+
+const distribution = fileURLToPath(new URL('../dist/', import.meta.url));
+const base = new URL(`${config.base.replace(/\/$/u, '')}/`, config.site);
+const files = new Set(
+  globSync('**/*', { cwd: distribution })
+    .filter((file) => statSync(join(distribution, file)).isFile())
+    .map((file) => file.replaceAll('\\', '/')),
+);
+const pages = new Map(
+  [...files]
+    .filter((file) => file.endsWith('.html'))
+    .map((file) => [file, readFileSync(join(distribution, file), 'utf8')]),
+);
+const anchors = new Map(
+  [...pages].map(([file, html]) => [
+    file,
+    new Set([...html.matchAll(/\sid="([^"]+)"/gu)].map((match) => match[1])),
+  ]),
+);
+const errors = [];
+for (const [file, html] of pages) {
+  const current = new URL(file.replace(/(^|\/)index\.html$/u, '$1'), base);
+  for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]+)"/gu)) {
+    const url = new URL(href, current);
+    if (url.origin !== base.origin) continue;
+    const relative = decodeURIComponent(url.pathname.slice(base.pathname.length));
+    const target = relative === '' || relative.endsWith('/') ? `${relative}index.html` : relative;
+    if (!url.pathname.startsWith(base.pathname) || !files.has(target)) {
+      errors.push(`${file}: missing ${href}`);
+    } else if (
+      url.hash &&
+      anchors.has(target) &&
+      !anchors.get(target).has(decodeURIComponent(url.hash.slice(1)))
+    ) {
+      errors.push(`${file}: missing anchor ${href}`);
+    }
+  }
+}
+if (errors.length) throw new Error(errors.join('\n'));
+console.log(`Verified links and anchors in ${pages.size} pages under ${base.pathname}`);

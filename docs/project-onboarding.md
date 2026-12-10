@@ -1,6 +1,6 @@
 # 项目接入
 
-首次接入从安装 CLI、选定 Workspace Git 根和调用 Init Skill 开始。Repoctopus 预览接入范围，在用户批准后写入团队共享配置。 [快速开始](../README.md#快速开始) · [CLI 安装](install.md) · [新成员接入](#新成员接入)
+首次接入从安装 CLI、选定 Workspace Git 根和调用 Init Skill 开始。Repoctopus 预览接入范围，在用户批准后写入团队共享配置。 [首次接入指南](https://nickdddddd.github.io/Repoctopus/start/quickstart/) · [CLI 安装](install.md) · [新成员接入](#新成员接入)
 
 ## 选择 Workspace
 

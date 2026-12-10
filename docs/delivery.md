@@ -50,7 +50,7 @@ repoctopus.cmd run archive-publish --workspace . --run '<run-id>' --work-attempt
 6. 形成包含全部业务项、最终规格项与 Specification Closure 的 `PublicationReceipt`。
 7. 同一 Change Run 接受 Receipt 后进入 `completed`。
 
-Archive 不等待 Business MR 或最终 Change MR 合入，也不执行 merge。发布完成的含义是“所有已批准交付都已经可供平台评审且远端身份经过核对”，不是“平台已经合入”。这使生命周期保持 `Open → Design → Build → Verify → Archive`，避免为外部人工时延建立常驻状态机。
+Archive 以发布回执为完成条件。回执证明所有已批准交付都已可供平台评审，且远端身份经过核对。团队随后在托管平台处理 Business MR 和 Change MR 的评审与合入。完整流程和 Hotfix 都以 Archive 作为交付阶段。
 
 ## 多仓原子性与重试
 

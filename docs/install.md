@@ -2,7 +2,7 @@
 
 准备 Git 和 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。团队指定版本后，请在各次 Change 中使用同一份 CLI。
 
-从发布地址安装和手动下载 `.tgz` 安装都可以按 README 操作。安装后直接运行 `repoctopus`。[PowerShell 安装步骤](../README.md#获取-cli)
+从发布地址安装、手动安装 `.tgz`、临时运行 npx 和更新已有版本的操作见产品文档。安装后直接运行 `repoctopus`。 [安装与升级](https://nickdddddd.github.io/Repoctopus/start/install/)
 
 如果全局安装成功但 PowerShell 找不到 `repoctopus.cmd`，运行 `npm.cmd prefix --global`，把输出目录加到 Windows 用户环境变量 `Path`，再打开新终端。没有全局安装权限时，可以改用下方的临时运行或用户目录安装。
 

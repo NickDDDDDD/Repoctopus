@@ -1,0 +1,8 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+
+<StarlightPage frontmatter={{ title: '页面找不到', template: 'splash' }}>
+  <p>返回文档首页，或用顶部搜索查找要访问的主题。</p>
+  <a href={import.meta.env.BASE_URL}>返回文档首页</a>
+</StarlightPage>
