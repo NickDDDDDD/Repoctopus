@@ -1,0 +1,49 @@
+---
+title: 安装与升级
+description: 获取固定版本的 CLI，按需安装 Windows Dashboard。
+---
+
+import { Code, Tabs, TabItem } from '@astrojs/starlight/components';
+import { version, release, download, cliPackage, desktopPackage } from '../../../lib/release';
+
+准备 Git 和 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。团队已有指定版本时，使用团队的版本。以下命令对应 <a href={release}>v{version} 的发布资产</a>。
+
+## 安装 CLI
+
+<Tabs syncKey="cli-install">
+  <TabItem label="从发布地址安装">
+    在任意目录打开 PowerShell，运行下面的命令。
+    <Code lang="powershell" code={`npm.cmd install --global --ignore-scripts --legacy-peer-deps ${download}/${cliPackage}`} />
+  </TabItem>
+  <TabItem label="安装本地 .tgz">
+    从发布页下载 <code>{cliPackage}</code>，或使用团队提供的同版本文件。在文件所在目录打开 PowerShell。
+    <Code lang="powershell" code={`npm.cmd install --global --ignore-scripts --legacy-peer-deps .\\${cliPackage}`} />
+  </TabItem>
+  <TabItem label="用 npx 临时运行">
+    此命令在任意目录可运行。操作项目时，切到 Workspace 根目录，再把 `--help` 换成需要的参数。
+    <Code lang="powershell" code={`npx.cmd --yes --ignore-scripts --legacy-peer-deps --package=${download}/${cliPackage} repoctopus --help`} />
+  </TabItem>
+</Tabs>
+
+macOS 或 Linux 终端使用 `npm`、`npx` 和 `repoctopus`。安装本地包时会从 npm registry 安装它的依赖。
+
+全局安装完成后，核对版本和帮助。版本应与下载文件一致。
+
+```powershell
+repoctopus.cmd --version
+repoctopus.cmd --help
+```
+
+如果终端找不到命令，运行 `npm.cmd prefix --global`，将输出目录加入 Windows 用户的 `Path`，再打开新终端。也可以安装到单独的用户目录。 [用户目录安装步骤](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/install.md#安装到用户目录)
+
+## 安装可选桌面端
+
+Windows x64 用户可以从同一个 Release 下载 <code>{desktopPackage}</code>。用 <a href={`${download}/SHA256SUMS`}>SHA256SUMS</a> 核对文件后安装。启动或恢复 Change 时，CLI 会尝试打开 Dashboard。 [查看 Dashboard 的用法](../../team/observability/)
+
+## 从旧版升级
+
+1. 有进行中的 Run 时，先用创建它的版本完成交付。
+2. 按上面的同一种安装方式安装新版本，并用 `repoctopus --version` 核对。使用 npx 时替换整个包地址。
+3. 在已接入的 Workspace 按需更新你所用宿主的 Skill。团队配置和 OpenSpec Store 可以沿用。 [更新 Workspace Skill](../../team/skills/#更新已有-workspace-的宿主-skill)
+
+现在可以[首次接入项目](../quickstart/)，或[打开已有团队的 Workspace](../join-team/)。

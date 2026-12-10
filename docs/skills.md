@@ -2,6 +2,8 @@
 
 Repoctopus 使用 DSH Skill Registry 解析 Skill，并通过 Cordis Provider 接入具体 Skill 来源。工作流只依赖唯一的 `ctx.skills` Service；团队生命周期组合另由共享配置显式声明，并在创建 Run 时冻结，不能由个人目录或调用参数改变。
 
+如果要给工作流添加团队规则，可以先按网页示例绑定 Build Check 并检查加载顺序。 [接入团队 Skill](https://nickdddddd.github.io/Repoctopus/team/skills/)
+
 ## 在宿主中调用 Repoctopus
 
 第一次接入时，先安装当前宿主的个人级 `repoctopus-init`。在已接入的 Workspace，使用审批过的 `repoctopus` 启动或续跑 Change，使用 `repoctopus-configure-verify` 单独配置验证。

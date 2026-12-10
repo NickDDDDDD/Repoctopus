@@ -1,0 +1,50 @@
+:root {
+  --sl-font: 'Segoe UI', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  --sl-color-accent-low: #163832;
+  --sl-color-accent: #66c7b5;
+  --sl-color-accent-high: #b9ebdf;
+  --sl-content-width: 46rem;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dcf2eb;
+  --sl-color-accent: #096657;
+  --sl-color-accent-high: #0c433a;
+  --sl-color-bg: #fcfbf8;
+  --sl-color-bg-nav: #f6f5f0;
+  --sl-color-bg-sidebar: #f6f5f0;
+}
+
+.hero {
+  padding-block: clamp(2rem, 7vw, 5rem) 2.5rem;
+}
+
+.hero h1 {
+  max-width: 22ch;
+  letter-spacing: -0.035em;
+}
+
+.sl-markdown-content :is(p, li, td) {
+  line-height: 1.75;
+}
+
+.workflow-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-stages li {
+  margin: 0;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.6rem;
+  padding: 0.48rem 0.85rem;
+  font-weight: 600;
+  background: var(--sl-color-accent-low);
+}
+
+.workflow-stages li:nth-child(odd) {
+  background: var(--sl-color-bg);
+}

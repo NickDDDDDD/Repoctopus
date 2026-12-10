@@ -1,0 +1,39 @@
+---
+title: 用 Agent 交付跨仓变更
+description: 从首次接入到交付，在同一条工作流中管理需求、实现和验证。
+template: splash
+hero:
+  tagline: Repoctopus 让团队用一份 OpenSpec 变更组织多个 Git 仓的开发。你确认范围和方案，Agent 实现，Runtime 运行检查并记录交付。
+  actions:
+    - text: 首次接入项目
+      link: ./start/quickstart/
+      icon: right-arrow
+    - text: 加入已有团队
+      link: ./start/join-team/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## 从你要做的事开始
+
+<CardGrid>
+  <LinkCard title="安装或升级 CLI" description="从 GitHub Releases 安装，或用 npx 临时运行。" href="./start/install/" />
+  <LinkCard title="完成一次 Change" description="发起实际需求、审批规格、选择隔离方式并交付。" href="./workflow/change/" />
+  <LinkCard title="修一个范围明确的缺陷" description="选择 Hotfix，批准 Open 后进入实现和验证。" href="./workflow/hotfix/" />
+  <LinkCard title="配置团队工作流" description="补齐验证命令、接入团队 Skill，也可以连接 SigNoz。" href="./team/verify/" />
+</CardGrid>
+
+## 同一个 Change 怎么推进
+
+<ol class="workflow-stages" aria-label="完整工作流的阶段">
+  <li>Open · 确认范围</li>
+  <li>Design · 审阅方案</li>
+  <li>Build · 实现</li>
+  <li>Verify · 验证</li>
+  <li>Archive · 归档与交付</li>
+</ol>
+
+多仓项目用独立的 Workspace 保存共享配置与规格，各业务仓保存自己的实现。单仓项目可以让业务仓兼做 Workspace。中断后，用原 Run ID 继续。
+
+[了解各阶段需要你做什么](./workflow/change/)
