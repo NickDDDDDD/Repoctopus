@@ -12,8 +12,20 @@ export default defineConfig({
       defaultLocale: 'root',
       locales: { root: { label: '简体中文', lang: 'zh-CN' } },
       favicon: '/favicon.ico',
+      logo: { src: '../app/desktop/resources/icon.svg', alt: '' },
       disable404Route: true,
       customCss: ['./src/styles/docs.css'],
+      expressiveCode: {
+        themes: ['github-dark-dimmed'],
+        defaultProps: { wrap: true },
+        styleOverrides: {
+          borderColor: '#344154',
+          borderRadius: '0.625rem',
+          codePaddingBlock: '1rem',
+          codePaddingInline: '1.125rem',
+          frames: { shadowColor: 'transparent', inlineButtonBackgroundIdleOpacity: '0.08' },
+        },
+      },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/NickDDDDDD/Repoctopus' },
       ],

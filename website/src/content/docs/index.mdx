@@ -3,20 +3,46 @@ title: 概览
 description: 了解 Repoctopus 的工作方式，找到安装、项目接入和开发交付的入口。
 ---
 
+import { Icon } from '@astrojs/starlight/components';
+
 Repoctopus 把一次开发需求组织成一个 Change。团队在 Workspace 审阅 OpenSpec 规格和验收标准，Agent 在相关 Git 仓完成实现，Runtime 执行验证并记录交付。多仓项目使用独立的 Workspace，单仓项目可以直接使用业务仓。
 
 ## 开始使用
 
-- **准备 CLI。** 查看支持的 Node.js 版本、下载安装方式，以及如何更新旧版。 [安装与升级](./start/install/)
-- **为项目启用工作流。** 选择多仓或单仓 Workspace，安装 Agent 入口并核对接入结果。 [首次接入项目](./start/quickstart/)
-- **加入已接入的项目。** 在本机登记团队的 OpenSpec Store，打开已有 Workspace。 [加入已有团队](./start/join-team/)
+<ul class="overview-guides not-content" role="list">
+  <li>
+    <a href="./start/install/">
+      <strong>安装与升级</strong>
+      <span>下载 CLI，核对环境要求，或更新已有安装。</span>
+      <Icon name="right-arrow" />
+    </a>
+  </li>
+  <li>
+    <a href="./start/quickstart/">
+      <strong>首次接入项目</strong>
+      <span>准备多仓或单仓 Workspace，并安装 Agent 入口。</span>
+      <Icon name="right-arrow" />
+    </a>
+  </li>
+  <li>
+    <a href="./start/join-team/">
+      <strong>加入已有团队</strong>
+      <span>在本机登记团队的 OpenSpec Store，打开已有 Workspace。</span>
+      <Icon name="right-arrow" />
+    </a>
+  </li>
+</ul>
 
 ## 开发与交付
 
-完整流程按 **Open → Design → Build → Verify → Archive** 推进。你审阅范围和方案，随后查看检查结果并批准交付。 [完成一次 Change](./workflow/change/)
+完整流程按 **Open → Design → Build → Verify → Archive** 推进。你审阅范围和方案，随后查看检查结果并批准交付。
 
-已有缺陷且修复范围明确时可使用 Hotfix。换会话或遇到阻塞时，按原 Run 恢复。 [使用 Hotfix](./workflow/hotfix/) · [恢复 Run](./workflow/recover/)
+已有缺陷且修复范围明确时可使用 Hotfix。换会话或遇到阻塞时，按原 Run 恢复。
+
+[完成一次 Change](./workflow/change/) · [使用 Hotfix](./workflow/hotfix/) · [恢复 Run](./workflow/recover/)
 
 ## 团队配置
 
-设置项目的验收检查、接入团队规则，并查看实时进度和历史趋势。 [配置 Verify](./team/verify/) · [接入团队 Skill](./team/skills/) · [查看 Dashboard 与 SigNoz](./team/observability/)
+设置项目的验收检查、接入团队规则，并查看实时进度和历史趋势。
+
+[配置 Verify](./team/verify/) · [接入团队 Skill](./team/skills/) · [查看 Dashboard 与 SigNoz](./team/observability/)
