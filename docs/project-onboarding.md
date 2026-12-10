@@ -4,9 +4,9 @@
 
 ## 选择 Workspace
 
-**多仓项目**使用独立的 Git 仓库作为 Workspace。可以复用已有仓库，也可以新建一个有初始提交的仓库。把 Workspace 和要接入的业务仓检出到同一个专用父目录，例如 `team-platform/` 下的 `workspace/`、`web/` 和 `backend/`。在 `workspace/` 根目录执行接入命令。团队配置和 OpenSpec 保存在 Workspace，Change MR 也在这里发起。业务代码和业务 MR 留在各自的业务仓。[多仓快速开始](../README.md#接入多仓项目)
+**多仓项目**使用独立的 Git 仓库作为 Workspace。可以复用已有仓库，也可以新建一个有初始提交的仓库。把 Workspace 和要接入的业务仓检出到同一个专用父目录，例如 `team-platform/` 下的 `workspace/`、`web/` 和 `backend/`。在 `workspace/` 根目录执行接入命令。团队配置和 OpenSpec 保存在 Workspace，Change MR 也在这里发起。业务代码和业务 MR 留在各自的业务仓。
 
-**单仓项目**以业务仓根目录作为 Workspace。该仓保存实现、团队配置和 OpenSpec。业务 MR 和 Change MR 可以在同一个仓库，使用各自的分支和 MR。[单仓快速开始](../README.md#接入单仓项目)
+**单仓项目**以业务仓根目录作为 Workspace。该仓保存实现、团队配置和 OpenSpec。业务 MR 和 Change MR 可以在同一个仓库，使用各自的分支和 MR。 [多仓与单仓接入步骤](https://nickdddddd.github.io/Repoctopus/start/quickstart/)
 
 OpenSpec Store 是 Workspace 内规格树的逻辑身份。团队共用同一个 ID，例如 `team-platform`。每台机器把该 ID 登记到自己的 Workspace 路径。[Workspace、Store 与实现仓](specification.md#workspacestore-与实现仓)
 

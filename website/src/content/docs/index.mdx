@@ -1,39 +1,22 @@
 ---
-title: 用 Agent 交付跨仓变更
-description: 从首次接入到交付，在同一条工作流中管理需求、实现和验证。
-template: splash
-hero:
-  tagline: Repoctopus 让团队用一份 OpenSpec 变更组织多个 Git 仓的开发。你确认范围和方案，Agent 实现，Runtime 运行检查并记录交付。
-  actions:
-    - text: 首次接入项目
-      link: ./start/quickstart/
-      icon: right-arrow
-    - text: 加入已有团队
-      link: ./start/join-team/
-      variant: minimal
+title: 概览
+description: 了解 Repoctopus 的工作方式，找到安装、项目接入和开发交付的入口。
 ---
 
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+Repoctopus 把一次开发需求组织成一个 Change。团队在 Workspace 审阅 OpenSpec 规格和验收标准，Agent 在相关 Git 仓完成实现，Runtime 执行验证并记录交付。多仓项目使用独立的 Workspace，单仓项目可以直接使用业务仓。
 
-## 从你要做的事开始
+## 开始使用
 
-<CardGrid>
-  <LinkCard title="安装或升级 CLI" description="从 GitHub Releases 安装，或用 npx 临时运行。" href="./start/install/" />
-  <LinkCard title="完成一次 Change" description="发起实际需求、审批规格、选择隔离方式并交付。" href="./workflow/change/" />
-  <LinkCard title="修一个范围明确的缺陷" description="选择 Hotfix，批准 Open 后进入实现和验证。" href="./workflow/hotfix/" />
-  <LinkCard title="配置团队工作流" description="补齐验证命令、接入团队 Skill，也可以连接 SigNoz。" href="./team/verify/" />
-</CardGrid>
+- **准备 CLI。** 查看支持的 Node.js 版本、下载安装方式，以及如何更新旧版。 [安装与升级](./start/install/)
+- **为项目启用工作流。** 选择多仓或单仓 Workspace，安装 Agent 入口并核对接入结果。 [首次接入项目](./start/quickstart/)
+- **加入已接入的项目。** 在本机登记团队的 OpenSpec Store，打开已有 Workspace。 [加入已有团队](./start/join-team/)
 
-## 同一个 Change 怎么推进
+## 开发与交付
 
-<ol class="workflow-stages" aria-label="完整工作流的阶段">
-  <li>Open · 确认范围</li>
-  <li>Design · 审阅方案</li>
-  <li>Build · 实现</li>
-  <li>Verify · 验证</li>
-  <li>Archive · 归档与交付</li>
-</ol>
+完整流程按 **Open → Design → Build → Verify → Archive** 推进。你审阅范围和方案，随后查看检查结果并批准交付。 [完成一次 Change](./workflow/change/)
 
-多仓项目用独立的 Workspace 保存共享配置与规格，各业务仓保存自己的实现。单仓项目可以让业务仓兼做 Workspace。中断后，用原 Run ID 继续。
+已有缺陷且修复范围明确时可使用 Hotfix。换会话或遇到阻塞时，按原 Run 恢复。 [使用 Hotfix](./workflow/hotfix/) · [恢复 Run](./workflow/recover/)
 
-[了解各阶段需要你做什么](./workflow/change/)
+## 团队配置
+
+设置项目的验收检查、接入团队规则，并查看实时进度和历史趋势。 [配置 Verify](./team/verify/) · [接入团队 Skill](./team/skills/) · [查看 Dashboard 与 SigNoz](./team/observability/)

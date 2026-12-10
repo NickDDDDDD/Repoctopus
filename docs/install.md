@@ -33,7 +33,7 @@ repoctopus.cmd --version
 
 可以从该终端启动 Agent，让它继承 `PATH`。若从桌面图标启动，在 Windows 用户环境变量 `Path` 中加入 `$repoctopusBin` 对应的目录，再重启 Agent。macOS 和 Linux 同样可以用 `npm install --ignore-scripts --omit=dev --prefix` 安装到独立用户目录，并把其中的 `node_modules/.bin` 加入 `PATH`。
 
-安装成功后，按[首次接入](project-onboarding.md)或[快速开始](../README.md#快速开始)操作。PowerShell 使用 `repoctopus.cmd`，macOS 或 Linux 终端使用 `repoctopus`。临时安装时使用上文的固定版本 `npx` 前缀。维护者在验收 Repoctopus 源码时才需要运行源码目录中的 `node bin/repoctopus.js`。
+安装成功后，打开要接入的项目。PowerShell 使用 `repoctopus.cmd`，macOS 或 Linux 终端使用 `repoctopus`。临时安装时使用上文的固定版本 `npx` 前缀。维护者在验收 Repoctopus 源码时使用源码目录中的 `node bin/repoctopus.js`。 [首次接入](https://nickdddddd.github.io/Repoctopus/start/quickstart/)
 
 ## 可选的 Windows Dashboard
 
