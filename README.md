@@ -10,24 +10,24 @@ Repoctopus 按团队配置推进需求确认、设计、实现、验证和归档
 
 ### 获取 CLI
 
-准备 Git，以及 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。下面的接入步骤适用于 `v0.1.8`。先在 GitHub Releases 确认该版本的安装包已公开，再任选一种方式安装。使用旧版时请查阅对应 Tag 的 README。[GitHub Releases](https://github.com/NickDDDDDD/Repoctopus/releases)
+准备 Git，以及 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。下面的接入步骤适用于 `v0.1.9`。先在 GitHub Releases 确认该版本的安装包已公开，再任选一种方式安装。使用旧版时请查阅对应 Tag 的 README。[GitHub Releases](https://github.com/NickDDDDDD/Repoctopus/releases)
 
 **方式一：直接从发布地址安装**
 
 在任意目录打开 PowerShell，运行下面的命令。
 
 ```powershell
-npm.cmd install --global --ignore-scripts --legacy-peer-deps https://github.com/NickDDDDDD/Repoctopus/releases/download/v0.1.8/repoctopus-0.1.8.tgz
+npm.cmd install --global --ignore-scripts --legacy-peer-deps https://github.com/NickDDDDDD/Repoctopus/releases/download/v0.1.9/repoctopus-0.1.9.tgz
 ```
 
 **方式二：手动下载 `.tgz` 后安装**
 
-在发布页的 **Assets** 下载 `repoctopus-0.1.8.tgz`，也可以使用团队发给你的同版本文件。
+在发布页的 **Assets** 下载 `repoctopus-0.1.9.tgz`，也可以使用团队发给你的同版本文件。
 
 在 `.tgz` 文件所在的目录打开 PowerShell，运行下面的命令。
 
 ```powershell
-npm.cmd install --global --ignore-scripts --legacy-peer-deps .\repoctopus-0.1.8.tgz
+npm.cmd install --global --ignore-scripts --legacy-peer-deps .\repoctopus-0.1.9.tgz
 ```
 
 **检查安装**
@@ -91,6 +91,8 @@ repoctopus.cmd skill preview --workspace .
 **Open → Design → Build → Verify → Archive**
 
 先确认需求范围与实施方案，再由 Agent 执行。Repoctopus 按项目配置运行验证并保存证据，交付获批后归档规格并发布 MR。团队在托管平台审查并合入。[状态与恢复](docs/runtime-state.md) · [交付指南](docs/delivery.md)
+
+修复范围明确的已有缺陷时，可以对 Agent 说「用 Hotfix 修这个问题」。批准 Open 后直接进入 Build，仍须通过回归验证并完成归档。并行处理多个 Change 时，可以明确要求独立 worktree。[隔离与 Hotfix 用法](docs/self-hosting.md)
 
 ## 接入团队自定义 Skill
 

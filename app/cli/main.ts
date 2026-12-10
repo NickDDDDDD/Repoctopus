@@ -6,6 +6,15 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { presentPlanningReview } from '../../domains/change-lifecycle/planning-review.js';
+import {
+  parseExecutionIsolation,
+  selectExecutionIsolation,
+} from '../../domains/change-lifecycle/isolation-selection.js';
+import {
+  isProtectedBranch,
+  normalizeProtectedBranchPatterns,
+} from '../../domains/delivery/branch-policy.js';
+import { inspectExecutionCheckout } from '../../platform/git/execution-workspace.js';
 
 import { parse } from 'yaml';
 import { PRODUCT_VERSION } from '../../platform/product/version.js';
@@ -154,6 +163,7 @@ const COMMANDS = new Set([
   'evidence inspect',
   'evidence clean',
   'run start',
+  'run isolation',
   'run status',
   'run next',
   'run verify',
@@ -208,6 +218,7 @@ const CLI_FLAGS = new Set([
   'profile',
   'execution-mode',
   'tdd-mode',
+  'mode',
   'workflow',
   'run',
   'attempt',
@@ -243,6 +254,8 @@ const CLI_FLAGS = new Set([
   'decision-kind',
   'choice',
   'isolation',
+  'parallel',
+  'isolation-requested',
   'channel',
   'interaction-ref',
   'comment',
@@ -1192,9 +1205,67 @@ async function evidenceClean(parsed: ParsedArguments): Promise<CliEnvelope<unkno
   }
 }
 
+async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+  const changeId = stringFlag(parsed, 'change', { required: true })!;
+  const target = stringFlag(parsed, 'target');
+  const explicit = parsed.flags.has('isolation')
+    ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
+    : undefined;
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  try {
+    const config = await loadProjectConfig(workspace);
+    const [snapshot, changes] = await Promise.all([
+      deliveryProject(app, { workspace, config }),
+      app.context.specification.activeChanges(),
+    ]);
+    if (snapshot.diagnostics.length)
+      throw new Error('Resolve repository diagnostics before selecting isolation');
+    const checkouts = await Promise.all(
+      snapshot.repositories.map(({ path }) => inspectExecutionCheckout(path)),
+    );
+    const dirtyRepositoryIds = snapshot.repositories
+      .filter((repo) => repo.worktree.dirty)
+      .map((repo) => repo.id);
+    const otherChanges = changes.filter((name) => name !== changeId).sort();
+    const source = snapshot.repositories.find(
+      ({ id }) => id === config.shared.workspace.repositoryId,
+    )?.branch;
+    const protectedSource =
+      !source ||
+      isProtectedBranch(
+        source,
+        normalizeProtectedBranchPatterns(
+          config.shared.delivery?.checkpoint.protectedBranches ?? [],
+          target,
+        ),
+      );
+    const result = selectExecutionIsolation({
+      ...(explicit ? { explicit } : {}),
+      parallel: booleanFlag(parsed, 'parallel'),
+      isolationRequested: booleanFlag(parsed, 'isolation-requested'),
+      dirtyRepositoryIds,
+      otherChanges,
+      linkedCheckout: checkouts.some((checkout) => !!checkout.worktreeId),
+      protectedSource,
+    });
+    return successEnvelope({
+      command: 'run isolation',
+      result: { ...result, dirtyRepositoryIds, otherChanges },
+    });
+  } finally {
+    await app.close();
+  }
+}
+
 async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change');
+  const mode = parsed.flags.has('mode')
+    ? stringFlag(parsed, 'mode', { required: true })
+    : undefined;
+  if (mode !== undefined && (!changeId || (mode !== 'hotfix' && mode !== 'full')))
+    throw new Error('Use --mode full|hotfix when starting a Change');
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
@@ -1220,6 +1291,8 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           executionCheckouts: Array<{ repositoryId: string; checkoutPath: string }>;
           executionMode?: 'autonomous' | 'subagent-driven-development';
           tddMode?: 'tdd' | 'direct';
+          isolation?: ReturnType<typeof parseExecutionIsolation>;
+          mode?: 'full' | 'hotfix';
           protectedBranches?: readonly string[];
         },
         RuntimeResult<RunStatusView>
@@ -1237,6 +1310,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           'profile',
           parsed.flags.has('profile') ? { required: true } : { fallback: 'verify' },
         )!,
+        ...(mode ? { mode } : {}),
         ...(parsed.flags.has('profile') ? { verificationProfileExplicit: true } : {}),
         executionCheckouts: projectSnapshot.repositories.map((repository) => ({
           repositoryId: repository.id,
@@ -1251,6 +1325,13 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           : {}),
         ...(parsed.flags.has('tdd-mode')
           ? { tddMode: stringFlag(parsed, 'tdd-mode', { required: true }) as BuildTddMode }
+          : {}),
+        ...(parsed.flags.has('isolation')
+          ? {
+              isolation: parseExecutionIsolation(
+                stringFlag(parsed, 'isolation', { required: true }),
+              ),
+            }
           : {}),
         protectedBranches: config.shared.delivery?.checkpoint.protectedBranches ?? [],
       });
@@ -1677,12 +1758,18 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
 async function runReviseStrategy(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
+  const mode = parsed.flags.has('mode')
+    ? stringFlag(parsed, 'mode', { required: true })
+    : undefined;
+  if (mode !== undefined && mode !== 'full')
+    throw new Error('Use --mode full to upgrade Hotfix to the full workflow');
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const outcome = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
       'run.change.revise-strategy',
       {
         runId,
+        ...(mode === 'full' ? { upgradeHotfix: true } : {}),
         ...(parsed.flags.has('execution-mode')
           ? { executionMode: stringFlag(parsed, 'execution-mode', { required: true }) }
           : {}),
@@ -1943,7 +2030,9 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       review: decisionView.presentation!.review,
       input: process.stdin,
       output: process.stdout,
-      selectIsolation: lifecycle.phase === 'open',
+      selectIsolation: decisionView.requiredInputs.approve.includes('isolation'),
+      plannedIsolation: decisionView.plannedIsolation ?? null,
+      hotfix: lifecycle.mode === 'hotfix',
       isolationOnly: decisionView.status === 'accepted' && decisionView.requiresSubmission,
     });
     const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
@@ -2207,6 +2296,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'evidence inspect') return evidenceInspect(parsed);
   if (command === 'evidence clean') return evidenceClean(parsed);
   if (command === 'run start') return runStart(parsed);
+  if (command === 'run isolation') return runIsolation(parsed);
   if (command === 'run status') return runStatus(parsed);
   if (command === 'run next') return runNext(parsed);
   if (command === 'run verify') return runVerify(parsed);

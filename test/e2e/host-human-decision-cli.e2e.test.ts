@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -148,6 +148,36 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   await git(['add', entryDirectory]);
   await git(['commit', '-m', 'test: publish approved Workspace Skills']);
   await git(['push']);
+  const isolation = await cli(['run', 'isolation', '--change', 'host-decision']);
+  expect(isolation.result).toMatchObject({ selection: 'current', reason: 'clean-default' });
+  const parallel = await cli(['run', 'isolation', '--change', 'host-decision', '--parallel']);
+  expect(parallel.result).toMatchObject({ selection: 'worktree', reason: 'parallel' });
+  const equalBranch = await cli([
+    'run',
+    'isolation',
+    '--change',
+    'host-decision',
+    '--target',
+    'change/host-decision',
+  ]);
+  expect(equalBranch.result).toMatchObject({
+    selection: 'branch',
+    reason: 'source-needs-branch',
+    options: ['branch', 'worktree'],
+  });
+  const otherChange = 'openspec/changes/unrelated-change';
+  await write(otherChange + '/proposal.md', '# Unrelated change\n');
+  const active = await cli(['run', 'isolation', '--change', 'host-decision']);
+  expect(active.result).toMatchObject({
+    selection: null,
+    reason: 'needs-choice',
+    otherChanges: ['unrelated-change'],
+  });
+  await rm(path.join(workspace, otherChange, 'proposal.md'));
+  await writeFile(path.join(workspace, 'dirty.txt'), 'Uncommitted work');
+  const dirty = await cli(['run', 'isolation', '--change', 'host-decision']);
+  expect(dirty.result).toMatchObject({ selection: null, reason: 'needs-choice' });
+  await rm(path.join(workspace, 'dirty.txt'));
   const started = await cli([
     'run',
     'start',
@@ -157,6 +187,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     'main',
     '--execution-mode',
     'autonomous',
+    '--isolation',
+    'branch',
   ]);
   const runId = started.runId!;
   const claimed = await cli<{
@@ -300,6 +332,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
     status: 'pending',
     decisionKind: 'specification-open',
     authorityScope: 'planning-change',
+    plannedIsolation: 'branch',
+    requiredInputs: { approve: [] },
   });
   for (const pull of ['next', 'resume', 'next']) {
     const observed = (await cli<RunStatusView>(['run', pull, '--run', runId])).result!;

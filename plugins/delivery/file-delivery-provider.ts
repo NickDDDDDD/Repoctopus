@@ -127,8 +127,15 @@ export class FileDeliveryProvider extends Delivery {
     });
   }
 
-  private async assertPlanningApproval(intent: DeliveryIntentV3, remote: string): Promise<void> {
-    const approval = await this.ctx.specificationPlanning.status(intent.changeId);
+  private async assertPlanningApproval(
+    intent: DeliveryIntentV3,
+    remote: string,
+    hotfixStrategyDigest?: ArchiveExecutionContext['hotfixStrategyDigest'],
+  ): Promise<void> {
+    const approval = await this.ctx.specificationPlanning.status(
+      intent.changeId,
+      hotfixStrategyDigest ? 'open' : 'design',
+    );
     const currentChangeBranch = await inspectRemoteChangeBranch({
       repositoryPath: this.config.workspaceRoot,
       repositoryId: intent.changeBranch.repositoryId,
@@ -147,6 +154,7 @@ export class FileDeliveryProvider extends Delivery {
       approval.status !== 'approved' ||
       approval.decision?.decision !== 'approve' ||
       approval.snapshot.changeId !== intent.changeId ||
+      (hotfixStrategyDigest && approval.snapshot.buildStrategyDigest !== hotfixStrategyDigest) ||
       canonicalJson(branchCoordinates(approval.snapshot.changeBranch)) !==
         canonicalJson(branchCoordinates(intent.changeBranch)) ||
       canonicalJson(currentChangeBranch) !== canonicalJson(intent.changeBranch)
@@ -182,7 +190,11 @@ export class FileDeliveryProvider extends Delivery {
   ): Promise<void> {
     return this.operations.run({ cancellable: true, signal }, async () => {
       this.assertArchiveExecution(intent, execution);
-      await this.assertPlanningApproval(intent, policy.publication.remote);
+      await this.assertPlanningApproval(
+        intent,
+        policy.publication.remote,
+        execution.hotfixStrategyDigest,
+      );
     });
   }
 
@@ -260,7 +272,11 @@ export class FileDeliveryProvider extends Delivery {
   ): Promise<ArchivePublicationResult> {
     return this.operations.run({ cancellable: false, signal }, async () => {
       this.assertArchiveExecution(options.intent, options.execution, options.runId);
-      await this.assertPlanningApproval(options.intent, options.policy.publication.remote);
+      await this.assertPlanningApproval(
+        options.intent,
+        options.policy.publication.remote,
+        options.execution.hotfixStrategyDigest,
+      );
       return this.domainV3(options.policy).publishArchive(options);
     });
   }

@@ -4,7 +4,7 @@ Repoctopus 使用版本化 `HumanDecisionRequest/Response` 表达必须由人确
 
 ## 可信通道
 
-Change 生命周期的 Host 可以使用原生提问工具，或在没有此工具时展示对话选项并等待你的真实答复，再通过公开 CLI 回传。Runtime 核对 Run、请求、提案、阶段和允许选项；Open 与 Design 保持两个独立审批。
+Change 生命周期的 Host 可以使用原生提问工具，或在没有此工具时展示对话选项并等待你的真实答复，再通过公开 CLI 回传。Runtime 核对 Run、请求、提案、阶段和允许选项。完整流程独立审批 Open 和 Design。显式选择 Hotfix 时，Open 仍须展示全部材料并取得批准，获批后进入 Build。
 
 Host 负责如实关联真实答复或仍覆盖当前提案的明确委托。CLI 从本机执行上下文取得主体，来源记为 `cli`，另记 `native | conversation` 渠道和授权依据；响应文件不是独立的人类点击证明，也不会被冒充为经过 IDE SDK 认证的会话。默认选项、没有回复和普通 Work Outcome 都不构成批准。
 
@@ -20,7 +20,7 @@ repoctopus.cmd run decision --workspace . --run '<run-id>' --json
 
 Open 审批时，你应能在对话中直接打开 `proposal.md`、每个能力的 `spec.md`、`design.md` 和 `tasks.md`，每份都附有内容摘要。OpenSpec 若已为该 Change 明确跳过 delta spec，审批中会说明。材料还会列出已经问过并确认的业务问题，或说明 Agent 在哪些文件中找到了足以继续的依据。回答澄清问题后，仍需单独决定是否批准 Open。
 
-Design 审批会再次列出完整材料，并指出相对于已批准 Open 的变化。即使你要求 Agent 简短回答，两次审批仍分别进行。你可以打开原文后批准、要求修改或拒绝。尚未给出当前决定时，Run 保持等待。
+完整流程的 Design 审批会再次列出完整材料，并指出相对于已批准 Open 的变化。即使你要求 Agent 简短回答，两次审批仍分别进行。你可以打开原文后批准、要求修改或拒绝。尚未给出当前决定时，Run 保持等待。
 
 团队升级 CLI 后，也请更新已有 Workspace 中对应宿主的入口 Skill。这样，CodeArts、Codex 等宿主发起审批时会使用当前的展示指引。[更新 Workspace Skill](skills.md#在宿主中调用-repoctopus)
 
@@ -38,7 +38,7 @@ repoctopus.cmd run present --workspace . --run '<run-id>' --request-id '<request
 
 ### 回传决定
 
-取得真实答复后，Host 从当前 `presentation.choiceArgv` 取出与 `decision` 及所选 `isolation` 匹配的 `argv`，在当前 Workspace 把参数数组直接交给进程执行，避免将回复拼入 Shell 命令。Open 批准需要等到用户选定工作区隔离。Design 使用它自己的请求和用户选择。每条命令都带上绑定的 Run、阶段、请求与提案摘要。把 `<actual-reply-reference>` 替换为简短且不含敏感内容的原生回复引用，没有标识时可以使用用户确实选择的简短选项原文。用户在普通对话中作答时使用 `--channel conversation`。此入口固定记录 `user-response`，可直接从 IDE 提交，无需写文件。
+取得真实答复后，Host 从当前 `presentation.choiceArgv` 取出与 `decision` 及适用的 `isolation` 匹配的 `argv`，在当前 Workspace 把参数数组直接交给进程执行。Open 审批显示启动时已绑定的隔离方式。只有 `requiredInputs.approve` 含 `isolation` 时，才在审批中收集隔离选择。Design 使用自己的请求和用户选择。每条命令都带上绑定的 Run、阶段、请求与提案摘要。把 `<actual-reply-reference>` 替换为简短且不含敏感内容的原生回复引用，没有标识时可以使用用户确实选择的简短选项原文。用户在普通对话中作答时使用 `--channel conversation`。此入口固定记录 `user-response`，可直接从 IDE 提交，无需写文件。
 
 已有文件接口或明确委托仍可填写 `responseTemplate` 并提交：
 

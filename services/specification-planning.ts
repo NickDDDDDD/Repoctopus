@@ -310,6 +310,7 @@ export class SpecificationPlanning extends Service {
   async revalidateOpenApproval(
     input: PrepareSpecificationApprovalInput & {
       expectedSnapshotDigest: `sha256:${string}`;
+      buildStrategyDigest?: `sha256:${string}`;
     },
   ): Promise<OpenApprovalRevalidation> {
     let collected: Awaited<ReturnType<SpecificationPlanning['collect']>>;
@@ -372,6 +373,7 @@ export class SpecificationPlanning extends Service {
         changeBranch: input.changeBranch,
         planningManifest: manifest,
         approvalPhase: 'open',
+        ...(input.buildStrategyDigest ? { buildStrategyDigest: input.buildStrategyDigest } : {}),
       });
     } catch (error) {
       return invalid(
@@ -412,9 +414,10 @@ export class SpecificationPlanning extends Service {
       expectedPlanningDigest: `sha256:${string}`;
     },
   ): Promise<PlanningAuthorityObservation> {
+    const approvalPhase = input.approvalPhase ?? 'design';
     let collected: Awaited<ReturnType<SpecificationPlanning['collect']>>;
     try {
-      collected = await this.collect({ ...input, approvalPhase: 'design' });
+      collected = await this.collect({ ...input, approvalPhase });
     } catch (error) {
       input.signal?.throwIfAborted();
       if (error instanceof SpecificationChangeMissingError && error.changeId === input.changeId) {
@@ -478,7 +481,7 @@ export class SpecificationPlanning extends Service {
       return invalid(
         'semantic',
         'semantic-drift',
-        'Specification planning semantics changed after Design approval',
+        `Specification planning semantics changed after ${approvalPhase} approval`,
       );
     }
     const changeBranch = input.changeBranch ?? current?.snapshot.changeBranch;
@@ -486,7 +489,7 @@ export class SpecificationPlanning extends Service {
       return invalid(
         'approval-authority',
         'approval-missing',
-        'Design planning approval is missing',
+        `${approvalPhase} planning approval is missing`,
       );
     }
     const snapshot = createPlanningSnapshot({
@@ -496,14 +499,14 @@ export class SpecificationPlanning extends Service {
       specificationRoot: manifest.specificationRoot,
       changeBranch,
       planningManifest: manifest,
-      approvalPhase: 'design',
+      approvalPhase,
       ...(input.buildStrategyDigest ? { buildStrategyDigest: input.buildStrategyDigest } : {}),
     });
     if (!current) {
       return invalid(
         'approval-authority',
         'approval-missing',
-        'Design planning approval is missing',
+        `${approvalPhase} planning approval is missing`,
         snapshot,
       );
     }
@@ -513,7 +516,7 @@ export class SpecificationPlanning extends Service {
       return invalid(
         'approval-authority',
         'approval-stale',
-        'Design planning approval is invalid',
+        `${approvalPhase} planning approval is invalid`,
         snapshot,
       );
     }
@@ -527,7 +530,7 @@ export class SpecificationPlanning extends Service {
       return invalid(
         'approval-authority',
         'approval-stale',
-        'Design planning approval no longer authorizes the current planning snapshot',
+        `${approvalPhase} planning approval no longer authorizes the current planning snapshot`,
         snapshot,
       );
     }

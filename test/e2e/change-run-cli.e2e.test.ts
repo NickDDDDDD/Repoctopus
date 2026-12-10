@@ -144,7 +144,7 @@ describe('Change Run CLI', () => {
       },
       phase: 'open',
       status: 'running',
-      definition: { id: 'repoctopus-change', version: '4.11.0' },
+      definition: { id: 'repoctopus-change', version: '4.12.0' },
     });
     const firstLifecycle = first.result!.changeLifecycle!;
     const secondLifecycle = second.result!.changeLifecycle!;
@@ -259,10 +259,10 @@ describe('Change Run CLI', () => {
     expect(await store.loadRun(first.runId!)).toEqual(beforeConflict);
     expect(await store.loadTrajectory(first.runId!)).toEqual(trajectoryBeforeConflict);
 
-    for (const obsolete of [
-      ['--generation', '2'],
-      ['--mode', 'adopt-existing'],
-    ]) {
+    for (const [obsolete, error] of [
+      [['--generation', '2'], /Unknown option/u],
+      [['--mode', 'adopt-existing'], /Use --mode full\|hotfix/u],
+    ] as const) {
       await expect(
         runCli({
           packageRoot,
@@ -280,7 +280,7 @@ describe('Change Run CLI', () => {
           ],
           environment,
         }),
-      ).rejects.toThrow(/Unknown option/u);
+      ).rejects.toThrow(error);
     }
 
     await expect(

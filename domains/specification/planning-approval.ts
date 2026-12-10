@@ -162,8 +162,7 @@ export function createPlanningSnapshot(input: {
     input.planningPolicyDigest ?? sha256({ kind: 'PlanningPolicy', schemaVersion: 1 });
   assertDigest(planningPolicyDigest, 'Planning policy');
   const approvalPhase = input.approvalPhase ?? 'design';
-  const buildStrategyDigest =
-    approvalPhase === 'design' ? (input.buildStrategyDigest ?? null) : null;
+  const buildStrategyDigest = input.buildStrategyDigest ?? null;
   if (approvalPhase === 'design' && !buildStrategyDigest) {
     throw new Error('Design planning requires an approved Build Strategy proposal');
   }

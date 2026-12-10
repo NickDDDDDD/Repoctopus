@@ -69,9 +69,11 @@ async function openssl() {
 try {
   await writeFile(evidenceFile, JSON.stringify(receipt, null, 2) + '\n');
   const input = process.argv[2];
+  const hotfixUpgrade = process.argv[3] === '--hotfix-upgrade';
+  const hotfix = process.argv[3] === '--hotfix' || hotfixUpgrade;
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz>',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -141,7 +143,14 @@ try {
   const manifest = path.join(root, 'manifest.json');
   await writeFile(
     manifest,
-    JSON.stringify({ root, evidence: path.join(root, 'evidence'), packageRoot, ...ready }),
+    JSON.stringify({
+      root,
+      evidence: path.join(root, 'evidence'),
+      packageRoot,
+      hotfix,
+      hotfixUpgrade,
+      ...ready,
+    }),
   );
   stage = 'init-and-first-package';
   await execute(
@@ -149,32 +158,48 @@ try {
     [path.join(scriptRoot, 'multirepo-package-host.mjs'), manifest, 'first'],
     { cwd: root, timeout: 900_000 },
   );
-  stage = 'cold-recovery-and-archive';
-  await execute(
-    process.execPath,
-    [path.join(scriptRoot, 'multirepo-package-host.mjs'), manifest, 'finish'],
-    { cwd: root, timeout: 900_000 },
-  );
-  stage = 'verify-receipt';
-  for (const file of ['cold-recovery.json', 'publication-recovery.json', 'terminal.json']) {
-    await access(path.join(root, 'evidence', file));
+  if (hotfixUpgrade) {
+    stage = 'verify-hotfix-upgrade';
+    receipt.upgrade = JSON.parse(
+      await readFile(path.join(root, 'evidence', 'hotfix-upgrade.json'), 'utf8'),
+    );
+    receipt.runId = receipt.upgrade.runId;
+    receipt.finalStatus = 'waiting-for-design';
+    receipt.checks = ['hotfix-scope-guard', 'same-run-full-design'].map((id) => ({
+      id,
+      status: 'passed',
+    }));
+    receipt.status = 'passed';
+  } else {
+    stage = 'cold-recovery-and-archive';
+    await execute(
+      process.execPath,
+      [path.join(scriptRoot, 'multirepo-package-host.mjs'), manifest, 'finish'],
+      { cwd: root, timeout: 900_000 },
+    );
+    stage = 'verify-receipt';
+    for (const file of ['cold-recovery.json', 'publication-recovery.json', 'terminal.json']) {
+      await access(path.join(root, 'evidence', file));
+    }
+    const terminal = JSON.parse(
+      await readFile(path.join(root, 'evidence', 'terminal.json'), 'utf8'),
+    );
+    receipt.runId = terminal.runId;
+    receipt.finalStatus = terminal.status;
+    receipt.checks = [
+      'init-to-archive',
+      'build-cold-recovery',
+      'publication-response-loss',
+      'terminal-recovery',
+    ].map((id) => ({ id, status: 'passed' }));
+    assert.deepEqual(
+      await describeFile(path.dirname(archive), path.basename(archive)),
+      receipt.candidate,
+      'Candidate changed during acceptance',
+    );
+    receipt.status = 'passed';
+    assertWorkflowAcceptance(receipt, receipt.candidate);
   }
-  const terminal = JSON.parse(await readFile(path.join(root, 'evidence', 'terminal.json'), 'utf8'));
-  receipt.runId = terminal.runId;
-  receipt.finalStatus = terminal.status;
-  receipt.checks = [
-    'init-to-archive',
-    'build-cold-recovery',
-    'publication-response-loss',
-    'terminal-recovery',
-  ].map((id) => ({ id, status: 'passed' }));
-  assert.deepEqual(
-    await describeFile(path.dirname(archive), path.basename(archive)),
-    receipt.candidate,
-    'Candidate changed during acceptance',
-  );
-  receipt.status = 'passed';
-  assertWorkflowAcceptance(receipt, receipt.candidate);
 } catch (error) {
   receipt.status = 'failed';
   receipt.failure = { stage, message: error instanceof Error ? error.stack : String(error) };
