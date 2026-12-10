@@ -24,6 +24,9 @@ const anchors = new Map(
 );
 const errors = [];
 for (const [file, html] of pages) {
+  if (file.endsWith('index.html') && !anchors.get(file).has('starlight__sidebar')) {
+    errors.push(`${file}: expected the documentation sidebar`);
+  }
   const current = new URL(file.replace(/(^|\/)index\.html$/u, '$1'), base);
   for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]+)"/gu)) {
     const url = new URL(href, current);
@@ -42,4 +45,4 @@ for (const [file, html] of pages) {
   }
 }
 if (errors.length) throw new Error(errors.join('\n'));
-console.log(`Verified links and anchors in ${pages.size} pages under ${base.pathname}`);
+console.log(`Verified links, anchors and documentation sidebars under ${base.pathname}`);

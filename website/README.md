@@ -9,8 +9,10 @@ npm.cmd run dev --prefix website
 
 打开终端输出的 `/Repoctopus/` 地址。文档位于 `src/content/docs/`，侧栏在 `astro.config.mjs`。安装页从仓库根目录的 `package.json` 读取版本，生成 CLI、安装器和发布页链接。
 
+仓库根目录的 README 用来介绍项目、下载入口和维护资料。用户的安装、接入、开发与团队配置步骤在文档站维护。
+
 ```powershell
 npm.cmd run build --prefix website
 ```
 
-构建会检查站内路径和锚点。合入 `main` 后，GitHub Actions 从 `website/dist/` 部署到 [GitHub Pages](https://nickdddddd.github.io/Repoctopus/)。
+构建会检查站内路径、锚点和文档侧栏。合入 `main` 后，GitHub Actions 从 `website/dist/` 部署到 [GitHub Pages](https://nickdddddd.github.io/Repoctopus/)。
