@@ -3,13 +3,13 @@ title: 配置 Verify
 description: 使用项目真实的构建和测试命令验证 Change 的验收条件。
 ---
 
-在 Workspace 使用 `repoctopus-configure-verify`，为团队配置真实运行的构建、测试或检查命令。可以在首次接入后配置，也可以等某条 Run 提示缺少配置时补齐。
+在 Workspace 使用 `repoctopus-configure-verify`，为团队登记能真正检查验收条件的命令。你可以在接入后提前做，也可以在某条 Run 提示缺少配置时补齐。
 
 ## 提供可以复现的检查
 
-告诉 Agent 哪些仓要验证、命令在什么目录运行、哪些验收条件由哪些命令检查。多仓项目可以分别声明前端构建、后端测试和需要的跨仓依赖。
+例如，要确认 Web 设置页展示的渠道与 Backend 接口一致，就告诉 Agent 接口测试在哪个仓运行，前端检查怎么启动，以及预期比较什么。命令和目录用项目实际能运行的值。
 
-打开 Agent 生成的候选，核对实际命令参数、运行目录和必需检查。批准后，它会更新 Workspace 根目录的 `repoctopus.yaml`。将配置按团队流程提交并推送。
+打开 Agent 生成的候选，核对命令参数、运行目录和必需检查。批准后，确认 Workspace 的 `repoctopus.yaml` 出现对应的 Verify Profile，再按团队流程提交并推送。
 
 ## 继续等候中的 Run
 

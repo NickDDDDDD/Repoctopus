@@ -1,47 +1,59 @@
 ---
 title: 概览
-description: 了解 Repoctopus 的工作方式，找到安装、项目接入和开发交付的入口。
+description: 根据你要做的事，选择安装、项目接入、开发交付或恢复已有工作。
 ---
 
 import { Icon } from '@astrojs/starlight/components';
 
-Repoctopus 把一次开发需求组织成一个 Change。团队在 Workspace 审阅 OpenSpec 规格和验收标准，Agent 在相关 Git 仓完成实现，Runtime 执行验证并记录交付。多仓项目使用独立的 Workspace，单仓项目可以直接使用业务仓。
+Repoctopus 帮团队用一次开发流程交付跨 Git 仓库的需求。你在 Workspace 打开 Agent，审阅要做的事和验收标准，再跟进实现、验证和交付。单仓项目也可使用同一套流程。
 
-## 开始使用
+## 找到接下来要做的事
 
 <ul class="overview-guides not-content" role="list">
   <li>
     <a href="./start/install/">
-      <strong>安装与升级</strong>
-      <span>下载 CLI，核对环境要求，或更新已有安装。</span>
+      <strong>安装工具或升级版本</strong>
+      <span>下载团队指定的 CLI，确认终端能运行它。</span>
       <Icon name="right-arrow" />
     </a>
   </li>
   <li>
     <a href="./start/quickstart/">
-      <strong>首次接入项目</strong>
-      <span>准备多仓或单仓 Workspace，并安装 Agent 入口。</span>
+      <strong>我的项目还没有接入</strong>
+      <span>选定 Workspace，核对仓库、规格存放位置和 Agent 入口。</span>
       <Icon name="right-arrow" />
     </a>
   </li>
   <li>
     <a href="./start/join-team/">
-      <strong>加入已有团队</strong>
-      <span>在本机登记团队的 OpenSpec Store，打开已有 Workspace。</span>
+      <strong>团队已经在用 Repoctopus</strong>
+      <span>检出团队 Workspace，在本机对齐路径并确认能用现有入口。</span>
+      <Icon name="right-arrow" />
+    </a>
+  </li>
+  <li>
+    <a href="./workflow/change/">
+      <strong>我手上有一个需求要做</strong>
+      <span>从一次实际变更走完规格审阅、实现、验证和交付。</span>
+      <Icon name="right-arrow" />
+    </a>
+  </li>
+  <li>
+    <a href="./workflow/recover/">
+      <strong>我想接着做上次的任务</strong>
+      <span>用原 Run ID 查到停在哪一步，看是否要你审批或处理失败。</span>
       <Icon name="right-arrow" />
     </a>
   </li>
 </ul>
 
-## 开发与交付
+## 三个常用名词
 
-完整流程按 **Open → Design → Build → Verify → Archive** 推进。你审阅范围和方案，随后查看检查结果并批准交付。
+- **Workspace** 是团队打开 Agent 的 Git 仓，保存共享配置和规格。多仓项目有独立的 Workspace，单仓项目可以直接用业务仓根目录。
+- **Change** 是一起交付的需求范围、规格、方案和任务。例如让 Web 前端展示后端新增的发布渠道字段。
+- **Run** 记录一次 Change 的执行、审批和验证进度。换会话或进程中断时，用原 Run ID 恢复。
 
-已有缺陷且修复范围明确时可使用 Hotfix。换会话或遇到阻塞时，按原 Run 恢复。
-
-[完成一次 Change](./workflow/change/) · [使用 Hotfix](./workflow/hotfix/) · [恢复 Run](./workflow/recover/)
-
-## 团队配置
+## 维护团队工作流
 
 设置项目的验收检查、接入团队规则，并查看实时进度和历史趋势。
 

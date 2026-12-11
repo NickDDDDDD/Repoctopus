@@ -82,6 +82,11 @@ header.header .social-icons::after {
   font-size: 0.875rem;
 }
 
+#starlight__sidebar .top-level > li > a {
+  color: var(--docs-muted);
+  font-size: 0.875rem;
+}
+
 #starlight__sidebar a:hover,
 .right-sidebar-panel a:hover {
   color: var(--sl-color-white);
@@ -91,7 +96,7 @@ header.header .social-icons::after {
   border-inline-start-color: var(--sl-color-accent);
 }
 
-#starlight__sidebar .top-level ul a[aria-current='page'] {
+#starlight__sidebar .top-level a[aria-current='page'] {
   background: none;
   color: var(--sl-color-text-accent);
   font-weight: 650;
