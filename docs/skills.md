@@ -19,7 +19,9 @@ Repoctopus 使用 DSH Skill Registry 解析 Skill，并通过 Cordis Provider �
 
 个人安装支持预览。CLI 会检查 Codex 的 `CODEX_HOME`、OpenCode 的 `XDG_CONFIG_HOME` 下的 `opencode/` 和 CodeBuddy Code 的 `CODEBUDDY_CONFIG_DIR`，使用用户目录内的对应位置。首次接入默认预览 Codex 和 OpenCode 的 Workspace 入口。用 `--entry-hosts` 选择实际需要的宿主。
 
-获批的 Workspace 初始化与补装还会安装八个阶段 Action、Matt 的 `grilling`、`codebase-design`、`tdd`、`code-review`、`diagnosing-bugs`、`pr`，以及使用 OpenSpec 时的只读 `openspec-explore`。每个 Skill 的正文和资源位于所选宿主的 `skills/<name>/`。把接入或补装产生的 Skill 目录与同级的 `.repoctopus-workflow-skills/` 管理记录一起提交并推送，再开始 Change。其他成员拉取后即可使用同一套 Skill，也可通过补装增加团队尚未提交的宿主。升级走同一个补装命令，预览会报告被修改或占用的文件。
+获批的 Workspace 初始化与补装还会安装八个阶段 Action、Matt 的 `grilling`、`codebase-design`、`tdd`、`code-review`、`diagnosing-bugs`、`pr`，以及使用 OpenSpec 时的只读 `openspec-explore`。每个 Skill 的正文和资源位于所选宿主的 `skills/<name>/`。同时提供手动学习入口。 [Teach 的本地状态](#teach-的本地状态)
+
+把接入或补装产生的 Skill 目录、命令文件与同级的 `.repoctopus-workflow-skills/` 管理记录一起提交并推送，再开始 Change。其他成员拉取后即可使用同一套 Skill，也可通过补装增加团队尚未提交的宿主。升级走同一个补装命令，预览会报告被修改或占用的文件。
 
 ```powershell
 repoctopus.cmd skill install-init --entry-hosts codebuddy --preview
@@ -200,6 +202,8 @@ Codex 投影到 `.agents/skills`，OpenCode 投影到 `.opencode/skills`。Repoc
 项目原生 `.agents/skills` 文件是团队维护的来源，Codex 直接读取它们，Repoctopus 不复制或接管这些文件。
 
 ## Teach 的本地状态
+
+在 Workspace 打开新的宿主会话，从 Skill 菜单选择 `teach`，或明确要求使用 `teach` 学习一个主题。Codex 可用 `$teach`，OpenCode 可用 `@teach`。CodeArts 码道在智能体模式使用项目命令 `/teach`；将生成的 `.codeartsdoer/commands/teach.md` 一起提交。Repoctopus 的阶段 Work 不会加载 Teach。宿主读取到正文时也会先检查用户是否明确调用。
 
 `teach` 产生的课程、笔记、任务和资源索引必须写入：
 

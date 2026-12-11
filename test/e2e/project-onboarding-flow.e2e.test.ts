@@ -30,10 +30,30 @@ import {
 } from '../helpers/fixtures.js';
 import { runCli } from './cli.js';
 
-const packageRoot = path.resolve(import.meta.dirname, '..', '..');
+const packageRoot =
+  process.env.REPOCTOPUS_ONBOARDING_PACKAGE_ROOT ?? path.resolve(import.meta.dirname, '..', '..');
 const cleanup: string[] = [];
 
 afterEach(async () => Promise.all(cleanup.splice(0).map(removeTemporaryDirectory)));
+
+async function expectManualTeach(workspace: string, hostDirectory: string) {
+  const directory = path.join(workspace, hostDirectory, 'skills', 'teach');
+  const skill = await readFile(path.join(directory, 'SKILL.md'), 'utf8');
+  expect(parse(skill.split('---\n')[1] ?? '')).toMatchObject({
+    name: 'teach',
+    'disable-model-invocation': true,
+    'user-invocable': true,
+    metadata: { 'opencode/autoinvoke': 'false' },
+  });
+  expect(skill).toContain('only after the user explicitly invokes');
+  expect(skill).toContain('.repoctopus/learning/<topic>/');
+  expect(skill).toContain('Git ignores the topic path');
+  expect(skill).not.toContain('Treat the current directory as a teaching workspace');
+  expect(parse(await readFile(path.join(directory, 'agents/openai.yaml'), 'utf8'))).toMatchObject({
+    policy: { allow_implicit_invocation: false },
+  });
+  await expect(access(path.join(directory, 'MISSION-FORMAT.md'))).resolves.toBeUndefined();
+}
 
 describe('documented project onboarding flow', () => {
   it('reports duplicate remote checkouts and configures only the named path', async () => {
@@ -64,7 +84,7 @@ describe('documented project onboarding flow', () => {
       OPENSPEC_NO_UPDATE_CHECK: '1',
     };
     const options = {
-      packageRoot: process.env.REPOCTOPUS_ONBOARDING_PACKAGE_ROOT ?? packageRoot,
+      packageRoot,
       cwd: workspace,
       environment,
     };
@@ -290,11 +310,20 @@ describe('documented project onboarding flow', () => {
     expect(
       init.result?.request.entrySkills?.filter(({ files }) => !files).map(({ path }) => path),
     ).toEqual(
-      ['.codebuddy', '.codeartsdoer', '.trae'].flatMap((directory) =>
-        ['repoctopus', 'repoctopus-configure-verify'].map(
+      ['.codebuddy', '.codeartsdoer', '.trae'].flatMap((directory) => [
+        ...['repoctopus', 'repoctopus-configure-verify'].map(
           (skill) => `${directory}/skills/${skill}/SKILL.md`,
         ),
-      ),
+        ...(directory === '.codeartsdoer' ? ['.codeartsdoer/commands/teach.md'] : []),
+      ]),
+    );
+    expect(
+      init.result?.request.entrySkills?.filter(({ path }) => path.endsWith('/teach/SKILL.md')),
+    ).toMatchObject(
+      ['.codebuddy', '.trae'].map((directory) => ({
+        path: `${directory}/skills/teach/SKILL.md`,
+        status: 'create',
+      })),
     );
   });
 
@@ -330,6 +359,10 @@ describe('documented project onboarding flow', () => {
         'codearts',
       );
     const file = path.join(workspace, '.codeartsdoer/skills/repoctopus/SKILL.md');
+    const teach = path.join(workspace, '.codeartsdoer/commands/teach.md');
+    const customCommand = path.join(workspace, '.codeartsdoer/commands/custom.md');
+    await mkdir(path.dirname(customCommand), { recursive: true });
+    await writeFile(customCommand, 'Team command\n');
     const responseFile = path.join(root, 'decision.json');
     for (const decision of ['reject', 'approve'] as const) {
       const { result } = await prepare();
@@ -337,7 +370,13 @@ describe('documented project onboarding flow', () => {
       expect(request.storeBinding).toBeNull();
       expect(request.baseConfigDigest).toBe(request.candidateConfigDigest);
       expect(new Set(request.entrySkills?.map(({ host }) => host))).toEqual(new Set(['codearts']));
+      expect(
+        request.entrySkills?.find(({ path }) => path === '.codeartsdoer/commands/teach.md'),
+      ).toMatchObject({
+        status: 'create',
+      });
       await expect(access(file)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(access(teach)).rejects.toMatchObject({ code: 'ENOENT' });
       await writeFile(
         responseFile,
         JSON.stringify({
@@ -351,6 +390,29 @@ describe('documented project onboarding flow', () => {
       await invoke('project', 'review', '--request', result!.file, '--response-file', responseFile);
     }
     expect(await readFile(file, 'utf8')).toContain('name: repoctopus');
+    expect(await readFile(teach, 'utf8')).toContain(
+      'skill get --workspace . --audience user --name teach',
+    );
+    expect(await readFile(customCommand, 'utf8')).toBe('Team command\n');
+    await expect(access(path.join(workspace, '.codeartsdoer/skills/teach'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    const loaded = await invoke<{
+      skill: { provider: string; content: string; resourceBase: { path: string } };
+    }>('skill', 'get', '--workspace', '.', '--audience', 'user', '--name', 'teach');
+    expect(loaded.result?.skill.provider).toBe('matt-builtins');
+    expect(loaded.result?.skill.content).toContain('.repoctopus/learning/<topic>/');
+    await expect(
+      access(path.join(loaded.result!.skill.resourceBase.path, 'MISSION-FORMAT.md')),
+    ).resolves.toBeUndefined();
+    const repeated = await prepare();
+    expect(
+      repeated.result?.request.entrySkills?.find(
+        ({ path }) => path === '.codeartsdoer/commands/teach.md',
+      ),
+    ).toMatchObject({
+      status: 'keep',
+    });
     expect(await readFile(configFile, 'utf8')).toBe(config);
     expect(await readFile(path.join(workspace, 'README.md'), 'utf8')).toBe('# workspace\n');
     for (const untouched of [
@@ -417,6 +479,16 @@ describe('documented project onboarding flow', () => {
     expect(await readFile(path.join(workspace, relative), 'utf8')).toContain(
       'name: repoctopus-configure-verify',
     );
+    await expectManualTeach(workspace, '.agents');
+    expect(
+      execFileSync('git', ['check-ignore', '.repoctopus/learning/sample/NOTES.md'], {
+        cwd: workspace,
+        encoding: 'utf8',
+      }).trim(),
+    ).toBe('.repoctopus/learning/sample/NOTES.md');
+    await expect(access(path.join(workspace, '.repoctopus/learning'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
     expect(await readFile(path.join(workspace, 'repoctopus.yaml'), 'utf8')).toContain(
       'profiles: []',
     );

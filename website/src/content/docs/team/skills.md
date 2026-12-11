@@ -56,3 +56,9 @@ repoctopus.cmd project review --request $prepared.result.file
 ```
 
 检查预览后批准。把更新后的 Skill、资源和同级管理记录提交到 Workspace，然后在宿主里打开新会话。
+
+## 用 Teach 学习一个主题
+
+首次接入或获批补装后，在宿主里选择 `teach` 并提供要学习的主题。Codex 可用 `$teach`，OpenCode 可用 `@teach`。CodeArts 码道重启后，在智能体模式使用项目命令 `/teach`。只有你主动调用时才开始学习，阶段 Work 不会加载它。
+
+课程、笔记和学习记录写入 Workspace 的 `.repoctopus/learning/<topic>/`。学习文件留在本机。

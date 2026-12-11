@@ -1,7 +1,13 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { parse, stringify } from 'yaml';
 
 import { BUILTIN_WORKFLOW_SKILL_NAMES } from '../../domains/skill/builtin-workflow-skills.js';
+import {
+  TEACH_DESCRIPTION,
+  TEACH_SKILL_NAME,
+  teachWorkspaceContent,
+} from '../../domains/skill/teach.js';
 import {
   workspaceEntryDigest as digest,
   workspaceWorkflowSkillManifestPath,
@@ -18,6 +24,27 @@ export interface WorkflowSkillTarget {
   host: WorkspaceEntryHost;
   path: string;
   asset: string;
+  prepareMarkdown?: (markdown: string) => string;
+}
+
+function teachMarkdown(markdown: string): string {
+  const end = markdown.indexOf('\n---\n', 4);
+  if (end < 0) throw new Error('Packaged Teach Skill is missing its closing frontmatter');
+  const frontmatter = parse(markdown.slice(4, end)) as {
+    name?: string;
+    metadata?: Record<string, unknown>;
+  } | null;
+  if (frontmatter?.name !== TEACH_SKILL_NAME) {
+    throw new Error('Packaged Teach Skill has an unexpected name');
+  }
+  const header = stringify({
+    ...frontmatter,
+    description: TEACH_DESCRIPTION,
+    'disable-model-invocation': true,
+    'user-invocable': true,
+    metadata: { ...frontmatter.metadata, 'opencode/autoinvoke': 'false' },
+  });
+  return `---\n${header}---\n\n${teachWorkspaceContent(markdown.slice(end + 5))}\n`;
 }
 
 export function workflowSkillTargets(
@@ -26,7 +53,7 @@ export function workflowSkillTargets(
   directory: string,
   openSpec: boolean,
 ): WorkflowSkillTarget[] {
-  return [
+  const targets: WorkflowSkillTarget[] = [
     ...BUILTIN_WORKFLOW_SKILL_NAMES.map((name) => ({
       name,
       asset: name.startsWith('repoctopus-')
@@ -47,6 +74,19 @@ export function workflowSkillTargets(
         ]
       : []),
   ].map(({ name, asset }) => ({ host, path: `${directory}/skills/${name}/SKILL.md`, asset }));
+  if (host !== 'codearts') {
+    targets.push({
+      host,
+      path: `${directory}/skills/${TEACH_SKILL_NAME}/SKILL.md`,
+      asset: path.join(
+        productRoot,
+        'third_party/matt-skills/skills/productivity',
+        TEACH_SKILL_NAME,
+      ),
+      prepareMarkdown: teachMarkdown,
+    });
+  }
+  return targets;
 }
 
 function missing(error: unknown): boolean {
@@ -113,9 +153,10 @@ async function desired(target: WorkflowSkillTarget) {
     if (file === 'SKILL.md') {
       const markdown = bytes.toString('utf8').replace(/^\uFEFF/u, '');
       if (!markdown.startsWith('---\n')) throw new Error(`Invalid packaged Skill: ${target.path}`);
+      const prepared = target.prepareMarkdown?.(markdown) ?? markdown;
       contents.set(
         file,
-        Buffer.from(markdown.replace('---\n', `---\n${WORKSPACE_WORKFLOW_SKILL_MARKER}\n`)),
+        Buffer.from(prepared.replace('---\n', `---\n${WORKSPACE_WORKFLOW_SKILL_MARKER}\n`)),
       );
     } else {
       contents.set(file, bytes);
