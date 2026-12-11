@@ -3,15 +3,31 @@ title: 恢复 Run 与排查
 description: 跨会话续跑，查看待审批事项，并提取可分享的诊断摘要。
 ---
 
-拿到原 Run ID 后，回到运行它的 Workspace。你可以在 Agent 会话说「继续这个 Run」，或使用下面的 CLI。先查看，再决定是否恢复。
+换会话、重启或遇到阻塞时，先用原 Run ID 找到上次停的位置。回到运行它的 Workspace，在 Agent 中说「查看这个 Run 现在需要我做什么」，也可以在终端只读查询。
 
 ```powershell
 $runId = Read-Host '原 Run ID'
 repoctopus.cmd run status --workspace . --run $runId --json
+```
+
+先看阶段、等待原因和 Runtime 给出的下一步。常见情况可以按下面的顺序处理。
+
+| 看到什么 | 接下来做什么 |
+| --- | --- |
+| Open 或 Design 等待你的选择 | 打开当前审批请求和材料。 [等待你确认](#等待你确认) |
+| Agent 中断，已有工作可以续跑 | [恢复原 Run](#恢复原-run)，沿用已接受的工作和审批。 |
+| Build 完成后提示缺 Verify 配置，或检查失败 | 按诊断补配置或修复检查。 [Verify 缺少配置或检查失败](#verify-缺少配置或检查失败) |
+| Run 已完成 | 使用原交付结果，在托管平台查看现有 PR 或 MR。 |
+
+## 恢复原 Run
+
+在 Agent 中说「继续这个 Run」，并提供同一个 Run ID。以下命令也能检查并恢复它。
+
+```powershell
 repoctopus.cmd run resume --workspace . --run $runId --json
 ```
 
-Runtime 会核对当前状态、阶段和 checkout。沿用原 Run 可以保留已接受的工作和审批。若当前 checkout 与绑定不同，先找回已选的目录和分支，再按诊断提示继续。
+Runtime 会核对当前阶段和 checkout。提示 checkout 不符时，先找回原先选定的目录和分支。发布状态未知时，用原 Run 继续，让 Runtime 核对是否已经生成 PR 或 MR。
 
 ## 等待你确认
 
@@ -31,7 +47,6 @@ repoctopus.cmd run decide --workspace . --run $runId
 
 - 缺少验证 Profile 时，在当前 Workspace [配置 Verify](../../team/verify/)，获批后继续原 Run。
 - 检查实际失败时，先看失败的命令和它关联的验收项。Runtime 有可能重新派发受影响的工作。
-- 发布结果未知时，保留并恢复当前 Run，由 Runtime 核对已有发布结果。
 - 出现 `migration_required` 时，使用创建该 Run 的原版本恢复并保留现有证据。 [恢复机制参考](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)
 
 ## 提取诊断摘要

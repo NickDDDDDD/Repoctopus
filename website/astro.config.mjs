@@ -30,17 +30,17 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/NickDDDDDD/Repoctopus' },
       ],
       sidebar: [
+        { label: '概览', slug: 'index' },
         {
-          label: '开始使用',
+          label: '安装与接入',
           items: [
-            { label: '概览', slug: 'index' },
             { label: '安装与升级', slug: 'start/install' },
             { label: '首次接入项目', slug: 'start/quickstart' },
             { label: '加入已有团队', slug: 'start/join-team' },
           ],
         },
         {
-          label: '开发与交付',
+          label: '日常开发',
           items: [
             { label: '完成一次 Change', slug: 'workflow/change' },
             { label: '使用 Hotfix', slug: 'workflow/hotfix' },
@@ -48,7 +48,7 @@ export default defineConfig({
           ],
         },
         {
-          label: '团队配置',
+          label: '维护团队工作流',
           items: [
             { label: '配置 Verify', slug: 'team/verify' },
             { label: '接入团队 Skill', slug: 'team/skills' },
