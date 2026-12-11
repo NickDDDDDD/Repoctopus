@@ -66,6 +66,13 @@ Repoctopus MUST 提供版本化的 Skill 列表与正文读取协议，并允许
 
 Repoctopus MUST 允许团队共享 `teach` Skill 定义，同时把每个成员生成的课程、资料索引、笔记和学习记录写入 `.repoctopus/learning/` 本机目录；该目录默认被 Git 忽略。
 
+#### Scenario: Workspace 初始化或补装提供手动学习入口
+
+- **WHEN** 团队批准 Workspace 初始化或为所选宿主补装 Skill
+- **THEN** Repoctopus 为所选宿主安装项目级手动入口。支持手动 Skill 策略的宿主获得 `teach` 及其资源，CodeArts 通过项目级 `/teach` 命令读取同一内置 Skill
+- **AND** 入口要求先确认用户显式调用，再读取或创建学习文件
+- **AND** `teach` 不参与阶段 Skill 组合，个人学习目录由用户首次使用时创建
+
 #### Scenario: 成员启动学习主题
 
 - **WHEN** 成员在一个项目中使用 `teach` 创建学习内容

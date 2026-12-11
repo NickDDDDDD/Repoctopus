@@ -24,18 +24,28 @@ const productRoot = path.resolve(
   import.meta.dirname,
   ...(path.basename(import.meta.dirname) === 'dist' ? ['..'] : ['..', '..']),
 );
-type EntrySkill = 'repoctopus' | 'repoctopus-init' | 'repoctopus-configure-verify';
+type EntrySkill =
+  | 'repoctopus'
+  | 'repoctopus-init'
+  | 'repoctopus-configure-verify'
+  | 'teach-codearts';
 type EntryTarget = { host: WorkspaceEntryHost; path: string; skill: EntrySkill };
 const DEFAULT_WORKSPACE_ENTRY_HOSTS = ['codex', 'opencode'] as const;
 
 function workspaceTargets(): EntryTarget[] {
   return WORKSPACE_ENTRY_HOSTS.flatMap((host) => {
     const directory = WORKSPACE_ENTRY_DIRECTORIES[host].workspace;
-    return (['repoctopus', 'repoctopus-configure-verify'] as const).map((skill) => ({
-      host,
-      skill,
-      path: `${directory}/skills/${skill}/SKILL.md`,
-    }));
+    const targets: EntryTarget[] = (['repoctopus', 'repoctopus-configure-verify'] as const).map(
+      (skill) => ({
+        host,
+        skill,
+        path: `${directory}/skills/${skill}/SKILL.md`,
+      }),
+    );
+    if (host === 'codearts') {
+      targets.push({ host, skill: 'teach-codearts', path: `${directory}/commands/teach.md` });
+    }
+    return targets;
   });
 }
 
@@ -61,15 +71,22 @@ function selectedHosts(hosts: readonly string[]): readonly WorkspaceEntryHost[] 
 }
 
 async function desiredEntry(skill: EntrySkill): Promise<string> {
-  const asset = path.join(productRoot, 'skills', 'entry', skill, 'SKILL.md');
+  const asset = path.join(
+    productRoot,
+    'skills',
+    'entry',
+    skill,
+    skill === 'teach-codearts' ? 'COMMAND.md' : 'SKILL.md',
+  );
   const body = (await readFile(asset, 'utf8')).replaceAll('\r\n', '\n').trimEnd() + '\n';
   return markWorkspaceEntrySkill(body);
 }
 
 class EntryConflict extends Error {}
 
-function stagingName(tag: string): RegExp {
-  return new RegExp(`^\\.SKILL\\.md\\.${tag}\\.[a-f0-9]{12}\\.tmp$`, 'u');
+function isEntryStaging(name: string, file: string, tag: string): boolean {
+  const prefix = `.${path.basename(file)}.${tag}.`;
+  return name.startsWith(prefix) && /^[a-f0-9]{12}\.tmp$/u.test(name.slice(prefix.length));
 }
 
 async function observe(
@@ -86,13 +103,13 @@ async function observe(
       if (stat.isSymbolicLink() || (cursor === targetFile ? !stat.isFile() : !stat.isDirectory())) {
         throw new EntryConflict(`Workspace entry needs a regular contained path: ${file}`);
       }
-      if (cursor === path.dirname(targetFile)) {
+      if (path.basename(file) === 'SKILL.md' && cursor === path.dirname(targetFile)) {
         const files = await readdir(cursor, { withFileTypes: true });
-        const staging = stagingTag && stagingName(stagingTag);
         if (
           files.some(
-            (file) =>
-              file.name !== 'SKILL.md' && !(file.isFile() && staging && staging.test(file.name)),
+            (entry) =>
+              entry.name !== 'SKILL.md' &&
+              !(entry.isFile() && stagingTag && isEntryStaging(entry.name, file, stagingTag)),
           )
         ) {
           throw new EntryConflict(`Workspace entry directory contains unmanaged files: ${file}`);
@@ -300,7 +317,7 @@ async function prepareEntryWrites(
         desired,
         cleanup: await Promise.all(
           leftovers
-            .filter((entry) => entry.isFile() && stagingName(stagingTag).test(entry.name))
+            .filter((entry) => entry.isFile() && isEntryStaging(entry.name, plan.path, stagingTag))
             .map(({ name }) => prepareContainedFileCleanup(path.join(directory, name), workspace)),
         ),
       };

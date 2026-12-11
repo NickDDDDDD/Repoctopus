@@ -187,6 +187,7 @@ export function renderWorkspaceGuides(
     fence,
     '',
     '提交所选宿主新增或更新的 `skills/` 文件（含资源），以及与 `skills/` 同级的 `.repoctopus-workflow-skills/` 管理记录。团队可复用已提交的文件。',
+    '在宿主中主动选择 `teach` 可开始学习一个主题。CodeArts 码道使用项目命令 `/teach`，其文件同样由团队提交。Work 不会加载 Teach，课程和笔记只保存在 Workspace 的 `.repoctopus/learning/<topic>/`。',
     `更多安装和发现方法见 [Skills 接入](${releaseTree}/docs/skills.md#在宿主中调用-repoctopus)。`,
     '',
     '## 在工作流中接入团队 Skill',
