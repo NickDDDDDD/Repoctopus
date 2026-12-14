@@ -34,6 +34,25 @@ describe('CLI preflight', () => {
     expect(await readdir(cwd)).toEqual([]);
   });
 
+  it('reads UTF-8 Windows argument files without splitting Unicode or spaces', async () => {
+    const cwd = await temporaryDirectory('repoctopus-cli-argfile-');
+    cleanup.push(cwd);
+    const filename = '测试 argv.json';
+    await writeFile(
+      path.join(cwd, filename),
+      '\uFEFF' + JSON.stringify(['run', 'next', '--未知（字段）', '你好 世界', '--json']),
+    );
+    const failure = await execFileAsync(process.execPath, [entry, '--args-file', filename], {
+      cwd,
+    }).then(
+      () => '',
+      (error: unknown) =>
+        error && typeof error === 'object' && 'stderr' in error ? String(error.stderr) : '',
+    );
+    expect(failure).toContain('Unknown option: --未知（字段）');
+    expect(await readdir(cwd)).toEqual([filename]);
+  });
+
   it('summarizes command families and lists only the requested family for scoped help', async () => {
     const cwd = await temporaryDirectory('repoctopus-cli-help-');
     cleanup.push(cwd);

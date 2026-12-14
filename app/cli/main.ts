@@ -122,6 +122,7 @@ const PRODUCT_ROOT = realpathSync.native(
 );
 const USAGE = [
   'Usage: repoctopus <command> [options]',
+  '       repoctopus --args-file <json-file>',
   '',
   'Commands:',
   '  project   Set up a workspace, repositories, and Verify profiles.',
@@ -214,6 +215,7 @@ function renderCliHelp(command: string): string {
 const CLI_FLAGS = new Set([
   'help',
   'json',
+  'progress',
   'version',
   'workspace',
   'change',
@@ -2408,6 +2410,16 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   let command = 'help';
   let asJson = false;
   try {
+    if (argv[0] === '--args-file') {
+      if (argv.length !== 2 || !argv[1])
+        throw new Error('Use repoctopus --args-file <file> with a UTF-8 JSON array of arguments');
+      const contents = await readFile(path.resolve(argv[1]), 'utf8');
+      const raw: unknown = JSON.parse(contents.replace(/^\uFEFF/u, ''));
+      if (!Array.isArray(raw) || raw.some((argument) => typeof argument !== 'string')) {
+        throw new Error('Arguments file must contain a JSON array of strings');
+      }
+      argv = raw as string[];
+    }
     parsed = parseArguments(argv);
     asJson = booleanFlag(parsed, 'json');
     command = parsed.command.join(' ') || 'help';
@@ -2421,7 +2433,27 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       return 0;
     }
     preflightCli(parsed);
-    const envelope = await dispatch(parsed);
+    const showProgress =
+      booleanFlag(parsed, 'progress') ||
+      (!asJson &&
+        process.stderr.isTTY &&
+        [
+          'run next',
+          'run verify',
+          'run decide',
+          'run archive-prepare',
+          'run archive-publish',
+          'evidence run',
+          'evidence resume',
+        ].includes(command));
+    const startedAt = Date.now();
+    const progress = showProgress
+      ? setInterval(() => {
+          const seconds = Math.floor((Date.now() - startedAt) / 1000);
+          process.stderr.write(`Repoctopus ${command} is still running (${seconds}s).\n`);
+        }, 15_000).unref()
+      : undefined;
+    const envelope = await dispatch(parsed).finally(() => clearInterval(progress));
     const output = envelope.ok ? process.stdout : process.stderr;
     output.write(`${asJson ? JSON.stringify(envelope) : renderHuman(envelope)}\n`);
     return envelope.ok ? 0 : 1;

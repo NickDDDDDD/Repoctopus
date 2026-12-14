@@ -4704,6 +4704,18 @@ export class WorkflowRuns extends Service {
             current.workExecution?.acceptedSubmission &&
             current.workExecution.actionOutcome?.status === 'succeeded'
           ) {
+            if (assessment.snapshot && assessment.validation?.valid && !assessment.approval) {
+              return {
+                value: await this.coordinator.status(runId),
+                diagnostics: [
+                  {
+                    level: 'warning',
+                    code: 'change.design-preflight-blocked',
+                    message: `Design preflight blocked: ${assessment.reason}. Correct the prerequisite and run next to reassess this Design outcome.`,
+                  },
+                ],
+              };
+            }
             return this.createDesignWork(current, signal, {
               repairOf: {
                 workId: lifecycle.currentWork.workId,
@@ -5405,7 +5417,18 @@ export class WorkflowRuns extends Service {
               if (!planValidation.accepted) {
                 return rejectSubmission(
                   'outcome-rejected',
-                  `Build Plan rejected: ${planValidation.diagnostics.join('; ')}`,
+                  `Build Plan rejected: ${[
+                    ...planValidation.diagnostics,
+                    ...planValidation.findings.map(
+                      (finding) =>
+                        `${finding.message} (packages: ${finding.packageIds
+                          .map(
+                            (id) =>
+                              plan.packages.find((pkg) => pkg.packageId === id)?.packageKey ?? id,
+                          )
+                          .join(', ')})`,
+                    ),
+                  ].join('; ')}`,
                   planValidation.protectedBranchFindings.length > 0
                     ? 'change.build-plan-protected-branch'
                     : undefined,
@@ -6751,7 +6774,7 @@ export class WorkflowRuns extends Service {
           ) {
             const execution = current.workExecution;
             if (
-              execution?.status !== 'outcome' ||
+              (execution?.status !== 'outcome' && execution?.status !== 'validated') ||
               execution.actionOutcome?.status !== 'succeeded'
             ) {
               throw new Error('Design Provider validation requires a succeeded Host Outcome');
@@ -6770,11 +6793,13 @@ export class WorkflowRuns extends Service {
             if (!validation.accepted) {
               throw new Error(`Design Validator rejected: ${validation.diagnostic}`);
             }
-            await this.ctx.workExecutionAuthority.markValidated({
-              intent: await this.ctx.workExecutionAuthority.loadIntent(runId),
-              validatorId: lifecycle.currentWork.validatorProfile.id,
-              continuation: assessment.status === 'waiting' ? 'ask' : 'execute',
-            });
+            if (execution.status === 'outcome') {
+              await this.ctx.workExecutionAuthority.markValidated({
+                intent: await this.ctx.workExecutionAuthority.loadIntent(runId),
+                validatorId: lifecycle.currentWork.validatorProfile.id,
+                continuation: assessment.status === 'waiting' ? 'ask' : 'execute',
+              });
+            }
           }
           const advanced = await this.coordinator.acceptChangeObservation(
             runId,
@@ -7609,6 +7634,22 @@ export class WorkflowRuns extends Service {
           observedVerifyGate,
         );
       if (gate.status === 'blocked') {
+        const incompleteNodes = result.bundle.checks.filter(
+          (check) => check.required && check.status !== 'passed',
+        );
+        const evidenceDiagnostic: RuntimeDiagnostic = {
+          level: 'warning',
+          code: 'change.verify-evidence-blocked',
+          message: [
+            gate.reason,
+            incompleteNodes.length > 0
+              ? `Required nodes: ${incompleteNodes.map(({ nodeId, status }) => `${nodeId} (${status})`).join(', ')}.`
+              : '',
+            `Inspect this attempt with repoctopus evidence inspect --attempt ${attemptId}.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        };
         if (
           result.bundle.findings.some(
             (finding) => finding.code === 'recovery-uncertain-side-effect',
@@ -7635,7 +7676,7 @@ export class WorkflowRuns extends Service {
           );
           return {
             value: { attemptId, bundleId: gate.bundleId, gate: 'blocked', run: revised.value },
-            diagnostics: revised.diagnostics,
+            diagnostics: [...revised.diagnostics, evidenceDiagnostic],
           };
         }
         const rejected = rejectVerifyGate({
@@ -7675,7 +7716,7 @@ export class WorkflowRuns extends Service {
                   gate: 'blocked',
                   run: paused.value,
                 },
-                diagnostics: paused.diagnostics,
+                diagnostics: [...paused.diagnostics, evidenceDiagnostic],
               };
           }
           continuation = await this.createVerifyFailureContinuation(
@@ -7720,7 +7761,7 @@ export class WorkflowRuns extends Service {
             gate: 'blocked',
             run: fallback.value,
           },
-          diagnostics: fallback.diagnostics,
+          diagnostics: [...fallback.diagnostics, evidenceDiagnostic],
         };
       }
       const accepted = acceptVerifyGate({
@@ -7929,13 +7970,19 @@ export class WorkflowRuns extends Service {
     }
     try {
       const git = this.ctx.executionWorkspace;
-      if (
-        !(await git.isAncestor(checkoutPath, original.headRevision, targetHead)) ||
-        (accepted.externalInputHead &&
-          !(await git.isAncestor(checkoutPath, accepted.externalInputHead, targetHead))) ||
-        (head !== accepted.headRevision && !(await git.isAncestor(checkoutPath, head, targetHead)))
-      ) {
-        throw new Error('the target does not contain the external source history');
+      const requiredTargetHistory = [
+        ['Build binding base', original.headRevision],
+        ...(accepted.externalInputHead
+          ? [['external input', accepted.externalInputHead] as const]
+          : []),
+        ...(head !== accepted.headRevision ? [['unaccepted source HEAD', head] as const] : []),
+      ] as const;
+      for (const [label, oid] of requiredTargetHistory) {
+        if (!(await git.isAncestor(checkoutPath, oid, targetHead))) {
+          throw new Error(
+            `target ${targetHead} does not contain ${label} ${oid} for source ${sourceBranch}; accepted source HEAD is ${accepted.headRevision}`,
+          );
+        }
       }
       const paths = await git.commitPaths(checkoutPath, targetHead, head);
       if (
@@ -7950,7 +7997,7 @@ export class WorkflowRuns extends Service {
       }
     } catch (error) {
       throw new Error(
-        `Archive would publish an unaccepted Business revision in ${repositoryId}: ${error instanceof Error ? error.message : String(error)}. Sync the target or isolate external commits, then prepare Archive again.`,
+        `Archive would publish an unaccepted Business revision in ${repositoryId}: ${error instanceof Error ? error.message : String(error)}. Use the approved source and target, or isolate unrelated commits before preparing Archive again. An accepted source can be published while its merge request is open.`,
         { cause: error },
       );
     }

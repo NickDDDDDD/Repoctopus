@@ -627,15 +627,19 @@ export function createBuildPlan(input: {
         requiredEvidence,
       },
     };
-    if (stable.taskIds.some((taskId) => !taskIds.has(taskId))) {
-      throw new Error('Build Plan package references an unknown Task');
-    }
+    const unknownTaskIds = stable.taskIds.filter((taskId) => !taskIds.has(taskId));
+    if (unknownTaskIds.length > 0)
+      throw new Error(
+        `Build Plan package ${stable.packageKey} taskIds references unknown Tasks: ${unknownTaskIds.join(', ')}`,
+      );
     if (stable.taskIds.length === 0) {
       throw new Error('Build Plan contains an orphan package without Task references');
     }
-    if (stable.acceptanceRefs.some((acceptanceId) => !acceptanceIds.has(acceptanceId))) {
-      throw new Error('Build Plan package references unknown acceptance criteria');
-    }
+    const unknownAcceptanceIds = stable.acceptanceRefs.filter((id) => !acceptanceIds.has(id));
+    if (unknownAcceptanceIds.length > 0)
+      throw new Error(
+        `Build Plan package ${stable.packageKey} acceptanceRefs references unknown acceptance criteria: ${unknownAcceptanceIds.join(', ')}. Use the acceptance IDs of the approved Task projection.`,
+      );
     if (stable.repositoryIds.length === 0 || stable.writeScopes.length === 0) {
       throw new Error('Build Plan package requires repository and write scope boundaries');
     }
@@ -645,9 +649,11 @@ export function createBuildPlan(input: {
     ) {
       throw new Error('Build Plan package contains duplicate repository write scopes');
     }
-    if (stable.repositoryIds.some((repositoryId) => !repositoryIds.has(repositoryId))) {
-      throw new Error('Build Plan package references an unbound repository');
-    }
+    const unboundRepositoryIds = stable.repositoryIds.filter((id) => !repositoryIds.has(id));
+    if (unboundRepositoryIds.length > 0)
+      throw new Error(
+        `Build Plan package ${stable.packageKey} repositoryIds references an unbound repository: ${unboundRepositoryIds.join(', ')}. Use registered repository IDs: ${[...repositoryIds].sort().join(', ')}.`,
+      );
     if (stable.writeScopes.some((scope) => !stable.repositoryIds.includes(scope.repositoryId))) {
       throw new Error('Build Plan write scope exceeds package repository bindings');
     }
@@ -667,7 +673,9 @@ export function createBuildPlan(input: {
     }
     const candidate = byKey.get(packageKey);
     if (!candidate) {
-      throw new Error(`Build Plan references unknown package dependency: ${packageKey}`);
+      throw new Error(
+        `Build Plan references unknown package dependency: ${packageKey}. dependsOn expects a candidate packageKey.`,
+      );
     }
     resolving.add(packageKey);
     const dependencies = candidate.dependsOnKeys.map(materialize);

@@ -168,7 +168,11 @@ describe('production Verify implementation failure continuation', () => {
     };
     const runOrResume = vi.fn().mockResolvedValue({
       context: { attemptId: 'original-attempt' },
-      bundle: { bundleId: 'failed-bundle', findings: [] },
+      bundle: {
+        bundleId: 'failed-bundle',
+        checks: [{ nodeId: 'check', required: true, status: 'failed' }],
+        findings: [],
+      },
     });
     const detectRepairScope = vi
       .fn()

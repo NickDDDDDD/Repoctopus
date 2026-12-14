@@ -49,12 +49,14 @@ it('fingerprints literal parentheses in tracked and declared input filenames', a
   const name = 'monitoring_fill(1).svg';
   await writeFile(path.join(repo, name), '<svg/>');
   await git('git', ['add', '--', name], { cwd: repo });
-  const inScope = (files?: string[]) => collectEvidenceInputFiles({ root: repo, files });
-  const selected = (await inScope()).find((file) => file.path === name);
+  const capture = () => collectEvidenceInputFiles({ root: repo, files: [name] });
+  const selected = (await collectEvidenceInputFiles({ root: repo })).find(
+    (file) => file.path === name,
+  );
   expect(selected?.kind).toBe('file');
-  expect(await inScope([name])).toEqual([selected]);
+  expect(await capture()).toEqual([selected]);
   await writeFile(path.join(repo, name), '<svg>changed</svg>');
-  expect(await inScope([name])).not.toEqual([selected]);
+  expect(await capture()).not.toEqual([selected]);
 });
 
 it('rejects a collection that changes while it is captured', async () => {
