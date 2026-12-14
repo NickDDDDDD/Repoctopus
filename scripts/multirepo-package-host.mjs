@@ -910,7 +910,21 @@ function prepareArchive() {
 }
 
 function publish() {
-  return pull('archive-publish', '--work-attempt', '1').result.value;
+  return pull(
+    'archive-publish',
+    '--work-attempt',
+    '1',
+    '--agent-host',
+    'codex',
+    '--token-usage-file',
+    write('archive-token-usage', {
+      schemaVersion: 1,
+      runId: state.runId,
+      coverage: 'complete',
+      inputTokens: 35,
+      outputTokens: 12,
+    }),
+  ).result.value;
 }
 function recoverPublication() {
   const baseline = writes();
@@ -952,6 +966,15 @@ function recoverPublication() {
   fs.writeFileSync(path.join(root, 'reveal-pr'), 'visible\n');
   const accepted = publish();
   assert.equal(accepted.run.state.status, 'completed');
+  const completed = recordsAtTrajectory().filter(
+    (event) => event.data.changeLifecycleTransition?.transitionId === 'archive.completed',
+  );
+  assert.equal(completed.length, 1);
+  assert.deepEqual(completed[0].data.observation.archiveMetrics, {
+    agentHost: 'codex',
+    codeLines: { added: 0, deleted: 0, changed: 0 },
+    totalTokens: 47,
+  });
   assert.deepEqual(pulls(), created);
   assert.deepEqual(writes(), afterCreate);
   assert.deepEqual(accepted.receipt.evidenceBundleIds, snapshot(unknown).bundleIds);

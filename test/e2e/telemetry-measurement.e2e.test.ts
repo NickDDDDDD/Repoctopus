@@ -81,7 +81,7 @@ describe('telemetry measurement OTLP protocol', () => {
         schemaVersion: 1,
         sequence,
         eventId: `measurement-${sequence}`,
-        timestamp: `2026-11-02T00:00:0${sequence}.000Z`,
+        timestamp: `2026-11-02T00:00:${String(sequence).padStart(2, '0')}.000Z`,
         type,
         runId: run.runId,
         stateVersion: sequence,
@@ -171,6 +171,37 @@ describe('telemetry measurement OTLP protocol', () => {
       expect(metricPayload).not.toContain('build.task-valid');
       expect(metricPayload).not.toContain('invocation-1');
       expect(metricPayload).not.toContain('work-1');
+
+      const archive = make(10, 'change.lifecycle.transitioned', {
+        changeLifecycleTransition: {
+          transitionId: 'archive.completed',
+          revision: 10,
+          from: { phase: 'archive', status: 'running' },
+          to: { phase: 'archive', status: 'completed' },
+        },
+        observation: {
+          archiveMetrics: {
+            agentHost: 'trae-cn',
+            codeLines: { added: 8, deleted: 2, changed: 10 },
+            totalTokens: 47,
+            path: 'PRIVATE-USAGE-FILE',
+          },
+        },
+      });
+      requests.length = 0;
+      const defaultTelemetry = new WorkflowObservationTelemetry(delivery, {
+        OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${address.port}`,
+      });
+      const finished = { ...batch, events: [archive], trajectory: [...events, archive] };
+      await defaultTelemetry.export(finished);
+      await defaultTelemetry.export(finished);
+      expect(requests.map(({ path }) => path)).toEqual(['/v1/logs']);
+      const archiveLog = requests[0]!.body;
+      expect(archiveLog).toContain('repoctopus.observation.attribute.archive_agent_host');
+      expect(archiveLog).toContain('trae-cn');
+      expect(archiveLog).toContain('repoctopus.observation.attribute.archive_code_lines_changed');
+      expect(archiveLog).toContain('repoctopus.observation.attribute.archive_tokens_total');
+      expect(archiveLog).not.toContain('PRIVATE-USAGE-FILE');
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),

@@ -64,8 +64,8 @@ try {
 先取得与团队 CLI 版本对应的 `deploy/signoz/workflow-health.json`。
 
 - 全局 npm 安装时，在 PowerShell 运行 `Join-Path (npm.cmd root --global) 'repoctopus/deploy/signoz/workflow-health.json'` 定位文件。
-- 从团队提供的 `.tgz` 提取时，在包所在目录运行 `tar -xzf ./repoctopus-0.1.10.tgz package/deploy/signoz/workflow-health.json`。文件名使用团队的实际版本，提取后从 `package/deploy/signoz/` 取文件。
-- 临时使用 npx 时，也可从团队使用版本的 Git Tag 下载 JSON。[v0.1.10 看板 JSON](https://github.com/NickDDDDDD/Repoctopus/blob/v0.1.10/deploy/signoz/workflow-health.json)
+- 从团队提供的 `.tgz` 提取时，在包所在目录运行 `tar -xzf ./repoctopus-1.0.0.tgz package/deploy/signoz/workflow-health.json`。文件名使用团队的实际版本，提取后从 `package/deploy/signoz/` 取文件。
+- 临时使用 npx 时，也可从团队使用版本的 Git Tag 下载 JSON。[v1.0.0 看板 JSON](https://github.com/NickDDDDDD/Repoctopus/blob/v1.0.0/deploy/signoz/workflow-health.json)
 
 在 SigNoz v0.135.0 或更新版本打开 **Dashboards → New dashboard → Import JSON**，上传取得的文件。看板使用 Repoctopus 的规范 OTLP Logs 和 SigNoz 的 ClickHouse 查询。团队可用 [SigNoz 导入指南](https://signoz.io/docs/dashboards/import-dashboard/)核对界面步骤。
 
@@ -91,6 +91,19 @@ try {
 | 工作流事件数量 | `repoctopus.workflow.events`         | Increase / Sum，按 `repoctopus.event.type` 分组   |
 | Work 耗时      | `repoctopus.work.execution.duration` | Max / Max，按 phase 和 Work kind 分组，单位为毫秒 |
 | Skill 回执     | `repoctopus.skill.usage`             | Increase / Sum，按 Skill category 和 result 分组  |
+
+## 归档成功后的 Change 指标
+
+在 SigNoz Logs 选择 `change.lifecycle.transitioned`，筛选 `repoctopus.observation.attribute.transition_id = archive.completed`。按 `repoctopus.event.id` 去重。下面的字段都带有 `repoctopus.observation.attribute.` 前缀。
+
+| 字段                                                                                   | 口径                                                                                                                                                       |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `archive_agent_host`                                                                   | 发起发布的宿主。可取 `codex`、`opencode`、`codebuddy`、`codearts`、`trae`、`trae-cn` 或 `unknown`。                                                        |
+| `archive_code_lines_added`、`archive_code_lines_deleted`、`archive_code_lines_changed` | 实际业务 PR 相对目标 merge base 的新增行、删除行和二者之和。统计源码、测试和脚本。排除文档目录、OpenSpec、非代码文件和二进制。相同仓库和提交范围只计一次。 |
+| `archive_tokens_total`                                                                 | 宿主为这条 Run 提供的完整输入和输出 Token 总和。包含宿主已计入的缓存、推理和子 Agent 用量。                                                                |
+| `archive_code_lines_status`、`archive_token_usage_status`                              | `reported` 表示有真实值。无法读取完整数据时为 `unavailable`，数值字段留空。纯文档交付在可计算时报告零行。                                                  |
+
+宿主在调用 `repoctopus run archive-publish` 时可用 `--agent-host` 声明实际宿主。宿主或适配器拿到与本 Run 匹配的完整用量后，可用 `--token-usage-file` 传入本机 JSON。也可以通过进程环境变量 `REPOCTOPUS_RUN_TOKEN_USAGE_FILE` 指定同一文件。文件只需要 `schemaVersion: 1`、当前 `runId`、`coverage: "complete"`、`inputTokens` 和 `outputTokens`。各次执行应由宿主去重后再累计。无法取得整个 Run 的计数时省略用量文件，使用 `unavailable`。Repoctopus 不读取 IDE 通用聊天记录。
 
 ## Windows Desktop
 
@@ -197,7 +210,7 @@ Log 和 Span 可以携带这些高基数关联 ID。Metric 只使用工作流名
 
 Host 人工决定继续复用 `wait.started`、`wait.ended` 与已接受的 lifecycle transition，不增加独立审批遥测或写入入口。渠道、授权依据和答复引用摘要只保存在本地决定权威中；本次不新增 Metric label。问答正文、评论、主体名称和答复引用不进入 OTLP，具体回传与恢复结果用 [人工决定公共入口](human-decision.md#change-生命周期) 查询。
 
-OTel 属性只允许稳定 ID、Adapter、状态、可信等级、耗时，以及 Artifact 的类型、摘要、大小、MIME 和脱敏标记。以下内容不会进入属性：
+OTel 属性使用公开允许列表，包含稳定 ID、Adapter、状态、可信等级、耗时、归档统计值，以及 Artifact 的类型、摘要、大小、MIME 和脱敏标记。以下内容不会进入属性：
 
 - 命令输出、服务日志与健康响应正文；
 - DOM、截图正文、视觉请求或响应；
@@ -206,6 +219,6 @@ OTel 属性只允许稳定 ID、Adapter、状态、可信等级、耗时，以�
 
 原始内容只保存在受本机保留策略管理的 Artifact Store 中。遥测失败诊断也不会被写回领域事实。
 
-Change lifecycle 映射只读取 accepted transition fact 中的枚举、稳定 ID 和摘要；自由文本 wait reason 只映射为有界 category。格式异常、疑似 Token、绝对路径、换行和超长值都会被拒绝。Action summary、规格正文、MR body、commit message、仓库 URL、文件列表和平台响应正文不进入关联属性。
+Change lifecycle 从已接受的转换读取枚举、稳定 ID 和摘要，归档完成事件还可携带已验证的计数。自由文本 wait reason 只映射为有界 category。格式异常、疑似凭据、绝对路径、换行和超长值都会被拒绝。Action summary、规格正文、MR body、commit message、仓库 URL、文件列表和平台响应正文不进入关联属性。
 
 本地 Desktop 与远端 SigNoz 消费同一套 OTLP 事件和属性；Desktop Receiver 不扫描 `.repoctopus/` 或轮询 CLI，因此两个显示端不会因各自推断状态而分叉。Desktop 只负责当前 change 的低延迟视图，SigNoz 负责团队历史、趋势和流程改进。

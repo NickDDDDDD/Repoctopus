@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { archiveAgentHost, nonnegativeCount } from '../telemetry/archive-change-metrics.js';
 import {
   allowed,
   DIAGNOSTIC_REASONS,
@@ -209,6 +210,13 @@ export const OBSERVATION_ATTRIBUTE_KEYS = [
   'healthStatus',
   'healthReason',
   'healthConfiguration',
+  'archiveAgentHost',
+  'archiveCodeLinesStatus',
+  'archiveCodeLinesAdded',
+  'archiveCodeLinesDeleted',
+  'archiveCodeLinesChanged',
+  'archiveTokenUsageStatus',
+  'archiveTokensTotal',
   ...WORKFLOW_ROLLBACK_KEYS,
   'durationMs',
   'correctionKind',
@@ -513,6 +521,38 @@ function attributes(event: TrajectoryEvent, context: ObservationContext) {
   if (fromStatus !== undefined) result.fromStatus = fromStatus;
   if (toStatus !== undefined) result.toStatus = toStatus;
   if (revision !== undefined) result.revision = revision;
+  if (
+    event.type === 'change.lifecycle.transitioned' &&
+    transitionId === 'archive.completed' &&
+    transition?.to?.phase === 'archive' &&
+    toStatus === 'completed'
+  ) {
+    const archive = record(record(event.data.observation)?.archiveMetrics);
+    if (archive) {
+      result.archiveAgentHost = archiveAgentHost(archive.agentHost) ?? 'unknown';
+      const lines = record(archive.codeLines);
+      const { added, deleted, changed } = lines ?? {};
+      if (
+        nonnegativeCount(added) &&
+        nonnegativeCount(deleted) &&
+        nonnegativeCount(changed) &&
+        changed === added + deleted
+      ) {
+        result.archiveCodeLinesAdded = added;
+        result.archiveCodeLinesDeleted = deleted;
+        result.archiveCodeLinesChanged = changed;
+        result.archiveCodeLinesStatus = 'reported';
+      } else {
+        result.archiveCodeLinesStatus = 'unavailable';
+      }
+      if (nonnegativeCount(archive.totalTokens)) {
+        result.archiveTokensTotal = archive.totalTokens;
+        result.archiveTokenUsageStatus = 'reported';
+      } else {
+        result.archiveTokenUsageStatus = 'unavailable';
+      }
+    }
+  }
   return result;
 }
 

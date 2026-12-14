@@ -133,6 +133,10 @@ const CORRELATION_BOUNDED = new Set<string>([
   'recovery',
 ]);
 const OBSERVATION_NUMBER_KEYS = new Set<string>([
+  'archiveCodeLinesAdded',
+  'archiveCodeLinesDeleted',
+  'archiveCodeLinesChanged',
+  'archiveTokensTotal',
   'checkEpoch',
   'stateVersion',
   'planRevision',
@@ -165,6 +169,9 @@ const OBSERVATION_BOOLEAN_KEYS = new Set<string>([
   'ruleTriggered',
 ]);
 const OBSERVATION_ENUMS: Readonly<Record<string, readonly string[]>> = {
+  archiveAgentHost: ['codex', 'opencode', 'codebuddy', 'codearts', 'trae', 'trae-cn', 'unknown'],
+  archiveCodeLinesStatus: ['reported', 'unavailable'],
+  archiveTokenUsageStatus: ['reported', 'unavailable'],
   delegationRole: ['implementer', 'reviewer'],
   delegationStage: ['started', 'verifying', 'returned'],
   delegationResult: ['succeeded', 'failed', 'unknown'],

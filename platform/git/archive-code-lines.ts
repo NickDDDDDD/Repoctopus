@@ -1,0 +1,79 @@
+import type { BusinessDeliveryFactsV3 } from '../../domains/delivery/types.js';
+import type { ProjectSnapshot } from '../../domains/project/types.js';
+import {
+  nonnegativeCount,
+  type ArchiveCodeLines,
+} from '../../domains/telemetry/archive-change-metrics.js';
+import { executeArchiveGit } from './archive-git.js';
+
+const COMMIT = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
+const DOCUMENT_DIRECTORY = /(?:^|\/)(?:doc|docs|documentation|openspec)(?:\/|$)/iu;
+const CODE_EXTENSION =
+  /\.(?:astro|bash|c|cc|clj|cpp|cs|css|dart|exs?|fs|go|h|hpp|html?|java|js|jsx|kt|kts|lua|mjs|cjs|mts|cts|php|pl|ps1|psm1|py|r|rb|rs|sass|scala|scss|sh|sql|svelte|swift|ts|tsx|vue|zig|zsh)$/iu;
+const CODE_BASENAME = /(?:^|\/)(?:Dockerfile(?:\.[^/]+)?|Makefile|Jenkinsfile)$/u;
+
+function isCode(path: string): boolean {
+  return !DOCUMENT_DIRECTORY.test(path) && (CODE_EXTENSION.test(path) || CODE_BASENAME.test(path));
+}
+
+export function parseArchiveNumstat(output: string): ArchiveCodeLines {
+  const fields = output.split('\0');
+  if (fields.pop() !== '') throw new Error('Incomplete Git numstat');
+  let added = 0;
+  let deleted = 0;
+  for (let index = 0; index < fields.length; index += 1) {
+    const entry = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/u.exec(fields[index]!);
+    if (!entry) throw new Error('Invalid Git numstat');
+    const [, additions, deletions, filename] = entry;
+    const before = filename || fields[++index];
+    const after = filename || fields[++index];
+    if (!before || !after) throw new Error('Incomplete Git rename');
+    if (additions === '-' || deletions === '-') continue;
+    if (isCode(after)) added += Number(additions);
+    if (isCode(before)) deleted += Number(deletions);
+  }
+  if (!nonnegativeCount(added + deleted)) throw new Error('Git numstat count overflow');
+  return { added, deleted, changed: added + deleted };
+}
+
+export async function measureArchiveCodeLines(
+  project: ProjectSnapshot,
+  deliveries: readonly BusinessDeliveryFactsV3[],
+): Promise<ArchiveCodeLines | null> {
+  const seen = new Set<string>();
+  let added = 0;
+  let deleted = 0;
+  try {
+    for (const { repositoryId, head, remoteTargetOid } of deliveries) {
+      const repository = project.repositories.find(({ id }) => id === repositoryId);
+      if (!repository || !COMMIT.test(head) || !COMMIT.test(remoteTargetOid)) return null;
+      const { stdout } = await executeArchiveGit(repository.path, [
+        'merge-base',
+        remoteTargetOid,
+        head,
+      ]);
+      const base = stdout.trim();
+      if (!COMMIT.test(base)) return null;
+      const range = `${repositoryId}\0${base}\0${head}`;
+      if (seen.has(range)) continue;
+      seen.add(range);
+      const diff = await executeArchiveGit(repository.path, [
+        'diff',
+        '--numstat',
+        '-z',
+        '--find-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        base,
+        head,
+        '--',
+      ]);
+      const counts = parseArchiveNumstat(diff.stdout);
+      added += counts.added;
+      deleted += counts.deleted;
+    }
+    return nonnegativeCount(added + deleted) ? { added, deleted, changed: added + deleted } : null;
+  } catch {
+    return null;
+  }
+}

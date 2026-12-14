@@ -1,4 +1,5 @@
 import type { SkillUsageSnapshot } from '../skill/types.js';
+import type { ArchiveChangeMetrics } from '../telemetry/archive-change-metrics.js';
 import type { OpenReviewReference } from './planning-review.js';
 import type { LifecycleDecisionProvenance } from './human-decision.js';
 import type { EffectiveWorkSkillComposition } from '../skill/composition.js';
@@ -705,6 +706,7 @@ export type ChangeLifecycleObservation =
   | {
       kind: 'archive-publication-receipt-accepted';
       receipt: PublicationReceipt;
+      archiveMetrics?: ArchiveChangeMetrics;
     }
   | {
       kind: 'archive-publication-blocked';
