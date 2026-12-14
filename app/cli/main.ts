@@ -2440,7 +2440,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         [
           'run next',
           'run verify',
-          'run decide',
           'run archive-prepare',
           'run archive-publish',
           'evidence run',

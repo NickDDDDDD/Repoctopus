@@ -15,5 +15,8 @@ description: 在实际 Workspace 中查询状态、检查入口和恢复已有 R
 | 恢复原 Run | `repoctopus.cmd run resume --run $runId --json` |
 | 读取当前审批请求 | `repoctopus.cmd run decision --run $runId --json` |
 | 在真实交互终端回传审批 | `repoctopus.cmd run decide --run $runId` |
+| 查看失败的验证节点 | `repoctopus.cmd evidence inspect --attempt $attemptId --json` |
 
-将表中的 `$changeId`、`$target` 和 `$runId` 设置为本次实际值。例子和完整操作顺序见[完成一次 Change](../../workflow/change/)与[恢复 Run](../../workflow/recover/)。
+将表中的变量设为本次 Change 的实际值。Verify 失败时，从 `run next` 的诊断中取得 `$attemptId`。例子和完整操作顺序见[完成一次 Change](../../workflow/change/)与[恢复 Run](../../workflow/recover/)。
+
+编写宿主集成时，可用 `--args-file <file>` 从 JSON 读取参数，长命令可用 `--progress` 查看耗时提示。[查看 Host Outcome 字段和 JSON Schema](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/host-outcomes.md)
