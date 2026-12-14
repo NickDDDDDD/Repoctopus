@@ -42,6 +42,8 @@ import type {
 import { parseWorkflowPackage } from '../../domains/workflow-contract/package.js';
 import { loadDeliveryPolicy } from '../../platform/delivery/config.js';
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
+import { hostStep } from './host-step.js';
+import { locateChange } from '../../platform/runtime/locate-change.js';
 import {
   WORKSPACE_ENTRY_HOSTS,
   type WorkspaceEntryHost,
@@ -169,6 +171,7 @@ const COMMANDS = new Set([
   'evidence clean',
   'run start',
   'run isolation',
+  'run locate',
   'run status',
   'run next',
   'run verify',
@@ -366,22 +369,34 @@ function nextActions(status: RunStatusView): string[] {
     }
     if (status.continuation?.outcomeCorrection)
       return outcomeCorrectionActions(status.continuation.outcomeCorrection);
-    const work = lifecycle.currentWork?.kind;
-    if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision') {
-      return [`repoctopus run decision --run ${status.state.runId} --json`];
+    const step = hostStep(status)!;
+    if (step.argv) return [step.argv.join(' ')];
+    switch (step.kind) {
+      case 'reconcile':
+        return ['Reconcile the original result before retrying. Do not repeat external effects.'];
+      case 'reobserve':
+        return [
+          'Resolve the unavailable observation before resuming this Run. Do not repeat a failed check blindly.',
+        ];
+      case 'configure-verify':
+        return [
+          'Use the repoctopus-configure-verify Skill to configure the Verify Profile, then resume this Run.',
+        ];
+      case 'archive-prepare':
+        return [
+          'Prepare the authorized Archive intent for Run ' +
+            status.state.runId +
+            ' before publishing.',
+        ];
+      case 'claim':
+        return [
+          'Claim ' +
+            lifecycle.currentWork?.kind +
+            ' with the actual runner and capabilities from this Host.',
+        ];
+      default:
+        return [];
     }
-    if (lifecycle.blocker?.code === 'verification-input-pending') {
-      return [
-        'Use the repoctopus-configure-verify Skill to configure the Verify Profile, then resume this Run.',
-      ];
-    }
-    if (work === 'evidence.verify') return ['repoctopus run verify --run <run-id>'];
-    if (work === 'specification.close' || work === 'delivery.publish') {
-      return [
-        'repoctopus run archive-publish --run <run-id> --work-attempt <integer> [--agent-host <host>] [--token-usage-file <file>]',
-      ];
-    }
-    return lifecycle.nextActions.length > 0 ? ['repoctopus run next --run <run-id>'] : [];
   }
   if (status.state.status === 'running') return ['repoctopus run next --run <run-id>'];
   if (status.state.status === 'waiting') {
@@ -1348,7 +1363,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
       return successEnvelope({
         command: 'run start',
         runId: result.value.state.runId,
-        result: result.value,
+        result: { ...result.value, hostStep: hostStep(result.value) },
         diagnostics: [
           ...result.diagnostics,
           ...continuationDiagnostics(result.value.continuation),
@@ -1444,7 +1459,7 @@ async function runStatus(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     return successEnvelope({
       command: 'run status',
       runId,
-      result: { ...status, ...(entryRunner ? { entryRunner } : {}) },
+      result: { ...status, hostStep: hostStep(status), ...(entryRunner ? { entryRunner } : {}) },
       diagnostics: continuationDiagnostics(status.continuation),
       nextActions: nextActions(status),
     });
@@ -1465,7 +1480,7 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
     return successEnvelope({
       command: 'run next',
       runId,
-      result: result.value,
+      result: { ...result.value, hostStep: hostStep(result.value) },
       diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
       nextActions: nextActions(result.value),
     });
@@ -2184,7 +2199,7 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     return successEnvelope({
       command: 'run resume',
       runId,
-      result: result.value,
+      result: { ...result.value, hostStep: hostStep(result.value) },
       diagnostics:
         result.value.continuation?.workspaceCorrection ||
         result.value.continuation?.outcomeCorrection
@@ -2317,6 +2332,22 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'evidence clean') return evidenceClean(parsed);
   if (command === 'run start') return runStart(parsed);
   if (command === 'run isolation') return runIsolation(parsed);
+  if (command === 'run locate') {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    const config = await loadProjectConfig(workspace);
+    const change = stringFlag(parsed, 'change', { required: parsed.flags.has('change') });
+    if (parsed.flags.has('run'))
+      throw new Error('Use run status --run for a known Run, or run locate --change for discovery');
+    const result = await locateChange(workspace, config.shared.workspace.id, change);
+    if (result.argv && parsed.flags.has('workspace')) result.argv.push('--workspace', workspace);
+    return successEnvelope({
+      command,
+      result,
+      nextActions: result.argv
+        ? [parsed.flags.has('workspace') ? JSON.stringify(result.argv) : result.argv.join(' ')]
+        : [],
+    });
+  }
   if (command === 'run status') return runStatus(parsed);
   if (command === 'run next') return runNext(parsed);
   if (command === 'run verify') return runVerify(parsed);

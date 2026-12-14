@@ -119,6 +119,7 @@
         "domains/workflow-contract/validation.ts",
         "platform/process/execute.ts",
         "platform/runtime/paths.ts",
+        "platform/runtime/locate-change.ts",
         "platform/workflow/**"
       ],
       "upstream": [

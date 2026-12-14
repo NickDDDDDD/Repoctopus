@@ -317,6 +317,16 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   );
   const status = await cli<RunStatusView>(['run', 'status', '--run', runId]);
   expect(status.result!.state.status).toBe('waiting');
+  const located = await cli(['run', 'locate', '--change', 'host-decision']);
+  expect(located.result).toMatchObject({
+    kind: 'decision',
+    argv: ['repoctopus', 'run', 'decision', '--run', runId, '--json'],
+  });
+  expect((await cli(['run', 'locate'])).result).toEqual(located.result);
+  expect((await cli(['run', 'locate', '--change', 'missing'])).result).toMatchObject({
+    kind: 'none',
+    argv: null,
+  });
   expect(status.result!.state.changeLifecycle!.phase).toBe('open');
   expect(status.result!.continuation?.humanDecision?.readArgv).toEqual([
     'repoctopus',
