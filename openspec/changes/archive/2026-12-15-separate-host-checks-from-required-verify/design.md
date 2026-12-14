@@ -2,6 +2,8 @@
 comet_change: separate-host-checks-from-required-verify
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-15-separate-host-checks-from-required-verify
+status: final
 ---
 
 # 区分宿主普通验收和团队必检

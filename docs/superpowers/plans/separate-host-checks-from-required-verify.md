@@ -2,6 +2,7 @@
 change: separate-host-checks-from-required-verify
 design-doc: openspec/changes/separate-host-checks-from-required-verify/design.md
 base-ref: 0e4521c3
+archived-with: 2026-12-15-separate-host-checks-from-required-verify
 ---
 
 # 区分宿主普通验收和团队必检

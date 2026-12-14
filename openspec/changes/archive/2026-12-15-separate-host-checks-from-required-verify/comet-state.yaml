@@ -2,7 +2,7 @@
 change_id: 28f0e6e0-b861-4de9-bd47-e4ff66145dbb
 workflow: full
 language: zh-CN
-phase: verify
+phase: archive
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -13,25 +13,25 @@ isolation: current
 verify_mode: null
 auto_transition: true
 base_ref: 0e4521c354926470beccb49c6603cbfa5019ec61
-design_doc: openspec/changes/separate-host-checks-from-required-verify/design.md
+design_doc: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify/design.md
 plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
-verify_result: pending
+verify_result: pass
 verify_failures: 0
-verification_report: null
+verification_report: docs/superpowers/reports/separate-host-checks-from-required-verify.md
 branch_status: pending
 created_at: 2026-12-14
-verified_at: null
-archive_confirmation: null
-archived: false
+verified_at: 2026-12-14
+archive_confirmation: confirmed
+archived: true
 bound_branch: codex/workflow-reliability
 direct_override: false
-handoff_context: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+handoff_context: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify/.comet/handoff/design-context.json
 handoff_hash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
 classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v2
-  hash: 35046450c5e25b0a7a6a4846fc6f7a61545daecc8be5ddf3eff2baba4683b38d
+  hash: 5e3b3e7509d07e630707afde78e4c5d3208291750005b614b51a6e09669c9ce5
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -50,38 +50,38 @@ run_checkpoint:
       workspaceBaseline:
         ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
     state:
-      archiveConfirmation: null
-      archived: false
+      archiveConfirmation: confirmed
+      archived: true
       autoTransition: true
       baseRef: 0e4521c354926470beccb49c6603cbfa5019ec61
       boundBranch: codex/workflow-reliability
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 4
+      checkEpoch: 7
       classicMigration: null
       classicProfile: null
       contextCompression: off
       createdAt: 2026-12-14
-      designDoc: openspec/changes/separate-host-checks-from-required-verify/design.md
+      designDoc: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify/design.md
       directOverride: false
-      handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+      handoffContext: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify/.comet/handoff/design-context.json
       handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
       isolation: current
       language: zh-CN
-      phase: verify
+      phase: archive
       plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
       reviewMode: thorough
       subagentDispatch: null
       tddMode: tdd
-      verificationReport: null
-      verifiedAt: null
+      verificationReport: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+      verifiedAt: 2026-12-14
       verifyFailures: 0
       verifyMode: null
-      verifyResult: pending
+      verifyResult: pass
       workflow: full
     status: running
-    sequence: 24
+    sequence: 32
     actions:
       - attempt: 1
         claim:
@@ -716,6 +716,14 @@ run_checkpoint:
         stepId: full.build.check
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-cb64ea629f23d1fa1d4c12b4d3e500cd440719106830c7108446a4657f354369
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
         id: separate-host-checks-from-required-verify:24
         input:
           input:
@@ -725,15 +733,242 @@ run_checkpoint:
               ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
           outputs: {}
         inputHash: 370e7e83ee4aed51c51c4ae154d2b6942a53fe3eaea647f8bb0f3b3eee07d38f
+        outcome:
+          actionId: separate-host-checks-from-required-verify:24
+          attempt: 1
+          claimToken: portable-cb64ea629f23d1fa1d4c12b4d3e500cd440719106830c7108446a4657f354369
+          inputHash: 370e7e83ee4aed51c51c4ae154d2b6942a53fe3eaea647f8bb0f3b3eee07d38f
+          outcomeId: 7d4a7429-0188-4bf6-b139-35bdcb44eed8
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+          status: succeeded
         protocolVersion: 1
-        receipts: []
+        receipts:
+          - hash: f914f6e688bb225d5f71fe0f333d7a06aeae1de0e52724bbe0c276e9f37ae3e4
+            outcomeId: 7d4a7429-0188-4bf6-b139-35bdcb44eed8
         reconciliations: []
         ref: comet-verify
         requiredCapabilities: []
         retry: manual
         runId: separate-host-checks-from-required-verify
-        status: pending
+        status: succeeded
         stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-40a42768a8c5db9ab7ae4d92f487bb02a77773341bb9212f61001679f42cc2c7
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: separate-host-checks-from-required-verify:26
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs: {}
+        inputHash: f385e5e94cc3bda38b1a89cb4daa09adfc6ce8cf04afe6155e03998cde949178
+        outcome:
+          actionId: separate-host-checks-from-required-verify:26
+          attempt: 1
+          claimToken: portable-40a42768a8c5db9ab7ae4d92f487bb02a77773341bb9212f61001679f42cc2c7
+          inputHash: f385e5e94cc3bda38b1a89cb4daa09adfc6ce8cf04afe6155e03998cde949178
+          outcomeId: f69523d7-71f1-44a5-ba21-edd1b7cd9b2d
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/evidence-service.test.ts
+              - test/project-onboarding.test.ts
+              - test/project-detection.test.ts
+              - test/e2e/project-onboarding-flow.e2e.test.ts
+              - test/workspace-guides.test.ts
+              - test/verification-review.test.ts
+              - --maxWorkers=2
+            changedDuringExecution: []
+            checkEpoch: 4
+            contentHash: a1bf48ea5c9512ec6fc1e7d482629b6c99f826a8d8d03be9d7f9f04545cce41f
+            cwd: .
+            deliveryInputs: {}
+            environment: 33f3fcebfa4cbf6d76537044125a47455036300b2ac94c35982bdb97f42f1252
+            exitCode: 0
+            inputAfter: 23508cb961d501c37ba772c39341cc5568a0fb7c1ed3a6ce8f6da850fba16bb1
+            inputBefore: 23508cb961d501c37ba772c39341cc5568a0fb7c1ed3a6ce8f6da850fba16bb1
+            manifestHash: 5145f902c06c4d3fa5e7a1afa80cbee004b8b850abdbb184f6adb201e26f22f5
+            manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/a373040a-fdff-4e7c-b95f-f068e5668ebe.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/8fc181f6-3f03-44c8-904c-90f8f9ae162d.log
+            reusable: false
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: babf4031290ac6aa5bed3183c065ff60a832440930c70f1fc3b2afcb0592c4e5
+            outcomeId: f69523d7-71f1-44a5-ba21-edd1b7cd9b2d
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: succeeded
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-ffba3fc9eacb8bfb6f7d9fa3f36a08e49d95478c519ae58bab3aac96f9114d8a
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: separate-host-checks-from-required-verify:28
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs: {}
+        inputHash: b45edde93b3f1efb2f9d41dea79d3365c0d2c0ef596beb73f159f043985e2e9b
+        outcome:
+          actionId: separate-host-checks-from-required-verify:28
+          attempt: 1
+          claimToken: portable-ffba3fc9eacb8bfb6f7d9fa3f36a08e49d95478c519ae58bab3aac96f9114d8a
+          inputHash: b45edde93b3f1efb2f9d41dea79d3365c0d2c0ef596beb73f159f043985e2e9b
+          outcomeId: 3d5dbcea-a962-40ff-93d3-437bfd2586ee
+          output:
+            remote: origin
+            summary: 将「区分宿主普通验收和团队必检」并入 change-lifecycle 并归档
+              separate-host-checks-from-required-verify，仅提交并推送至
+              origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+            targetBranch: codex/workflow-reliability
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: dec80d26d3523947747900266ab47498893696e131935cc5f63ecd2c829836b9
+            outcomeId: 3d5dbcea-a962-40ff-93d3-437bfd2586ee
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-a6928fa5c169983e83fa0d9b862560d8799063863ec7f7077ade78f542560c19
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: separate-host-checks-from-required-verify:30
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs: {}
+        inputHash: a8c66956fdee7bcb865d17f6c585ab00648521f71d70a3cf6820b379364c6c38
+        outcome:
+          actionId: separate-host-checks-from-required-verify:30
+          attempt: 1
+          claimToken: portable-a6928fa5c169983e83fa0d9b862560d8799063863ec7f7077ade78f542560c19
+          inputHash: a8c66956fdee7bcb865d17f6c585ab00648521f71d70a3cf6820b379364c6c38
+          outcomeId: 9615a722-2cc7-4048-a0dc-bab583a0c3fa
+          output:
+            baseCommit: 4f43d80ba0306a545379e64e5e1b52ed5d53f445
+            deliveryAction: push
+            remote: origin
+            remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+            targetBranch: codex/workflow-reliability
+            verifiedBranch: codex/workflow-reliability
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 859d32377eddc1f827b3f8f8a9c7586bfbac9fec8e4d056c0db0d04764358269
+            outcomeId: 9615a722-2cc7-4048-a0dc-bab583a0c3fa
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-71cbd62f5f5840ceb41c0d159cf3db3aa23053fa75f4ec1e643fab9e79233624
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: separate-host-checks-from-required-verify:31
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs: {}
+        inputHash: 3ce8eaf2adbd4fb8cfe763392d6ed524816e67f314d46cf7bf14a475d0ae085a
+        outcome:
+          actionId: separate-host-checks-from-required-verify:31
+          artifacts:
+            - sha256: e3702e39039e121e35f1aa27e2e91e394679d526d36391dbf5e6ae11198e54c1
+              uri: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify/.comet/archive-manifest.json
+          attempt: 1
+          claimToken: portable-71cbd62f5f5840ceb41c0d159cf3db3aa23053fa75f4ec1e643fab9e79233624
+          inputHash: 3ce8eaf2adbd4fb8cfe763392d6ed524816e67f314d46cf7bf14a475d0ae085a
+          outcomeId: d73f8790-5c2e-4851-a383-9c1b68e958a2
+          output:
+            archiveDirectory: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e965c7822671092df4528287209d1d9d427a3fae488698735143fdefa6b6810c
+            outcomeId: d73f8790-5c2e-4851-a383-9c1b68e958a2
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: separate-host-checks-from-required-verify:32
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs: {}
+        inputHash: 3f07772ac07c60e94a176c6cd07eb6f5ebbe3f16504325a9b8b41fbc7c06e660
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: pending
+        stepId: full.archive.deliver
         type: invoke_skill
     commands:
       - id: 479ec8a0fda5ee69a875c760e59dcb5c2ae42c785d6d8db8c4681090ce9d4ec1
@@ -774,6 +1009,21 @@ run_checkpoint:
       separate-host-checks-from-required-verify:24:
         results: {}
         sequence: 24
+      separate-host-checks-from-required-verify:26:
+        results: {}
+        sequence: 26
+      separate-host-checks-from-required-verify:28:
+        results: {}
+        sequence: 28
+      separate-host-checks-from-required-verify:30:
+        results: {}
+        sequence: 30
+      separate-host-checks-from-required-verify:31:
+        results: {}
+        sequence: 31
+      separate-host-checks-from-required-verify:32:
+        results: {}
+        sequence: 32
       separate-host-checks-from-required-verify:4:
         results: {}
         sequence: 4
@@ -870,6 +1120,35 @@ run_checkpoint:
           id: b759a452-b486-49e7-a772-2b6a8e5665fe
           choice: approved
           proposalHash: d1d57abc1f75cb376bcbbe3cc1e9e7bd0b7b6c3d863fa5f4fe0159ad746ebe8d
+      - id: separate-host-checks-from-required-verify:29
+        stepId: full.archive.confirm
+        sequence: 29
+        status: resolved
+        proposal:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs:
+            full.archive.prepare:
+              remote: origin
+              summary: 将「区分宿主普通验收和团队必检」并入 change-lifecycle 并归档
+                separate-host-checks-from-required-verify，仅提交并推送至
+                origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+              targetBranch: codex/workflow-reliability
+        proposalHash: 2dad1db769ed3ad32694421cb8628d5f6d14865a46a9e7a411378241379fd232
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-2dad1db769ed3ad32694421cb8628d5f6d14865a46a9e7a411378241379fd232-push
+          choice: push
+          proposalHash: 2dad1db769ed3ad32694421cb8628d5f6d14865a46a9e7a411378241379fd232
     evidenceWaits:
       - id: separate-host-checks-from-required-verify:2
         stepId: full.open.evidence
@@ -931,13 +1210,33 @@ run_checkpoint:
           ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/dee78791-9cfa-4858-a682-9f75613f93cb.log
           contentHash: de412af9c7f01d5f84b21581293cf80b5acd443ed62ffaf877ad537b4b81fdeb
           submissionId: a3d1d2c8-76a8-4e4b-b7b6-ef748a1ea8de
+      - id: separate-host-checks-from-required-verify:25
+        stepId: full.verify.report.evidence
+        sequence: 25
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+          contentHash: 3efdc8eb7da4c94c45ee6fccadba4939e3a8e45c71a07fe86383ba13e4d108ff
+          submissionId: 4d63ff8a-ebf8-49cf-b2cb-06a94c73d8fb
+      - id: separate-host-checks-from-required-verify:27
+        stepId: full.verify.check.evidence
+        sequence: 27
+        kind: classic-verify-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/8fc181f6-3f03-44c8-904c-90f8f9ae162d.log
+          contentHash: a1bf48ea5c9512ec6fc1e7d482629b6c99f826a8d8d03be9d7f9f04545cce41f
+          submissionId: b79243b2-bf78-48fe-8b3e-31ab45ac889c
     ready: []
     joins: {}
     outputs: {}
     children: []
     lineage: []
-  sourceRevision: 37
-  sourceHash: 48e826cd6fbf66a8ea66b809cfe317562e38811917214ef7f8a0971f9294a012
+  sourceRevision: 50
+  sourceHash: fea6b09f1a25779c60971b533fbf949419ed707cc777fd912e27efe07bc72021
   pool:
     version: 3
     values:
@@ -1109,6 +1408,66 @@ run_checkpoint:
         timeoutMs: 2700000
       - contentHash: de412af9c7f01d5f84b21581293cf80b5acd443ed62ffaf877ad537b4b81fdeb
         ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/dee78791-9cfa-4858-a682-9f75613f93cb.log
+      - contentHash: 3efdc8eb7da4c94c45ee6fccadba4939e3a8e45c71a07fe86383ba13e4d108ff
+        ref: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+      - event: verification-ready
+        verificationReport: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/evidence-service.test.ts
+          - test/project-onboarding.test.ts
+          - test/project-detection.test.ts
+          - test/e2e/project-onboarding-flow.e2e.test.ts
+          - test/workspace-guides.test.ts
+          - test/verification-review.test.ts
+          - --maxWorkers=2
+        changedDuringExecution: []
+        checkEpoch: 4
+        contentHash: a1bf48ea5c9512ec6fc1e7d482629b6c99f826a8d8d03be9d7f9f04545cce41f
+        cwd: .
+        deliveryInputs: {}
+        environment: 33f3fcebfa4cbf6d76537044125a47455036300b2ac94c35982bdb97f42f1252
+        exitCode: 0
+        inputAfter: 23508cb961d501c37ba772c39341cc5568a0fb7c1ed3a6ce8f6da850fba16bb1
+        inputBefore: 23508cb961d501c37ba772c39341cc5568a0fb7c1ed3a6ce8f6da850fba16bb1
+        manifestHash: 5145f902c06c4d3fa5e7a1afa80cbee004b8b850abdbb184f6adb201e26f22f5
+        manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/a373040a-fdff-4e7c-b95f-f068e5668ebe.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/8fc181f6-3f03-44c8-904c-90f8f9ae162d.log
+        reusable: false
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: a1bf48ea5c9512ec6fc1e7d482629b6c99f826a8d8d03be9d7f9f04545cce41f
+        ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/8fc181f6-3f03-44c8-904c-90f8f9ae162d.log
+      - choice: push
+        proposal:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs:
+            full.archive.prepare:
+              remote: origin
+              summary: 将「区分宿主普通验收和团队必检」并入 change-lifecycle 并归档
+                separate-host-checks-from-required-verify，仅提交并推送至
+                origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+              targetBranch: codex/workflow-reliability
+      - remote: origin
+        summary: 将「区分宿主普通验收和团队必检」并入 change-lifecycle 并归档
+          separate-host-checks-from-required-verify，仅提交并推送至
+          origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+        targetBranch: codex/workflow-reliability
+      - baseCommit: 4f43d80ba0306a545379e64e5e1b52ed5d53f445
+        deliveryAction: push
+        remote: origin
+        remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+        targetBranch: codex/workflow-reliability
+        verifiedBranch: codex/workflow-reliability
+      - archiveDirectory: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify
       - sequence: 9
         value:
           boundBranch: codex/workflow-reliability
@@ -1323,6 +1682,82 @@ run_checkpoint:
         value:
           contentHash: de412af9c7f01d5f84b21581293cf80b5acd443ed62ffaf877ad537b4b81fdeb
           ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/dee78791-9cfa-4858-a682-9f75613f93cb.log
+      - sequence: 25
+        value:
+          contentHash: 3efdc8eb7da4c94c45ee6fccadba4939e3a8e45c71a07fe86383ba13e4d108ff
+          ref: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+      - sequence: 24
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/separate-host-checks-from-required-verify.md
+      - sequence: 26
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/evidence-service.test.ts
+            - test/project-onboarding.test.ts
+            - test/project-detection.test.ts
+            - test/e2e/project-onboarding-flow.e2e.test.ts
+            - test/workspace-guides.test.ts
+            - test/verification-review.test.ts
+            - --maxWorkers=2
+          changedDuringExecution: []
+          checkEpoch: 4
+          contentHash: a1bf48ea5c9512ec6fc1e7d482629b6c99f826a8d8d03be9d7f9f04545cce41f
+          cwd: .
+          deliveryInputs: {}
+          environment: 33f3fcebfa4cbf6d76537044125a47455036300b2ac94c35982bdb97f42f1252
+          exitCode: 0
+          inputAfter: 23508cb961d501c37ba772c39341cc5568a0fb7c1ed3a6ce8f6da850fba16bb1
+          inputBefore: 23508cb961d501c37ba772c39341cc5568a0fb7c1ed3a6ce8f6da850fba16bb1
+          manifestHash: 5145f902c06c4d3fa5e7a1afa80cbee004b8b850abdbb184f6adb201e26f22f5
+          manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/a373040a-fdff-4e7c-b95f-f068e5668ebe.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/8fc181f6-3f03-44c8-904c-90f8f9ae162d.log
+          reusable: false
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 27
+        value:
+          contentHash: a1bf48ea5c9512ec6fc1e7d482629b6c99f826a8d8d03be9d7f9f04545cce41f
+          ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/8fc181f6-3f03-44c8-904c-90f8f9ae162d.log
+      - sequence: 29
+        value:
+          choice: push
+          proposal:
+            input:
+              change: separate-host-checks-from-required-verify
+              changeDir: openspec/changes/separate-host-checks-from-required-verify
+              workspaceBaseline:
+                ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+            outputs:
+              full.archive.prepare:
+                remote: origin
+                summary: 将「区分宿主普通验收和团队必检」并入 change-lifecycle 并归档
+                  separate-host-checks-from-required-verify，仅提交并推送至
+                  origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+                targetBranch: codex/workflow-reliability
+      - sequence: 28
+        value:
+          remote: origin
+          summary: 将「区分宿主普通验收和团队必检」并入 change-lifecycle 并归档
+            separate-host-checks-from-required-verify，仅提交并推送至
+            origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+          targetBranch: codex/workflow-reliability
+      - sequence: 30
+        value:
+          baseCommit: 4f43d80ba0306a545379e64e5e1b52ed5d53f445
+          deliveryAction: push
+          remote: origin
+          remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+          targetBranch: codex/workflow-reliability
+          verifiedBranch: codex/workflow-reliability
+      - sequence: 31
+        value:
+          archiveDirectory: openspec/changes/archive/2026-12-15-separate-host-checks-from-required-verify
     nodes:
       - key: full.open
         value: 0
@@ -1579,561 +2014,956 @@ run_checkpoint:
         left: 49
         right: 43
         height: 3
-      - key: full.build.configure
-        value: 20
+      - key: full.build.plan.evidence
+        value: 17
         left: null
         right: null
         height: 1
-      - key: full.design.confirm
-        value: 22
-        left: null
-        right: null
-        height: 1
-      - key: full.build.confirm
+      - key: full.verify.run
         value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 20
         left: 51
         right: 52
         height: 2
-      - key: full.design.evidence
+      - key: full.build.plan
+        value: 16
+        left: 49
+        right: 53
+        height: 3
+      - key: full.build.plan.evidence
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check.evidence
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 22
+        left: 55
+        right: 56
+        height: 2
+      - key: full.verify.report.evidence
+        value: 20
+        left: 57
+        right: 52
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 49
+        right: 58
+        height: 4
+      - key: full.archive.confirm
         value: 24
         left: null
         right: null
         height: 1
-      - key: full.open
+      - key: full.build.check
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 25
+        left: 60
+        right: 61
+        height: 2
+      - key: full.build.check.evidence
+        value: 19
+        left: 62
+        right: 48
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 63
+        right: 58
+        height: 4
+      - key: full.archive.preflight
         value: 26
         left: null
         right: null
         height: 1
-      - key: full.design.handoff
-        value: 25
-        left: 54
-        right: 55
+      - key: full.archive.confirm
+        value: 24
+        left: null
+        right: 65
         height: 2
-      - key: full.open.revalidate
-        value: 29
+      - key: full.build.check.evidence
+        value: 19
+        left: 61
+        right: 48
+        height: 2
+      - key: full.archive.prepare
+        value: 25
+        left: 66
+        right: 67
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 68
+        right: 58
+        height: 4
+      - key: full.archive.confirm
+        value: 24
         left: null
         right: null
         height: 1
-      - key: full.open.evidence
-        value: 28
+      - key: full.archive.preflight
+        value: 26
         left: null
-        right: 57
-        height: 2
-      - key: full.open.confirm
+        right: null
+        height: 1
+      - key: full.archive.execute
         value: 27
-        left: 56
-        right: 58
+        left: 70
+        right: 71
+        height: 2
+      - key: full.archive.prepare
+        value: 25
+        left: 72
+        right: 67
         height: 3
-      - key: full.design.document
-        value: 23
-        left: 53
-        right: 59
-        height: 4
       - key: full.build.plan
-        value: 30
+        value: 16
+        left: 73
+        right: 58
+        height: 4
+      - key: full.build.configure
+        value: 28
         left: null
         right: null
         height: 1
       - key: full.design.confirm
-        value: 22
+        value: 30
         left: null
         right: null
         height: 1
-      - key: full.build.plan.evidence
-        value: 31
-        left: 61
-        right: 62
-        height: 2
       - key: full.build.confirm
-        value: 21
-        left: 51
-        right: 63
-        height: 3
-      - key: full.design.document
-        value: 23
-        left: 64
-        right: 59
-        height: 4
-      - key: full.build.execute
+        value: 29
+        left: 75
+        right: 76
+        height: 2
+      - key: full.design.evidence
         value: 32
         left: null
         right: null
         height: 1
-      - key: full.build.confirm
-        value: 21
-        left: 51
-        right: 66
-        height: 2
-      - key: full.build.plan.evidence
-        value: 31
+      - key: full.open
+        value: 34
         left: null
-        right: 62
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: 78
+        right: 79
         height: 2
-      - key: full.build.plan
-        value: 30
-        left: 67
-        right: 68
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: 81
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: 80
+        right: 82
         height: 3
       - key: full.design.document
-        value: 23
-        left: 69
-        right: 59
+        value: 31
+        left: 77
+        right: 83
+        height: 4
+      - key: full.build.plan
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 39
+        left: 85
+        right: 86
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 75
+        right: 87
+        height: 3
+      - key: full.design.document
+        value: 31
+        left: 88
+        right: 83
+        height: 4
+      - key: full.build.execute
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 75
+        right: 90
+        height: 2
+      - key: full.build.plan.evidence
+        value: 39
+        left: null
+        right: 86
+        height: 2
+      - key: full.build.plan
+        value: 38
+        left: 91
+        right: 92
+        height: 3
+      - key: full.design.document
+        value: 31
+        left: 93
+        right: 83
         height: 4
       - key: full.build.check
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: 95
+        right: null
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 96
+        right: 90
+        height: 3
+      - key: full.build.plan
+        value: 38
+        left: 97
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 98
+        right: 83
+        height: 5
+      - key: full.build.execute
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 96
+        right: 100
+        height: 3
+      - key: full.build.plan
+        value: 38
+        left: 101
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 102
+        right: 83
+        height: 5
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 44
+        left: 104
+        right: 105
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 106
+        right: 100
+        height: 3
+      - key: full.build.plan
+        value: 38
+        left: 107
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 108
+        right: 83
+        height: 5
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: 110
+        height: 2
+      - key: full.build.execute
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 45
+        left: 112
+        right: 110
+        height: 2
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 49
+        left: 114
+        right: 115
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: 116
+        right: 110
+        height: 3
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: 118
+        right: 119
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: 116
+        right: 120
+        height: 3
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check.evidence
+        value: 53
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 52
+        left: 122
+        right: 123
+        height: 2
+      - key: full.verify.report.evidence
+        value: 50
+        left: 124
+        right: 119
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 116
+        right: 125
+        height: 4
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 55
+        left: 127
+        right: 128
+        height: 2
+      - key: full.build.check.evidence
+        value: 49
+        left: 129
+        right: 115
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 130
+        right: 125
+        height: 4
+      - key: full.archive.preflight
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: 132
+        height: 2
+      - key: full.build.check.evidence
+        value: 49
+        left: 128
+        right: 115
+        height: 2
+      - key: full.archive.prepare
+        value: 55
+        left: 133
+        right: 134
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 135
+        right: 125
+        height: 4
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 57
+        left: 137
+        right: 138
+        height: 2
+      - key: full.archive.prepare
+        value: 55
+        left: 139
+        right: 134
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 140
+        right: 125
+        height: 4
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 35
+        left: 142
+        right: 143
+        height: 2
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: 145
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: 142
+        right: 146
+        height: 3
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: 148
+        right: 149
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: 150
+        right: 146
+        height: 3
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 31
+        left: 152
+        right: 153
+        height: 2
+      - key: full.design.handoff
+        value: 33
+        left: 154
+        right: 149
+        height: 3
+      - key: full.open.confirm
+        value: 35
+        left: 155
+        right: 146
+        height: 4
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 57
+        left: 157
+        right: 158
+        height: 2
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 49
+        left: 160
+        right: 161
+        height: 2
+      - key: full.archive.prepare
+        value: 55
+        left: 159
+        right: 162
+        height: 3
+      - key: full.build.execute
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: 165
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: 164
+        right: 166
+        height: 3
+      - key: full.build.confirm
+        value: 29
+        left: 163
+        right: 167
+        height: 4
+      - key: full.design.handoff
+        value: 33
+        left: 153
+        right: 149
+        height: 2
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 37
+        left: 170
+        right: 171
+        height: 2
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: null
+        right: 173
+        height: 2
+      - key: full.verify.check.evidence
+        value: 53
+        left: 172
+        right: 174
+        height: 3
+      - key: full.open.confirm
+        value: 35
+        left: 169
+        right: 175
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 168
+        right: 176
+        height: 5
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 34
+        left: null
+        right: 178
+        height: 2
+      - key: full.design.handoff
         value: 33
         left: null
         right: null
         height: 1
-      - key: full.build.configure
-        value: 20
-        left: 71
-        right: null
-        height: 2
-      - key: full.build.confirm
-        value: 21
-        left: 72
-        right: 66
-        height: 3
-      - key: full.build.plan
-        value: 30
-        left: 73
-        right: 68
-        height: 4
-      - key: full.design.document
-        value: 23
-        left: 74
-        right: 59
-        height: 5
-      - key: full.build.execute
-        value: 34
-        left: null
-        right: null
-        height: 1
-      - key: full.build.confirm
-        value: 21
-        left: 72
-        right: 76
-        height: 3
-      - key: full.build.plan
-        value: 30
-        left: 77
-        right: 68
-        height: 4
-      - key: full.design.document
-        value: 23
-        left: 78
-        right: 59
-        height: 5
-      - key: full.build.check
+      - key: full.open.confirm
         value: 35
         left: null
         right: null
         height: 1
-      - key: full.build.configure
-        value: 20
+      - key: full.open.revalidate
+        value: 37
         left: null
         right: null
         height: 1
-      - key: full.build.check.evidence
+      - key: full.open.evidence
         value: 36
-        left: 80
-        right: 81
-        height: 2
-      - key: full.build.confirm
-        value: 21
-        left: 82
-        right: 76
-        height: 3
-      - key: full.build.plan
-        value: 30
-        left: 83
-        right: 68
-        height: 4
-      - key: full.design.document
-        value: 23
-        left: 84
-        right: 59
-        height: 5
-      - key: full.build.plan.evidence
-        value: 38
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan
-        value: 37
-        left: null
-        right: 86
-        height: 2
-      - key: full.build.execute
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan
-        value: 37
-        left: 88
-        right: 86
-        height: 2
-      - key: full.build.check
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.build.execute
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check.evidence
-        value: 41
-        left: 90
-        right: 91
-        height: 2
-      - key: full.build.plan
-        value: 37
-        left: 92
-        right: 86
-        height: 3
-      - key: full.open
-        value: 26
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 28
-        left: null
-        right: null
-        height: 1
-      - key: full.open.confirm
-        value: 27
-        left: 94
-        right: 95
-        height: 2
-      - key: full.open.revalidate
-        value: 29
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 28
-        left: null
-        right: 97
-        height: 2
-      - key: full.open.confirm
-        value: 27
-        left: 94
-        right: 98
-        height: 3
-      - key: full.design.confirm
-        value: 22
-        left: null
-        right: null
-        height: 1
-      - key: full.open
-        value: 26
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 25
-        left: 100
-        right: 101
-        height: 2
-      - key: full.open.confirm
-        value: 27
-        left: 102
-        right: 98
-        height: 3
-      - key: full.design.confirm
-        value: 22
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 24
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 23
-        left: 104
-        right: 105
-        height: 2
-      - key: full.design.handoff
-        value: 25
-        left: 106
-        right: 101
-        height: 3
-      - key: full.open.confirm
-        value: 27
-        left: 107
-        right: 98
-        height: 4
-      - key: full.build.check
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.build.configure
-        value: 20
-        left: null
-        right: null
-        height: 1
-      - key: full.build.check.evidence
-        value: 41
-        left: 109
-        right: 110
-        height: 2
-      - key: full.build.execute
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan.evidence
-        value: 38
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 22
-        left: 113
-        right: null
-        height: 2
-      - key: full.build.plan
-        value: 37
-        left: 112
-        right: 114
-        height: 3
-      - key: full.build.confirm
-        value: 21
-        left: 111
-        right: 115
-        height: 4
-      - key: full.design.handoff
-        value: 25
-        left: 105
-        right: 101
-        height: 2
-      - key: full.open.confirm
-        value: 27
-        left: 117
-        right: 98
-        height: 3
-      - key: full.design.document
-        value: 23
-        left: 116
-        right: 118
-        height: 5
-      - key: full.open.evidence
-        value: 28
-        left: null
-        right: null
-        height: 1
-      - key: full.open
-        value: 26
-        left: null
-        right: 120
-        height: 2
-      - key: full.design.handoff
-        value: 25
-        left: null
-        right: null
-        height: 1
-      - key: full.open.confirm
-        value: 27
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 29
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 28
-        left: 123
-        right: 124
+        left: 181
+        right: 182
         height: 2
       - key: full.open
-        value: 26
-        left: 122
-        right: 125
-        height: 3
-      - key: full.build.configure
-        value: 20
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 23
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 25
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 24
-        left: 128
-        right: 129
-        height: 2
-      - key: full.design.confirm
-        value: 22
-        left: 127
-        right: 130
-        height: 3
-      - key: full.open
-        value: 26
-        left: 131
-        right: 125
-        height: 4
-      - key: full.open
-        value: 26
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 22
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 25
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 23
-        left: 134
-        right: 135
-        height: 2
-      - key: full.open.confirm
-        value: 27
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 29
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 28
-        left: 137
-        right: 138
-        height: 2
-      - key: full.open
-        value: 26
-        left: 136
-        right: 139
-        height: 3
-      - key: full.build.configure
-        value: 20
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan
-        value: 30
-        left: null
-        right: null
-        height: 1
-      - key: full.build.confirm
-        value: 21
-        left: 141
-        right: 142
-        height: 2
-      - key: full.design.document
-        value: 23
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 25
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 24
-        left: 144
-        right: 145
-        height: 2
-      - key: full.design.confirm
-        value: 22
-        left: 143
-        right: 146
-        height: 3
-      - key: full.open
-        value: 26
-        left: 147
-        right: 139
-        height: 4
-      - key: full.build.check
-        value: 35
-        left: null
-        right: null
-        height: 1
-      - key: full.build.configure
-        value: 20
-        left: 149
-        right: null
-        height: 2
-      - key: full.build.execute
         value: 34
+        left: 180
+        right: 183
+        height: 3
+      - key: full.build.configure
+        value: 28
         left: null
         right: null
         height: 1
-      - key: full.build.plan.evidence
+      - key: full.design.document
         value: 31
         left: null
         right: null
         height: 1
-      - key: full.build.plan
-        value: 30
-        left: 151
-        right: 152
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 32
+        left: 186
+        right: 187
         height: 2
-      - key: full.build.confirm
-        value: 21
-        left: 150
-        right: 153
+      - key: full.design.confirm
+        value: 30
+        left: 185
+        right: 188
         height: 3
       - key: full.open
-        value: 26
-        left: 146
-        right: 139
-        height: 3
-      - key: full.design.confirm
-        value: 22
-        left: 154
-        right: 155
+        value: 34
+        left: 189
+        right: 183
         height: 4
-      - key: full.build.plan
-        value: 37
+      - key: full.archive.prepare
+        value: 55
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 49
         left: null
         right: null
         height: 1
       - key: full.build.check
-        value: 40
+        value: 48
+        left: 191
+        right: 192
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 52
         left: null
         right: null
         height: 1
       - key: full.build.plan.evidence
-        value: 38
+        value: 46
+        left: 194
+        right: 195
+        height: 2
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: null
+        right: 197
+        height: 2
+      - key: full.verify.check.evidence
+        value: 53
+        left: 196
+        right: 198
+        height: 3
+      - key: full.build.execute
+        value: 47
+        left: 193
+        right: 199
+        height: 4
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 31
+        left: 202
+        right: 203
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: 205
+        right: 206
+        height: 2
+      - key: full.open
+        value: 34
+        left: 204
+        right: 207
+        height: 3
+      - key: full.build.configure
+        value: 28
         left: null
         right: null
         height: 1
       - key: full.build.plan
-        value: 37
+        value: 38
         left: null
-        right: 159
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 209
+        right: 210
+        height: 2
+      - key: full.design.document
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 32
+        left: 212
+        right: 213
+        height: 2
+      - key: full.design.confirm
+        value: 30
+        left: 211
+        right: 214
+        height: 3
+      - key: full.open
+        value: 34
+        left: 215
+        right: 207
+        height: 4
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: 217
+        right: null
         height: 2
       - key: full.build.execute
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
         value: 39
-        left: 158
-        right: 160
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 38
+        left: 219
+        right: 220
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 218
+        right: 221
         height: 3
+      - key: full.open
+        value: 34
+        left: 214
+        right: 207
+        height: 3
+      - key: full.design.confirm
+        value: 30
+        left: 222
+        right: 223
+        height: 4
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: 227
+        height: 2
+      - key: full.build.execute
+        value: 47
+        left: 226
+        right: 228
+        height: 3
+      - key: full.build.check.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: null
+        right: 230
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: 232
+        right: 233
+        height: 2
+      - key: full.build.execute
+        value: 47
+        left: 231
+        right: 234
+        height: 3
+      - key: full.verify.check
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: 236
+        right: 237
+        height: 2
+      - key: full.build.plan.evidence
+        value: 46
+        left: 232
+        right: 238
+        height: 3
+      - key: full.build.execute
+        value: 47
+        left: 231
+        right: 239
+        height: 4
     maps:
       - null
       - 2
@@ -2148,29 +2978,42 @@ run_checkpoint:
       - 44
       - 46
       - 50
-      - 60
-      - 65
-      - 70
-      - 75
-      - 79
-      - 85
-      - 87
+      - 54
+      - 59
+      - 64
+      - 69
+      - 74
+      - 84
       - 89
-      - 93
-      - 96
+      - 94
       - 99
       - 103
-      - 108
-      - 119
+      - 109
+      - 111
+      - 113
+      - 117
       - 121
       - 126
-      - 132
-      - 133
-      - 140
-      - 148
+      - 131
+      - 136
+      - 141
+      - 144
+      - 147
+      - 151
       - 156
-      - 157
-      - 161
+      - 177
+      - 179
+      - 184
+      - 190
+      - 200
+      - 201
+      - 208
+      - 216
+      - 224
+      - 225
+      - 229
+      - 235
+      - 240
     bindings:
       - path:
           - actions
@@ -2263,6 +3106,36 @@ run_checkpoint:
           - outputs
         map: 12
       - path:
+          - actions
+          - "15"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actions
+          - "16"
+          - input
+          - outputs
+        map: 14
+      - path:
+          - actions
+          - "17"
+          - input
+          - outputs
+        map: 15
+      - path:
+          - actions
+          - "18"
+          - input
+          - outputs
+        map: 16
+      - path:
+          - actions
+          - "19"
+          - input
+          - outputs
+        map: 17
+      - path:
           - actionContexts
           - separate-host-checks-from-required-verify:1
           - results
@@ -2271,32 +3144,32 @@ run_checkpoint:
           - actionContexts
           - separate-host-checks-from-required-verify:11
           - results
-        map: 13
+        map: 18
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:13
           - results
-        map: 14
+        map: 19
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:14
           - results
-        map: 15
+        map: 20
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:15
           - results
-        map: 16
+        map: 21
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:16
           - results
-        map: 17
+        map: 22
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:18
           - results
-        map: 18
+        map: 23
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:19
@@ -2306,84 +3179,124 @@ run_checkpoint:
           - actionContexts
           - separate-host-checks-from-required-verify:21
           - results
-        map: 19
+        map: 24
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:22
           - results
-        map: 20
+        map: 25
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:24
           - results
-        map: 21
+        map: 26
+      - path:
+          - actionContexts
+          - separate-host-checks-from-required-verify:26
+          - results
+        map: 27
+      - path:
+          - actionContexts
+          - separate-host-checks-from-required-verify:28
+          - results
+        map: 28
+      - path:
+          - actionContexts
+          - separate-host-checks-from-required-verify:30
+          - results
+        map: 29
+      - path:
+          - actionContexts
+          - separate-host-checks-from-required-verify:31
+          - results
+        map: 30
+      - path:
+          - actionContexts
+          - separate-host-checks-from-required-verify:32
+          - results
+        map: 31
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:4
           - results
-        map: 22
+        map: 32
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:5
           - results
-        map: 23
+        map: 33
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:7
           - results
-        map: 24
+        map: 34
       - path:
           - actionContexts
           - separate-host-checks-from-required-verify:9
           - results
-        map: 25
+        map: 35
       - path:
           - outputs
-        map: 26
+        map: 36
       - path:
           - waits
           - "0"
           - results
-        map: 27
+        map: 37
       - path:
           - waits
           - "1"
           - results
-        map: 28
+        map: 38
       - path:
           - waits
           - "2"
           - results
-        map: 29
+        map: 39
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 40
       - path:
           - evidenceWaits
           - "0"
           - results
-        map: 30
+        map: 41
       - path:
           - evidenceWaits
           - "1"
           - results
-        map: 31
+        map: 42
       - path:
           - evidenceWaits
           - "2"
           - results
-        map: 32
+        map: 43
       - path:
           - evidenceWaits
           - "3"
           - results
-        map: 33
+        map: 44
       - path:
           - evidenceWaits
           - "4"
           - results
-        map: 34
+        map: 45
       - path:
           - evidenceWaits
           - "5"
           - results
-        map: 35
-  storageHash: d11781d12fa7c0263684e199f3040e66920307fec7ba785bf7f94c1f235143de
-check_epoch: 4
+        map: 46
+      - path:
+          - evidenceWaits
+          - "6"
+          - results
+        map: 47
+      - path:
+          - evidenceWaits
+          - "7"
+          - results
+        map: 48
+  storageHash: 7b27c993569e0a94eb012c9687d277460c60888176296efe2c6e1d98798ce338
+check_epoch: 7
