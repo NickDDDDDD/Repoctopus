@@ -1,6 +1,10 @@
 import product from '../../../package.json';
 
-export const version = product.version;
+const publishedTag = process.env.REPOCTOPUS_DOCS_RELEASE_TAG;
+if (publishedTag && !/^v\d+\.\d+\.\d+$/u.test(publishedTag)) {
+  throw new Error('Product documentation requires a numeric published version tag');
+}
+export const version = publishedTag?.slice(1) ?? product.version;
 export const openSpecPackage = `@fission-ai/openspec@${product.dependencies['@fission-ai/openspec']}`;
 const repo = 'https://github.com/NickDDDDDD/Repoctopus';
 export const release = `${repo}/releases/tag/v${version}`;
