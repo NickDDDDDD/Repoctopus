@@ -2,7 +2,7 @@
 change_id: 28f0e6e0-b861-4de9-bd47-e4ff66145dbb
 workflow: full
 language: zh-CN
-phase: build
+phase: verify
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -31,7 +31,7 @@ classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v1
-  hash: 6ee9f80671d2103a88125ab1637c82f596a3033d516a10949664162951986f5c
+  hash: 8c510c2a6840e9510b3b5e8b1ef2ddf900aea118085e8b22702fe9a36253b2b3
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 2
+      checkEpoch: 3
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -69,7 +69,7 @@ run_checkpoint:
       handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
       isolation: current
       language: zh-CN
-      phase: build
+      phase: verify
       plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
       reviewMode: thorough
       subagentDispatch: null
@@ -81,7 +81,7 @@ run_checkpoint:
       verifyResult: pending
       workflow: full
     status: running
-    sequence: 15
+    sequence: 18
     actions:
       - attempt: 1
         claim:
@@ -853,6 +853,15 @@ run_checkpoint:
         stepId: full.build.check
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/separate-host-checks-from-required-verify:15/1
+          token: portable-6bf111942fb5511c02919e82c71c570690a180e2759cc146b4192b19b151dbf9
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
         id: separate-host-checks-from-required-verify:15
         input:
           input:
@@ -982,15 +991,350 @@ run_checkpoint:
             full.open.revalidate:
               contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
         inputHash: b888279be15bf0c49f7dc45ff9328bbae29ab572ca4383f1824c4df991a45d20
+        outcome:
+          actionId: separate-host-checks-from-required-verify:15
+          attempt: 1
+          claimToken: portable-6bf111942fb5511c02919e82c71c570690a180e2759cc146b4192b19b151dbf9
+          inputHash: b888279be15bf0c49f7dc45ff9328bbae29ab572ca4383f1824c4df991a45d20
+          outcomeId: 6d00ca7a-c01d-4737-aaa3-ba2c2b025dd3
+          output:
+            event: build-complete
+          status: succeeded
         protocolVersion: 1
-        receipts: []
+        receipts:
+          - hash: 382340cd703bf8afa94f5836d3411ea6618b7214fefb47bcb796617f273c3ff3
+            outcomeId: 6d00ca7a-c01d-4737-aaa3-ba2c2b025dd3
         reconciliations: []
         ref: comet-build
         requiredCapabilities: []
         retry: manual
         runId: separate-host-checks-from-required-verify
-        status: pending
+        status: succeeded
         stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-534beb064e61dd47f311b88fb8154e94500aae4a2e140562d84e4ab724e80e14
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: separate-host-checks-from-required-verify:16
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs:
+            full.build.check:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/evidence-service.test.ts
+                - test/project-detection.test.ts
+                - test/project-onboarding.test.ts
+                - test/workspace-guides.test.ts
+              changedDuringExecution:
+                - openspec/changes/simplify-host-run-continuation/comet-state.yaml
+              checkEpoch: 2
+              contentHash: 978451510d7c24a068cf6837ee54e0e52082d1fd860606c092768c38b00d8095
+              cwd: .
+              environment: 1ec40faced0590408366e09858454d90778a14d2da387df8613d8e20487b59b7
+              exitCode: 0
+              inputAfter: afe7d6268a8a41ad11e9e005c27c2a6f88aab96a022240085843dc223a523c71
+              inputBefore: 5520bccc269f52d16104eb0b41056e6c043c595d43d06176b1704ac78eda1c4a
+              manifestHash: 68e9270516d8e7b4caeebf3be8f9db3cf123bb90035191b337d35e121302a06d
+              manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/ba5c16ae-0ac4-4759-8edc-20ff5d75caae.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/92e7b8cb-d1ec-470b-882f-a6237f232ae3.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+                ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+              plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              planEvidence:
+                contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+                ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              taskRevision: e093e8a3cf48a712f45cffd849eee3f09fe3229675e12dbca98b0fe68571ecd3
+            full.build.plan.evidence:
+              contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+              ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+                    handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+                    proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+                    requirementsEvidence:
+                      contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+                    sourceEvidence:
+                      contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+            full.design.document:
+              designDoc: openspec/changes/separate-host-checks-from-required-verify/design.md
+            full.design.evidence:
+              contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+              ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+              handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+              proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+              requirementsEvidence:
+                contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                ref: openspec/changes/separate-host-checks-from-required-verify
+              sourceEvidence:
+                contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                ref: openspec/changes/separate-host-checks-from-required-verify
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+                    ref: openspec/changes/separate-host-checks-from-required-verify
+            full.open.evidence:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+              ref: openspec/changes/separate-host-checks-from-required-verify
+            full.open.revalidate:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+        inputHash: b888279be15bf0c49f7dc45ff9328bbae29ab572ca4383f1824c4df991a45d20
+        outcome:
+          actionId: separate-host-checks-from-required-verify:16
+          attempt: 1
+          claimToken: portable-534beb064e61dd47f311b88fb8154e94500aae4a2e140562d84e4ab724e80e14
+          inputHash: b888279be15bf0c49f7dc45ff9328bbae29ab572ca4383f1824c4df991a45d20
+          outcomeId: e72f7f90-ac34-46a8-b2bd-bff53060ceb2
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/evidence-service.test.ts
+              - test/project-config.test.ts
+              - test/workspace-guides.test.ts
+              - test/verification-review.test.ts
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+            cwd: .
+            environment: f25767ba8c5c52782be8630098fee79d36bd2d2ce2fcd7f05322364896983eb2
+            exitCode: 0
+            inputAfter: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+            inputBefore: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+            manifestHash: 4ad4cac409d37072271863ad43e721d8ebeb7b6a492a1ab249517f533a72ec48
+            manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/86163bfc-8fea-46d5-b592-9343ed886d67.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: b26aeca42ca945e988f74eb9808bb31e9e8ab4abd27e203a0bfdcbb53e941bef
+            outcomeId: e72f7f90-ac34-46a8-b2bd-bff53060ceb2
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        id: separate-host-checks-from-required-verify:18
+        input:
+          input:
+            change: separate-host-checks-from-required-verify
+            changeDir: openspec/changes/separate-host-checks-from-required-verify
+            workspaceBaseline:
+              ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+          outputs:
+            full.build.check:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/evidence-service.test.ts
+                - test/project-config.test.ts
+                - test/workspace-guides.test.ts
+                - test/verification-review.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+              cwd: .
+              environment: f25767ba8c5c52782be8630098fee79d36bd2d2ce2fcd7f05322364896983eb2
+              exitCode: 0
+              inputAfter: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+              inputBefore: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+              manifestHash: 4ad4cac409d37072271863ad43e721d8ebeb7b6a492a1ab249517f533a72ec48
+              manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/86163bfc-8fea-46d5-b592-9343ed886d67.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.check.evidence:
+              contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+              ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+                ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+              plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              planEvidence:
+                contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+                ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              taskRevision: e093e8a3cf48a712f45cffd849eee3f09fe3229675e12dbca98b0fe68571ecd3
+            full.build.plan.evidence:
+              contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+              ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+                    handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+                    proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+                    requirementsEvidence:
+                      contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+                    sourceEvidence:
+                      contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+            full.design.document:
+              designDoc: openspec/changes/separate-host-checks-from-required-verify/design.md
+            full.design.evidence:
+              contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+              ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+              handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+              proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+              requirementsEvidence:
+                contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                ref: openspec/changes/separate-host-checks-from-required-verify
+              sourceEvidence:
+                contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                ref: openspec/changes/separate-host-checks-from-required-verify
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+                    ref: openspec/changes/separate-host-checks-from-required-verify
+            full.open.evidence:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+              ref: openspec/changes/separate-host-checks-from-required-verify
+            full.open.revalidate:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+        inputHash: f19adbd0b45f1d8a9d9f5f79bfce8977ef28e111980aedf09f5af3075fe2ae88
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: separate-host-checks-from-required-verify
+        status: pending
+        stepId: full.verify.run
         type: invoke_skill
     actionContexts:
       separate-host-checks-from-required-verify:1:
@@ -1492,6 +1836,312 @@ run_checkpoint:
             value:
               contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
         sequence: 15
+      separate-host-checks-from-required-verify:16:
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/evidence-service.test.ts
+                - test/project-detection.test.ts
+                - test/project-onboarding.test.ts
+                - test/workspace-guides.test.ts
+              changedDuringExecution:
+                - openspec/changes/simplify-host-run-continuation/comet-state.yaml
+              checkEpoch: 2
+              contentHash: 978451510d7c24a068cf6837ee54e0e52082d1fd860606c092768c38b00d8095
+              cwd: .
+              environment: 1ec40faced0590408366e09858454d90778a14d2da387df8613d8e20487b59b7
+              exitCode: 0
+              inputAfter: afe7d6268a8a41ad11e9e005c27c2a6f88aab96a022240085843dc223a523c71
+              inputBefore: 5520bccc269f52d16104eb0b41056e6c043c595d43d06176b1704ac78eda1c4a
+              manifestHash: 68e9270516d8e7b4caeebf3be8f9db3cf123bb90035191b337d35e121302a06d
+              manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/ba5c16ae-0ac4-4759-8edc-20ff5d75caae.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/92e7b8cb-d1ec-470b-882f-a6237f232ae3.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 15
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+                ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+              plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              planEvidence:
+                contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+                ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              taskRevision: e093e8a3cf48a712f45cffd849eee3f09fe3229675e12dbca98b0fe68571ecd3
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+              ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+                    handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+                    proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+                    requirementsEvidence:
+                      contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+                    sourceEvidence:
+                      contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/separate-host-checks-from-required-verify/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+              ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+              handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+              proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+              requirementsEvidence:
+                contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                ref: openspec/changes/separate-host-checks-from-required-verify
+              sourceEvidence:
+                contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+                    ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+              ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+        sequence: 16
+      separate-host-checks-from-required-verify:18:
+        results:
+          full.build.check:
+            sequence: 16
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/evidence-service.test.ts
+                - test/project-config.test.ts
+                - test/workspace-guides.test.ts
+                - test/verification-review.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+              cwd: .
+              environment: f25767ba8c5c52782be8630098fee79d36bd2d2ce2fcd7f05322364896983eb2
+              exitCode: 0
+              inputAfter: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+              inputBefore: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+              manifestHash: 4ad4cac409d37072271863ad43e721d8ebeb7b6a492a1ab249517f533a72ec48
+              manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/86163bfc-8fea-46d5-b592-9343ed886d67.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 17
+            value:
+              contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+              ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 15
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+                ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+              plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              planEvidence:
+                contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+                ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              taskRevision: e093e8a3cf48a712f45cffd849eee3f09fe3229675e12dbca98b0fe68571ecd3
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+              ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+                    handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+                    proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+                    requirementsEvidence:
+                      contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+                    sourceEvidence:
+                      contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/separate-host-checks-from-required-verify/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+              ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+              handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+              proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+              requirementsEvidence:
+                contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                ref: openspec/changes/separate-host-checks-from-required-verify
+              sourceEvidence:
+                contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+                    ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+              ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+        sequence: 18
       separate-host-checks-from-required-verify:4:
         results:
           full.open:
@@ -2118,37 +2768,198 @@ run_checkpoint:
           ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
           contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
           submissionId: 00edbbd4-47f2-4d9c-9673-e197bb308d9e
+      - id: separate-host-checks-from-required-verify:17
+        stepId: full.build.check.evidence
+        sequence: 17
+        kind: classic-build-check
+        status: resolved
+        results:
+          full.build.check:
+            sequence: 16
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/evidence-service.test.ts
+                - test/project-config.test.ts
+                - test/workspace-guides.test.ts
+                - test/verification-review.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+              cwd: .
+              environment: f25767ba8c5c52782be8630098fee79d36bd2d2ce2fcd7f05322364896983eb2
+              exitCode: 0
+              inputAfter: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+              inputBefore: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+              manifestHash: 4ad4cac409d37072271863ad43e721d8ebeb7b6a492a1ab249517f533a72ec48
+              manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/86163bfc-8fea-46d5-b592-9343ed886d67.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 15
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+                ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+              plan: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              planEvidence:
+                contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+                ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+              taskRevision: e093e8a3cf48a712f45cffd849eee3f09fe3229675e12dbca98b0fe68571ecd3
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 20a88a29a6eb385b7480842fb600f24f41c37f46d728e4b522194dba272481e1
+              ref: docs/superpowers/plans/separate-host-checks-from-required-verify.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+                    handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+                    proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+                    requirementsEvidence:
+                      contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+                    sourceEvidence:
+                      contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                      ref: openspec/changes/separate-host-checks-from-required-verify
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/separate-host-checks-from-required-verify/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c
+              ref: openspec/changes/separate-host-checks-from-required-verify/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/separate-host-checks-from-required-verify/.comet/handoff/design-context.json
+              handoffHash: 39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd
+              proposal: 新接入的普通验收由宿主按行为回报。配置显式表达普通验收政策，复用原验证输入、受保护提交与归档门禁。团队命令仍需真实机器回执，缺失、损坏、被移除时暂停。
+              requirementsEvidence:
+                contentHash: 8850dbca6f00dbf6d97235d0cc7647290dc72ca424d5eda2904dc66d318f2d60
+                ref: openspec/changes/separate-host-checks-from-required-verify
+              sourceEvidence:
+                contentHash: 5b7ede29111672e3214c37e382c3b4a66d67e677e35fda80139dfad31ea06542
+                ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: separate-host-checks-from-required-verify
+                  changeDir: openspec/changes/separate-host-checks-from-required-verify
+                  workspaceBaseline:
+                    ref: 3bacf3e4-92bb-40c7-991b-fccf0d5f94ac
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+                    ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+              ref: openspec/changes/separate-host-checks-from-required-verify
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
+          contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+          submissionId: 8ec5d9cb-08e3-40de-9f52-f46f1c48d9c4
     ready: []
     joins: {}
     outputs:
       full.build.check:
-        sequence: 14
+        sequence: 16
         value:
           argv:
             - node
             - node_modules/vitest/vitest.mjs
             - run
             - test/evidence-service.test.ts
-            - test/project-detection.test.ts
-            - test/project-onboarding.test.ts
+            - test/project-config.test.ts
             - test/workspace-guides.test.ts
-          changedDuringExecution:
-            - openspec/changes/simplify-host-run-continuation/comet-state.yaml
+            - test/verification-review.test.ts
+          changedDuringExecution: []
           checkEpoch: 2
-          contentHash: 978451510d7c24a068cf6837ee54e0e52082d1fd860606c092768c38b00d8095
+          contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
           cwd: .
-          environment: 1ec40faced0590408366e09858454d90778a14d2da387df8613d8e20487b59b7
+          environment: f25767ba8c5c52782be8630098fee79d36bd2d2ce2fcd7f05322364896983eb2
           exitCode: 0
-          inputAfter: afe7d6268a8a41ad11e9e005c27c2a6f88aab96a022240085843dc223a523c71
-          inputBefore: 5520bccc269f52d16104eb0b41056e6c043c595d43d06176b1704ac78eda1c4a
-          manifestHash: 68e9270516d8e7b4caeebf3be8f9db3cf123bb90035191b337d35e121302a06d
-          manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/ba5c16ae-0ac4-4759-8edc-20ff5d75caae.manifest
-          receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/92e7b8cb-d1ec-470b-882f-a6237f232ae3.log
+          inputAfter: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+          inputBefore: b43a9667c8d4095413ab014b8f106d9e45bcdacc9e1a3f1aef97696fcf4d428c
+          manifestHash: 4ad4cac409d37072271863ad43e721d8ebeb7b6a492a1ab249517f533a72ec48
+          manifestRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/86163bfc-8fea-46d5-b592-9343ed886d67.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
           reusable: false
           reused: false
           scope: build
           tier: full
           timeoutMs: 2700000
+      full.build.check.evidence:
+        sequence: 17
+        value:
+          contentHash: 55ecfb59bdcaacfef1224b2db2eb0e8df4f1b02954b63bbd5637e5f6be799bb8
+          ref: .comet/runtime/classic-sdk-checks/b594c93db2abfee9930225bf5ac63d3948a99a1d09c305ed0191f8448dd3c93c/46584318-d874-427f-92e2-36b2eb99f836.log
       full.build.configure:
         sequence: 9
         value:
@@ -2179,7 +2990,7 @@ run_checkpoint:
                 subagentDispatch: null
                 tddMode: tdd
       full.build.execute:
-        sequence: 13
+        sequence: 15
         value:
           event: build-complete
       full.build.plan:
@@ -2271,6 +3082,6 @@ run_checkpoint:
           contentHash: ad63afaa32809670a6f8d6ea591013cb083ee8a636cbf5a2c969322b9fdcc5ed
     children: []
     lineage: []
-  sourceRevision: 23
-  sourceHash: 909f6bdcc63de31c74154c49f4d72dde7143a73436705cc525426802f1a04d30
-check_epoch: 2
+  sourceRevision: 28
+  sourceHash: aaeb38a955e87780fc6dcf6004b5c7155eece2571a23abb8a2665b8b870780de
+check_epoch: 3

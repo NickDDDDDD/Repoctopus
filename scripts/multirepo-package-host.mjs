@@ -981,6 +981,8 @@ function recoverPublication() {
   write('lost-response', { exit: lost.status, stdout: lost.stdout, stderr: lost.stderr });
   const unknown = status();
   assert.equal(unknown.state.workExecution.continuation, 'reconcile');
+  assert.equal(unknown.hostStep.kind, 'archive-publish');
+  assert(unknown.hostStep.argv.includes(state.runId));
   assert.equal(pulls().length, 3);
   assert(records('requests.jsonl').some((item) => item.service === 'fault'));
   const afterCreate = writes();
@@ -1148,6 +1150,7 @@ function verifyTerminal() {
     const response = pull(action);
     assert.deepEqual(response.result.state, before.state);
     assert.equal(response.result.continuation.continuation, 'done');
+    assert.equal(response.result.hostStep.kind, 'done');
     assert.deepEqual(response.nextActions, []);
     assert.deepEqual(durable(), hashes);
     assert.deepEqual(writes(), effects);
@@ -1238,6 +1241,10 @@ if (mode === 'first') {
 } else {
   assert.equal(mode, 'finish');
   const before = read('cold-before');
+  const location = cli('locate-cold', ['run', 'locate', '--change', changeId]).result;
+  assert.equal(location.kind, 'resume');
+  assert.equal(location.candidates[0].runId, state.runId);
+  assert(location.argv.includes(workspace));
   if (driftScenario === 'read-input') {
     git(observer, 'switch', '-c', 'unapproved-build-input');
     const denied = pull('resume').result;
@@ -1516,6 +1523,7 @@ for (let step = 0; step < 40; step++) {
     }
   }
   if (current.currentWork.kind === 'specification.close') {
+    assert.equal(status().hostStep.kind, 'archive-publish');
     assert.equal(publish().stage, 'specification-closed');
   }
   if (current.currentWork.kind === 'delivery.publish') recoverPublication();

@@ -2,7 +2,7 @@
 change_id: d7f6329b-380f-44b7-99e3-c8cff0640c33
 workflow: full
 language: zh-CN
-phase: build
+phase: verify
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -31,7 +31,7 @@ classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v1
-  hash: 0337c6813f44602703ea9cc5bdae372ef21d88d6dfa50f6408d9f673824644cc
+  hash: 168eb87156af64e52d03c88af007356e1286d582f2ccb4220fd976607b0d4d9c
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 2
+      checkEpoch: 3
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -69,7 +69,7 @@ run_checkpoint:
       handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
       isolation: current
       language: zh-CN
-      phase: build
+      phase: verify
       plan: docs/superpowers/plans/simplify-host-run-continuation.md
       reviewMode: thorough
       subagentDispatch: null
@@ -81,7 +81,7 @@ run_checkpoint:
       verifyResult: pending
       workflow: full
     status: running
-    sequence: 15
+    sequence: 18
     actions:
       - attempt: 1
         claim:
@@ -863,6 +863,15 @@ run_checkpoint:
         stepId: full.build.check
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/simplify-host-run-continuation:15/1
+          token: portable-c3ed00f77fef177fd007f87e6fdef5d97c98baf172d7d38d68c66a7c3f1276e2
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
         id: simplify-host-run-continuation:15
         input:
           input:
@@ -993,15 +1002,353 @@ run_checkpoint:
             full.open.revalidate:
               contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
         inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+        outcome:
+          actionId: simplify-host-run-continuation:15
+          attempt: 1
+          claimToken: portable-c3ed00f77fef177fd007f87e6fdef5d97c98baf172d7d38d68c66a7c3f1276e2
+          inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+          outcomeId: 34d2bd54-56c4-403a-8e0c-1f953189fb6a
+          output:
+            event: build-complete
+          status: succeeded
         protocolVersion: 1
-        receipts: []
+        receipts:
+          - hash: f5d95381cd4dd4647ffd121ab818c655a1a6f78eb389d2270b8ba121ee495ed0
+            outcomeId: 34d2bd54-56c4-403a-8e0c-1f953189fb6a
         reconciliations: []
         ref: comet-build
         requiredCapabilities: []
         retry: manual
         runId: simplify-host-run-continuation
-        status: pending
+        status: succeeded
         stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-6b62424854b24354490196b0d2d17e21cbb9c0ad443790b53a97b405cb583ba9
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:16
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.build.check:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/host-step.test.ts
+                - test/locate-change.test.ts
+                - test/runtime-recovery.test.ts
+                - test/work-execution-recovery.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 4ebc60e9b7cc48fd2f9db7174bb2ab458f51f09a2b9f9f7982e6173b8744f53a
+              cwd: .
+              environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+              exitCode: 1
+              inputAfter: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+              inputBefore: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+              manifestHash: d7954d489f31da8424c5e01f7966b9445139af36facb7d6f9cae7e8ec93f70d1
+              manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/64659436-76e8-486d-8094-c3e6ab4624a1.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/802bb6fa-2ff7-48c8-aded-3376301d93da.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+                ref: openspec/changes/simplify-host-run-continuation/design.md
+              plan: docs/superpowers/plans/simplify-host-run-continuation.md
+              planEvidence:
+                contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+                ref: docs/superpowers/plans/simplify-host-run-continuation.md
+              taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+            full.build.plan.evidence:
+              contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+                    handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+                    proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                      和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+                    requirementsEvidence:
+                      contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                      ref: openspec/changes/simplify-host-run-continuation
+                    sourceEvidence:
+                      contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                      ref: openspec/changes/simplify-host-run-continuation
+            full.design.document:
+              designDoc: openspec/changes/simplify-host-run-continuation/design.md
+            full.design.evidence:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+                    ref: openspec/changes/simplify-host-run-continuation
+            full.open.evidence:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+            full.open.revalidate:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+        inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+        outcome:
+          actionId: simplify-host-run-continuation:16
+          attempt: 1
+          claimToken: portable-6b62424854b24354490196b0d2d17e21cbb9c0ad443790b53a97b405cb583ba9
+          inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+          outcomeId: 71a4ca2a-072c-40f4-a107-566e51988b4d
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/host-step.test.ts
+              - test/locate-change.test.ts
+              - test/runtime-recovery.test.ts
+              - test/work-execution-recovery.test.ts
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+            cwd: .
+            environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+            exitCode: 0
+            inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+            inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+            manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+            manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 1f84de429944aa63c4e413198aa682e55c4064ab90d717d96d0f2adbdb64862a
+            outcomeId: 71a4ca2a-072c-40f4-a107-566e51988b4d
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        id: simplify-host-run-continuation:18
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.build.check:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/host-step.test.ts
+                - test/locate-change.test.ts
+                - test/runtime-recovery.test.ts
+                - test/work-execution-recovery.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+              cwd: .
+              environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+              exitCode: 0
+              inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+              inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+              manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+              manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.check.evidence:
+              contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+              ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+                ref: openspec/changes/simplify-host-run-continuation/design.md
+              plan: docs/superpowers/plans/simplify-host-run-continuation.md
+              planEvidence:
+                contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+                ref: docs/superpowers/plans/simplify-host-run-continuation.md
+              taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+            full.build.plan.evidence:
+              contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+                    handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+                    proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                      和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+                    requirementsEvidence:
+                      contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                      ref: openspec/changes/simplify-host-run-continuation
+                    sourceEvidence:
+                      contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                      ref: openspec/changes/simplify-host-run-continuation
+            full.design.document:
+              designDoc: openspec/changes/simplify-host-run-continuation/design.md
+            full.design.evidence:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+                    ref: openspec/changes/simplify-host-run-continuation
+            full.open.evidence:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+            full.open.revalidate:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+        inputHash: 94494f70299a91a400fd775eafd39944f6b5edb75d314e0b172c2cbe2af1cb5a
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: pending
+        stepId: full.verify.run
         type: invoke_skill
     actionContexts:
       simplify-host-run-continuation:1:
@@ -1510,6 +1857,315 @@ run_checkpoint:
             value:
               contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
         sequence: 15
+      simplify-host-run-continuation:16:
+        results:
+          full.build.check:
+            sequence: 14
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/host-step.test.ts
+                - test/locate-change.test.ts
+                - test/runtime-recovery.test.ts
+                - test/work-execution-recovery.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 4ebc60e9b7cc48fd2f9db7174bb2ab458f51f09a2b9f9f7982e6173b8744f53a
+              cwd: .
+              environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+              exitCode: 1
+              inputAfter: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+              inputBefore: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+              manifestHash: d7954d489f31da8424c5e01f7966b9445139af36facb7d6f9cae7e8ec93f70d1
+              manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/64659436-76e8-486d-8094-c3e6ab4624a1.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/802bb6fa-2ff7-48c8-aded-3376301d93da.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 15
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+                ref: openspec/changes/simplify-host-run-continuation/design.md
+              plan: docs/superpowers/plans/simplify-host-run-continuation.md
+              planEvidence:
+                contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+                ref: docs/superpowers/plans/simplify-host-run-continuation.md
+              taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+                    handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+                    proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                      和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+                    requirementsEvidence:
+                      contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                      ref: openspec/changes/simplify-host-run-continuation
+                    sourceEvidence:
+                      contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                      ref: openspec/changes/simplify-host-run-continuation
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/simplify-host-run-continuation/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+                    ref: openspec/changes/simplify-host-run-continuation
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+        sequence: 16
+      simplify-host-run-continuation:18:
+        results:
+          full.build.check:
+            sequence: 16
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/host-step.test.ts
+                - test/locate-change.test.ts
+                - test/runtime-recovery.test.ts
+                - test/work-execution-recovery.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+              cwd: .
+              environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+              exitCode: 0
+              inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+              inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+              manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+              manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 17
+            value:
+              contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+              ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 15
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+                ref: openspec/changes/simplify-host-run-continuation/design.md
+              plan: docs/superpowers/plans/simplify-host-run-continuation.md
+              planEvidence:
+                contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+                ref: docs/superpowers/plans/simplify-host-run-continuation.md
+              taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+                    handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+                    proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                      和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+                    requirementsEvidence:
+                      contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                      ref: openspec/changes/simplify-host-run-continuation
+                    sourceEvidence:
+                      contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                      ref: openspec/changes/simplify-host-run-continuation
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/simplify-host-run-continuation/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+                    ref: openspec/changes/simplify-host-run-continuation
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+        sequence: 18
       simplify-host-run-continuation:4:
         results:
           full.open:
@@ -2148,11 +2804,170 @@ run_checkpoint:
           ref: docs/superpowers/plans/simplify-host-run-continuation.md
           contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
           submissionId: e336b86a-f007-419b-9f3c-5d1aa80e9173
+      - id: simplify-host-run-continuation:17
+        stepId: full.build.check.evidence
+        sequence: 17
+        kind: classic-build-check
+        status: resolved
+        results:
+          full.build.check:
+            sequence: 16
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/host-step.test.ts
+                - test/locate-change.test.ts
+                - test/runtime-recovery.test.ts
+                - test/work-execution-recovery.test.ts
+              changedDuringExecution: []
+              checkEpoch: 2
+              contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+              cwd: .
+              environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+              exitCode: 0
+              inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+              inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+              manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+              manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.execute:
+            sequence: 15
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+                ref: openspec/changes/simplify-host-run-continuation/design.md
+              plan: docs/superpowers/plans/simplify-host-run-continuation.md
+              planEvidence:
+                contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+                ref: docs/superpowers/plans/simplify-host-run-continuation.md
+              taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+                    handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+                    proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                      和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+                    requirementsEvidence:
+                      contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                      ref: openspec/changes/simplify-host-run-continuation
+                    sourceEvidence:
+                      contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                      ref: openspec/changes/simplify-host-run-continuation
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/simplify-host-run-continuation/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: simplify-host-run-continuation
+                  changeDir: openspec/changes/simplify-host-run-continuation
+                  workspaceBaseline:
+                    ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+                    ref: openspec/changes/simplify-host-run-continuation
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+          contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+          submissionId: 2f7db93b-fbd8-41e1-8484-ff313c7f5ca3
     ready: []
     joins: {}
     outputs:
       full.build.check:
-        sequence: 14
+        sequence: 16
         value:
           argv:
             - node
@@ -2164,20 +2979,25 @@ run_checkpoint:
             - test/work-execution-recovery.test.ts
           changedDuringExecution: []
           checkEpoch: 2
-          contentHash: 4ebc60e9b7cc48fd2f9db7174bb2ab458f51f09a2b9f9f7982e6173b8744f53a
+          contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
           cwd: .
           environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
-          exitCode: 1
-          inputAfter: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
-          inputBefore: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
-          manifestHash: d7954d489f31da8424c5e01f7966b9445139af36facb7d6f9cae7e8ec93f70d1
-          manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/64659436-76e8-486d-8094-c3e6ab4624a1.manifest
-          receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/802bb6fa-2ff7-48c8-aded-3376301d93da.log
+          exitCode: 0
+          inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+          inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+          manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+          manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
           reusable: false
           reused: false
           scope: build
           tier: full
           timeoutMs: 2700000
+      full.build.check.evidence:
+        sequence: 17
+        value:
+          contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
       full.build.configure:
         sequence: 9
         value:
@@ -2208,7 +3028,7 @@ run_checkpoint:
                 subagentDispatch: null
                 tddMode: tdd
       full.build.execute:
-        sequence: 13
+        sequence: 15
         value:
           event: build-complete
       full.build.plan:
@@ -2302,6 +3122,6 @@ run_checkpoint:
           contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
     children: []
     lineage: []
-  sourceRevision: 23
-  sourceHash: 8bd589bc75cc3755a61089de8a757030f2bc4e66c24cfd4306e07a3b7fb87ff9
-check_epoch: 2
+  sourceRevision: 28
+  sourceHash: 9629208eee580d297c2ade11250458772fb18a58b9528c237c3a28a10f297c1b
+check_epoch: 3
