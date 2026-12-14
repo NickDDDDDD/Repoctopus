@@ -225,6 +225,7 @@ export interface WorkOutcomeValidationRecord {
 }
 
 export type WorkExecutionResult =
+  | import('../change-lifecycle/verification-review.js').VerificationReview
   | OpenClarification
   | BuildStrategyCandidate
   | {

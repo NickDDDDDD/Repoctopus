@@ -1,3 +1,4 @@
+import { assertAttributableFailure } from '../domains/change-lifecycle/verification-review.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -1299,6 +1300,11 @@ export class EvidenceCoordinator extends Service {
       );
     const receipts = await Promise.all(
       status.bundle.receiptIds.map((id) => this.store.loadReceipt(id)),
+    );
+    assertAttributableFailure(
+      protocol.plan.packages.length,
+      status.bundle.checks,
+      status.context.plan.nodes,
     );
     const facts = deriveVerifyRepairScope({
       bundle: status.bundle,

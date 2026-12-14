@@ -710,8 +710,21 @@ function build(claim) {
         implementationDigest: hash(JSON.stringify(inspected)),
         reviewerExecutionId: claim.invocation.invocationId,
       };
-    } else
+    } else {
       cli('verify-spec-validation-' + l.checkEpoch, ['spec', 'validate', '--change', changeId]);
+      result = {
+        schemaVersion: 1,
+        kind: 'verification-review',
+        inputDigest: input.inputDigest,
+        entries: input.tasks.flatMap((t) =>
+          t.acceptanceCriteria.map(({ acceptanceId }) => ({
+            acceptanceId,
+            status: 'passed',
+            evidenceRef: 'review-' + l.checkEpoch + '#' + acceptanceId,
+          })),
+        ),
+      };
+    }
     message =
       'Reviewed actual Git diffs, exact scopes, clean heads, and current task/completion identities. ' +
       'Machine evidence remains the authority for acceptance.';
