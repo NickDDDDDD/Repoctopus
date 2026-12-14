@@ -500,6 +500,28 @@ if (
 ) {
   findings.push('Invalid third_party/upstream-baselines.json');
 } else {
+  const audit = await readFile(
+    path.join(root, 'third_party', 'upstream-alignment-audit.md'),
+    'utf8',
+  );
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/u.test(upstreamBaselines.lastAuditedOn) ||
+    !audit.includes(upstreamBaselines.lastAuditedOn)
+  ) {
+    findings.push('Upstream audit date missing from audit report');
+  }
+  const records = audit.split('\n').map((line) => line.split('|').map((cell) => cell.trim()));
+  for (const entry of upstreamBaselines.upstreams) {
+    if (
+      !records.some(
+        ([, id, pin, , commit]) =>
+          id?.toLowerCase() === entry.id &&
+          pin === entry.pinnedTag &&
+          commit === '`' + entry.auditedBranchCommit + '`',
+      )
+    )
+      findings.push('Missing upstream audit record for ' + entry.id);
+  }
   const dshBaseline = upstreamBaselines.upstreams.find((entry) => entry.id === 'dsh');
   const cometBaseline = upstreamBaselines.upstreams.find((entry) => entry.id === 'comet');
   if (

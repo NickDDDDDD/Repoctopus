@@ -1,111 +1,53 @@
-# DSH / Comet 全量上游对齐审计
+# DSH 与 Comet 上游审计
 
-审计日期：2026-11-01。机器基线见 `upstream-baselines.json`；本报告按 Repoctopus 产品能力逐域闭合，并分别审计旧发布→新发布、新发布→默认分支头。这里的“全量”表示所有相关能力都有采用、拒绝或延后结论，不表示复制上游的全部代码。
+本轮审计日期为 2026-12-15。下表与 [机器基线](upstream-baselines.json) 一起维护。已审计表示已评估该提交之前与产品相关的变更。产品实际采用的代码仍由来源清单、许可证和 lockfile 确定。[上轮记录](https://github.com/NickDDDDDD/Repoctopus/blob/f408764cb915e26b1467b78be5e958f27fcf37f0/third_party/upstream-alignment-audit.md)保留了初始能力矩阵和历史选择。
 
-## 固定事实
-
-| 上游 | 旧发布 | 采用发布 | 已审计分支头 | 关系 |
-| --- | --- | --- | --- | --- |
-| DSH | `dsh-v0.2.1-rc.3` / `1f81c047fc48fa190a683e469daa699857e9afe8` | `dsh-v0.2.1-rc.5` / `b830ec950faba0a46dda564be3e2d854afed94f1` | `master` / `ce7073d51254c26cd63b22a60835b8f948deb447` | rc.3 → rc.5 → master 均为祖先链 |
-| Comet | `0.5.0` / `aeb1a6598034e28ce46b8422d4dbd8785e607bd7` | `0.5.1` / `35c9860b77b42bafa0c2d80d8d695889f888a924` | `master` / `63d2ba736a24090ee826c012b5963a579ca5fb8c` | 0.5.0 → 0.5.1 → master 均为祖先链 |
-
-两个上游许可证均为 MIT 且发布间文本摘要不变。基线 schema v2 明确区分：`pinnedTagCommit` 是产品采用和 provenance 的来源，`auditedBranchCommit` 只是每日漂移与候选审计边界。
-
-## 结论
-
-- 八个 DSH 直接包统一升级并固定为 `0.2.1-rc.5`；npm registry 元数据、tarball 解包身份、integrity 和 lockfile 一致。
-- rc.3→rc.5 的 Skill、Filesystem Skill、Cordis 与 Loader 行为源码不变；登记的桌面参考面只有 `apps/desktop/package.json` 发布元数据变化。
-- Cordis 4.0.5 与 Loader 1.0.6 快照字节不变，因此只推进它们所属的 DSH 发布身份，不改包版本和逐文件摘要。
-- Comet 来源移动到 0.5.1；20 个登记来源中只有 `native-lock.ts` 与 `classic-command-checks.ts` 的来源摘要变化，20 个 Repoctopus 目标摘要均不变。
-- DSH master 与 Comet master 的未发布变化只形成候选或拒绝结论，不进入发布快照，也不在本 Change 改写 Runtime。
-- 自举暴露的 frozen Work packet、skip-specs Gate 和 Provider INFO 严重度问题已记录，但统一留给后续核心可靠性 Change。
-
-## 四段增量审计
-
-### DSH rc.3 → rc.5
-
-| 相关面 | 差异事实 | 决定 |
-| --- | --- | --- |
-| 八个直接包 | 精确 `0.2.1-rc.5` 均已发布，解包 `name/version` 与 registry shasum/integrity 一致 | 采用；package、overrides 与 lockfile 一次升级 |
-| Skill Registry | `packages/skill/skill/src/index.ts` 行为源码不变 | 采用新发布包，不重写 Registry |
-| Filesystem Skill | 登记源码不变 | 保持现有适配器和来源摘要 |
-| Cordis / Loader | `vendor/cordis` 与 `vendor/loader` 的 tag-to-tag diff 为空 | 保持不可变快照字节，只更新所属 DSH tag/commit |
-| Desktop | 登记面只有 `apps/desktop/package.json` 的发布版本元数据变化 | 更新参考摘要；不把 DSH 桌面依赖范围覆盖到 Repoctopus 的安全精确版本 |
-| Agent/Session/Workspace/Webhook | 不属于当前采用闭包 | 继续拒绝进入产品运行时 |
-
-### DSH rc.5 → master
-
-该区间有大量快速开发提交；先按产品登记面筛选，再审查相邻测试和提交历史。登记面中只有五个路径变化。
-
-| 相关面 | 分支尾部事实 | 决定 |
-| --- | --- | --- |
-| Filesystem Skill | 单个 root 发现失败时记录并跳过该 root，保留其余 root，同时把观察标为 incomplete | 延后；是 Provider 可靠性候选，但必须通过独立 Change 适配 Repoctopus 显式 roots 与遥测 |
-| Desktop Host/Shell | `host-process.ts`、`main.ts` 与启动测试增加 shutdown、恢复、诊断和菜单/生命周期改动 | 延后到正式发布；不从 master 摘取未发布桌面行为 |
-| Desktop package | 依赖与发布元数据继续变化 | 拒绝直接采用范围；Repoctopus 保持已审计的精确安全版本 |
-| Cordis / Loader | 当前发布采用面不随 master 自动移动 | 不伪装成 npm 快照，等待对应正式发布后再审计 |
-| 产品 Session/Agent/UI | 变化量很大但与 Repoctopus 外部 Agent、多仓 Change Run 边界不一致 | 不采用产品壳；仅在具体缺口 Change 中取证 |
-
-### Comet 0.5.0 → 0.5.1
-
-| 相关面 | 差异事实 | 决定 |
-| --- | --- | --- |
-| Classic reusable checks | 有效 timeout 进入复用身份，避免配置变化后重用旧结果 | 更新来源摘要；原则已纳入后续可靠性审计，本 Change 不改产品 Runtime |
-| Native lock diagnosis | 新增 typed busy error、malformed/unknown 观察和精确 recovery token | 延后；作为 recoverable lease/lock 的成熟参考 |
-| Native lock repair | 必须重新观察同一 token 并明确确认 owner stopped；不能靠时间流逝接管 | 延后；采纳原则，不复制 Native 状态根 |
-| 发布流水线 | artifact 自检、可选完整 Eval receipt、changelog 与格式 | 不采用；属于 Comet 自身发布工程 |
-
-完整文件和摘要证据见 `comet/0.5.1-audit.md`。
-
-### Comet 0.5.1 → master
-
-该区间先后包含三个变更：`4901cac` 允许 Comet Native 在 Shape 确认前重定向 declared Specs，确认后仍受保护；`9208b4b` 用原始 size/hash 证明 UTF-8 BOM 字节身份后再接受 candidate check，且不改写文件；`63d2ba7` 增加 MiniMax Code 平台检测、安装文档和集成测试。Repoctopus 不使用 Native Shape 状态根，也没有该未登记 Native candidate 路径，因此前两项不复制实现，只保留“批准前可纠正、批准后旧批准失效”和“规范化前证明原始字节身份”的参考原则。MiniMax 变更没有修改 Comet Classic、Runtime SDK、Engine 或生命周期状态机，且 Repoctopus Host 由外部 Agent 与 Cordis 边界承载，因此只推进默认分支审计身份，不升级固定的 `0.5.1` 采用版本，也不复制平台适配。
-
-## 能力覆盖矩阵
-
-状态含义：`采用` 是直接包/不可修改快照；`适配` 是登记来源的实质改写；`参考` 是审查后保留 Repoctopus 原生边界；`拒绝` 是明确不进入产品。
-
-| Repoctopus 能力域 | Comet 证据 | DSH 证据 | 当前结论 |
+| 上游 | 采用版本 | 本次审查的候选发布 | 已审计 master |
 | --- | --- | --- | --- |
-| Plugin composition | 无 Cordis Runtime | Cordis 4.0.5、Loader 1.0.6 | 采用 DSH 发布快照；rc.5 字节不变 |
-| Engine / resolver / guardrails | Engine、Workflow Contract | Agent Loop 面向模型回合 | 适配 Comet，保持纯 Engine |
-| Change Run / phase | Classic 五阶段、固定 Definition、claim/outcome | Session 持久化面向 DSH 产品 | 适配 Comet 思路；一个权威 Run 贯穿五阶段 |
-| Action/Work execution | reserve→host→commit、精确 recovery | Jobs/Agent dispatch | 适配 Comet，Host 由 Repoctopus/Cordis 边界承载 |
-| Protected transitions | Classic guard/store、approval hash | Session lease/migration fence | 适配 Comet；Validator/Receipt 决定推进 |
-| Process safety | argv-safe spawn、进程身份与树终止 | subprocess/win32 process | 已适配 Comet；不引入 DSH Agent shell |
-| Filesystem safety | race-safe read、atomic file、lock | fs sandbox/observation | 已适配 Comet；DSH root 隔离修复延后 |
-| Multi-repository workspace | 单项目/单仓 | Workspace 偏 Session 工作区 | 保持 Repoctopus 原生团队 Workspace 与多仓模型 |
-| Project onboarding | 无多仓确认流 | 无产品等价物 | 原生确定性扫描、补全和用户确认 |
-| Skill integration | Action 固定 Skill/能力/scope | `ctx.skills` Registry 与 filesystem provider | 采用 DSH Registry，适配 Comet 绑定不变量 |
-| Team Skill configuration | Workflow Application/Creator 较重 | Provider roots/rank | 原生配置扩展；核心 Action Skill 不允许被任意替换 |
-| Specification authority | OpenSpec integration、Shape | 无 Specification Provider | 原生可替换 Provider；当前实现为 OpenSpec Store |
-| Build planning/execution | Build configure/plan/execute/check | Subagent/Agent 能力 | 采用阶段思想；Tasks 是规格任务权威，Runtime Work 是执行计划 |
-| Verification | Check receipt、Evidence、Verifier | Session/Job 结果 | 适配 Comet；Agent success 不等于验收通过 |
-| Archive/publication | preflight、finish、resume probe | Workspace changes | 适配到多仓 Publication Receipt；不等待 MR 合入 |
-| Event/Webhook | 无必要的合入等待 | experimental fire-and-forget Session dispatch | 拒绝核心 Webhook/daemon；按需 reconcile |
-| Evidence/retention | Native Evidence/Receipt | Session log | 行为适配 Comet，不引入其产品状态根 |
-| Repository fingerprint | Native snapshot/fence | 无等价多仓 fence | 适配 Comet 并组合多仓身份 |
-| Desktop Dashboard | Run view/trace | Electron Shell/Host/Tray | DSH 进程边界适配；同一 OTLP 数据源，只读投影 Run |
-| Telemetry | Runtime metrics | Cordis OTel service/exporter | 原生低基数 OTLP；上游作为关闭/恢复参考 |
-| CLI/provenance | Comet CLI 强耦合产品 | DSH CLI 强耦合 Agent 产品 | 保持版本化 Repoctopus CLI 和机器可查 provenance |
+| DSH | dsh-v0.2.1-rc.5 | [dsh-v0.3.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/tree/3c8592f5417a5cb74e52832ac656260f3a3b58ee) | `5cbf6b8d614020bb10f4c1343b0f26c61a40767f` |
+| Comet | 0.5.1 | [0.5.9](https://github.com/rpamis/comet/tree/bdcf1567967e7dc37f3a20a2c0d3567a0853f2bf) | `0c779fb0c283e74ecc1cf995a0152787f70a42c6` |
 
-## 恢复与一致性边界
+## 取证范围
 
-Comet 0.5.1 再次确认：等待超时不是执行失败，已派发 verifier 仍是同一任务，未知外部结果必须先观察再决定，lock repair 必须绑定精确 token。Repoctopus 后续核心可靠性 Change 应把这些原则映射到 frozen Work packet、Host Outcome、Specification Provider Gate 与 diagnostics，不应新增 lifecycle generation 或第二套状态权威。
+- [DSH](https://github.com/deepseek-ai/deepseek-harness/compare/ce7073d51254c26cd63b22a60835b8f948deb447...5cbf6b8d614020bb10f4c1343b0f26c61a40767f) 从上次审计的 ce7073d5 到候选发布有 6,770 个提交，发布到分支头有 40 个。全段 16,950 个差异路径。补齐浅克隆缺少的历史后复算。以登记包、快照、桌面参考面、相邻测试和遥测为筛选条件，未逐行审阅所有产品功能。
+- [Comet](https://github.com/rpamis/comet/compare/63d2ba736a24090ee826c012b5963a579ca5fb8c...0c779fb0c283e74ecc1cf995a0152787f70a42c6) 从 63d2ba73 到候选发布有 36 个提交，之后 8 个。核对 44 条提交主题、发布说明、相关源码及测试。对 [登记来源](comet/source-manifest.json) 的 references 和 files 按路径去重，采用发布到候选发布共 36 条，26 条变化、4 条消失、6 条不变。候选发布后这些路径没有进一步变化。
+- 两组均用 `git merge-base --is-ancestor` 验证采用发布、上次审计头、候选发布、本轮头依次可达。用 `git rev-list --count A..B` 和 `git diff --no-renames --name-status A B -- <路径>` 复核数量。两组的 MIT LICENSE 文件在四个边界分别相同，DSH 对象为 c1f7a78e，Comet 为 12bcebbd。此次不引入上游源码。
 
-`recover-protected-branch-rebinding` 继续采用该显式 rebind/checkpoint 原则：Runtime 自己要求的 workspace 修正必须绑定前一 rejected Action 的不可变证据并恢复同一 Run，未知漂移仍 fail closed。Repoctopus 的适配点是多仓 Plan 的精确 write-set 与不可变 Work Descriptor；没有复制 Comet 单仓 Store、SDK 或产品状态格式。
+## Comet
 
-当前版本刷新 Change 不做上述 Runtime 修复。原因不是兼容旧设计，而是避免 provenance 变更与行为重构混在一个验证边界中。已发现问题保留在本 Change 的 Design “Deferred Core Reliability Findings” 中，并将在归档后建立独立 Specification Change。
+### 影响最大的策略变化
 
-## 每日漂移策略
+[0.5.3 的变更说明](https://github.com/rpamis/comet/blob/0.5.9/CHANGELOG.md)将普通检查交给 Agent 平台。Classic 在 Build、Verify 接受实际检查报告，Agent 判断文件变更后的复验范围。SDK 请求、安装摘要、用户批准、Git 提交和归档恢复仍有独立身份。在 `classic-sdk-application.ts` 中，`classicSdkEvidenceInputHash` 取原 Action 的 inputHash。在 `classic-sdk-revision-readiness.ts` 中，Plan 复查比较 ref。不能把同名字段解释成对当前文件重算的内容证明。
 
-`npm run check:upstream` 分别比较默认分支与 `auditedBranchCommit`、发布标签与 `pinnedTagCommit`。任何分支前进、标签缺失或标签移动都返回非零；provenance 只绑定 `pinnedTagCommit`。
+保留 Repoctopus 多仓的机器 Evidence、审批内容绑定、外部提交拦截与命令输入复用。参考 Comet 按当前候选判断、避免无关变动撤销有效工作。旧版 Classic 的 check-policy、check-snapshot 及 Native 的 native-lock、native-snapshot 四个登记源文件已删除。原始归属继续指向 0.5.1，后续移植按文件记录实际来源，不把旧实现全部改署 0.5.9。
 
-发现漂移后必须：
+| 范围及上游证据 | 对照与决定 |
+| --- | --- |
+| Windows 文件读取，`platform/fs/race-safe-read.ts`、`test/platform/race-safe-read.test.ts`、[上游研究](https://github.com/rpamis/comet/blob/0.5.9/docs/research/2026-11-16-windows-race-safe-read.zh.md) | **发布前优先修复**。我们的同一文件对象检查可漏掉原地等长覆盖。Windows 对照实验中在 beforeFinalCheck 把 alpha 覆写为 bravo，Repoctopus 两个入口均接受旧值，0.5.9 两个入口均拒绝。影响 OpenSpec、Skill、恢复文件和 Evidence 指纹的读取边界，尚无证据表明它导致过某次用户事故。下一步独立修改，比较内容状态，Windows 同句柄复读或流式复算，测试等长替换、大文件、取消、路径交换与耗时。 |
+| Windows 进程，`platform/process/spawn-command.ts` 和 `terminate-process-tree.ts` | **下一优先级**。0.5.2 起识别已知 Node 包管理器启动脚本并直启，最新实现还区分 taskkill 退出与句柄关闭。我们在批处理参数检查后仍经 PowerShell。先测 npm、pnpm、未知包装器、超时与子进程，保留未识别脚本防护和逐字参数。不能据此断言 #146 的耗时来自这一处。 |
+| 恢复和重新绑定，`classic-resume-probe.ts`、`classic-sdk-rebind.test.ts` | 参考跳过无受管状态的历史归档、按工作区找当前请求及 claim。0.5.9 可用可携带 checkpoint 在缺本地 Run 时重新绑定。保留多仓逐仓授权和未决动作阻断，待有跨机恢复需求再设计凭据来源。 |
+| Open、Design、Plan，`classic-sdk-design.ts`、`classic-sdk-revisions.test.ts` | 保留需求变化后旧答复失效、重提与审批同时切换、保留匹配的包和策略。#146 验证了先提交修订再领取 Design 的恢复路径。任务范围变化要重新批准，避免用已勾选任务推断新范围已获批。 |
+| Build 和 Verify，`classic-sdk-build.ts`、`classic-command-checks.ts`、`runtime-service.ts` | 复用原 claim 修正时改结果 ID，区分已提交、未知和可重试。借鉴报告按已接受事实填充。现有 verify-repair 保留有效包，全包作废前确认。没有把 #105、#120 的未取证现场计作已复现。 |
+| Archive，`classic-sdk-archive-preflight.test.ts`、`classic-sdk-delivery-inputs.test.ts` | 采纳前置依赖和执行后未知结果分流的原则。保留 Git 远端 OID、业务与规格分支范围、响应丢失后观察原请求的发布日志。Native Supervisor 的交付后选项不取代多仓交付策略。 |
+| Hotfix、Skill 和 Hook，`assets/skills-zh/comet-hotfix/SKILL.md` | 同样由用户选择局部缺陷预设，范围扩大时重新决定。保留 Open 四类材料与批准、完整流程独立 Design 批准。OpenSpec 2 的共享 .agents 输出、ZCode 和插件 Guard 不直接移植到目前 1.14.3 和五种宿主。先用隔离矩阵验证再升级。 |
+| Dashboard、记忆、插件、发布 | 参考工作区优先加载、按需查询、报告完整展示和单次命令内复用读取。保留本机 OTLP 接收、外部宿主、显式用量及独立 Release 门禁。0.5.9 后为文档和插件 Dashboard 更新器、版本提示等，不接管 Repoctopus 桌面升级。 |
 
-1. 在可清理临时 checkout 中固定 tag、branch、祖先关系与许可证。
-2. 分别审计旧发布→新发布、新发布→分支头。
-3. 对相关能力逐项给出采用、拒绝或延后结论。
-4. 更新精确依赖、来源摘要、采用报告和契约测试。
-5. 通过完整验证后才移动采用发布；分支审计身份可以独立前进。
+## DSH
 
-`.github/workflows/upstream-alignment.yml` 每日执行检查，也支持手动触发。网络检查与离线 `npm run verify` 分开，避免临时网络故障破坏可重复构建。
+[现有产品采用面](dsh-adoption.json) 和 [Cordis 快照](cordis-upstream.json) 保持不变。以下路径数量来自上次审计头到候选发布。已核对八个直接包、Core 和 Loader 的 npm 候选版本元数据，尚未对候选包进行安装兼容验收。
+
+| 模块 | 事实与决定 |
+| --- | --- |
+| `vendor/cordis`、`vendor/loader` | 分别有 8、6 个 src 文件变化。Core 4.0.5 → 4.2.0，Loader 1.0.6 → 1.2.0。事件分发在监听器抛错后继续执行并聚合同步异常，跳过已卸载监听器。Loader 涉及跨树分组转移、配置标识和解析。升级先验证错误隔离、dispose、重复装配、插件实例唯一性和持久化副作用。 |
+| `packages/skill/skill` 与 `skill-filesystem` | 各有两个 src 文件变化。SkillError、资源所属执行宿主、逐根警告与批量发现值得参考。Repoctopus 是显式团队根与固定 Action，不能因部分根失败静默改变同名 Skill 优先级。补齐预览的失败根诊断后再评估发现策略，受管运行继续拒绝缺失的必需层。 |
+| 八个直接包 | brand、scope、timeout 没有 src 差异。llm 14 个 src 变化涉及错误、流、媒体和重试，typert/protocol 3 个，util-crypto 1 个，util-values 2 个。Skill 0.3.0-rc.2 的 peer 新增 dsh-error 并要求 Cordis ~4.2.0。Loader 同样要求 ~4.2.0。**不能只升 Skill**。候选仍为预发布，单独验证完整 peer 闭包、锁文件、快照字节和 Windows 安装。 |
+| `apps/desktop` | 413 个差异路径，涉及 43 个 src 与 195 个测试路径。核对登记的 main、host-process、settings、main-startup 测试及包元数据。单实例和托盘入口未变。关注 Host 故障隔离、配置迁移与启动失败，保留 Electron 单实例与本地接收器。Linux 安装渠道、远端 Host 和屏幕传输不引入。 |
+| `packages/telemetry` | 9 个 src 和 7 个测试路径涉及会话头、账本和 Shell 信息。参考减少重复上报，不引入 Session 内容；当前的归档事件继续按 Run 记录宿主、代码和可用的完整用量。不会从 DSH 模型请求推算 IDE 用量。 |
+| 发布尾部 | 40 个提交合计 181 个差异路径。上述八包、Skill 文件发现、Core、Loader 和遥测没有额外差异。桌面两处是 pi-ai 补丁策略和配套测试。Agent、会话、模型适配器和 Webhook 不在采用范围。 |
+
+## 每日维护
+
+1. `npm run check:upstream -- --json` 只读检查，任何漂移仍返回非零。网络检查独立于离线验证。
+2. 默认分支定时、手动或审计文件合入时，工作流统一维护一个带受管标记的机器人 Issue。分支头不同就附比较链接、给出警告。固定标签移动或引用缺失会记录异常并失败。网络、权限、旧提交重跑或多个受管议题均不能确认已对齐。
+3. 审查本轮两端及中间发布，确认祖先关系和许可证。记录来源影响、采用决定和后续测试，更新本页表格、`lastAuditedOn` 和 `auditedBranchCommit`。需要升级时另行验证并同步包、锁文件和来源摘要。不要通过改采用标签消除漂移。
+4. 两个上游都匹配后自动关闭。下次漂移复用同一条 Issue。受管标记内由机器人更新，讨论放在评论或区块下方。
