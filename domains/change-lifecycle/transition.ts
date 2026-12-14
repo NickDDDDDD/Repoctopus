@@ -259,6 +259,7 @@ export interface HumanDecisionWaitCondition extends WaitConditionBase {
     failedNodeIds: readonly string[];
     failedAcceptanceIds: readonly string[];
     affectedPackageIds: readonly string[];
+    reasonCode?: 'all-completions-affected';
   };
   workspaceIntentRevision?: {
     errorCode: string;
@@ -2049,6 +2050,14 @@ export function evolveChangeLifecycle(options: {
   }
   if (observation.kind === 'verify-repair-decision-required') {
     const { wait } = observation;
+    const protocol = current.buildProtocol;
+    const broadRepair =
+      wait.verifyRepair.reasonCode === 'all-completions-affected' &&
+      protocol &&
+      protocol.packageCompletions.length > 1 &&
+      protocol.packageCompletions.every(({ packageId }) =>
+        wait.verifyRepair.affectedPackageIds.includes(packageId),
+      );
     if (
       current.phase !== 'verify' ||
       current.currentWork?.kind !== 'evidence.verify' ||
@@ -2056,8 +2065,8 @@ export function evolveChangeLifecycle(options: {
       current.currentWork.inputDigest !== wait.inputDigest ||
       current.checkEpoch !== observation.checkEpoch ||
       current.revision !== observation.expectedRevision ||
-      !current.buildProtocol?.verifyRepair ||
-      current.buildProtocol.verifyRepair.source.attemptId === wait.verifyRepair.attemptId
+      (!broadRepair && !protocol?.verifyRepair) ||
+      protocol?.verifyRepair?.source.attemptId === wait.verifyRepair.attemptId
     )
       throw new Error('Verify repair wait does not match the failed Verify checkpoint');
     return applyChangeLifecycleTransition({

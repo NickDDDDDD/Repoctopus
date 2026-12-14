@@ -113,6 +113,14 @@ export interface EvidenceStatus {
   attempt: EvidenceAttempt;
   bundle: EvidenceBundle | null;
   gate: EvidenceGateProjection | null;
+  failedNodes?: readonly {
+    nodeId: string;
+    required: boolean;
+    status: 'failed' | 'incomplete';
+    exitCode?: number;
+    findingCodes: readonly string[];
+    outputArtifacts: readonly { sha256: string; artifactType: string }[];
+  }[];
 }
 
 export interface EvidenceTelemetryStatus {
@@ -860,6 +868,7 @@ export class EvidenceCoordinator extends Service {
       this.store.loadAttempt(attemptId),
       context.bundleId ? this.store.loadBundle(context.bundleId) : Promise.resolve(null),
     ]);
+    const failedNodes: NonNullable<EvidenceStatus['failedNodes']>[number][] = [];
     if (bundle) {
       if (
         bundle.attemptId !== context.attemptId ||
@@ -880,6 +889,21 @@ export class EvidenceCoordinator extends Service {
           receipt.attemptId !== context.attemptId
         )
           throw new Error('Persisted Receipt does not prove the frozen node inputs');
+        const check = bundle.checks.find((entry) => entry.nodeId === receipt.nodeId);
+        if (check && (receipt.status === 'failed' || receipt.status === 'incomplete')) {
+          failedNodes.push({
+            nodeId: receipt.nodeId,
+            required: check.required,
+            status: receipt.status,
+            ...(receipt.exitCode === undefined ? {} : { exitCode: receipt.exitCode }),
+            findingCodes: receipt.findings.map(({ code }) => code),
+            outputArtifacts: receipt.artifacts
+              .filter(({ artifactType }) =>
+                ['command-stdout', 'command-stderr'].includes(artifactType),
+              )
+              .map(({ sha256, artifactType }) => ({ sha256, artifactType })),
+          });
+        }
       }
       if (
         JSON.stringify(bundle.checks.map((check) => check.nodeId)) !==
@@ -903,6 +927,7 @@ export class EvidenceCoordinator extends Service {
       attempt,
       bundle,
       gate: bundle ? projectEvidenceGate(bundle, context.workflowBinding) : null,
+      ...(failedNodes.length ? { failedNodes } : {}),
     };
   }
 
@@ -1172,6 +1197,20 @@ export class EvidenceCoordinator extends Service {
         failureKind: 'input-drift',
         reason: `Evidence input fingerprint changed after attempt ${input.attemptId}`,
       };
+    const failures = status.failedNodes?.filter(({ required }) => required) ?? [];
+    if (
+      gate.failureKind === 'implementation' &&
+      failures.length > 0 &&
+      failures.every(({ findingCodes }) =>
+        findingCodes.some((code) => code === 'command-start-failed' || code === 'command-timeout'),
+      )
+    ) {
+      return {
+        ...gate,
+        failureKind: 'unavailable',
+        reason: `Evidence commands could not run to completion: ${failures.map(({ nodeId }) => nodeId).join(', ')}. Correct the Verify Profile or its execution inputs before retrying this Verify Work.`,
+      };
+    }
     return gate;
   }
 

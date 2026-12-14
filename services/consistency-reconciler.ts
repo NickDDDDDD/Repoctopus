@@ -41,6 +41,7 @@ export async function reconcilePublicationReceipts(input: {
     try {
       const observations: ConsistencyMergeRequestObservation[] = [];
       for (const item of receipt.items.filter((candidate) => candidate.role === 'business')) {
+        if (!item.mergeRequest) continue;
         const current = await input.observe(item);
         observations.push({
           publicationId: item.publicationId,
@@ -69,6 +70,7 @@ export async function reconcilePublicationReceipts(input: {
           },
         });
       }
+      if (!observations.length) continue;
       if (observations.every((item) => item.currentHeadOid === item.publishedHeadOid)) {
         unchanged += 1;
         continue;

@@ -751,7 +751,9 @@ describe('managed Change execution production composition', () => {
               observationStage: 'provider-validation',
             },
           });
-          expect(unavailableResult.value.state.workExecution).toEqual(repairedOutcome.state.workExecution);
+          expect(unavailableResult.value.state.workExecution).toEqual(
+            repairedOutcome.state.workExecution,
+          );
           const unavailableInspection = await application.context.commandRouter.execute<
             { runId: string },
             RunStoreInspection
@@ -1119,16 +1121,23 @@ describe('managed Change execution production composition', () => {
               status: 'running',
               currentWork: { kind: 'specification.plan' },
             },
-            continuation: { continuation: 'execute', reason: 'work-unclaimed' },
           });
-          expect(coverageBlocked.value.state.changeLifecycle!.checkEpoch).toBe(
-            beforeCoverage.state.changeLifecycle!.checkEpoch + 1,
+          expect(
+            coverageBlocked.diagnostics.find(
+              ({ code }) => code === 'change.design-preflight-blocked',
+            )?.message,
+          ).toContain('task:missing');
+          expect(coverageBlocked.value.state.changeLifecycle).toEqual(
+            beforeCoverage.state.changeLifecycle,
           );
           expect(coverageBlocked.value.state.changeLifecycle?.workspaceIntent).toEqual(
             beforeCoverage.state.changeLifecycle?.workspaceIntent,
           );
-          expect((await status()).state.workExecution).toBeUndefined();
           expect(compile).toHaveBeenCalledOnce();
+          expect((await next()).value.state.workExecution).toEqual(
+            beforeCoverage.state.workExecution,
+          );
+          expect((await status()).state.workExecution).toEqual(beforeCoverage.state.workExecution);
           expect(plan).not.toHaveBeenCalled();
           expect(run).not.toHaveBeenCalled();
           expect(
@@ -1160,20 +1169,9 @@ describe('managed Change execution production composition', () => {
           compile.mockRestore();
           plan.mockRestore();
           run.mockRestore();
-          const repairedDesign = await next();
-          expect(repairedDesign.value.state.changeLifecycle!.checkEpoch).toBe(
-            coverageBlocked.value.state.changeLifecycle!.checkEpoch,
-          );
-          expect(repairedDesign.value.state.workExecution).toMatchObject({
-            status: 'outcome',
-            actionOutcome: { status: 'succeeded' },
-            acceptedSubmission: {
-              outcome: { result: { kind: 'build-strategy-candidate' } },
-            },
-          });
           expect(
             capture.invocations.filter((entry) => entry.packet.work.kind === 'specification.plan'),
-          ).toHaveLength(designInvocations + 1);
+          ).toHaveLength(designInvocations);
         }
 
         const waiting = await next();
@@ -2661,7 +2659,6 @@ describe('managed Change execution production composition', () => {
             ? ['change.intake', 'change.intake']
             : []),
           'specification.plan',
-          ...(!multiRepository && executionMode === 'autonomous' ? ['specification.plan'] : []),
           'build.configure',
           'build.plan',
           'build.execute',

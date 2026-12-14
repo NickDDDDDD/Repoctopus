@@ -405,3 +405,22 @@ Runtime MUST 区分“既有Evidence因输入变化不再适用”与“Evidence
 
 - **WHEN** 全部输入identity未变但Evidence Contributor无法连接外部测试服务
 - **THEN** Runtime记录infrastructure unavailable并保留当前phase、Plan和实现completion等待重试
+
+### Requirement: Literal Evidence input names
+
+Evidence SHALL hash ordinary repository files containing literal punctuation in their names while preserving repository containment and link checks.
+
+#### Scenario: Tracked asset name includes parentheses
+
+- **WHEN** the selected repository input contains a tracked file whose name includes parentheses
+- **THEN** Evidence includes its bytes in the input fingerprint
+
+### Requirement: Verify execution failures preserve implementation evidence
+
+When persisted required command receipts prove that execution failed to start or timed out, the Runtime SHALL report unavailable Verify Evidence and preserve accepted Build completions while it waits for corrected Evidence inputs.
+
+#### Scenario: The Verify command cannot complete
+
+- **WHEN** every failed required command receipt has a confirmed start failure or timeout
+- **THEN** Verify remains blocked with the original Attempt and the failed node IDs
+- **AND** the host can inspect its exit codes, finding codes, and redacted output references

@@ -148,6 +148,8 @@ repoctopus.cmd evidence resume --workspace . --attempt '<attempt-id>' --json
 repoctopus.cmd evidence clean --workspace . --max-age-days 30 --max-bytes 1073741824 --json
 ```
 
+`evidence inspect` 的 `failedNodes` 提供失败节点、进程退出码、诊断代码及已脱敏输出的制品摘要。启动失败或执行超时可通过修正 Profile 或执行输入恢复。普通非零退出仍需要查看该节点的实际输出，确认失败属于测试断言、工具配置还是环境。
+
 若 Evidence 用于推进现有工作流 Run，`evidence run` 必须增加 `--workflow-run <run-id>`。该 Run 必须正等待一个声明相同 Profile 的动作；Attempt 会绑定当前 Action、Step 和 `stateVersion`。状态代次变化后，即使项目文件未变化，旧 Attempt 也不能推进工作流。
 
 Change Verify 还会把 Acceptance Set hash、Verification Input digest 和解析后的 coverage plan 写入 Evidence Run Context。独立执行同一 Profile 可以产生普通 Bundle，但 `acceptanceTrace` 为 `null`，不能拿来推进 Change 的 Verify→Archive 转换。checkbox 全部勾选也只表示 implementation completion claim，不会伪造 Trace。

@@ -97,7 +97,7 @@ const decisionCopy = {
     reject: 'Decline this plan and require a new plan before implementation.',
   },
   'verify-repair-stagnation': {
-    question: 'Retry the same Verify failure with one more repair?',
+    question: 'Approve a Build repair for the failed Verify checks?',
     approve: 'Allow one repair cycle for the affected packages, followed by Verify.',
     revise: '',
     reject: '',

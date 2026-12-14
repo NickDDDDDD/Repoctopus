@@ -14,6 +14,8 @@ metadata:
 
 Execute only the current package, its declared repositories, and its write scopes. Surface an undeclared repository dependency to Runtime instead of consuming it silently. Consume the delivered TDD augmentation when configured. Autonomous mode uses the current Host; subagent-driven-development may delegate only through the attested coordinator capability and must return structured delegation receipts to the parent claim. Do not modify the Plan, configuration, lifecycle phase, current Action, or OpenSpec completion checkbox. Return a structured Outcome bound to the claim and input digest.
 
+Finish each package's implementation commits on the authorized Change branches before submitting its successful Outcome. Commit only files in the package's write scopes. If the branch is approved for remote checkpoints, push its exact HEAD before submitting. Runtime records the accepted OIDs at Outcome acceptance. A later aggregate commit changes those OIDs outside the package's active Work and can require recovery before Build Check.
+
 For a CLI-mediated Host, save the actual delegation receipts as a JSON array and pass `run work-outcome --delegation-receipts-file <receipts.json>` together with the package result. Each receipt identifies its actual child execution and the current parent invocation. Do not invent receipts or substitute the parent execution identity for a child.
 
 For the local desktop, report actual child Agent boundaries while the parent claim is active. After the host confirms a spawn, use the child ID returned by its delegation tool:

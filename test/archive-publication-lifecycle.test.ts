@@ -1813,7 +1813,7 @@ describe('Archive publication terminal lifecycle', () => {
             type: 'mr.create_or_update',
             status: 'succeeded',
             recovered: false,
-            mergeRequest: business.mergeRequest,
+            mergeRequest: business.mergeRequest!,
             provenance: business.provenance,
           },
         ],

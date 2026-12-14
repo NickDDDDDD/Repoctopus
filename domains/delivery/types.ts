@@ -30,10 +30,11 @@ export interface DeliveryPolicy {
   };
   publication: {
     remote: string;
-    provider: 'github';
-    githubApiBaseUrl: string;
-    mrTitleTemplate: string;
-    mrBodyTemplate: string;
+    provider: 'github' | 'git';
+    archiveBranchPrefix?: string;
+    githubApiBaseUrl?: string;
+    mrTitleTemplate?: string;
+    mrBodyTemplate?: string;
     apiCredential?: {
       provider: 'environment';
       variable: string;

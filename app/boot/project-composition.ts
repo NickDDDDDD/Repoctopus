@@ -238,12 +238,7 @@ function projectSelections(
           ? { githubTokenVariable: config.shared.delivery.publication.apiCredential.variable }
           : {}),
       },
-      {
-        workspaceRoot: WORKSPACE_ROOT_IDENTITY,
-        ...(config.shared.delivery?.publication.apiCredential
-          ? { githubTokenVariable: config.shared.delivery.publication.apiCredential.variable }
-          : {}),
-      },
+      { workspaceRoot: WORKSPACE_ROOT_IDENTITY },
     ),
     { id: 'delivery-command' },
     runtimeSelection(

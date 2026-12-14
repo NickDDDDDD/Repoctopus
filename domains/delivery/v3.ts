@@ -105,27 +105,31 @@ export function assertDeliveryIntentV3(intent: DeliveryIntentV3): void {
     }
     mergeRequestMappings.add(mergeRequestMapping);
     if (
-      delivery.actions.length !== 2 ||
+      delivery.actions.length < 1 ||
+      delivery.actions.length > 2 ||
       new Set(delivery.actions).size !== delivery.actions.length ||
       !delivery.actions.includes('push') ||
-      !delivery.actions.includes('merge_request') ||
       delivery.actions.some((action) => action !== 'push' && action !== 'merge_request')
     ) {
       throw new Error(
-        `Business delivery ${delivery.deliveryId} must request one push and one merge request`,
+        `Business delivery ${delivery.deliveryId} must request one push. Use ["push"] with the git provider or ["push", "merge_request"] with github.`,
       );
     }
   }
   if (intent.businessDeliveries.length > 1) {
     if (!intent.businessSplitReason?.summary.trim()) {
-      throw new Error('Multiple Business deliveries require a split reason');
+      throw new Error(
+        'Multiple Business deliveries require a split reason: businessSplitReason.kind and a nonempty businessSplitReason.summary',
+      );
     }
     if (
       !['multi_repository', 'ordered_delivery', 'supplemental_fix'].includes(
         intent.businessSplitReason.kind,
       )
     ) {
-      throw new Error('Business delivery split reason kind is invalid');
+      throw new Error(
+        'Business delivery split reason kind is invalid: businessSplitReason.kind must be multi_repository, ordered_delivery, or supplemental_fix',
+      );
     }
   } else if (intent.businessSplitReason) {
     throw new Error('A single Business delivery must not declare a split reason');

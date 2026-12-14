@@ -6,6 +6,8 @@ Repoctopus 把交付分成两个边界：Build 期间的远端 checkpoint，以�
 
 共享策略位于 `repoctopus.yaml` 的 `delivery` 段，示例见 [repoctopus.yaml](examples/repoctopus.yaml)。自动 checkpoint 只有在当前分支不受保护、commit message 合规且快速检查通过时执行。它普通 push 当前 HEAD、建立 upstream 并核对远端 OID；从不 force-push 或 rebase。
 
+在启动 Run 前配置团队共享策略。已有 Run 尚未配置交付策略时，可把本次策略保存为独立 YAML，在 Archive 的 prepare 和 publish 都显式传入同一个 `--policy` 文件。发布一旦开始，Run 会继续使用已冻结的策略摘要。
+
 GitHub Credential 使用 `delivery.publication.apiCredential` 引用环境变量。Credential 值不进入 YAML、digest、日志或遥测。
 
 每个 Change 通过 Delivery Intent v3 声明：
@@ -16,6 +18,21 @@ GitHub Credential 使用 `delivery.publication.apiCredential` 引用环境变量
 - 多 MR 时不可省略的 `businessSplitReason`。
 
 完整字段见 [Delivery Intent schema](schemas/delivery-intent.schema.json)，默认单 MR 示例见 [delivery-intent.yaml](examples/delivery-intent.yaml)。扫描到但未选择的脏仓库只产生警告，不会被自动提交。
+
+### 通过 Git 交付，团队在托管平台创建 MR
+
+如果团队使用 CodeHub 或其他需要手工创建 MR 的平台，在 `delivery` 中保留团队的 `checkpoint` 策略，按下例填写 `publication`。然后将本次 Intent 的每个业务交付 `actions` 设为 `[push]`。
+
+```yaml
+publication:
+  remote: origin
+  provider: git
+  archiveBranchPrefix: TempBranch_repoctopus-archive-
+```
+
+按远端规则选择 `archiveBranchPrefix`。省略时使用 `repoctopus/archive/`。Runtime 在核对业务分支和规格归档分支的远端 OID 后关闭 Run。发布回执包含可供创建 MR 的源分支、目标分支和 OID，`mergeRequest` 为 `null`。团队可随后打开托管平台完成审查和合入。
+
+按团队的命名规则预先创建并推送 Change 分支。Workspace 的示例分支名只是示例。Runtime 核对当前分支、批准的 Git 路由与远端 OID。团队的远端命名规则拒绝 push 时，应在启动 Run 前选用符合规则的分支。
 
 ## Archive preflight 与批准
 
@@ -51,6 +68,8 @@ repoctopus.cmd run archive-publish --workspace . --run '<run-id>' --work-attempt
 7. 同一 Change Run 接受 Receipt 后进入 `completed`。
 
 Archive 以发布回执为完成条件。回执证明所有已批准交付都已可供平台评审，且远端身份经过核对。团队随后在托管平台处理 Business MR 和 Change MR 的评审与合入。完整流程和 Hotfix 都以 Archive 作为交付阶段。
+
+如果预检报告目标缺少外部基线，先核对远端目标 OID、Build 接受的源 HEAD 及诊断标记的提交。归档保护的是本次交付范围。已接受的变更分支可以发布为待审查 MR。
 
 ## 多仓原子性与重试
 

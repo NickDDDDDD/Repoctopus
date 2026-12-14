@@ -50,9 +50,11 @@ export function projectExecutionConfigDigests(
   shared: EffectiveProjectConfig['shared'],
   local: LocalProjectConfig | null,
 ) {
-  // Collector routing is a deployment setting and does not change Run or Evidence inputs.
+  // Build freezes branch protection when a Run starts. Archive independently
+  // freezes the exact publication policy at preparation.
   const executionConfig = { ...shared };
   delete executionConfig.telemetry;
+  delete executionConfig.delivery;
   const sharedDigest = hashProjectConfig(executionConfig);
   const localDigest = local ? hashProjectConfig(local) : null;
   const effectiveDigest = createHash('sha256')

@@ -26,7 +26,7 @@ export interface PublicationJournalItemIntent {
   mergeRequestTitle: string;
   mergeRequestBody: string;
   expectedOid: string;
-  operation: 'push-and-create-or-adopt-mr';
+  operation: 'push-and-create-or-adopt-mr' | 'push-only';
 }
 
 export interface PublicationJournalItem {
@@ -99,10 +99,11 @@ function assertIntent(intent: PublicationJournalItemIntent): void {
     !intent.remote.trim() ||
     !intent.sourceBranch.trim() ||
     !intent.targetBranch.trim() ||
-    !intent.mergeRequestTitle.trim() ||
-    !intent.mergeRequestBody.trim() ||
     !/^[a-f0-9]{40,64}$/u.test(intent.expectedOid) ||
-    intent.operation !== 'push-and-create-or-adopt-mr'
+    (intent.operation !== 'push-only' &&
+      (intent.operation !== 'push-and-create-or-adopt-mr' ||
+        !intent.mergeRequestTitle.trim() ||
+        !intent.mergeRequestBody.trim()))
   ) {
     throw new Error(`Publication Journal item is invalid: ${intent.publicationId}`);
   }
@@ -124,6 +125,7 @@ function operationId(
     mergeRequestTitle: intent.mergeRequestTitle,
     mergeRequestBody: intent.mergeRequestBody,
     expectedOid: intent.expectedOid,
+    ...(intent.operation === 'push-only' ? { operation: intent.operation } : {}),
   });
 }
 
@@ -182,7 +184,7 @@ function updated(
   return { ...withoutDigest, digest: sha256(withoutDigest) };
 }
 
-function assertOid(intent: PublicationJournalItemIntent, oid: string): void {
+function assertOid(intent: PublicationJournalItemIntent, oid: string | null): void {
   if (oid !== intent.expectedOid) {
     throw new Error(`Published remote OID drifted: ${intent.publicationId}`);
   }
@@ -198,7 +200,8 @@ function assertResult(intent: PublicationJournalItemIntent, result: PublicationR
     result.sourceBranch !== intent.sourceBranch ||
     result.targetBranch !== intent.targetBranch ||
     result.publishedOid !== intent.expectedOid ||
-    (intent.deliveryId ?? null) !== (result.deliveryId ?? null)
+    (intent.deliveryId ?? null) !== (result.deliveryId ?? null) ||
+    (result.mergeRequest === null) !== (intent.operation === 'push-only')
   ) {
     throw new Error(`Observed publication does not match stable item: ${intent.publicationId}`);
   }
@@ -308,6 +311,10 @@ export class ResumablePublicationExecutor {
       while (true) {
         const item = journal.items.find((candidate) => candidate.operationId === operationId)!;
         if (item.status === 'published') {
+          if (item.intent.operation === 'push-only') {
+            assertOid(item.intent, await this.adapter.observePush(item.intent));
+            break;
+          }
           const [oid, observed] = await Promise.all([
             this.adapter.observePush(item.intent),
             this.adapter.observeMergeRequest(item.intent),
@@ -402,6 +409,40 @@ export class ResumablePublicationExecutor {
         }
 
         if (item.status === 'pushed') {
+          if (item.intent.operation === 'push-only') {
+            const {
+              publicationId,
+              role,
+              deliveryId,
+              repositoryId,
+              remoteIdentity,
+              remote,
+              sourceBranch,
+              targetBranch,
+              expectedOid,
+            } = item.intent;
+            assertOid(item.intent, await this.adapter.observePush(item.intent));
+            await persist(operationId, (candidate) => ({
+              ...candidate,
+              status: 'published',
+              diagnostic: null,
+              result: {
+                publicationId,
+                role,
+                ...(deliveryId ? { deliveryId } : {}),
+                repositoryId,
+                remoteIdentity,
+                remote,
+                sourceBranch,
+                targetBranch,
+                publishedOid: expectedOid,
+                mergeRequest: null,
+                provenance: candidate.attempts ? 'runtime-created' : 'recovered',
+                verifiedAt: new Date().toISOString(),
+              },
+            }));
+            break;
+          }
           const observed = await this.adapter.observeMergeRequest(item.intent);
           if (observed) {
             const adopted = withProvenance(observed, 'human-created');

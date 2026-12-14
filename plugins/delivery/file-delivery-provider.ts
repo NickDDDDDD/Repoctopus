@@ -14,6 +14,7 @@ import type {
   MergeRequestStatus,
 } from '../../domains/delivery/types.js';
 import type { PublicationReceiptItem } from '../../domains/delivery/publication-receipt.js';
+import { assertDeliveryPolicyForIntent } from '../../domains/delivery/validation.js';
 import type {
   SpecificationPublicationRequest,
   SpecificationPublicationResult,
@@ -115,6 +116,8 @@ export class FileDeliveryProvider extends Delivery {
       const adapter = new GitHubMergeRequestAdapter(
         new EnvironmentCredentialProvider(environment, this.config.githubTokenVariable),
       );
+      if (!item.mergeRequest)
+        throw new Error('This publication recorded a Git branch handoff without an MR identity');
       const status = await adapter.status(item.mergeRequest);
       if (
         status.repositoryId !== item.repositoryId ||
@@ -136,13 +139,6 @@ export class FileDeliveryProvider extends Delivery {
       intent.changeId,
       hotfixStrategyDigest ? 'open' : 'design',
     );
-    const currentChangeBranch = await inspectRemoteChangeBranch({
-      repositoryPath: this.config.workspaceRoot,
-      repositoryId: intent.changeBranch.repositoryId,
-      remote,
-      sourceBranch: intent.changeBranch.sourceBranch,
-      targetBranch: intent.changeBranch.targetBranch,
-    });
     const branchCoordinates = (branch: DeliveryIntentV3['changeBranch']) => ({
       repositoryId: branch.repositoryId,
       remoteIdentity: branch.remoteIdentity,
@@ -154,13 +150,36 @@ export class FileDeliveryProvider extends Delivery {
       approval.status !== 'approved' ||
       approval.decision?.decision !== 'approve' ||
       approval.snapshot.changeId !== intent.changeId ||
-      (hotfixStrategyDigest && approval.snapshot.buildStrategyDigest !== hotfixStrategyDigest) ||
-      canonicalJson(branchCoordinates(approval.snapshot.changeBranch)) !==
-        canonicalJson(branchCoordinates(intent.changeBranch)) ||
-      canonicalJson(currentChangeBranch) !== canonicalJson(intent.changeBranch)
+      (hotfixStrategyDigest && approval.snapshot.buildStrategyDigest !== hotfixStrategyDigest)
     ) {
       throw new Error(
-        `Delivery v3 requires an effective planning approval for Change branch: ${intent.changeId}`,
+        `Delivery v3 requires an effective planning approval for Change branch: ${intent.changeId}. Use run decision to inspect the current planning approval.`,
+      );
+    }
+    const approved = branchCoordinates(approval.snapshot.changeBranch);
+    const requested = branchCoordinates(intent.changeBranch);
+    for (const field of Object.keys(approved) as (keyof typeof approved)[]) {
+      if (approved[field] !== requested[field]) {
+        throw new Error(
+          `Archive changeBranch.${field} is ${requested[field]}; the planning approval requires ${approved[field]}.`,
+        );
+      }
+    }
+    const currentChangeBranch = await inspectRemoteChangeBranch({
+      repositoryPath: this.config.workspaceRoot,
+      repositoryId: intent.changeBranch.repositoryId,
+      remote,
+      sourceBranch: intent.changeBranch.sourceBranch,
+      targetBranch: intent.changeBranch.targetBranch,
+    });
+    if (currentChangeBranch.remoteOid !== intent.changeBranch.remoteOid) {
+      throw new Error(
+        `Archive changeBranch.remoteOid is ${intent.changeBranch.remoteOid}; remote ${remote}/${intent.changeBranch.sourceBranch} currently publishes ${currentChangeBranch.remoteOid}. Refresh the intent from the current remote branch.`,
+      );
+    }
+    if (canonicalJson(currentChangeBranch) !== canonicalJson(intent.changeBranch)) {
+      throw new Error(
+        `Archive changeBranch.remoteIdentity is ${intent.changeBranch.remoteIdentity}; the current remote resolves to ${currentChangeBranch.remoteIdentity}. Use the normalized remote identity and approved branch route.`,
       );
     }
   }
@@ -190,6 +209,7 @@ export class FileDeliveryProvider extends Delivery {
   ): Promise<void> {
     return this.operations.run({ cancellable: true, signal }, async () => {
       this.assertArchiveExecution(intent, execution);
+      assertDeliveryPolicyForIntent(intent, policy);
       await this.assertPlanningApproval(
         intent,
         policy.publication.remote,

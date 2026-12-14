@@ -52,7 +52,10 @@ describe('production Verify implementation failure continuation', () => {
     expect(runOrResume).not.toHaveBeenCalled();
   });
 
-  it('records an unavailable scope as bounded reobservation of the original failed Attempt', async () => {
+  it.each([
+    { label: 'unavailable scope', affectsAll: false },
+    { label: 'all completions affected', affectsAll: true },
+  ])('preserves the original failed Attempt when $label', async ({ affectsAll }) => {
     const f = verifyRepairFixture();
     const plan: EvidenceExecutionPlan = {
       schemaVersion: 1,
@@ -168,11 +171,23 @@ describe('production Verify implementation failure continuation', () => {
     };
     const runOrResume = vi.fn().mockResolvedValue({
       context: { attemptId: 'original-attempt' },
-      bundle: { bundleId: 'failed-bundle', findings: [] },
+      bundle: {
+        bundleId: 'failed-bundle',
+        checks: [{ nodeId: 'check', required: true, status: 'failed' }],
+        findings: [],
+      },
     });
-    const detectRepairScope = vi
-      .fn()
-      .mockRejectedValue(new Error('Verify repair scope unavailable: unowned finding'));
+    const detectRepairScope = affectsAll
+      ? vi.fn().mockResolvedValue({
+          affectedPackageIds: f.plan.packages.map(({ packageId }) => packageId),
+          failedNodeIds: ['check'],
+          failedAcceptanceIds: f.plan.packages.flatMap(({ acceptanceRefs }) => acceptanceRefs),
+        })
+      : vi.fn().mockRejectedValue(new Error('Verify repair scope unavailable: unowned finding'));
+    const acceptChangeObservation = vi.fn().mockResolvedValue({
+      value: { state: { ...state, status: 'waiting' } },
+      diagnostics: [],
+    });
     const service = Object.create(WorkflowRuns.prototype) as WorkflowRuns;
     Object.defineProperties(service, {
       operations: {
@@ -185,8 +200,9 @@ describe('production Verify implementation failure continuation', () => {
           .mockResolvedValueOnce({ status: 'unavailable', reason: 'Provider is offline' })
           .mockResolvedValue({ status: 'authorized' }),
       },
-      createVerifyFailureContinuation: { value: detectRepairScope },
-      coordinator: { value: { status: vi.fn().mockResolvedValue({ state }) } },
+      coordinator: {
+        value: { status: vi.fn().mockResolvedValue({ state }), acceptChangeObservation },
+      },
       ctx: {
         value: {
           runStore: { loadRun: vi.fn().mockResolvedValue(state) },
@@ -195,6 +211,7 @@ describe('production Verify implementation failure continuation', () => {
             unsettledWorkAttemptIds: vi.fn().mockResolvedValue([]),
             runOrResume,
             evaluate: vi.fn().mockResolvedValue(gate),
+            verifyRepairFacts: detectRepairScope,
           },
         },
       },
@@ -208,10 +225,24 @@ describe('production Verify implementation failure continuation', () => {
         attemptId: 'original-attempt',
         bundleId: 'failed-bundle',
         gate: 'blocked',
-        run: { continuation: { continuation: 'reobserve' } },
+        run:
+          affectsAll && i === 1
+            ? { state: { status: 'waiting' } }
+            : { continuation: { continuation: 'reobserve' } },
       });
     }
-    expect(recordContinuation).toHaveBeenCalledTimes(2);
+    expect(recordContinuation).toHaveBeenCalledTimes(affectsAll ? 1 : 2);
+    if (affectsAll) {
+      expect(acceptChangeObservation.mock.calls[0]?.[1]).toMatchObject({
+        kind: 'verify-repair-decision-required',
+        wait: {
+          verifyRepair: {
+            reasonCode: 'all-completions-affected',
+            affectedPackageIds: f.plan.packages.map(({ packageId }) => packageId).sort(),
+          },
+        },
+      });
+    } else expect(acceptChangeObservation).not.toHaveBeenCalled();
     expect(detectRepairScope).toHaveBeenCalledTimes(1);
     expect(runOrResume.mock.calls.map((c) => c[1] as unknown)).toEqual([
       'original-attempt',

@@ -18,7 +18,7 @@ export interface PublicationReceiptItem {
   sourceBranch: string;
   targetBranch: string;
   publishedOid: string;
-  mergeRequest: MergeRequestIdentity;
+  mergeRequest: MergeRequestIdentity | null;
   provenance: PublicationProvenance;
   verifiedAt: string;
 }
@@ -98,11 +98,13 @@ function normalizedItem(item: PublicationReceiptItem): PublicationReceiptItem {
   }
   if (!OID.test(item.publishedOid)) throw new Error('Publication item OID is invalid');
   if (
-    item.mergeRequest.repositoryId !== item.repositoryId ||
-    !item.mergeRequest.provider.trim() ||
-    !Number.isSafeInteger(item.mergeRequest.number) ||
-    item.mergeRequest.number < 1 ||
-    !/^https:\/\//u.test(item.mergeRequest.url)
+    item.mergeRequest !== null &&
+    (!item.mergeRequest ||
+      item.mergeRequest.repositoryId !== item.repositoryId ||
+      !item.mergeRequest.provider.trim() ||
+      !Number.isSafeInteger(item.mergeRequest.number) ||
+      item.mergeRequest.number < 1 ||
+      !/^https:\/\//u.test(item.mergeRequest.url))
   ) {
     throw new Error('Publication item merge request identity is invalid');
   }

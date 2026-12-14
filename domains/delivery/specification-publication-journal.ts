@@ -30,6 +30,7 @@ export interface SpecificationPublicationIntent {
   sourceBranch: string;
   targetBranch: string;
   commitMessage: string;
+  branchOnly?: true;
 }
 
 export interface SpecificationPublicationJournal {
@@ -130,7 +131,8 @@ function assertResult(
     result.remote !== intent.remote ||
     result.sourceBranch !== intent.sourceBranch ||
     result.targetBranch !== intent.targetBranch ||
-    result.publishedOid !== oid
+    result.publishedOid !== oid ||
+    (result.mergeRequest === null) !== (intent.branchOnly === true)
   ) {
     throw new Error('Specification publication result does not match its stable intent');
   }

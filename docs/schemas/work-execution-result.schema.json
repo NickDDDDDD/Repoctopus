@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Repoctopus managed Design and Build Work result",
+  "description": "The result passed using run work-outcome --result-file. Runtime also validates references and capabilities against the current claim.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "executionMode", "tddMode", "rationale"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "build-strategy-candidate" },
+        "executionMode": { "enum": ["autonomous", "subagent-driven-development"] },
+        "tddMode": { "enum": ["tdd", "direct"] },
+        "rationale": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["execution", "tdd"],
+          "properties": {
+            "execution": { "$ref": "#/$defs/rationale" },
+            "tdd": { "$ref": "#/$defs/rationale" }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "strategyDigest"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "execution-binding-candidate" },
+        "strategyDigest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "packages"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "build-plan-candidate" },
+        "packages": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/package" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "packageId",
+        "acceptanceEvidenceIds",
+        "testEvidenceIds",
+        "implementationDigest"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "build-package-completion" },
+        "packageId": { "$ref": "#/$defs/text" },
+        "acceptanceEvidenceIds": { "$ref": "#/$defs/references" },
+        "testEvidenceIds": { "$ref": "#/$defs/references" },
+        "implementationDigest": { "$ref": "#/$defs/digest" },
+        "tddEvidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["redEvidenceId", "greenEvidenceId", "regressionEvidenceId"],
+          "properties": {
+            "redEvidenceId": { "$ref": "#/$defs/text" },
+            "greenEvidenceId": { "$ref": "#/$defs/text" },
+            "regressionEvidenceId": { "$ref": "#/$defs/text" }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "completedPackageIds",
+        "acceptedTaskIds",
+        "testEvidenceIds",
+        "implementationDigest",
+        "reviewerExecutionId"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "build-check-candidate" },
+        "completedPackageIds": { "$ref": "#/$defs/references" },
+        "acceptedTaskIds": { "$ref": "#/$defs/references" },
+        "testEvidenceIds": { "$ref": "#/$defs/references" },
+        "implementationDigest": { "$ref": "#/$defs/digest" },
+        "reviewerExecutionId": { "$ref": "#/$defs/text" }
+      }
+    }
+  ],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "references": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" }
+    },
+    "rationale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "refs"],
+      "properties": {
+        "summary": { "$ref": "#/$defs/text" },
+        "refs": { "$ref": "#/$defs/references" }
+      }
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "packageKey",
+        "taskIds",
+        "repositoryIds",
+        "writeScopes",
+        "acceptanceRefs",
+        "expectedOutcomes",
+        "validatorProfile",
+        "dependsOn",
+        "sideEffectClass",
+        "completionContract"
+      ],
+      "properties": {
+        "packageKey": { "$ref": "#/$defs/text" },
+        "taskIds": { "$ref": "#/$defs/references" },
+        "repositoryIds": { "$ref": "#/$defs/references" },
+        "writeScopes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["repositoryId", "paths"],
+            "properties": {
+              "repositoryId": { "$ref": "#/$defs/text" },
+              "paths": { "$ref": "#/$defs/references" }
+            }
+          }
+        },
+        "acceptanceRefs": { "$ref": "#/$defs/references" },
+        "expectedOutcomes": { "$ref": "#/$defs/references" },
+        "validatorProfile": { "const": "build.package-valid" },
+        "dependsOn": { "$ref": "#/$defs/references" },
+        "sideEffectClass": {
+          "enum": ["process", "repository-write", "git-publish", "platform-mutation"]
+        },
+        "completionContract": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "behaviorSlice", "requiredEvidence"],
+          "properties": {
+            "schemaVersion": { "const": 1 },
+            "behaviorSlice": { "$ref": "#/$defs/text" },
+            "requiredEvidence": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": ["acceptance", "implementation", "red", "green", "test", "regression"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

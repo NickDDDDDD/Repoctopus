@@ -1235,3 +1235,23 @@ Runtime SHALL 为每个 Open 和 Design 审批提供当前快照的全部 Provid
 - **WHEN** 已确认由 CodeArts 执行的 Open 或 Design 进入人审
 - **THEN** 普通查询返回同一条可直接转发的审批消息与原文链接；独立呈现命令在正确工作区打开每份真实 Provider 文件并记录该请求和文件摘要
 - **AND** 新的批准或本地隔离选择须有本 Run 当前材料的实际呈现和真实答复，重复查询及已成功的呈现不会再次打开文件；真实交互终端可以在选择前显示校验过的全文
+
+### Requirement: Design revision exposes recoverable preflight failures
+
+The Runtime SHALL provide the current preflight diagnostic and preserve accepted Design Work while a recoverable prerequisite prevents a Design approval.
+
+#### Scenario: Revised planning is already committed before work is claimed
+
+- **WHEN** an approved Run returns to Design and the host accepts the already committed planning through its current Design Work
+- **THEN** a successful preflight presents a human approval for the current planning
+- **AND** a correctable preflight failure preserves the current outcome and reports its reason for a subsequent pull
+
+### Requirement: Whole-build Verify repair requires an explicit decision
+
+Runtime SHALL preserve the current Verify checkpoint and package completions while a proposed repair covers every completed package in a multiple-package Run.
+
+#### Scenario: First Verify failure affects all completed packages
+
+- **WHEN** the current failed Evidence proves a repair scope that includes every completed package in a multiple-package Run
+- **THEN** Runtime presents the affected package and failed check facts before accepting a Build repair
+- **AND** changed Verify inputs invalidate the pending decision without discarding package completions

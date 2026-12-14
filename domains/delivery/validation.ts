@@ -1,4 +1,4 @@
-import type { DeliveryIntent, DeliveryPolicy } from './types.js';
+import type { DeliveryIntent, DeliveryIntentV3, DeliveryPolicy } from './types.js';
 
 export interface DeliveryFinding {
   code: string;
@@ -8,6 +8,23 @@ export interface DeliveryFinding {
 
 function nonEmptyStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.length > 0);
+}
+
+export function assertDeliveryPolicyForIntent(
+  intent: DeliveryIntentV3,
+  policy: DeliveryPolicy,
+): void {
+  const findings = validateDeliveryPolicy(policy);
+  if (findings.length)
+    throw new Error(
+      `Invalid delivery input: ${findings.map(({ path, message }) => `${path}: ${message}`).join('; ')}`,
+    );
+  for (const { deliveryId, actions } of intent.businessDeliveries) {
+    if (actions.includes('merge_request') !== (policy.publication.provider === 'github'))
+      throw new Error(
+        `Business delivery ${deliveryId} actions must match publication.provider: ["push"] for git or ["push", "merge_request"] for github.`,
+      );
+  }
 }
 
 function unknownFields(
@@ -48,7 +65,15 @@ export function validateDeliveryPolicy(value: unknown): DeliveryFinding[] {
   unknownFields(
     policy.publication,
     'publication',
-    ['remote', 'provider', 'githubApiBaseUrl', 'mrTitleTemplate', 'mrBodyTemplate', 'apiCredential'],
+    [
+      'remote',
+      'provider',
+      'archiveBranchPrefix',
+      'githubApiBaseUrl',
+      'mrTitleTemplate',
+      'mrBodyTemplate',
+      'apiCredential',
+    ],
     findings,
   );
   if (typeof policy.checkpoint?.automatic !== 'boolean') {
@@ -125,12 +150,38 @@ export function validateDeliveryPolicy(value: unknown): DeliveryFinding[] {
       path: 'publication.remote',
       message: 'Publication remote is required',
     });
-  if (policy.publication?.provider !== 'github')
+  if (policy.publication?.provider !== 'github' && policy.publication?.provider !== 'git')
     findings.push({
       code: 'unsupported-provider',
       path: 'publication.provider',
-      message: 'Only github is supported in this version',
+      message: 'Publication provider must be github or git',
     });
+  const prefix = policy.publication?.archiveBranchPrefix;
+  if (
+    prefix !== undefined &&
+    (typeof prefix !== 'string' || !/^[A-Za-z0-9][-A-Za-z0-9_/.]{0,63}$/u.test(prefix))
+  )
+    findings.push({
+      code: 'invalid-archive-branch-prefix',
+      path: 'publication.archiveBranchPrefix',
+      message: 'Archive branch prefix must be a short Git branch prefix',
+    });
+  if (policy.publication?.provider === 'git') {
+    for (const key of [
+      'githubApiBaseUrl',
+      'mrTitleTemplate',
+      'mrBodyTemplate',
+      'apiCredential',
+    ] as const) {
+      if (policy.publication[key] !== undefined)
+        findings.push({
+          code: 'git-publication-github-setting',
+          path: `publication.${key}`,
+          message: 'Git branch publication does not use GitHub settings',
+        });
+    }
+    return findings;
+  }
   try {
     if (
       !policy.publication?.githubApiBaseUrl ||

@@ -42,6 +42,38 @@ describe('project composition assembly', () => {
       await createRepoctopusBuiltinCatalog(path.resolve(import.meta.dirname, '..')),
     );
     expect(compositionIdentity(withoutProfiles)).toEqual(compositionIdentity(composition));
+    const deliveryConfig = {
+      ...config.shared,
+      delivery: {
+        apiVersion: 'repoctopus/v1alpha1' as const,
+        kind: 'DeliveryPolicy' as const,
+        checkpoint: {
+          automatic: false,
+          protectedBranches: ['ReleaseBranch_*'],
+          commitMessagePattern: '.+',
+          quickChecks: {},
+        },
+        publication: {
+          remote: 'origin',
+          provider: 'github' as const,
+          githubApiBaseUrl: 'https://api.github.com',
+          mrTitleTemplate: '{{changeId}}',
+          mrBodyTemplate: '{{verificationReport}}',
+          apiCredential: { provider: 'environment' as const, variable: 'NEW_DELIVERY_TOKEN' },
+        },
+      },
+    };
+    const withDelivery = compileProjectComposition(
+      path.resolve(import.meta.dirname, '..'),
+      workspaceRoot,
+      { ...config, shared: deliveryConfig },
+      await createRepoctopusBuiltinCatalog(path.resolve(import.meta.dirname, '..')),
+    );
+    expect(compositionIdentity(withDelivery)).toEqual(compositionIdentity(composition));
+    expect(withDelivery.entries.find(({ id }) => id === 'delivery-file')?.config).toEqual({
+      workspaceRoot,
+      githubTokenVariable: 'NEW_DELIVERY_TOKEN',
+    });
     expect(ids).toEqual(
       expect.arrayContaining([
         'workflow-runs',

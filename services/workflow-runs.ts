@@ -187,7 +187,10 @@ import {
   ResourceLeaseConflictError,
 } from '../platform/runtime/resource-lease.js';
 import { deliveryPolicyDigest } from '../domains/delivery/snapshot.js';
-import { normalizeProtectedBranchPatterns } from '../domains/delivery/branch-policy.js';
+import {
+  isProtectedBranch,
+  normalizeProtectedBranchPatterns,
+} from '../domains/delivery/branch-policy.js';
 import type { ActionIntent, ActionReceipt, WorkExecutorIdentity } from '../domains/action/types.js';
 import type {
   WorkExecutionCheckpoint,
@@ -4704,6 +4707,18 @@ export class WorkflowRuns extends Service {
             current.workExecution?.acceptedSubmission &&
             current.workExecution.actionOutcome?.status === 'succeeded'
           ) {
+            if (assessment.snapshot && assessment.validation?.valid && !assessment.approval) {
+              return {
+                value: await this.coordinator.status(runId),
+                diagnostics: [
+                  {
+                    level: 'warning',
+                    code: 'change.design-preflight-blocked',
+                    message: `Design preflight blocked: ${assessment.reason}. Correct the prerequisite and run next to reassess this Design outcome.`,
+                  },
+                ],
+              };
+            }
             return this.createDesignWork(current, signal, {
               repairOf: {
                 workId: lifecycle.currentWork.workId,
@@ -5405,7 +5420,18 @@ export class WorkflowRuns extends Service {
               if (!planValidation.accepted) {
                 return rejectSubmission(
                   'outcome-rejected',
-                  `Build Plan rejected: ${planValidation.diagnostics.join('; ')}`,
+                  `Build Plan rejected: ${[
+                    ...planValidation.diagnostics,
+                    ...planValidation.findings.map(
+                      (finding) =>
+                        `${finding.message} (packages: ${finding.packageIds
+                          .map(
+                            (id) =>
+                              plan.packages.find((pkg) => pkg.packageId === id)?.packageKey ?? id,
+                          )
+                          .join(', ')})`,
+                    ),
+                  ].join('; ')}`,
                   planValidation.protectedBranchFindings.length > 0
                     ? 'change.build-plan-protected-branch'
                     : undefined,
@@ -6751,7 +6777,7 @@ export class WorkflowRuns extends Service {
           ) {
             const execution = current.workExecution;
             if (
-              execution?.status !== 'outcome' ||
+              (execution?.status !== 'outcome' && execution?.status !== 'validated') ||
               execution.actionOutcome?.status !== 'succeeded'
             ) {
               throw new Error('Design Provider validation requires a succeeded Host Outcome');
@@ -6770,11 +6796,13 @@ export class WorkflowRuns extends Service {
             if (!validation.accepted) {
               throw new Error(`Design Validator rejected: ${validation.diagnostic}`);
             }
-            await this.ctx.workExecutionAuthority.markValidated({
-              intent: await this.ctx.workExecutionAuthority.loadIntent(runId),
-              validatorId: lifecycle.currentWork.validatorProfile.id,
-              continuation: assessment.status === 'waiting' ? 'ask' : 'execute',
-            });
+            if (execution.status === 'outcome') {
+              await this.ctx.workExecutionAuthority.markValidated({
+                intent: await this.ctx.workExecutionAuthority.loadIntent(runId),
+                validatorId: lifecycle.currentWork.validatorProfile.id,
+                continuation: assessment.status === 'waiting' ? 'ask' : 'execute',
+              });
+            }
           }
           const advanced = await this.coordinator.acceptChangeObservation(
             runId,
@@ -7164,7 +7192,7 @@ export class WorkflowRuns extends Service {
             const wait = lifecycle.waitCondition;
             if (wait?.kind !== 'human-decision' || !wait.verifyRepair)
               throw new Error('Verify repair approval requires a paused Verify');
-            await this.assertStagnantVerifyCurrent(latest, state, wait.verifyRepair, signal);
+            await this.assertVerifyRepairDecisionCurrent(latest, state, wait.verifyRepair, signal);
           } else {
             await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
           }
@@ -7263,7 +7291,7 @@ export class WorkflowRuns extends Service {
     );
   }
 
-  private async assertStagnantVerifyCurrent(
+  private async assertVerifyRepairDecisionCurrent(
     latest: RunState,
     expected: RunState,
     failure: NonNullable<HumanDecisionWaitCondition['verifyRepair']>,
@@ -7286,24 +7314,57 @@ export class WorkflowRuns extends Service {
     )
       throw new Error('Verify failure belongs to a stale checkpoint');
     await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
-    if (
-      (await this.pausedVerifyInputsChanged(latest, failure)) ||
-      (await this.ctx.evidenceCoordinator.verifyRepairStagnation(
-        latest,
-        failure.attemptId,
-        failure.bundleId,
-      )) !== failure.failureSignature
-    )
+    if (await this.pausedVerifyInputsChanged(latest, failure))
       throw new Error('Verify failed inputs changed before the protected decision');
     const facts = await this.ctx.evidenceCoordinator.verifyRepairFacts(latest, failure.attemptId);
+    const current = await this.verifyRepairDecisionBasis(
+      latest,
+      failure.attemptId,
+      failure.bundleId,
+      facts,
+    );
     if (
+      current?.failureSignature !== failure.failureSignature ||
+      current.reasonCode !== failure.reasonCode ||
       canonicalJson(facts.failedNodeIds) !== canonicalJson(failure.failedNodeIds) ||
       canonicalJson(facts.failedAcceptanceIds) !== canonicalJson(failure.failedAcceptanceIds)
     )
       throw new Error('Verify failure scope changed before the protected decision');
   }
 
-  private async pauseStagnantVerify(
+  private async verifyRepairDecisionBasis(
+    state: RunState,
+    attemptId: string,
+    bundleId: string,
+    facts: Awaited<ReturnType<EvidenceCoordinator['verifyRepairFacts']>>,
+  ): Promise<Pick<
+    NonNullable<HumanDecisionWaitCondition['verifyRepair']>,
+    'failureSignature' | 'reasonCode' | 'affectedPackageIds'
+  > | null> {
+    const protocol = state.changeLifecycle!.buildProtocol!;
+    const invalidation = this.verifyRepairInvalidation(protocol, facts.affectedPackageIds);
+    const repeated = protocol.verifyRepair
+      ? await this.ctx.evidenceCoordinator.verifyRepairStagnation(state, attemptId, bundleId)
+      : null;
+    if (repeated)
+      return { failureSignature: repeated, affectedPackageIds: invalidation.affectedPackageIds };
+    if (
+      protocol.packageCompletions.length < 2 ||
+      !protocol.packageCompletions.every(({ packageId }) =>
+        invalidation.affectedPackageIds.includes(packageId),
+      )
+    )
+      return null;
+    return {
+      failureSignature: `sha256:${createHash('sha256')
+        .update(canonicalJson({ attemptId, bundleId, invalidation: invalidation.digest }))
+        .digest('hex')}`,
+      reasonCode: 'all-completions-affected',
+      affectedPackageIds: invalidation.affectedPackageIds,
+    };
+  }
+
+  private async pauseVerifyRepair(
     state: RunState,
     attemptId: string,
     bundleId: string,
@@ -7311,25 +7372,22 @@ export class WorkflowRuns extends Service {
     signal?: AbortSignal,
   ): Promise<RuntimeResult<RunStatusView> | null> {
     const lifecycle = state.changeLifecycle!;
-    if (!lifecycle.buildProtocol?.verifyRepair) return null;
-    const signature = await this.ctx.evidenceCoordinator.verifyRepairStagnation(
-      state,
-      attemptId,
-      bundleId,
-    );
-    if (!signature) return null;
+    if (!lifecycle.buildProtocol?.plan) return null;
+    if (
+      !lifecycle.buildProtocol.verifyRepair &&
+      lifecycle.buildProtocol.packageCompletions.length < 2
+    )
+      return null;
     const facts = await this.ctx.evidenceCoordinator.verifyRepairFacts(state, attemptId);
+    const basis = await this.verifyRepairDecisionBasis(state, attemptId, bundleId, facts);
+    if (!basis) return null;
     const work = lifecycle.currentWork!;
     const verifyRepair = {
       attemptId,
       bundleId,
-      failureSignature: signature,
+      ...basis,
       failedNodeIds: facts.failedNodeIds,
       failedAcceptanceIds: facts.failedAcceptanceIds,
-      affectedPackageIds: this.verifyRepairInvalidation(
-        lifecycle.buildProtocol,
-        facts.affectedPackageIds,
-      ).affectedPackageIds,
     };
     const proposalDigest = `sha256:${createHash('sha256')
       .update(
@@ -7357,12 +7415,15 @@ export class WorkflowRuns extends Service {
           proposalDigest,
           inputDigest: work.inputDigest,
           verifyRepair,
-          reason: `Verify repeated the same failure with unchanged inputs. Approve one repair to continue. ${reason}`,
+          reason:
+            basis.reasonCode === 'all-completions-affected'
+              ? `Verify would invalidate every completed package. Review the failed checks and correct any Verify configuration first, or approve one Build repair. ${reason}`
+              : `Verify repeated the same failure with unchanged inputs. Approve one repair to continue. ${reason}`,
         },
       },
       {
         reobserve: (latest) =>
-          this.assertStagnantVerifyCurrent(latest, state, verifyRepair, signal),
+          this.assertVerifyRepairDecisionCurrent(latest, state, verifyRepair, signal),
       },
     );
   }
@@ -7609,6 +7670,22 @@ export class WorkflowRuns extends Service {
           observedVerifyGate,
         );
       if (gate.status === 'blocked') {
+        const incompleteNodes = result.bundle.checks.filter(
+          (check) => check.required && check.status !== 'passed',
+        );
+        const evidenceDiagnostic: RuntimeDiagnostic = {
+          level: 'warning',
+          code: 'change.verify-evidence-blocked',
+          message: [
+            gate.reason,
+            incompleteNodes.length > 0
+              ? `Required nodes: ${incompleteNodes.map(({ nodeId, status }) => `${nodeId} (${status})`).join(', ')}.`
+              : '',
+            `Inspect this attempt with repoctopus evidence inspect --attempt ${attemptId}.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        };
         if (
           result.bundle.findings.some(
             (finding) => finding.code === 'recovery-uncertain-side-effect',
@@ -7635,7 +7712,7 @@ export class WorkflowRuns extends Service {
           );
           return {
             value: { attemptId, bundleId: gate.bundleId, gate: 'blocked', run: revised.value },
-            diagnostics: revised.diagnostics,
+            diagnostics: [...revised.diagnostics, evidenceDiagnostic],
           };
         }
         const rejected = rejectVerifyGate({
@@ -7660,7 +7737,7 @@ export class WorkflowRuns extends Service {
         let continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>>;
         try {
           if (rejected.result === 'implementation-failure' && rejected.bundleId) {
-            const paused = await this.pauseStagnantVerify(
+            const paused = await this.pauseVerifyRepair(
               state,
               attemptId,
               rejected.bundleId,
@@ -7675,7 +7752,7 @@ export class WorkflowRuns extends Service {
                   gate: 'blocked',
                   run: paused.value,
                 },
-                diagnostics: paused.diagnostics,
+                diagnostics: [...paused.diagnostics, evidenceDiagnostic],
               };
           }
           continuation = await this.createVerifyFailureContinuation(
@@ -7720,7 +7797,7 @@ export class WorkflowRuns extends Service {
             gate: 'blocked',
             run: fallback.value,
           },
-          diagnostics: fallback.diagnostics,
+          diagnostics: [...fallback.diagnostics, evidenceDiagnostic],
         };
       }
       const accepted = acceptVerifyGate({
@@ -7929,13 +8006,19 @@ export class WorkflowRuns extends Service {
     }
     try {
       const git = this.ctx.executionWorkspace;
-      if (
-        !(await git.isAncestor(checkoutPath, original.headRevision, targetHead)) ||
-        (accepted.externalInputHead &&
-          !(await git.isAncestor(checkoutPath, accepted.externalInputHead, targetHead))) ||
-        (head !== accepted.headRevision && !(await git.isAncestor(checkoutPath, head, targetHead)))
-      ) {
-        throw new Error('the target does not contain the external source history');
+      const requiredTargetHistory = [
+        ['Build binding base', original.headRevision],
+        ...(accepted.externalInputHead
+          ? [['external input', accepted.externalInputHead] as const]
+          : []),
+        ...(head !== accepted.headRevision ? [['unaccepted source HEAD', head] as const] : []),
+      ] as const;
+      for (const [label, oid] of requiredTargetHistory) {
+        if (!(await git.isAncestor(checkoutPath, oid, targetHead))) {
+          throw new Error(
+            `target ${targetHead} does not contain ${label} ${oid} for source ${sourceBranch}; accepted source HEAD is ${accepted.headRevision}`,
+          );
+        }
       }
       const paths = await git.commitPaths(checkoutPath, targetHead, head);
       if (
@@ -7950,7 +8033,7 @@ export class WorkflowRuns extends Service {
       }
     } catch (error) {
       throw new Error(
-        `Archive would publish an unaccepted Business revision in ${repositoryId}: ${error instanceof Error ? error.message : String(error)}. Sync the target or isolate external commits, then prepare Archive again.`,
+        `Archive would publish an unaccepted Business revision in ${repositoryId}: ${error instanceof Error ? error.message : String(error)}. Use the approved source and target, or isolate unrelated commits before preparing Archive again. An accepted source can be published while its merge request is open.`,
         { cause: error },
       );
     }
@@ -7966,31 +8049,43 @@ export class WorkflowRuns extends Service {
     if (!lifecycle.buildProtocol?.planEvidence || routes.length === 0) return;
     const project = await this.ctx.project.snapshot(this.projectInput!);
     const observed = await this.bindExecutionWorkspace(state, lifecycle, project);
-    for (const { repositoryId, sourceBranch, targetBranch } of routes) {
-      const current = observed.repositories.find(
-        (repository) => repository.repositoryId === repositoryId,
-      );
-      const head = heads.get(repositoryId);
-      if (!current || current.head !== head || current.branch !== sourceBranch) {
-        throw new Error(
-          `Archive Business checkout no longer matches the frozen OID: ${repositoryId}`,
+    await Promise.all(
+      routes.map(async ({ repositoryId, sourceBranch, targetBranch }) => {
+        if (
+          isProtectedBranch(
+            sourceBranch,
+            normalizeProtectedBranchPatterns(policy.checkpoint.protectedBranches, targetBranch),
+          )
+        )
+          throw new Error(
+            `Archive source branch is protected by the publication policy in ${repositoryId}: ${sourceBranch}`,
+          );
+        const current = observed.repositories.find(
+          (repository) => repository.repositoryId === repositoryId,
         );
-      }
-      const target = await this.ctx.project.targetBranch({
-        repositoryId,
-        repositoryPath: current.checkoutPath,
-        remote: policy.publication.remote,
-        targetBranch,
-      });
-      await this.assertBusinessPublicationScope(
-        state,
-        repositoryId,
-        current.checkoutPath,
-        sourceBranch,
-        head,
-        target.remoteOid,
-      );
-    }
+        const head = heads.get(repositoryId);
+        if (!current || current.head !== head || current.branch !== sourceBranch) {
+          throw new Error(
+            `Archive Business checkout no longer matches the frozen OID: ${repositoryId}`,
+          );
+        }
+        const target = await this.ctx.project.targetBranch({
+          repositoryId,
+          repositoryPath: current.checkoutPath,
+          remote: policy.publication.remote,
+          targetBranch,
+          fetchMissingTarget: true,
+        });
+        await this.assertBusinessPublicationScope(
+          state,
+          repositoryId,
+          current.checkoutPath,
+          sourceBranch,
+          head,
+          target.remoteOid,
+        );
+      }),
+    );
   }
 
   prepareArchiveDelivery(
@@ -8758,7 +8853,10 @@ export class WorkflowRuns extends Service {
               const pushReceipt = publication.receipts.find(
                 (item) => item.deliveryId === delivery.deliveryId && item.remoteOid,
               );
-              if (!mergeRequestReceipt?.mergeRequest || !pushReceipt?.remoteOid) {
+              if (
+                !pushReceipt?.remoteOid ||
+                (delivery.actions.includes('merge_request') && !mergeRequestReceipt?.mergeRequest)
+              ) {
                 throw new Error(
                   `Business publication Receipt is incomplete: ${delivery.deliveryId}`,
                 );
@@ -8781,8 +8879,10 @@ export class WorkflowRuns extends Service {
                 sourceBranch: delivery.sourceBranch,
                 targetBranch: delivery.targetBranch,
                 publishedOid: pushReceipt.remoteOid,
-                mergeRequest: mergeRequestReceipt.mergeRequest,
-                provenance: mergeRequestReceipt.provenance ?? 'recovered',
+                mergeRequest: mergeRequestReceipt?.mergeRequest ?? null,
+                provenance:
+                  mergeRequestReceipt?.provenance ??
+                  (pushReceipt.recovered ? 'recovered' : 'runtime-created'),
                 verifiedAt,
               };
             },
@@ -8798,6 +8898,10 @@ export class WorkflowRuns extends Service {
                   changeBranch: archive.changeBranch,
                   closure,
                   remote: input.policy.publication.remote,
+                  ...(input.policy.publication.provider === 'git' ? { branchOnly: true } : {}),
+                  ...(input.policy.publication.archiveBranchPrefix
+                    ? { archiveBranchPrefix: input.policy.publication.archiveBranchPrefix }
+                    : {}),
                   title: `Archive specification: ${archive.changeId}`,
                   body: `Closes verified specification change ${archive.changeId}.`,
                 },

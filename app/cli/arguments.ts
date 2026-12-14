@@ -7,6 +7,7 @@ export interface ParsedArguments {
 const BOOLEAN_FLAGS = new Set([
   'help',
   'json',
+  'progress',
   'version',
   'preview',
   'parallel',

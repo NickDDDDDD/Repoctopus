@@ -304,6 +304,33 @@ describe('Specification publication adapter', () => {
     expect(setup.createdMergeRequests()).toBe(1);
   });
 
+  it('recovers a Git-only handoff on the approved archive branch without making an MR', async () => {
+    const setup = await fixture();
+    const request = {
+      ...setup.request,
+      branchOnly: true as const,
+      archiveBranchPrefix: 'TempBranch_specs-',
+    };
+    const adapter = new SpecificationPublicationAdapter(setup.mergeRequests, (point) => {
+      if (point === 'after-push') throw new Error('interrupted after Git push');
+    });
+    await expect(adapter.publish(request)).rejects.toThrow('interrupted after Git push');
+
+    const recovered = await new SpecificationPublicationAdapter(setup.mergeRequests).publish(
+      request,
+    );
+    expect(recovered.item).toMatchObject({
+      sourceBranch: expect.stringMatching(/^TempBranch_specs-/u) as unknown,
+      targetBranch: request.changeBranch.targetBranch,
+      mergeRequest: null,
+      publishedOid: recovered.expectedPublishedOid,
+    });
+    await expect(
+      new SpecificationPublicationAdapter(setup.mergeRequests).publish(request),
+    ).resolves.toEqual(recovered);
+    expect(setup.createdMergeRequests()).toBe(0);
+  });
+
   it.each(['after-commit', 'after-push', 'after-mr'] as const)(
     'recovers exactly once after a %s interruption',
     async (faultPoint: SpecificationPublicationFaultPoint) => {
