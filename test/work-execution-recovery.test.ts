@@ -1722,7 +1722,19 @@ describe('Managed Host reconciliation', () => {
         },
         workDispatcher: {
           resumeClaim: vi.fn().mockResolvedValue({
-            packet: { work: { kind: 'evidence.verify' }, context: { layers: [] } },
+            packet: {
+              work: { kind: 'evidence.verify', inputDigest: 'candidate' },
+              context: {
+                layers: [
+                  {
+                    kind: 'change-inputs',
+                    content: JSON.stringify({
+                      tasks: [{ acceptanceCriteria: [{ acceptanceId: 'verified' }] }],
+                    }),
+                  },
+                ],
+              },
+            },
           }),
           outcome: vi.fn().mockReturnValue({}),
           acceptOutcome: vi.fn().mockResolvedValue({ validation: 'pending' }),
@@ -1754,6 +1766,12 @@ describe('Managed Host reconciliation', () => {
       packetDigest: invocation.packet.packetDigest,
       status: 'succeeded',
       summary: 'existing side effect found',
+      result: {
+        schemaVersion: 1,
+        kind: 'verification-review',
+        inputDigest: 'candidate',
+        entries: [{ acceptanceId: 'verified', status: 'passed', evidenceRef: 'review:existing' }],
+      },
       consumedLayerDigests: [],
       completedAt: '2026-10-25T00:01:00.000Z',
     };
