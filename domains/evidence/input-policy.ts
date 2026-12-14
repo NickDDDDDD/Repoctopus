@@ -45,7 +45,7 @@ function strings(value: unknown, allowEmpty: boolean): string[] {
 export function validateEvidenceInputPath(value: string): string {
   if (
     !value ||
-    /[\\\0:!{}()|]/u.test(value) ||
+    /[\\\0:!{}|]/u.test(value) ||
     value.startsWith('/') ||
     value.endsWith('/') ||
     value.split('/').some((part) => !part || part === '.' || part === '..') ||

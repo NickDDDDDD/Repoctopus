@@ -42,6 +42,21 @@ it('captures explicit ignored input and literal brackets without trusting gitign
   expect((await capture())[0]!.size).toBe(8);
 });
 
+it('fingerprints literal parentheses in tracked and declared input filenames', async () => {
+  const root = await temporaryDirectory('evidence-parentheses-');
+  cleanup.push(root);
+  const repo = await createGitRepository(root, 'app');
+  const name = 'monitoring_fill(1).svg';
+  await writeFile(path.join(repo, name), '<svg/>');
+  await git('git', ['add', '--', name], { cwd: repo });
+  const inScope = (files?: string[]) => collectEvidenceInputFiles({ root: repo, files });
+  const selected = (await inScope()).find((file) => file.path === name);
+  expect(selected?.kind).toBe('file');
+  expect(await inScope([name])).toEqual([selected]);
+  await writeFile(path.join(repo, name), '<svg>changed</svg>');
+  expect(await inScope([name])).not.toEqual([selected]);
+});
+
 it('rejects a collection that changes while it is captured', async () => {
   const root = await temporaryDirectory('evidence-race-');
   cleanup.push(root);
