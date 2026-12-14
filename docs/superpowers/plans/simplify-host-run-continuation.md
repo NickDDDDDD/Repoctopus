@@ -2,6 +2,7 @@
 change: simplify-host-run-continuation
 design-doc: openspec/changes/simplify-host-run-continuation/design.md
 base-ref: 0e4521c3
+archived-with: 2026-12-15-simplify-host-run-continuation
 ---
 
 # 宿主只读定位与续跑指引

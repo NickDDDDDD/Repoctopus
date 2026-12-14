@@ -2,6 +2,8 @@
 comet_change: simplify-host-run-continuation
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-15-simplify-host-run-continuation
+status: final
 ---
 
 # 宿主只读定位与续跑指引
