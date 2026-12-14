@@ -2,6 +2,8 @@
 comet_change: verify-each-accepted-behavior
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-15-verify-each-accepted-behavior
+status: final
 ---
 
 # 按批准的行为逐项验收

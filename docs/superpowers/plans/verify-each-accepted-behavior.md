@@ -2,6 +2,7 @@
 change: verify-each-accepted-behavior
 design-doc: openspec/changes/verify-each-accepted-behavior/design.md
 base-ref: 0e4521c3
+archived-with: 2026-12-15-verify-each-accepted-behavior
 ---
 
 # 按批准的行为逐项验收

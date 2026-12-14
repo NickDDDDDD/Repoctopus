@@ -1269,3 +1269,17 @@ Runtime SHALL preserve the current Verify checkpoint and package completions whi
 
 - **WHEN** 首次观察仅一个独立包失败且提交前事实不变
 - **THEN** 仅使失败包及其依赖失效，不增加人工决定
+
+### Requirement: 按批准的行为逐项验收
+
+Runtime MUST 拒绝缺项、重复、过期或无依据的通过结论，区分全局阻断与可归属包的缺陷。
+
+#### Scenario: 最终结论缺失一个验收标识或对应其他候选
+
+- **WHEN** 最终结论缺失一个验收标识或对应其他候选
+- **THEN** 当前候选不能通过，保留可纠正的工作
+
+#### Scenario: 仅一条广域检查失败而无法定位到具体包
+
+- **WHEN** 仅一条广域检查失败而无法定位到具体包
+- **THEN** 保留原完成事实，先诊断或重新验证后再决定范围
