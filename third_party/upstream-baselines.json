@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "lastAuditedOn": "2026-11-01",
+  "lastAuditedOn": "2026-12-15",
   "upstreams": [
     {
       "id": "dsh",
       "repository": "https://github.com/deepseek-ai/deepseek-harness.git",
       "branch": "master",
-      "auditedBranchCommit": "ce7073d51254c26cd63b22a60835b8f948deb447",
+      "auditedBranchCommit": "5cbf6b8d614020bb10f4c1343b0f26c61a40767f",
       "pinnedTag": "dsh-v0.2.1-rc.5",
       "pinnedTagCommit": "b830ec950faba0a46dda564be3e2d854afed94f1",
       "version": "0.2.1-rc.5",
@@ -16,7 +16,7 @@
       "id": "comet",
       "repository": "https://github.com/rpamis/comet.git",
       "branch": "master",
-      "auditedBranchCommit": "63d2ba736a24090ee826c012b5963a579ca5fb8c",
+      "auditedBranchCommit": "0c779fb0c283e74ecc1cf995a0152787f70a42c6",
       "pinnedTag": "0.5.1",
       "pinnedTagCommit": "35c9860b77b42bafa0c2d80d8d695889f888a924",
       "version": "0.5.1",

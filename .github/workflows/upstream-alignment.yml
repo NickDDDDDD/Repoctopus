@@ -32,6 +32,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check audit records and package provenance
+        run: node scripts/check-provenance.mjs
       - name: Compare pinned releases and track unaudited branch changes
         env:
           GH_TOKEN: ${{ github.token }}

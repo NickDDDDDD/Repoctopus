@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { trackUpstream } from '../scripts/track-upstream-drift.js';
+import { githubApi, trackUpstream } from '../scripts/track-upstream-drift.js';
 
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
@@ -120,5 +120,35 @@ describe('upstream tracking', () => {
       .mockResolvedValueOnce({ sha: head })
       .mockRejectedValueOnce(new Error('403'));
     await expect(run()).rejects.toThrow('403');
+  });
+  it('uses the Actions token only on the repository API, with writes scoped to the issue', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json({ sha: head }))
+      .mockResolvedValueOnce(Response.json({ number: 123 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal('fetch', request);
+    vi.stubEnv('GITHUB_REPOSITORY', 'owner/repo');
+    vi.stubEnv('GH_TOKEN', 'test-token');
+    try {
+      expect(await trackUpstream(manifest, drift, head, githubApi)).toBe('review');
+      expect(request).toHaveBeenNthCalledWith(
+        3,
+        'https://api.github.com/repos/owner/repo/issues',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ authorization: 'Bearer test-token' }),
+        }),
+      );
+      await expect(githubApi('issues/123', { state: 'closed' })).rejects.toThrow('HTTP 403');
+      expect(request).toHaveBeenLastCalledWith(
+        'https://api.github.com/repos/owner/repo/issues/123',
+        expect.objectContaining({ method: 'PATCH' }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });
