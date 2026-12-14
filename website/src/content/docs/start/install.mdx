@@ -6,10 +6,11 @@ description: 获取固定版本的 CLI，按需安装 Windows Dashboard。
 import { Code, Tabs, TabItem } from '@astrojs/starlight/components';
 import { version, release, download, cliPackage, desktopPackage } from '../../../lib/release';
 
-准备 Git 和 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。团队已有指定版本时，使用团队的版本。以下命令对应 <a href={release}>v{version} 的发布资产</a>。
+安装完成后，终端应能显示 Repoctopus 的版本和帮助。需要 Git 和 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。已有团队指定版本时，按团队版本下载。 <a href={release}>查看 v{version} 发布资产</a>
 
 ## 安装 CLI
 
+日常会在 Agent 和终端使用 Repoctopus 时，可以全局安装。只有本地下载包时选第二项，只想临时运行则用 npx。
 <Tabs syncKey="cli-install">
   <TabItem label="从发布地址安装">
     在任意目录打开 PowerShell，运行下面的命令。
@@ -25,9 +26,11 @@ import { version, release, download, cliPackage, desktopPackage } from '../../..
   </TabItem>
 </Tabs>
 
-macOS 或 Linux 终端使用 `npm`、`npx` 和 `repoctopus`。安装本地包时会从 npm registry 安装它的依赖。
+macOS 或 Linux 终端使用 `npm`、`npx` 和 `repoctopus`。安装本地包时会从 npm registry 安装依赖。
 
-全局安装完成后，核对版本和帮助。版本应与下载文件一致。
+## 检查 CLI 能运行
+
+全局安装后，在同一终端运行以下命令。版本应与下载文件一致，帮助会显示 `Usage: repoctopus ...`。如果使用 npx，沿用上面的完整命令，把 `--help` 换成 `--version` 即可核对版本。
 
 ```powershell
 repoctopus.cmd --version

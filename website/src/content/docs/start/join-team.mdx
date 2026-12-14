@@ -1,0 +1,37 @@
+---
+title: 加入已有团队
+description: 在本机使用团队现有的 Workspace、OpenSpec Store 和 Agent Skill。
+---
+
+import { Code } from '@astrojs/starlight/components';
+import { openSpecPackage } from '../../../lib/release';
+
+这页适合刚加入团队的开发者。完成后，你能在自己的电脑打开团队 Workspace、看到正确的规格和 Agent 入口。请向团队拿到 Workspace 仓、所需业务仓和 CLI 版本。 [安装与升级](../install/)
+
+## 1. 检出团队的仓库
+
+按团队 Workspace 里的 `docs/repoctopus/workspace-guide.md` 检出仓库。进入包含 `repoctopus.yaml` 的目录，确认打开的是团队的 Workspace。业务仓路径与团队布局不同时，在本机按仓库 ID 覆盖。 [本机路径示例](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md#新成员接入)
+
+## 2. 确认规格来自正确的 Workspace
+
+OpenSpec Store 是团队集中存放规格的目录。使用默认 OpenSpec Provider 时，从 Workspace 根目录核对本机登记。团队使用其他 Provider 时，按团队指南准备规格访问，再继续第 3 步。
+
+<Code lang="powershell" code={`$storeId = Read-Host 'repoctopus.yaml 中的团队 Store ID'
+npx.cmd --yes --package=${openSpecPackage} openspec context --store $storeId --json`} />
+
+如果本机还没有登记，在同一目录运行下面的命令，再执行上面的核对。结果应指向当前 Workspace 和团队 Store ID。已登记到其他目录时，先核对团队使用的 checkout。
+
+<Code lang="powershell" code={`npx.cmd --yes --package=${openSpecPackage} openspec store register . --id $storeId --json`} />
+
+## 3. 确认 Agent 入口
+
+让 Agent 打开 Workspace 根目录，在新会话里查看 `repoctopus` Skill。找不到时，先检查团队是否提交了当前宿主的安装目录。 [补装宿主 Skill](../../team/skills/#更新已有-workspace-的宿主-skill)
+
+在同一个目录检查 CLI 版本和工作流能加载的 Skill。
+
+```powershell
+repoctopus.cmd --version
+repoctopus.cmd skill preview --workspace .
+```
+
+看到团队指定的版本、阶段 Skill 清单，并能在宿主选择 `repoctopus`，本机准备就绪。等有实际任务再开始。 [完成一次 Change](../../workflow/change/) · [接手已有 Run](../../workflow/recover/)

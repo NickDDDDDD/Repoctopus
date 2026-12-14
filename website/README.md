@@ -11,6 +11,8 @@ npm.cmd run dev --prefix website
 
 仓库根目录的 README 用来介绍项目、下载入口和维护资料。用户的安装、接入、开发与团队配置步骤在文档站维护。
 
+按读者要完成的任务组织导航。操作页开头说明适用的人和完成后的结果，再给出可以照做的步骤。每条主要路径都要有一个现场可核对的结果，并指出不符合预期时从哪里排查。
+
 ```powershell
 npm.cmd run build --prefix website
 ```
