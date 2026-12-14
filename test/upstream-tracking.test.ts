@@ -138,7 +138,7 @@ describe('upstream tracking', () => {
         'https://api.github.com/repos/owner/repo/issues',
         expect.objectContaining({
           method: 'POST',
-          headers: expect.objectContaining({ authorization: 'Bearer test-token' }),
+          headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
         }),
       );
       await expect(githubApi('issues/123', { state: 'closed' })).rejects.toThrow('HTTP 403');
