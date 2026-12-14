@@ -66,7 +66,20 @@ it('retrieves an advanced target commit without moving the Change checkout or tr
     const peer = path.join(root, 'peer');
     await exec('git', ['clone', remote, peer]);
     await writeFile(path.join(peer, 'target-only.ts'), 'export const target = true;');
-    await commitGitRepository(peer, 'advance target from a different checkout');
+    await exec('git', ['add', '--', 'target-only.ts'], { cwd: peer });
+    await exec(
+      'git',
+      [
+        '-c',
+        'user.name=Target fixture',
+        '-c',
+        'user.email=target@example.invalid',
+        'commit',
+        '-m',
+        'advance target from a different checkout',
+      ],
+      { cwd: peer },
+    );
     await exec('git', ['push'], { cwd: peer });
     const head = (await exec('git', ['rev-parse', 'HEAD'], { cwd: peer })).stdout.trim();
     await expect(git('cat-file', '-e', head)).rejects.toThrow();
