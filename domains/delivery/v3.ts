@@ -105,14 +105,14 @@ export function assertDeliveryIntentV3(intent: DeliveryIntentV3): void {
     }
     mergeRequestMappings.add(mergeRequestMapping);
     if (
-      delivery.actions.length !== 2 ||
+      delivery.actions.length < 1 ||
+      delivery.actions.length > 2 ||
       new Set(delivery.actions).size !== delivery.actions.length ||
       !delivery.actions.includes('push') ||
-      !delivery.actions.includes('merge_request') ||
       delivery.actions.some((action) => action !== 'push' && action !== 'merge_request')
     ) {
       throw new Error(
-        `Business delivery ${delivery.deliveryId} must request one push and one merge request. Set actions to ["push", "merge_request"].`,
+        `Business delivery ${delivery.deliveryId} must request one push. Use ["push"] with the git provider or ["push", "merge_request"] with github.`,
       );
     }
   }

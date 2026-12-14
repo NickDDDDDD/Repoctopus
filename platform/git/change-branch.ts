@@ -13,17 +13,61 @@ async function remoteOid(cwd: string, remote: string, branch: string): Promise<s
   return oid || null;
 }
 
+export async function ensureObservedTargetCommit(
+  cwd: string,
+  remote: string,
+  branch: string,
+  observedOid: string,
+): Promise<void> {
+  if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(observedOid))
+    throw new Error('The observed remote target OID is invalid');
+  const commit = `${observedOid}^{commit}`;
+  if (
+    await git(cwd, ['cat-file', '-e', commit]).then(
+      () => true,
+      () => false,
+    )
+  )
+    return;
+  try {
+    await git(cwd, [
+      'fetch',
+      '--no-tags',
+      '--no-recurse-submodules',
+      '--no-write-fetch-head',
+      '--refmap=',
+      '--',
+      remote,
+      `refs/heads/${branch}`,
+    ]);
+    await git(cwd, ['cat-file', '-e', commit]);
+  } catch (error) {
+    throw new Error(
+      `Could not retrieve observed target ${remote}/${branch} at ${observedOid}. Verify access to the remote and retry against its current target.`,
+      { cause: error },
+    );
+  }
+}
+
 export async function inspectRemoteTargetBranch(input: {
   repositoryPath: string;
   repositoryId: string;
   remote: string;
   targetBranch: string;
+  fetchMissingTarget?: boolean;
 }): Promise<TargetBranchSnapshot> {
   if (!input.repositoryId.trim()) throw new Error('Workspace Repository ID is required');
   await git(input.repositoryPath, ['check-ref-format', '--branch', input.targetBranch]);
   const remoteUrl = await git(input.repositoryPath, ['remote', 'get-url', input.remote]);
   const targetOid = await remoteOid(input.repositoryPath, input.remote, input.targetBranch);
   if (!targetOid) throw new Error(`Change target branch is not published: ${input.targetBranch}`);
+  if (input.fetchMissingTarget)
+    await ensureObservedTargetCommit(
+      input.repositoryPath,
+      input.remote,
+      input.targetBranch,
+      targetOid,
+    );
   return {
     repositoryId: input.repositoryId,
     remote: input.remote,

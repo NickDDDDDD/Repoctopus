@@ -37,7 +37,7 @@ import {
   recordHumanDecisionV3,
   requestDeliveryApprovalV3,
 } from './v3.js';
-import { validateDeliveryPolicy } from './validation.js';
+import { assertDeliveryPolicyForIntent } from './validation.js';
 import {
   ResumablePublicationExecutor,
   type PublicationItemExecutor,
@@ -171,6 +171,8 @@ export class DeliveryServiceV3 {
 
   async prepare(options: DeliveryV3Preparation): Promise<DeliveryStateV3> {
     this.validate(options.intent, options.policy);
+    if (options.policy.publication.provider === 'git')
+      throw new Error('Use run archive-prepare for the Git publication provider');
     await this.evidence.assertSatisfied(options.evidenceBundleIds, this.compositionDigest);
     const repositories = selectedRepositories(options.project, options.intent);
     const facts: BusinessDeliveryFactsV3[] = [];
@@ -288,10 +290,13 @@ export class DeliveryServiceV3 {
           remote: options.policy.publication.remote,
           sourceBranch: delivery.sourceBranch,
           targetBranch: delivery.targetBranch,
-          mergeRequestTitle: render(options.policy.publication.mrTitleTemplate, values),
-          mergeRequestBody: render(options.policy.publication.mrBodyTemplate, values),
+          mergeRequestTitle: render(options.policy.publication.mrTitleTemplate ?? '', values),
+          mergeRequestBody: render(options.policy.publication.mrBodyTemplate ?? '', values),
           expectedOid: expected.head,
-          operation: 'push-and-create-or-adopt-mr',
+          operation:
+            options.policy.publication.provider === 'git'
+              ? 'push-only'
+              : 'push-and-create-or-adopt-mr',
         };
       },
     );
@@ -427,16 +432,17 @@ export class DeliveryServiceV3 {
         recovered: item.attempts === 0,
         remoteOid: item.intent.expectedOid,
       });
-      receipts.push({
-        actionId: mergeRequest.actionId,
-        deliveryId: item.intent.deliveryId,
-        type: 'mr.create_or_update',
-        status: 'succeeded',
-        recovered: item.result.provenance !== 'runtime-created',
-        mergeRequest: item.result.mergeRequest,
-        provenance: item.result.provenance,
-        verifiedStatus: await this.mergeRequests.status(item.result.mergeRequest),
-      });
+      if (item.result.mergeRequest && mergeRequest)
+        receipts.push({
+          actionId: mergeRequest.actionId,
+          deliveryId: item.intent.deliveryId,
+          type: 'mr.create_or_update',
+          status: 'succeeded',
+          recovered: item.result.provenance !== 'runtime-created',
+          mergeRequest: item.result.mergeRequest,
+          provenance: item.result.provenance,
+          verifiedStatus: await this.mergeRequests.status(item.result.mergeRequest),
+        });
     }
     return { snapshot, receipts };
   }
@@ -468,6 +474,8 @@ export class DeliveryServiceV3 {
   }
 
   async publish(options: DeliveryV3Preparation): Promise<DeliveryStateV3> {
+    if (options.policy.publication.provider === 'git')
+      throw new Error('Use run archive-publish for the Git publication provider');
     let state = await this.requireState(options.intent.changeId);
     if (!state.snapshot || !state.approval || state.approval.decision !== 'approve') {
       throw new Error('Delivery does not have an effective approval');
@@ -522,8 +530,8 @@ export class DeliveryServiceV3 {
             remoteIdentity: repository.remoteIdentity,
             sourceBranch: action.sourceBranch,
             targetBranch: action.targetBranch,
-            title: render(options.policy.publication.mrTitleTemplate, values),
-            body: render(options.policy.publication.mrBodyTemplate, values),
+            title: render(options.policy.publication.mrTitleTemplate ?? '', values),
+            body: render(options.policy.publication.mrBodyTemplate ?? '', values),
           };
           const existing = await this.mergeRequests.find(input);
           mergeRequest = existing
@@ -787,10 +795,7 @@ export class DeliveryServiceV3 {
 
   private validate(intent: DeliveryIntentV3, policy: DeliveryPolicy): void {
     assertDeliveryIntentV3(intent);
-    const findings = validateDeliveryPolicy(policy);
-    if (findings.length > 0) {
-      throw new Error(`Invalid delivery input: ${findings.map((item) => item.code).join(', ')}`);
-    }
+    assertDeliveryPolicyForIntent(intent, policy);
   }
 
   private async requireState(changeId: string): Promise<DeliveryStateV3> {

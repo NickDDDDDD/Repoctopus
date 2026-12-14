@@ -19,6 +19,19 @@ GitHub Credential 使用 `delivery.publication.apiCredential` 引用环境变量
 
 完整字段见 [Delivery Intent schema](schemas/delivery-intent.schema.json)，默认单 MR 示例见 [delivery-intent.yaml](examples/delivery-intent.yaml)。扫描到但未选择的脏仓库只产生警告，不会被自动提交。
 
+### 通过 Git 交付，团队在托管平台创建 MR
+
+如果团队使用 CodeHub 或其他需要手工创建 MR 的平台，在 `delivery` 中保留团队的 `checkpoint` 策略，按下例填写 `publication`。然后将本次 Intent 的每个业务交付 `actions` 设为 `[push]`。
+
+```yaml
+publication:
+  remote: origin
+  provider: git
+  archiveBranchPrefix: TempBranch_repoctopus-archive-
+```
+
+按远端规则选择 `archiveBranchPrefix`。省略时使用 `repoctopus/archive/`。Runtime 在核对业务分支和规格归档分支的远端 OID 后关闭 Run。发布回执包含可供创建 MR 的源分支、目标分支和 OID，`mergeRequest` 为 `null`。团队可随后打开托管平台完成审查和合入。
+
 按团队的命名规则预先创建并推送 Change 分支。Workspace 的示例分支名只是示例。Runtime 核对当前分支、批准的 Git 路由与远端 OID。团队的远端命名规则拒绝 push 时，应在启动 Run 前选用符合规则的分支。
 
 ## Archive preflight 与批准

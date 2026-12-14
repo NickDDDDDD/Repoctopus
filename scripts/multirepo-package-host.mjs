@@ -10,6 +10,7 @@ const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const { root, evidence, packageRoot, gitPort, apiPort } = fixture;
 const hotfix = fixture.hotfix === true;
+const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const entry = path.join(packageRoot, 'bin', 'repoctopus.js');
 const supervisor = path.join(import.meta.dirname, 'package-e2e-command.mjs');
@@ -49,7 +50,7 @@ const expectedDecisions = [
 ];
 const names = [workspaceId, ...participants];
 const changeId = 'verify-package-workflow';
-const branch = 'change/' + changeId;
+const branch = (gitPublication ? 'TempBranch_' : 'change/') + changeId;
 const target = 'main';
 const remoteHost = 'github-fixture.localhost';
 const markerPath = 'docs/acceptance.txt';
@@ -260,14 +261,20 @@ function initialize() {
       commitMessagePattern: '.+',
       quickChecks: {},
     },
-    publication: {
-      remote: 'origin',
-      provider: 'github',
-      githubApiBaseUrl: 'https://127.0.0.1:' + apiPort + '/api',
-      mrTitleTemplate: '[Package test] {{changeId}}',
-      mrBodyTemplate: '{{verificationReport}}',
-      apiCredential: { provider: 'environment', variable: 'REPOCTOPUS_GITHUB_TOKEN' },
-    },
+    publication: gitPublication
+      ? {
+          remote: 'origin',
+          provider: 'git',
+          archiveBranchPrefix: 'TempBranch_repoctopus-archive-',
+        }
+      : {
+          remote: 'origin',
+          provider: 'github',
+          githubApiBaseUrl: 'https://127.0.0.1:' + apiPort + '/api',
+          mrTitleTemplate: '[Package test] {{changeId}}',
+          mrBodyTemplate: '{{verificationReport}}',
+          apiCredential: { provider: 'environment', variable: 'REPOCTOPUS_GITHUB_TOKEN' },
+        },
   };
   fs.writeFileSync(configFile, yaml.stringify(config));
   for (const name of names) {
@@ -495,7 +502,7 @@ function build(claim) {
     const relative = 'openspec/changes/' + changeId + '/design.md';
     const text =
       '\n## Verification and recovery\n\nUse independent marker packages with real RED/GREEN checks. Resume the same Run after the first completed package. Verify exact contents and recover a lost specification PR response.\n';
-    fs.appendFileSync(path.join(workspace, relative), text);
+    if (!exists('design-revision-start')) fs.appendFileSync(path.join(workspace, relative), text);
     cli('design-spec-validation', ['spec', 'validate', '--change', changeId]);
 
     message =
@@ -851,7 +858,7 @@ function prepareArchive() {
       sourceBranch: branch,
       targetBranch: target,
       commitMessage: 'docs: acceptance marker',
-      actions: ['push', 'merge_request'],
+      actions: gitPublication ? ['push'] : ['push', 'merge_request'],
     })),
     businessSplitReason: {
       kind: 'multi_repository',
@@ -927,6 +934,21 @@ function publish() {
   ).result.value;
 }
 function recoverPublication() {
+  if (gitPublication) {
+    const accepted = publish();
+    assert.equal(accepted.run.state.status, 'completed');
+    assert(accepted.receipt.items.every(({ mergeRequest }) => mergeRequest === null));
+    assert(
+      accepted.receipt.items
+        .find(({ role }) => role === 'specification')
+        .sourceBranch.startsWith('TempBranch_repoctopus-archive-'),
+    );
+    assert.deepEqual(pulls(), []);
+    const effects = writes();
+    write('published-receipt', accepted.receipt);
+    write('publication-recovery', { runId: state.runId, mode: 'git', effects });
+    return;
+  }
   const baseline = writes();
   const argv = [
     entry,
@@ -1058,9 +1080,14 @@ function verifyTerminal() {
         pr.head.ref === item.sourceBranch &&
         pr.base.ref === item.targetBranch,
     );
-    assert.equal(matches.length, 1);
-    assert.equal(matches[0].number, item.mergeRequest.number);
-    assert.equal(matches[0].head.sha, item.publishedOid);
+    if (gitPublication) {
+      assert.equal(matches.length, 0);
+      assert.equal(item.mergeRequest, null);
+    } else {
+      assert.equal(matches.length, 1);
+      assert.equal(matches[0].number, item.mergeRequest.number);
+      assert.equal(matches[0].head.sha, item.publishedOid);
+    }
     if (driftScenario && item.role === 'business') {
       const base = git(
         item.repositoryId,
@@ -1129,7 +1156,10 @@ function verifyTerminal() {
   );
   assert(tree.includes('openspec/specs/' + changeId + '-markers/spec.md'));
   const effectsAfterPrepare = effects.slice(read('archive-write-baseline').length);
-  assert.equal(effectsAfterPrepare.filter((item) => item.service === 'api').length, 3);
+  assert.equal(
+    effectsAfterPrepare.filter((item) => item.service === 'api').length,
+    gitPublication ? 0 : 3,
+  );
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),
     ['workspace'],
@@ -1264,6 +1294,25 @@ for (let step = 0; step < 40; step++) {
   }
   if (view.state.status === 'waiting') {
     const decision = pull('decision').result;
+    if (fixture.revisedDesign && exists('design-revision-start')) {
+      const revision = read('design-revision-start');
+      const prior = records('decisions.jsonl').find(({ kind }) => kind === 'specification-design');
+      assert.equal(decision.decisionKind, 'specification-design');
+      assert.notEqual(decision.requestId, prior.requestId);
+      assert.equal(view.state.runId, revision.runId);
+      assert.equal(git(workspaceId, 'status', '--porcelain'), '');
+      const resumed = pull('resume').result;
+      assert.equal(resumed.state.status, 'waiting');
+      assert.equal(lifecycle(resumed).checkEpoch, current.checkEpoch);
+      assert.equal(pull('decision').result.requestId, decision.requestId);
+      write('design-revision', {
+        runId: revision.runId,
+        requestId: decision.requestId,
+        planningHead: revision.head,
+      });
+      reachedBoundary = true;
+      break;
+    }
     assert(
       expectedDecisions.includes(decision.decisionKind),
       'Unexpected human decision: ' + decision.decisionKind,
@@ -1333,7 +1382,63 @@ for (let step = 0; step < 40; step++) {
     break;
   }
   if (current.phase === 'archive' && !current.currentWork) {
+    if (fixture.revisedDesign && !exists('design-revision-start')) {
+      const name = business[0];
+      fs.appendFileSync(
+        path.join(repository(name), markerPath),
+        'Revised after end-to-end verification.\n',
+      );
+      commit(name, 'docs: refine the implementation before planning', [markerPath]);
+      const tasks = 'openspec/changes/' + changeId + '/tasks.md';
+      const taskFile = path.join(workspace, tasks);
+      fs.writeFileSync(
+        taskFile,
+        fs
+          .readFileSync(taskFile, 'utf8')
+          .replace('the exact approved marker', 'the revised approved marker'),
+      );
+      commit(workspaceId, 'docs: record revised acceptance after implementation', [tasks]);
+      write('design-revision-start', {
+        runId: state.runId,
+        head: git(workspaceId, 'rev-parse', 'HEAD'),
+      });
+      continue;
+    }
+    if (gitPublication && !exists('advanced-target')) {
+      const name = business[0];
+      const oldHead = git(name, 'rev-parse', 'HEAD');
+      const peer = path.join(root, 'target-peer');
+      run(
+        'git',
+        ['clone', '--branch', target, git(name, 'remote', 'get-url', 'origin'), peer],
+        root,
+      );
+      fs.writeFileSync(path.join(peer, 'target-only.txt'), 'Independent team change.\n');
+      run('git', ['add', '--', 'target-only.txt'], peer);
+      run(
+        'git',
+        [
+          '-c',
+          'user.name=Target fixture',
+          '-c',
+          'user.email=target@example.invalid',
+          'commit',
+          '-m',
+          'Advance shared target',
+        ],
+        peer,
+      );
+      run('git', ['push', 'origin', target], peer);
+      const targetOid = run('git', ['rev-parse', 'HEAD'], peer).stdout.trim();
+      run('git', ['cat-file', '-e', targetOid], repository(name), [128, 1]);
+      write('advanced-target', { repositoryId: name, oldHead, targetOid });
+    }
     prepareArchive();
+    if (gitPublication) {
+      const { repositoryId, oldHead, targetOid } = read('advanced-target');
+      assert.equal(git(repositoryId, 'rev-parse', 'HEAD'), oldHead);
+      git(repositoryId, 'cat-file', '-e', targetOid);
+    }
     continue;
   }
   if (
@@ -1357,7 +1462,7 @@ for (let step = 0; step < 40; step++) {
   const claim = claimCurrent();
   inspectPacket(claim);
   build(claim);
-  if (current.currentWork.kind === 'specification.plan') {
+  if (current.currentWork.kind === 'specification.plan' && !exists('design-revision-start')) {
     const accepted = status().state;
     assert(accepted.workExecution.acceptedSubmission?.payloadDigest);
     assert(current.openApprovalDigest);

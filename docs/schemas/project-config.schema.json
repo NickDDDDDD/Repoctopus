@@ -188,20 +188,30 @@
         "publication": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "remote",
-            "provider",
-            "githubApiBaseUrl",
-            "mrTitleTemplate",
-            "mrBodyTemplate"
-          ],
+          "required": ["remote", "provider"],
+          "if": { "properties": { "provider": { "const": "github" } } },
+          "then": { "required": ["githubApiBaseUrl", "mrTitleTemplate", "mrBodyTemplate"] },
+          "else": {
+            "not": {
+              "anyOf": [
+                { "required": ["githubApiBaseUrl"] },
+                { "required": ["mrTitleTemplate"] },
+                { "required": ["mrBodyTemplate"] },
+                { "required": ["apiCredential"] }
+              ]
+            }
+          },
           "properties": {
             "remote": {
               "type": "string",
               "minLength": 1
             },
             "provider": {
-              "const": "github"
+              "enum": ["github", "git"]
+            },
+            "archiveBranchPrefix": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][-A-Za-z0-9_/.]{0,63}$"
             },
             "githubApiBaseUrl": {
               "type": "string",

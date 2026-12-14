@@ -23,6 +23,7 @@ export interface TargetBranchInput {
   repositoryPath: string;
   remote: string;
   targetBranch: string;
+  fetchMissingTarget?: boolean;
 }
 
 export abstract class ProjectService extends Service {

@@ -620,8 +620,8 @@ export class DeliveryService {
       remoteIdentity: repository.remoteIdentity!,
       sourceBranch,
       targetBranch,
-      title: render(policy.publication.mrTitleTemplate, values),
-      body: render(policy.publication.mrBodyTemplate, values),
+      title: render(policy.publication.mrTitleTemplate ?? '', values),
+      body: render(policy.publication.mrBodyTemplate ?? '', values),
     };
   }
 }

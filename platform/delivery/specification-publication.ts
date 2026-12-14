@@ -148,6 +148,9 @@ export class SpecificationPublicationAdapter {
     if (observedRemote !== journal.publishedOid) {
       throw new Error('Completed Specification publication remote OID drifted');
     }
+    if (journal.intent.branchOnly && result.mergeRequest === null) return structuredClone(result);
+    if (!result.mergeRequest)
+      throw new Error('Completed Specification publication has no merge request identity');
     const exact = await this.exactMergeRequests(mergeRequestInput(request), journal.publishedOid);
     if (
       exact.length !== 1 ||
@@ -162,8 +165,8 @@ export class SpecificationPublicationAdapter {
 
   private publicationItem(
     journal: SpecificationPublicationJournal,
-    mr: StableMergeRequestResult,
-    provenance: PublicationReceiptItem['provenance'] = mr.provenance,
+    mr: StableMergeRequestResult | null,
+    provenance: PublicationReceiptItem['provenance'] = mr?.provenance ?? 'runtime-created',
   ): PublicationReceiptItem {
     return {
       publicationId: `specification:${journal.intent.runId}`,
@@ -174,7 +177,7 @@ export class SpecificationPublicationAdapter {
       sourceBranch: journal.intent.sourceBranch,
       targetBranch: journal.intent.targetBranch,
       publishedOid: journal.publishedOid!,
-      mergeRequest: mr.identity,
+      mergeRequest: mr?.identity ?? null,
       provenance,
       verifiedAt: this.clock().toISOString(),
     };
@@ -247,7 +250,8 @@ export class SpecificationPublicationAdapter {
     ) {
       throw new Error('Specification publication requires the matching isolated Closure Receipt');
     }
-    const sourceBranch = `repoctopus/archive/${request.changeId}-${request.closure.closureId.slice(7, 19)}`;
+    const prefix = request.archiveBranchPrefix ?? 'repoctopus/archive/';
+    const sourceBranch = `${prefix}${request.changeId}-${request.closure.closureId.slice(7, 19)}`;
     await git(request.workspaceRoot, ['check-ref-format', '--branch', sourceBranch]);
     const stores: SpecificationPublicationJournalStore =
       new FileSpecificationPublicationJournalStore(request.workspaceRoot);
@@ -267,6 +271,7 @@ export class SpecificationPublicationAdapter {
         sourceBranch,
         targetBranch: request.changeBranch.targetBranch,
         commitMessage: `chore(spec): archive ${request.changeId}`,
+        ...(request.branchOnly ? { branchOnly: true } : {}),
       });
       await stores.create(journal);
     } else {
@@ -283,7 +288,10 @@ export class SpecificationPublicationAdapter {
         sourceBranch,
         targetBranch: request.changeBranch.targetBranch,
       });
-      if (expected.journalId !== journal.journalId) {
+      if (
+        expected.journalId !== journal.journalId ||
+        journal.intent.branchOnly !== request.branchOnly
+      ) {
         throw new Error('Specification publication request drifted from its Journal');
       }
     }
@@ -411,6 +419,15 @@ export class SpecificationPublicationAdapter {
       targetBranch: request.changeBranch.targetBranch,
       publishedOid: journal!.publishedOid!,
     });
+
+    if (journal.state === 'pushed' && journal.intent.branchOnly) {
+      const completed = recordSpecificationPublicationCompletion(
+        journal,
+        this.publicationItem(journal, null),
+      );
+      await stores.compareAndSet(completed, journal.digest);
+      journal = completed;
+    }
 
     if (journal.state === 'pushed') {
       const existing = await observeMergeRequest({

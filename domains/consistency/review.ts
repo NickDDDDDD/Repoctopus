@@ -83,6 +83,7 @@ export function createConsistencyReviewRequest(input: {
       const publication = business.find((item) => item.publicationId === observation.publicationId);
       if (
         !publication ||
+        !publication.mergeRequest ||
         observation.repositoryId !== publication.repositoryId ||
         observation.provider !== publication.mergeRequest.provider ||
         observation.number !== publication.mergeRequest.number ||

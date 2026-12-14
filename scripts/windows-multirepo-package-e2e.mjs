@@ -71,9 +71,11 @@ try {
   const input = process.argv[2];
   const hotfixUpgrade = process.argv[3] === '--hotfix-upgrade';
   const hotfix = process.argv[3] === '--hotfix' || hotfixUpgrade;
+  const gitPublication = process.argv[3] === '--git-publication';
+  const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -149,6 +151,8 @@ try {
       packageRoot,
       hotfix,
       hotfixUpgrade,
+      gitPublication,
+      revisedDesign,
       ...ready,
     }),
   );
@@ -178,27 +182,37 @@ try {
       { cwd: root, timeout: 900_000 },
     );
     stage = 'verify-receipt';
-    for (const file of ['cold-recovery.json', 'publication-recovery.json', 'terminal.json']) {
-      await access(path.join(root, 'evidence', file));
+    if (revisedDesign) {
+      const reviewed = JSON.parse(
+        await readFile(path.join(root, 'evidence', 'design-revision.json'), 'utf8'),
+      );
+      receipt.runId = reviewed.runId;
+      receipt.finalStatus = 'waiting-for-design';
+      receipt.checks = [{ id: 'precommitted-design-revision', status: 'passed' }];
+      receipt.status = 'passed';
+    } else {
+      for (const file of ['cold-recovery.json', 'publication-recovery.json', 'terminal.json']) {
+        await access(path.join(root, 'evidence', file));
+      }
+      const terminal = JSON.parse(
+        await readFile(path.join(root, 'evidence', 'terminal.json'), 'utf8'),
+      );
+      receipt.runId = terminal.runId;
+      receipt.finalStatus = terminal.status;
+      receipt.checks = [
+        'init-to-archive',
+        'build-cold-recovery',
+        gitPublication ? 'git-branch-handoff' : 'publication-response-loss',
+        'terminal-recovery',
+      ].map((id) => ({ id, status: 'passed' }));
+      assert.deepEqual(
+        await describeFile(path.dirname(archive), path.basename(archive)),
+        receipt.candidate,
+        'Candidate changed during acceptance',
+      );
+      receipt.status = 'passed';
+      if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
     }
-    const terminal = JSON.parse(
-      await readFile(path.join(root, 'evidence', 'terminal.json'), 'utf8'),
-    );
-    receipt.runId = terminal.runId;
-    receipt.finalStatus = terminal.status;
-    receipt.checks = [
-      'init-to-archive',
-      'build-cold-recovery',
-      'publication-response-loss',
-      'terminal-recovery',
-    ].map((id) => ({ id, status: 'passed' }));
-    assert.deepEqual(
-      await describeFile(path.dirname(archive), path.basename(archive)),
-      receipt.candidate,
-      'Candidate changed during acceptance',
-    );
-    receipt.status = 'passed';
-    assertWorkflowAcceptance(receipt, receipt.candidate);
   }
 } catch (error) {
   receipt.status = 'failed';

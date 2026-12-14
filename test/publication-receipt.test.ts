@@ -76,7 +76,7 @@ describe('PublicationReceipt', () => {
       receipt([
         {
           ...item('business', 'primary'),
-          mergeRequest: { ...item('business', 'primary').mergeRequest, repositoryId: 'other' },
+          mergeRequest: { ...item('business', 'primary').mergeRequest!, repositoryId: 'other' },
         },
         item('specification', 'specification'),
       ]),

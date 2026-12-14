@@ -8,6 +8,8 @@ export interface SpecificationPublicationRequest {
   changeBranch: ChangeBranchReference;
   closure: SpecificationClosureResult;
   remote: string;
+  branchOnly?: true;
+  archiveBranchPrefix?: string;
   title: string;
   body: string;
 }

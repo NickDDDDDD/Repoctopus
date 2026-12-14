@@ -10,6 +10,7 @@ import type {
 import type { RepositorySnapshot } from '../../domains/project/types.js';
 import { isProtectedBranch } from '../../domains/delivery/branch-policy.js';
 import { execute } from '../process/execute.js';
+import { ensureObservedTargetCommit } from './change-branch.js';
 
 async function git(cwd: string, args: string[]): Promise<string> {
   return (await execute('git', args, { cwd })).stdout.trim();
@@ -179,6 +180,12 @@ export class GitDeliveryAdapter {
       throw new Error(
         `Remote target branch is missing for ${repository.id}: ${intent.targetBranch}`,
       );
+    await ensureObservedTargetCommit(
+      cwd,
+      policy.publication.remote,
+      intent.targetBranch,
+      remoteTargetOid,
+    );
     return {
       repositoryId: repository.id,
       repositoryName: repository.name,

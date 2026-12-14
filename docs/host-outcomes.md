@@ -1,6 +1,6 @@
 # Host Outcome 字段参考
 
-调用 `run work-claim --json` 后，从当前 packet 和 invocation 取值。将本阶段的 JSON 结果保存为 UTF-8，通过 `run work-outcome --result-file <file>` 提交。用当前 packet 各必需层的 `digest` 填写 `--consumed-layers`，不要取资源的 `contentDigest`。
+调用 `run work-claim --json` 后，从当前 packet 和 invocation 取值。将本阶段的 JSON 结果保存为 UTF-8，通过 `run work-outcome --result-file <file>` 提交。`--consumed-layers` 使用当前 packet 各必需层的 `digest`。[Design 与 Build 结果 JSON Schema](schemas/work-execution-result.schema.json)
 
 ## Design
 

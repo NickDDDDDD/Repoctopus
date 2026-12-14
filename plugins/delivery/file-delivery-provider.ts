@@ -14,6 +14,7 @@ import type {
   MergeRequestStatus,
 } from '../../domains/delivery/types.js';
 import type { PublicationReceiptItem } from '../../domains/delivery/publication-receipt.js';
+import { assertDeliveryPolicyForIntent } from '../../domains/delivery/validation.js';
 import type {
   SpecificationPublicationRequest,
   SpecificationPublicationResult,
@@ -115,6 +116,8 @@ export class FileDeliveryProvider extends Delivery {
       const adapter = new GitHubMergeRequestAdapter(
         new EnvironmentCredentialProvider(environment, this.config.githubTokenVariable),
       );
+      if (!item.mergeRequest)
+        throw new Error('This publication recorded a Git branch handoff without an MR identity');
       const status = await adapter.status(item.mergeRequest);
       if (
         status.repositoryId !== item.repositoryId ||
@@ -206,6 +209,7 @@ export class FileDeliveryProvider extends Delivery {
   ): Promise<void> {
     return this.operations.run({ cancellable: true, signal }, async () => {
       this.assertArchiveExecution(intent, execution);
+      assertDeliveryPolicyForIntent(intent, policy);
       await this.assertPlanningApproval(
         intent,
         policy.publication.remote,
