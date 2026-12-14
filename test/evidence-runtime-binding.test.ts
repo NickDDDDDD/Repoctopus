@@ -36,7 +36,7 @@ afterEach(async () => {
   await Promise.all(cleanup.splice(0).map(removeTemporaryDirectory));
 });
 
-async function fixture() {
+async function fixture(check: { args?: string[]; timeoutMs?: number } = {}) {
   const root = await temporaryDirectory('repoctopus-evidence-binding-');
   cleanup.push(root);
   await createGitRepository(root, 'app');
@@ -60,8 +60,8 @@ async function fixture() {
             dependsOn: [],
             required: true,
             executable: process.execPath,
-            args: ['-e', 'process.exit(0)'],
-            timeoutMs: 5_000,
+            args: check.args ?? ['-e', 'process.exit(0)'],
+            timeoutMs: check.timeoutMs ?? 5_000,
             cache: false,
           },
         ],
@@ -175,6 +175,30 @@ describe('EvidenceCoordinator workflow binding', () => {
       evidenceAttemptId: 'attempt-action-bound',
     });
     expect(completed.value.state.acceptedEvidenceBundleIds).toEqual([result.bundle.bundleId]);
+  });
+
+  it.each([
+    { code: 'unavailable', args: ['-e', 'setTimeout(() => {}, 2000)'], timeoutMs: 150 },
+    { code: 'implementation', args: ['-e', 'process.exit(3)'], timeoutMs: 5000 },
+  ])('classifies a bound Verify command failure as $code', async ({ code, args, timeoutMs }) => {
+    const { evidence, runId, waiting } = await fixture({ args, timeoutMs });
+    const attemptId = 'attempt-command-failure';
+    await evidence.run('verify', attemptId, runId);
+    const disposition = await evidence.evaluate({
+      attemptId,
+      workflowRunId: runId,
+      profileId: 'verify',
+      workflowActionId: waiting.value.state.pendingActionId!,
+      workflowStepId: waiting.value.state.currentStep!,
+      workflowStateVersion: waiting.value.state.stateVersion,
+    });
+    expect(disposition).toMatchObject({ status: 'blocked', failureKind: code });
+    const { failedNodes } = await evidence.inspect(attemptId);
+    expect(failedNodes).toMatchObject([
+      code === 'unavailable'
+        ? { nodeId: 'check', required: true, findingCodes: ['command-timeout'] }
+        : { nodeId: 'check', required: true, exitCode: 3 },
+    ]);
   });
 
   it('rejects evidence after the workflow state version changes', async () => {

@@ -250,9 +250,12 @@ repoctopus.cmd project review --workspace . --request $prepared.result.file
 ```powershell
 $target = Read-Host '本次 Change 的目标分支'
 $changeId = Read-Host '本次真实需求的 Change ID'
+$branch = Read-Host '团队允许的 Change 分支名（例如 change/your-change 或 TempBranch_your-change）'
 git fetch origin
 if ($LASTEXITCODE) { throw '目标远端同步失败' }
-git switch -c "change/$changeId" "origin/$target"
+git check-ref-format --branch $branch
+if ($LASTEXITCODE) { throw 'Change 分支名无效' }
+git switch -c $branch "origin/$target"
 if ($LASTEXITCODE) { throw 'Change 分支创建失败' }
 git push -u origin HEAD
 if ($LASTEXITCODE) { throw 'Change 分支推送失败' }

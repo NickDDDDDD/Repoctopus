@@ -136,13 +136,6 @@ export class FileDeliveryProvider extends Delivery {
       intent.changeId,
       hotfixStrategyDigest ? 'open' : 'design',
     );
-    const currentChangeBranch = await inspectRemoteChangeBranch({
-      repositoryPath: this.config.workspaceRoot,
-      repositoryId: intent.changeBranch.repositoryId,
-      remote,
-      sourceBranch: intent.changeBranch.sourceBranch,
-      targetBranch: intent.changeBranch.targetBranch,
-    });
     const branchCoordinates = (branch: DeliveryIntentV3['changeBranch']) => ({
       repositoryId: branch.repositoryId,
       remoteIdentity: branch.remoteIdentity,
@@ -154,13 +147,36 @@ export class FileDeliveryProvider extends Delivery {
       approval.status !== 'approved' ||
       approval.decision?.decision !== 'approve' ||
       approval.snapshot.changeId !== intent.changeId ||
-      (hotfixStrategyDigest && approval.snapshot.buildStrategyDigest !== hotfixStrategyDigest) ||
-      canonicalJson(branchCoordinates(approval.snapshot.changeBranch)) !==
-        canonicalJson(branchCoordinates(intent.changeBranch)) ||
-      canonicalJson(currentChangeBranch) !== canonicalJson(intent.changeBranch)
+      (hotfixStrategyDigest && approval.snapshot.buildStrategyDigest !== hotfixStrategyDigest)
     ) {
       throw new Error(
-        `Delivery v3 requires an effective planning approval for Change branch: ${intent.changeId}`,
+        `Delivery v3 requires an effective planning approval for Change branch: ${intent.changeId}. Use run decision to inspect the current planning approval.`,
+      );
+    }
+    const approved = branchCoordinates(approval.snapshot.changeBranch);
+    const requested = branchCoordinates(intent.changeBranch);
+    for (const field of Object.keys(approved) as (keyof typeof approved)[]) {
+      if (approved[field] !== requested[field]) {
+        throw new Error(
+          `Archive changeBranch.${field} is ${requested[field]}; the planning approval requires ${approved[field]}.`,
+        );
+      }
+    }
+    const currentChangeBranch = await inspectRemoteChangeBranch({
+      repositoryPath: this.config.workspaceRoot,
+      repositoryId: intent.changeBranch.repositoryId,
+      remote,
+      sourceBranch: intent.changeBranch.sourceBranch,
+      targetBranch: intent.changeBranch.targetBranch,
+    });
+    if (currentChangeBranch.remoteOid !== intent.changeBranch.remoteOid) {
+      throw new Error(
+        `Archive changeBranch.remoteOid is ${intent.changeBranch.remoteOid}; remote ${remote}/${intent.changeBranch.sourceBranch} currently publishes ${currentChangeBranch.remoteOid}. Refresh the intent from the current remote branch.`,
+      );
+    }
+    if (canonicalJson(currentChangeBranch) !== canonicalJson(intent.changeBranch)) {
+      throw new Error(
+        `Archive changeBranch.remoteIdentity is ${intent.changeBranch.remoteIdentity}; the current remote resolves to ${currentChangeBranch.remoteIdentity}. Use the normalized remote identity and approved branch route.`,
       );
     }
   }

@@ -8013,31 +8013,33 @@ export class WorkflowRuns extends Service {
     if (!lifecycle.buildProtocol?.planEvidence || routes.length === 0) return;
     const project = await this.ctx.project.snapshot(this.projectInput!);
     const observed = await this.bindExecutionWorkspace(state, lifecycle, project);
-    for (const { repositoryId, sourceBranch, targetBranch } of routes) {
-      const current = observed.repositories.find(
-        (repository) => repository.repositoryId === repositoryId,
-      );
-      const head = heads.get(repositoryId);
-      if (!current || current.head !== head || current.branch !== sourceBranch) {
-        throw new Error(
-          `Archive Business checkout no longer matches the frozen OID: ${repositoryId}`,
+    await Promise.all(
+      routes.map(async ({ repositoryId, sourceBranch, targetBranch }) => {
+        const current = observed.repositories.find(
+          (repository) => repository.repositoryId === repositoryId,
         );
-      }
-      const target = await this.ctx.project.targetBranch({
-        repositoryId,
-        repositoryPath: current.checkoutPath,
-        remote: policy.publication.remote,
-        targetBranch,
-      });
-      await this.assertBusinessPublicationScope(
-        state,
-        repositoryId,
-        current.checkoutPath,
-        sourceBranch,
-        head,
-        target.remoteOid,
-      );
-    }
+        const head = heads.get(repositoryId);
+        if (!current || current.head !== head || current.branch !== sourceBranch) {
+          throw new Error(
+            `Archive Business checkout no longer matches the frozen OID: ${repositoryId}`,
+          );
+        }
+        const target = await this.ctx.project.targetBranch({
+          repositoryId,
+          repositoryPath: current.checkoutPath,
+          remote: policy.publication.remote,
+          targetBranch,
+        });
+        await this.assertBusinessPublicationScope(
+          state,
+          repositoryId,
+          current.checkoutPath,
+          sourceBranch,
+          head,
+          target.remoteOid,
+        );
+      }),
+    );
   }
 
   prepareArchiveDelivery(

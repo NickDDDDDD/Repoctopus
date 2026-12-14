@@ -6,6 +6,8 @@ Repoctopus 把交付分成两个边界：Build 期间的远端 checkpoint，以�
 
 共享策略位于 `repoctopus.yaml` 的 `delivery` 段，示例见 [repoctopus.yaml](examples/repoctopus.yaml)。自动 checkpoint 只有在当前分支不受保护、commit message 合规且快速检查通过时执行。它普通 push 当前 HEAD、建立 upstream 并核对远端 OID；从不 force-push 或 rebase。
 
+在启动 Run 前配置团队共享策略。已有 Run 尚未配置交付策略时，可把本次策略保存为独立 YAML，在 Archive 的 prepare 和 publish 都显式传入同一个 `--policy` 文件。发布一旦开始，Run 会继续使用已冻结的策略摘要。
+
 GitHub Credential 使用 `delivery.publication.apiCredential` 引用环境变量。Credential 值不进入 YAML、digest、日志或遥测。
 
 每个 Change 通过 Delivery Intent v3 声明：
