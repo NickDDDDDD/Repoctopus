@@ -376,3 +376,18 @@ Repoctopus MUST 允许外部 Host 的未跟踪本地安装文件存在于开发�
 
 - **WHEN** Provider identity 不变但 Hook、Agent 指令、Skill 或锁文件内容改变
 - **THEN** composition 仍表示同一 Provider，而 Verification Input 因 control-plane manifest digest 变化而失效
+
+### Requirement: 上游漂移跟踪与审计
+维护流程 MUST 分开记录 DSH、Comet 已审计分支提交与实际采用的发布提交。只有完成来源、许可证和产品能力影响评估后才能推进审计记录。每日检查 MUST 针对两个上游共同维护一个由工作流拥有的跟踪议题，不自动改变采用版本。
+
+#### Scenario: 分支推进
+- **WHEN** 上游分支与已审计提交不同
+- **THEN** 列出两端提交与对比链接，复用既有议题，无变化时不重复写入
+
+#### Scenario: 采用身份或检查异常
+- **WHEN** 固定标签移动、引用缺失或检查无法完成
+- **THEN** 检查失败，不能把未知结果当作对齐，不能关闭待审议题
+
+#### Scenario: 审计追平
+- **WHEN** 两个上游均与记录一致且固定标签有效
+- **THEN** 关闭工作流自己的待审议题，并保留历史记录
