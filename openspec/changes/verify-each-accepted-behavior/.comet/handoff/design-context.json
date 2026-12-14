@@ -1,0 +1,15 @@
+{
+  "change": "verify-each-accepted-behavior",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43",
+  "files": [
+    { "path": "openspec/changes/verify-each-accepted-behavior/proposal.md", "sha256": "55610017ac1d46e19395e38a81f8f9be209459a0a26c224b4ab6f095756804fd" },
+    { "path": "openspec/changes/verify-each-accepted-behavior/design.md", "sha256": "4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144" },
+    { "path": "openspec/changes/verify-each-accepted-behavior/tasks.md", "sha256": "6af0f4c55d44a68fe807ee438b9bca51cf6bf1abc6366b026a1734efcac068d4" },
+    { "path": "openspec/changes/verify-each-accepted-behavior/specs/change-lifecycle/spec.md", "sha256": "2587eccbd223c3f10bafce03f13eda7d807ef356233b6d0a809a27de470689fe" }
+  ]
+}

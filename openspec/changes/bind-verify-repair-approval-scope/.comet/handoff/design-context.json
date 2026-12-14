@@ -1,0 +1,15 @@
+{
+  "change": "bind-verify-repair-approval-scope",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f",
+  "files": [
+    { "path": "openspec/changes/bind-verify-repair-approval-scope/proposal.md", "sha256": "67a533c733c17fd8931d92f404be755ce8cac48a886d047516eec23f199a4793" },
+    { "path": "openspec/changes/bind-verify-repair-approval-scope/design.md", "sha256": "1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0" },
+    { "path": "openspec/changes/bind-verify-repair-approval-scope/tasks.md", "sha256": "f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca" },
+    { "path": "openspec/changes/bind-verify-repair-approval-scope/specs/change-lifecycle/spec.md", "sha256": "d3eb10b15d326641915411242d44d501e81e350c8c8cc983bd13414af4d61319" }
+  ]
+}

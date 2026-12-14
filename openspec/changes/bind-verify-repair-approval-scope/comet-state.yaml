@@ -1,0 +1,1653 @@
+# comet-execution: managed-run
+change_id: 3e10cc5f-9478-4977-a791-67c10d2c591e
+workflow: full
+language: zh-CN
+phase: build
+context_compression: off
+build_mode: autonomous
+build_pause: null
+subagent_dispatch: null
+tdd_mode: tdd
+review_mode: thorough
+isolation: current
+verify_mode: null
+auto_transition: true
+base_ref: 0e4521c354926470beccb49c6603cbfa5019ec61
+design_doc: openspec/changes/bind-verify-repair-approval-scope/design.md
+plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+verify_result: pending
+verify_failures: 0
+verification_report: null
+branch_status: pending
+created_at: 2026-12-14
+verified_at: null
+archive_confirmation: null
+archived: false
+bound_branch: codex/workflow-reliability
+direct_override: false
+handoff_context: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+handoff_hash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+classic_profile: null
+classic_migration: null
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v1
+  hash: ec599c4790ea92e0ef6d561e7edc739ccd550cf54a6069572a2bdf5f11adcedf
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: bind-verify-repair-approval-scope
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "1"
+      hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    definitionHashes:
+      '["comet-classic-full","1"]': ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    initialStateHash: 1fee95c5b1f485ed4c0664695d53c05e2785f35f303ff26d62dc003527e70910
+    input:
+      change: bind-verify-repair-approval-scope
+      changeDir: openspec/changes/bind-verify-repair-approval-scope
+      workspaceBaseline:
+        ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+    state:
+      archiveConfirmation: null
+      archived: false
+      autoTransition: true
+      baseRef: 0e4521c354926470beccb49c6603cbfa5019ec61
+      boundBranch: codex/workflow-reliability
+      branchStatus: pending
+      buildMode: autonomous
+      buildPause: null
+      checkEpoch: 2
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-12-14
+      designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+      directOverride: false
+      handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+      handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+      isolation: current
+      language: zh-CN
+      phase: build
+      plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+      reviewMode: thorough
+      subagentDispatch: null
+      tddMode: tdd
+      verificationReport: null
+      verifiedAt: null
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pending
+      workflow: full
+    status: running
+    sequence: 13
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-33975adef8a47034d2509eec1da880ff4706f41b2de75d945fa3fbdc3c4f051a
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:1
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs: {}
+        inputHash: 8cf01118505389bd4b7bbcdc657d5264dd63e2912e69284ffcb9a82ad4d41be2
+        outcome:
+          actionId: bind-verify-repair-approval-scope:1
+          attempt: 1
+          claimToken: portable-33975adef8a47034d2509eec1da880ff4706f41b2de75d945fa3fbdc3c4f051a
+          inputHash: 8cf01118505389bd4b7bbcdc657d5264dd63e2912e69284ffcb9a82ad4d41be2
+          outcomeId: c830f832-dd53-4f58-818b-6d2ba6258185
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f9eed2cb7c2673c5edd0ead4364fb6bf581fa2f075d028d1845551a8ac684fea
+            outcomeId: c830f832-dd53-4f58-818b-6d2ba6258185
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-e4d8e850e3df32b10b28a9ca3baf87136348ac9fa366262311e7d42a1365c58f
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:4
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+        inputHash: e0ef5072498f63649277d6a01d9ba1dfcd1284499a27ef6eb3f84443de61f36f
+        outcome:
+          actionId: bind-verify-repair-approval-scope:4
+          attempt: 1
+          claimToken: portable-e4d8e850e3df32b10b28a9ca3baf87136348ac9fa366262311e7d42a1365c58f
+          inputHash: e0ef5072498f63649277d6a01d9ba1dfcd1284499a27ef6eb3f84443de61f36f
+          outcomeId: bind-verify-repair-approval-scope:4:1:executor-result
+          output:
+            contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5d56c28dc5d1491621c8af75155dc867e0be4ce8b9b80c0c2778d4d8f88d67fb
+            outcomeId: bind-verify-repair-approval-scope:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-9ae156806a72f53dd70adde054dc38512ef67330767645ace04293c5a36a8da1
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:5
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.revalidate:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        inputHash: 907cb69ea8fcf8eaa0443b4bcaab40f99ff0d0efbf96010cdabc0e8165fc70a4
+        outcome:
+          actionId: bind-verify-repair-approval-scope:5
+          attempt: 1
+          claimToken: portable-9ae156806a72f53dd70adde054dc38512ef67330767645ace04293c5a36a8da1
+          inputHash: 907cb69ea8fcf8eaa0443b4bcaab40f99ff0d0efbf96010cdabc0e8165fc70a4
+          outcomeId: 376e4570-8580-454c-9ac5-74ee40256d35
+          output:
+            handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+            handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+            proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+            requirementsEvidence:
+              contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+              ref: openspec/changes/bind-verify-repair-approval-scope
+            sourceEvidence:
+              contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 8fb618fe6ad7293aba41470c77ae31291b8ff3eca76a5ac94e81869125eefebb
+            outcomeId: 376e4570-8580-454c-9ac5-74ee40256d35
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-e62732ea44e169cf0c5d65322c036d042f86178d2093a93a1c64376e79f52e94
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:7
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+            full.design.handoff:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.revalidate:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        inputHash: 7ec3b3f95dfecf8187a07e954d1cd524caaa74c2ec1f1302babc94dd2e949ef9
+        outcome:
+          actionId: bind-verify-repair-approval-scope:7
+          attempt: 1
+          claimToken: portable-e62732ea44e169cf0c5d65322c036d042f86178d2093a93a1c64376e79f52e94
+          inputHash: 7ec3b3f95dfecf8187a07e954d1cd524caaa74c2ec1f1302babc94dd2e949ef9
+          outcomeId: ee3fb827-6314-4b39-aee0-241cf9c472aa
+          output:
+            designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 175af609a04d2043521169312653db1cefd9a853ef4f3a6c33dce5e743e0c3f4
+            outcomeId: ee3fb827-6314-4b39-aee0-241cf9c472aa
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-cae914c76f4379c41317728b627603a5b5f70f1e6897cedbd749c7013c5170d2
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:9
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+            full.design.document:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+            full.design.evidence:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.revalidate:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        inputHash: ceef3710619be68838b5ee8775d4af10c5331db6d3430fa004ba49adb58594b2
+        outcome:
+          actionId: bind-verify-repair-approval-scope:9
+          attempt: 1
+          claimToken: portable-cae914c76f4379c41317728b627603a5b5f70f1e6897cedbd749c7013c5170d2
+          inputHash: ceef3710619be68838b5ee8775d4af10c5331db6d3430fa004ba49adb58594b2
+          outcomeId: 2491df64-219d-49a5-bb1e-e7ee5d3454cb
+          output:
+            boundBranch: codex/workflow-reliability
+            buildMode: autonomous
+            directOverride: false
+            isolation: current
+            reviewMode: thorough
+            subagentDispatch: null
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 343b608c2408a06ddbc94b718b30a0b038dd55f88f250a18a0e268620962ba10
+            outcomeId: 2491df64-219d-49a5-bb1e-e7ee5d3454cb
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-04f005e607e48a8b7ee15a54fdd821ee5139fada97631ac1cca6d1d0620f290b
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:11
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+            full.design.document:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+            full.design.evidence:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.revalidate:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        inputHash: 01eca90f92ef85580c49620d8c8d24570ed3342b9bc74ee2408cc75b951872de
+        outcome:
+          actionId: bind-verify-repair-approval-scope:11
+          attempt: 1
+          claimToken: portable-04f005e607e48a8b7ee15a54fdd821ee5139fada97631ac1cca6d1d0620f290b
+          inputHash: 01eca90f92ef85580c49620d8c8d24570ed3342b9bc74ee2408cc75b951872de
+          outcomeId: 18baca12-3553-4376-a3fc-e43f51f203e7
+          output:
+            designEvidence:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+            plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+            planEvidence:
+              contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+            taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 3dbfdf3da0681ed1b3b5eccacf9b829e471d0def8c8f5b53cb825fb12bb993c1
+            outcomeId: 18baca12-3553-4376-a3fc-e43f51f203e7
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        id: bind-verify-repair-approval-scope:13
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.plan:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+            full.build.plan.evidence:
+              contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+            full.design.document:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+            full.design.evidence:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+            full.open.revalidate:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        inputHash: eaf931bedb6a32f0df3a7612e845988028531ff96ed457d89159d54649f5edc1
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: pending
+        stepId: full.build.execute
+        type: invoke_skill
+    actionContexts:
+      bind-verify-repair-approval-scope:1:
+        results: {}
+        sequence: 1
+      bind-verify-repair-approval-scope:11:
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        sequence: 11
+      bind-verify-repair-approval-scope:13:
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        sequence: 13
+      bind-verify-repair-approval-scope:4:
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+        sequence: 4
+      bind-verify-repair-approval-scope:5:
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        sequence: 5
+      bind-verify-repair-approval-scope:7:
+        results:
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        sequence: 7
+      bind-verify-repair-approval-scope:9:
+        results:
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        sequence: 9
+    waits:
+      - id: bind-verify-repair-approval-scope:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+        proposalHash: 3e0ef339c234814daaf385c850bda9ccf9185efef33d74a1516685d23d029b2f
+        choices:
+          - approved
+          - rejected
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+        decision:
+          id: classic-open-4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+          choice: approved
+          proposalHash: 3e0ef339c234814daaf385c850bda9ccf9185efef33d74a1516685d23d029b2f
+      - id: bind-verify-repair-approval-scope:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+        proposalHash: a2f1e2656bf72ff612054eabc4ab31016929391a4a4748fa0b49b7d8de87753a
+        choices:
+          - approved
+          - rejected
+        results:
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        decision:
+          id: classic-design-a2f1e2656bf72ff612054eabc4ab31016929391a4a4748fa0b49b7d8de87753a-approved
+          choice: approved
+          proposalHash: a2f1e2656bf72ff612054eabc4ab31016929391a4a4748fa0b49b7d8de87753a
+      - id: bind-verify-repair-approval-scope:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+        proposalHash: efc902bc4623b5d657c4d08b32e250c59e1fcadca4742f0133e0e8d70b3ee977
+        choices:
+          - approved
+          - rejected
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        decision:
+          id: f21aee7d-894a-4297-9585-7fcc8dc9a3d7
+          choice: approved
+          proposalHash: efc902bc4623b5d657c4d08b32e250c59e1fcadca4742f0133e0e8d70b3ee977
+    evidenceWaits:
+      - id: bind-verify-repair-approval-scope:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+        receipt:
+          ref: openspec/changes/bind-verify-repair-approval-scope
+          contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+          submissionId: ba55ad3a-6609-4e99-a242-6bf4d7416217
+      - id: bind-verify-repair-approval-scope:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results:
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        receipt:
+          ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+          submissionId: 82a3ca6b-6617-4f98-af03-a0843f632187
+      - id: bind-verify-repair-approval-scope:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                    handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                    proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                    requirementsEvidence:
+                      contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+                    sourceEvidence:
+                      contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                      ref: openspec/changes/bind-verify-repair-approval-scope
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+              handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+              proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+              requirementsEvidence:
+                contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                ref: openspec/changes/bind-verify-repair-approval-scope
+              sourceEvidence:
+                contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: bind-verify-repair-approval-scope
+                  changeDir: openspec/changes/bind-verify-repair-approval-scope
+                  workspaceBaseline:
+                    ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                    ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+              ref: openspec/changes/bind-verify-repair-approval-scope
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+        receipt:
+          ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+          contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+          submissionId: cac9080a-5f42-4191-9449-bba579337d28
+    ready: []
+    joins: {}
+    outputs:
+      full.build.configure:
+        sequence: 9
+        value:
+          boundBranch: codex/workflow-reliability
+          buildMode: autonomous
+          directOverride: false
+          isolation: current
+          reviewMode: thorough
+          subagentDispatch: null
+          tddMode: tdd
+      full.build.confirm:
+        sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: bind-verify-repair-approval-scope
+              changeDir: openspec/changes/bind-verify-repair-approval-scope
+              workspaceBaseline:
+                ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+            outputs:
+              full.build.configure:
+                boundBranch: codex/workflow-reliability
+                buildMode: autonomous
+                directOverride: false
+                isolation: current
+                reviewMode: thorough
+                subagentDispatch: null
+                tddMode: tdd
+      full.build.plan:
+        sequence: 11
+        value:
+          designEvidence:
+            contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+            ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+          plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+          planEvidence:
+            contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+            ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+          taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+      full.build.plan.evidence:
+        sequence: 12
+        value:
+          contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+          ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+      full.design.confirm:
+        sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: bind-verify-repair-approval-scope
+              changeDir: openspec/changes/bind-verify-repair-approval-scope
+              workspaceBaseline:
+                ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+            outputs:
+              full.design.handoff:
+                handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+                handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+                proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+                requirementsEvidence:
+                  contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+                  ref: openspec/changes/bind-verify-repair-approval-scope
+                sourceEvidence:
+                  contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+                  ref: openspec/changes/bind-verify-repair-approval-scope
+      full.design.document:
+        sequence: 7
+        value:
+          designDoc: openspec/changes/bind-verify-repair-approval-scope/design.md
+      full.design.evidence:
+        sequence: 8
+        value:
+          contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+          ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+      full.design.handoff:
+        sequence: 5
+        value:
+          handoffContext: openspec/changes/bind-verify-repair-approval-scope/.comet/handoff/design-context.json
+          handoffHash: 3de2aeb648d1ccb496f626ff0d6271395540aadd0a01002e4c71863dd4e4384f
+          proposal: 同一份失败事实用于审批判断和创建工作。提交前重新核对失败节点、验收项、受影响包和保留证明。多包全部失效时，领域层也检查当前审批与失败身份。
+          requirementsEvidence:
+            contentHash: 65dacdcba411a98d507456ca85784990b5be2d8d004f6de167304ec6fcafb31a
+            ref: openspec/changes/bind-verify-repair-approval-scope
+          sourceEvidence:
+            contentHash: d4fbefce76aa5cac01a22bac52e28dfe74098c9e0d8576284b563b28a08588f0
+            ref: openspec/changes/bind-verify-repair-approval-scope
+      full.open:
+        sequence: 1
+        value:
+          event: open-complete
+      full.open.confirm:
+        sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: bind-verify-repair-approval-scope
+              changeDir: openspec/changes/bind-verify-repair-approval-scope
+              workspaceBaseline:
+                ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+                ref: openspec/changes/bind-verify-repair-approval-scope
+      full.open.evidence:
+        sequence: 2
+        value:
+          contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+          ref: openspec/changes/bind-verify-repair-approval-scope
+      full.open.revalidate:
+        sequence: 4
+        value:
+          contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
+    children: []
+    lineage: []
+  sourceRevision: 19
+  sourceHash: ce92c813897d20d401d2800e81b53ae413bd01f960ed304c02f248207ee614ca
+check_epoch: 2

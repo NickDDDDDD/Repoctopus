@@ -1,0 +1,1680 @@
+# comet-execution: managed-run
+change_id: 19bc3d94-7f11-4835-acb5-cc05d3d3550c
+workflow: full
+language: zh-CN
+phase: build
+context_compression: off
+build_mode: autonomous
+build_pause: null
+subagent_dispatch: null
+tdd_mode: tdd
+review_mode: thorough
+isolation: current
+verify_mode: null
+auto_transition: true
+base_ref: 0e4521c354926470beccb49c6603cbfa5019ec61
+design_doc: openspec/changes/verify-each-accepted-behavior/design.md
+plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+verify_result: pending
+verify_failures: 0
+verification_report: null
+branch_status: pending
+created_at: 2026-12-14
+verified_at: null
+archive_confirmation: null
+archived: false
+bound_branch: codex/workflow-reliability
+direct_override: false
+handoff_context: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+handoff_hash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+classic_profile: null
+classic_migration: null
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v1
+  hash: 6ef6a2c1f9ba77376b0cbfa10c0cee14c22aef451c0d1cda8b528deda1fdd78d
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: verify-each-accepted-behavior
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "1"
+      hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    definitionHashes:
+      '["comet-classic-full","1"]': ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+    initialStateHash: 1fee95c5b1f485ed4c0664695d53c05e2785f35f303ff26d62dc003527e70910
+    input:
+      change: verify-each-accepted-behavior
+      changeDir: openspec/changes/verify-each-accepted-behavior
+      workspaceBaseline:
+        ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+    state:
+      archiveConfirmation: null
+      archived: false
+      autoTransition: true
+      baseRef: 0e4521c354926470beccb49c6603cbfa5019ec61
+      boundBranch: codex/workflow-reliability
+      branchStatus: pending
+      buildMode: autonomous
+      buildPause: null
+      checkEpoch: 2
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-12-14
+      designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+      directOverride: false
+      handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+      handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+      isolation: current
+      language: zh-CN
+      phase: build
+      plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+      reviewMode: thorough
+      subagentDispatch: null
+      tddMode: tdd
+      verificationReport: null
+      verifiedAt: null
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pending
+      workflow: full
+    status: running
+    sequence: 13
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-961c4297a633b810dc7bd443e3096711c9fcadb616f788d9abc69c0bdc1a65cf
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: verify-each-accepted-behavior:1
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs: {}
+        inputHash: d1149224d83882c63a79b5b6440bfa468168dce36b942c7336c110684678ff81
+        outcome:
+          actionId: verify-each-accepted-behavior:1
+          attempt: 1
+          claimToken: portable-961c4297a633b810dc7bd443e3096711c9fcadb616f788d9abc69c0bdc1a65cf
+          inputHash: d1149224d83882c63a79b5b6440bfa468168dce36b942c7336c110684678ff81
+          outcomeId: 468bad3d-0790-4eb8-8138-0d34558a39d2
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 43849e626d7d311a397b2f4b903b6309595be684ae017a6bc9ecd446b51d22a8
+            outcomeId: 468bad3d-0790-4eb8-8138-0d34558a39d2
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-ebd1b49fe40a51cb019e4e70b7c150bc153bf958d9a2f68dd508be3727f31511
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: verify-each-accepted-behavior:4
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+        inputHash: 8b6726bc0cecf3c8b6e8ded7f1e66c367e04fb21e58fbf2ab1a626e71edf16b3
+        outcome:
+          actionId: verify-each-accepted-behavior:4
+          attempt: 1
+          claimToken: portable-ebd1b49fe40a51cb019e4e70b7c150bc153bf958d9a2f68dd508be3727f31511
+          inputHash: 8b6726bc0cecf3c8b6e8ded7f1e66c367e04fb21e58fbf2ab1a626e71edf16b3
+          outcomeId: verify-each-accepted-behavior:4:1:executor-result
+          output:
+            contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 899e21124134c3063bdb152cbffd6b6d95090479ab192889103141f63af3e147
+            outcomeId: verify-each-accepted-behavior:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-d75dfcbd974c3c7656a5a1e05b56cdd72711a89a0b42027a94274ad051edd46f
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: verify-each-accepted-behavior:5
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+            full.open.revalidate:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        inputHash: 824c45563d8658d6c0797451195eac7479954b03366e1e50126a3f011e2fc9b2
+        outcome:
+          actionId: verify-each-accepted-behavior:5
+          attempt: 1
+          claimToken: portable-d75dfcbd974c3c7656a5a1e05b56cdd72711a89a0b42027a94274ad051edd46f
+          inputHash: 824c45563d8658d6c0797451195eac7479954b03366e1e50126a3f011e2fc9b2
+          outcomeId: 7e672d85-2137-4881-8e10-7a6e19ddbfc0
+          output:
+            handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+            handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+            proposal: 以 OpenSpec
+              验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+            requirementsEvidence:
+              contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+              ref: openspec/changes/verify-each-accepted-behavior
+            sourceEvidence:
+              contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+              ref: openspec/changes/verify-each-accepted-behavior
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: b0efffb5229801be8272b5da8bbb5a30ce7ae8d0f88315189cfa5ad6b7366bdc
+            outcomeId: 7e672d85-2137-4881-8e10-7a6e19ddbfc0
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-14c84a2a030dc711f593eb8154a41344e8434ad233387620c12763e1586b76a2
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: verify-each-accepted-behavior:7
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+            full.design.handoff:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+            full.open.revalidate:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        inputHash: 7940e2c6ae1e4778fc8948620fbe629291c52582462b0db5a9f4a144211281ab
+        outcome:
+          actionId: verify-each-accepted-behavior:7
+          attempt: 1
+          claimToken: portable-14c84a2a030dc711f593eb8154a41344e8434ad233387620c12763e1586b76a2
+          inputHash: 7940e2c6ae1e4778fc8948620fbe629291c52582462b0db5a9f4a144211281ab
+          outcomeId: e22e86aa-541a-457d-862d-4386f3e51e70
+          output:
+            designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: eb33170476d76c6e216850c09e44f6ffde47273326afe5a12b0c72ed785944dd
+            outcomeId: e22e86aa-541a-457d-862d-4386f3e51e70
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-e1c0ce8d771d4c5bac8a7cbee7b75c76e0a38415484c1c53f7dc73f1422974c7
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: verify-each-accepted-behavior:9
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+            full.design.document:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+            full.design.evidence:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+            full.open.revalidate:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        inputHash: 21e2dee3b97896e2eaa791e763a21612d3a43157eff120649170fd5c87e7dd3f
+        outcome:
+          actionId: verify-each-accepted-behavior:9
+          attempt: 1
+          claimToken: portable-e1c0ce8d771d4c5bac8a7cbee7b75c76e0a38415484c1c53f7dc73f1422974c7
+          inputHash: 21e2dee3b97896e2eaa791e763a21612d3a43157eff120649170fd5c87e7dd3f
+          outcomeId: f504880a-13fa-4828-9e28-e54f6213003e
+          output:
+            boundBranch: codex/workflow-reliability
+            buildMode: autonomous
+            directOverride: false
+            isolation: current
+            reviewMode: thorough
+            subagentDispatch: null
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: d81800bcd0c50d50965777fed0b479a9b38ed8005333f19bde6e31d2f61c4e5c
+            outcomeId: f504880a-13fa-4828-9e28-e54f6213003e
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-0cf0970ccbc80c413c83058de86a7c25c1994a3ba7b97cec02c7534609cece83
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: verify-each-accepted-behavior:11
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+            full.design.document:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+            full.design.evidence:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+            full.open.revalidate:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        inputHash: 7e42e7608722bc9bf065ac9b040b9ac618d64c7628950579c777a8ff8e70ef4b
+        outcome:
+          actionId: verify-each-accepted-behavior:11
+          attempt: 1
+          claimToken: portable-0cf0970ccbc80c413c83058de86a7c25c1994a3ba7b97cec02c7534609cece83
+          inputHash: 7e42e7608722bc9bf065ac9b040b9ac618d64c7628950579c777a8ff8e70ef4b
+          outcomeId: 89c6e181-ead4-4f49-b872-a022a44962c0
+          output:
+            designEvidence:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+            plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+            planEvidence:
+              contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+              ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+            taskRevision: 6af0f4c55d44a68fe807ee438b9bca51cf6bf1abc6366b026a1734efcac068d4
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e26679494d9a68802f8b2caf0a8b1c9b6d52894f7676c9a98a5c22795181a313
+            outcomeId: 89c6e181-ead4-4f49-b872-a022a44962c0
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        id: verify-each-accepted-behavior:13
+        input:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+            full.build.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+            full.build.plan:
+              designEvidence:
+                contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+                ref: openspec/changes/verify-each-accepted-behavior/design.md
+              plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+              planEvidence:
+                contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+                ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+              taskRevision: 6af0f4c55d44a68fe807ee438b9bca51cf6bf1abc6366b026a1734efcac068d4
+            full.build.plan.evidence:
+              contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+              ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+            full.design.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+            full.design.document:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+            full.design.evidence:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+            full.design.handoff:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+            full.open:
+              event: open-complete
+            full.open.confirm:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+            full.open.revalidate:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        inputHash: 48d04a7faf42fc6f0092352679f6935bb4bd35aee4720607ddc0478a89d2c322
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: verify-each-accepted-behavior
+        status: pending
+        stepId: full.build.execute
+        type: invoke_skill
+    actionContexts:
+      verify-each-accepted-behavior:1:
+        results: {}
+        sequence: 1
+      verify-each-accepted-behavior:11:
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        sequence: 11
+      verify-each-accepted-behavior:13:
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+                ref: openspec/changes/verify-each-accepted-behavior/design.md
+              plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+              planEvidence:
+                contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+                ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+              taskRevision: 6af0f4c55d44a68fe807ee438b9bca51cf6bf1abc6366b026a1734efcac068d4
+          full.build.plan.evidence:
+            sequence: 12
+            value:
+              contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+              ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        sequence: 13
+      verify-each-accepted-behavior:4:
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+        sequence: 4
+      verify-each-accepted-behavior:5:
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        sequence: 5
+      verify-each-accepted-behavior:7:
+        results:
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        sequence: 7
+      verify-each-accepted-behavior:9:
+        results:
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        sequence: 9
+    waits:
+      - id: verify-each-accepted-behavior:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+        proposalHash: 315b1be3aa61b7eb91fe46a7daf6429e9206f55988d6bc90e77e5ff356c0a2f9
+        choices:
+          - approved
+          - rejected
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+        decision:
+          id: classic-open-27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+          choice: approved
+          proposalHash: 315b1be3aa61b7eb91fe46a7daf6429e9206f55988d6bc90e77e5ff356c0a2f9
+      - id: verify-each-accepted-behavior:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+        proposalHash: 0ecd4faa1007cdc6805b0f4ae2deefd2d90bf5addc5746b02f6fa6b056231e82
+        choices:
+          - approved
+          - rejected
+        results:
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        decision:
+          id: classic-design-0ecd4faa1007cdc6805b0f4ae2deefd2d90bf5addc5746b02f6fa6b056231e82-approved
+          choice: approved
+          proposalHash: 0ecd4faa1007cdc6805b0f4ae2deefd2d90bf5addc5746b02f6fa6b056231e82
+      - id: verify-each-accepted-behavior:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: verify-each-accepted-behavior
+            changeDir: openspec/changes/verify-each-accepted-behavior
+            workspaceBaseline:
+              ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+        proposalHash: c801e0552dfa77cf49aca7d4514061f8eba2d0b9571cb0dfe861b135c6d0a5d9
+        choices:
+          - approved
+          - rejected
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        decision:
+          id: 407199e5-f7a2-4215-82fc-5c4d684b26fa
+          choice: approved
+          proposalHash: c801e0552dfa77cf49aca7d4514061f8eba2d0b9571cb0dfe861b135c6d0a5d9
+    evidenceWaits:
+      - id: verify-each-accepted-behavior:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results:
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+        receipt:
+          ref: openspec/changes/verify-each-accepted-behavior
+          contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+          submissionId: dd4671e0-6669-4dc3-bc0d-44baa6681688
+      - id: verify-each-accepted-behavior:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results:
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        receipt:
+          ref: openspec/changes/verify-each-accepted-behavior/design.md
+          contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+          submissionId: 89e56e0e-be0b-48f2-bcad-3a641b54e932
+      - id: verify-each-accepted-behavior:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results:
+          full.build.configure:
+            sequence: 9
+            value:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+          full.build.confirm:
+            sequence: 10
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.build.configure:
+                    boundBranch: codex/workflow-reliability
+                    buildMode: autonomous
+                    directOverride: false
+                    isolation: current
+                    reviewMode: thorough
+                    subagentDispatch: null
+                    tddMode: tdd
+          full.build.plan:
+            sequence: 11
+            value:
+              designEvidence:
+                contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+                ref: openspec/changes/verify-each-accepted-behavior/design.md
+              plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+              planEvidence:
+                contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+                ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+              taskRevision: 6af0f4c55d44a68fe807ee438b9bca51cf6bf1abc6366b026a1734efcac068d4
+          full.design.confirm:
+            sequence: 6
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.design.handoff:
+                    handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                    handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                    proposal: 以 OpenSpec
+                      验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                    requirementsEvidence:
+                      contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                      ref: openspec/changes/verify-each-accepted-behavior
+                    sourceEvidence:
+                      contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                      ref: openspec/changes/verify-each-accepted-behavior
+          full.design.document:
+            sequence: 7
+            value:
+              designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.evidence:
+            sequence: 8
+            value:
+              contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+              ref: openspec/changes/verify-each-accepted-behavior/design.md
+          full.design.handoff:
+            sequence: 5
+            value:
+              handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+              handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+              proposal: 以 OpenSpec
+                验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+              requirementsEvidence:
+                contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                ref: openspec/changes/verify-each-accepted-behavior
+              sourceEvidence:
+                contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                ref: openspec/changes/verify-each-accepted-behavior
+          full.open:
+            sequence: 1
+            value:
+              event: open-complete
+          full.open.confirm:
+            sequence: 3
+            value:
+              choice: approved
+              proposal:
+                input:
+                  change: verify-each-accepted-behavior
+                  changeDir: openspec/changes/verify-each-accepted-behavior
+                  workspaceBaseline:
+                    ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+                outputs:
+                  full.open:
+                    event: open-complete
+                  full.open.evidence:
+                    contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                    ref: openspec/changes/verify-each-accepted-behavior
+          full.open.evidence:
+            sequence: 2
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+              ref: openspec/changes/verify-each-accepted-behavior
+          full.open.revalidate:
+            sequence: 4
+            value:
+              contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+        receipt:
+          ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+          contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+          submissionId: ec7d8aaa-e41f-44a2-a737-a2a8a8ddf176
+    ready: []
+    joins: {}
+    outputs:
+      full.build.configure:
+        sequence: 9
+        value:
+          boundBranch: codex/workflow-reliability
+          buildMode: autonomous
+          directOverride: false
+          isolation: current
+          reviewMode: thorough
+          subagentDispatch: null
+          tddMode: tdd
+      full.build.confirm:
+        sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: verify-each-accepted-behavior
+              changeDir: openspec/changes/verify-each-accepted-behavior
+              workspaceBaseline:
+                ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+            outputs:
+              full.build.configure:
+                boundBranch: codex/workflow-reliability
+                buildMode: autonomous
+                directOverride: false
+                isolation: current
+                reviewMode: thorough
+                subagentDispatch: null
+                tddMode: tdd
+      full.build.plan:
+        sequence: 11
+        value:
+          designEvidence:
+            contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+            ref: openspec/changes/verify-each-accepted-behavior/design.md
+          plan: docs/superpowers/plans/verify-each-accepted-behavior.md
+          planEvidence:
+            contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+            ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+          taskRevision: 6af0f4c55d44a68fe807ee438b9bca51cf6bf1abc6366b026a1734efcac068d4
+      full.build.plan.evidence:
+        sequence: 12
+        value:
+          contentHash: 743c63882d5815fbf9731086bec1a0fc9f298d6b36d0b2dfbd57e5b01d4a2486
+          ref: docs/superpowers/plans/verify-each-accepted-behavior.md
+      full.design.confirm:
+        sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: verify-each-accepted-behavior
+              changeDir: openspec/changes/verify-each-accepted-behavior
+              workspaceBaseline:
+                ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+            outputs:
+              full.design.handoff:
+                handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+                handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+                proposal: 以 OpenSpec
+                  验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+                requirementsEvidence:
+                  contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+                  ref: openspec/changes/verify-each-accepted-behavior
+                sourceEvidence:
+                  contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+                  ref: openspec/changes/verify-each-accepted-behavior
+      full.design.document:
+        sequence: 7
+        value:
+          designDoc: openspec/changes/verify-each-accepted-behavior/design.md
+      full.design.evidence:
+        sequence: 8
+        value:
+          contentHash: 4a3a531b2b5f350971b28f4b1004549bccc931e516135007316cd8bf39d2d144
+          ref: openspec/changes/verify-each-accepted-behavior/design.md
+      full.design.handoff:
+        sequence: 5
+        value:
+          handoffContext: openspec/changes/verify-each-accepted-behavior/.comet/handoff/design-context.json
+          handoffHash: 7ffb67aa0acb8477309fc54033470e07d48b64238721840d208a9e8d0f17cd43
+          proposal: 以 OpenSpec
+            验收标识为唯一清单。验证候选身份、完整覆盖和证据来源。区分包级标准审查与最终集成审查。无法定位的全局失败阻断交付并保留已完成包。
+          requirementsEvidence:
+            contentHash: a9fc735cad71987b9b76451c3d86ed19af142af1fb7c319b0871bbfbdb8b764b
+            ref: openspec/changes/verify-each-accepted-behavior
+          sourceEvidence:
+            contentHash: d775bfd3aa0d13ca0c21fd5d351d0cf13ef1689a948ca41584cf85c4ce182dd6
+            ref: openspec/changes/verify-each-accepted-behavior
+      full.open:
+        sequence: 1
+        value:
+          event: open-complete
+      full.open.confirm:
+        sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: verify-each-accepted-behavior
+              changeDir: openspec/changes/verify-each-accepted-behavior
+              workspaceBaseline:
+                ref: c3de8595-0c9e-46c2-b37a-64cf42985a1f
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+                ref: openspec/changes/verify-each-accepted-behavior
+      full.open.evidence:
+        sequence: 2
+        value:
+          contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+          ref: openspec/changes/verify-each-accepted-behavior
+      full.open.revalidate:
+        sequence: 4
+        value:
+          contentHash: 27eb4d4e1fa2f54474d9aaa9d2de965b29e3fb2f3296969fd1d47fda143f40ea
+    children: []
+    lineage: []
+  sourceRevision: 19
+  sourceHash: c3a41ce2de822b15e9283e42ca85d1ffb37ac162118f1ba27bf85858c23650e3
+check_epoch: 2
