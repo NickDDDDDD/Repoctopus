@@ -31,7 +31,7 @@ classic_profile: null
 classic_migration: null
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v1
-  hash: 3b20293d9e9abbbd89d502d9620d30d2a12891629047497a0f4ef65c1212b205
+  hash: d48adc295118151a80e4a74d96fde1078a5fe729dbe188692ac98a281e56e908
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -40,9 +40,9 @@ run_checkpoint:
     workflow:
       id: comet-classic-full
       version: "1"
-      hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+      hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
     definitionHashes:
-      '["comet-classic-full","1"]': ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+      '["comet-classic-full","1"]': 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
     initialStateHash: 1fee95c5b1f485ed4c0664695d53c05e2785f35f303ff26d62dc003527e70910
     input:
       change: bind-verify-repair-approval-scope
@@ -58,7 +58,7 @@ run_checkpoint:
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 3
+      checkEpoch: 4
       classicMigration: null
       classicProfile: null
       contextCompression: off
@@ -81,7 +81,7 @@ run_checkpoint:
       verifyResult: pending
       workflow: full
     status: running
-    sequence: 16
+    sequence: 22
     actions:
       - attempt: 1
         claim:
@@ -984,6 +984,246 @@ run_checkpoint:
               contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
         inputHash: 383dc9fc0509da42857541db9174a0200aac740bbf51a00f1fff7716b06f437d
         protocolVersion: 1
+        reason: 命令 revise-plan 已取代待执行 Action
+        receipts: []
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: cancelled
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-55f996dd6e8d3b9939ec61089af0c1ff8acb0e429ceec387adfb3d943684f53c
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:17
+        input:
+          activation:
+            expectedRevision: 24
+            fromPhase: verify
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs: {}
+        inputHash: 364c2efbb05ac30b90e2795c2c5bbb71b0ee734fef3d53aef60b4641be301d61
+        outcome:
+          actionId: bind-verify-repair-approval-scope:17
+          attempt: 1
+          claimToken: portable-55f996dd6e8d3b9939ec61089af0c1ff8acb0e429ceec387adfb3d943684f53c
+          inputHash: 364c2efbb05ac30b90e2795c2c5bbb71b0ee734fef3d53aef60b4641be301d61
+          outcomeId: 2ce2edc1-c48a-4ff8-89d1-925c41aee66d
+          output:
+            designEvidence:
+              contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+              ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+            plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+            planEvidence:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+            taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: cb040b331b4409bd21395126fe13c4e73916156f7fc0551e72bf7e8dddb3a7d5
+            outcomeId: 2ce2edc1-c48a-4ff8-89d1-925c41aee66d
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/bind-verify-repair-approval-scope:19/1
+          token: portable-2ecbeab40b5ece856596b29207f53fc8d68b30296ec72123b618a0566d47c05a
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:19
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.build.plan:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+            full.build.plan.evidence:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        inputHash: 8be348f0165803aa56d89cda0dd05b7b417b278d5db5fde787c90deda85e7ad7
+        outcome:
+          actionId: bind-verify-repair-approval-scope:19
+          attempt: 1
+          claimToken: portable-2ecbeab40b5ece856596b29207f53fc8d68b30296ec72123b618a0566d47c05a
+          inputHash: 8be348f0165803aa56d89cda0dd05b7b417b278d5db5fde787c90deda85e7ad7
+          outcomeId: 1af92854-e408-4d77-b179-6fad19fa40fa
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 569f5513b27a7aff949e333707e2909f177f30ad010e9b9133aa3da25cbfccc5
+            outcomeId: 1af92854-e408-4d77-b179-6fad19fa40fa
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-b49f79ad495b16170b4b2de7fe9300cbab5ed6dce32d172bdfec63ab3cdd796d
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: bind-verify-repair-approval-scope:20
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+            full.build.plan.evidence:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        inputHash: ebc32f3b01ad4e328977dcfd9e4a44dc4e95f70924a7053441483e50c7127c5b
+        outcome:
+          actionId: bind-verify-repair-approval-scope:20
+          attempt: 1
+          claimToken: portable-b49f79ad495b16170b4b2de7fe9300cbab5ed6dce32d172bdfec63ab3cdd796d
+          inputHash: ebc32f3b01ad4e328977dcfd9e4a44dc4e95f70924a7053441483e50c7127c5b
+          outcomeId: 0ecdb7e2-746d-409e-8ede-a37b9a789359
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/repair-approval-scope.test.ts
+              - test/verify-repair-domain.test.ts
+              - test/verify-repair-production.test.ts
+              - test/lifecycle-human-decisions.test.ts
+            changedDuringExecution: []
+            checkEpoch: 3
+            contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+            cwd: .
+            environment: e1adf17fca5b13997c76dbbdb2476a6607061b120a8e4b6ad150d5c0d9c5bb6d
+            exitCode: 0
+            inputAfter: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+            inputBefore: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+            manifestHash: 1fe5ede1f513268f40d3d33e3c103bf7ea2290907b4a1e8e9e8787f7d27ab207
+            manifestRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/261e4339-c18d-4d8d-b2cf-2a0a2597b6ac.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 40e109580cc4eaaf82c68f7a27b181c5859a4602eb74cc350a9a170cf54e8fd1
+            outcomeId: 0ecdb7e2-746d-409e-8ede-a37b9a789359
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: bind-verify-repair-approval-scope
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        id: bind-verify-repair-approval-scope:22
+        input:
+          input:
+            change: bind-verify-repair-approval-scope
+            changeDir: openspec/changes/bind-verify-repair-approval-scope
+            workspaceBaseline:
+              ref: 9110db44-cc6e-4c4f-a602-d65e37ca9085
+          outputs:
+            full.build.check:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/repair-approval-scope.test.ts
+                - test/verify-repair-domain.test.ts
+                - test/verify-repair-production.test.ts
+                - test/lifecycle-human-decisions.test.ts
+              changedDuringExecution: []
+              checkEpoch: 3
+              contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+              cwd: .
+              environment: e1adf17fca5b13997c76dbbdb2476a6607061b120a8e4b6ad150d5c0d9c5bb6d
+              exitCode: 0
+              inputAfter: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+              inputBefore: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+              manifestHash: 1fe5ede1f513268f40d3d33e3c103bf7ea2290907b4a1e8e9e8787f7d27ab207
+              manifestRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/261e4339-c18d-4d8d-b2cf-2a0a2597b6ac.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+            full.build.check.evidence:
+              contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+              ref: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+            full.build.execute:
+              event: build-complete
+            full.build.plan:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+            full.build.plan.evidence:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        inputHash: a446077776a582c379f74cc2852dc3a7d5b77d5cd23e61788072e242a3c44bae
+        protocolVersion: 1
         receipts: []
         reconciliations: []
         ref: comet-verify
@@ -993,6 +1233,11 @@ run_checkpoint:
         status: pending
         stepId: full.verify.run
         type: invoke_skill
+    commands:
+      - id: f5b055b31c480eb988e13d20bfbcb0c4250ff4b88f589f489da6de9bed02dae0
+        name: revise-plan
+        inputHash: da71071dcb7eb76242da0c3672dcaa11c81891baeb83a4a5a9a1e4eb5a921067
+        actionId: bind-verify-repair-approval-scope:17
     actionContexts:
       bind-verify-repair-approval-scope:1:
         results: {}
@@ -1497,6 +1742,106 @@ run_checkpoint:
             value:
               contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
         sequence: 16
+      bind-verify-repair-approval-scope:17:
+        results: {}
+        sequence: 17
+      bind-verify-repair-approval-scope:19:
+        results:
+          full.build.plan:
+            sequence: 17
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          full.build.plan.evidence:
+            sequence: 18
+            value:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        sequence: 19
+      bind-verify-repair-approval-scope:20:
+        results:
+          full.build.execute:
+            sequence: 19
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 17
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          full.build.plan.evidence:
+            sequence: 18
+            value:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        sequence: 20
+      bind-verify-repair-approval-scope:22:
+        results:
+          full.build.check:
+            sequence: 20
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/repair-approval-scope.test.ts
+                - test/verify-repair-domain.test.ts
+                - test/verify-repair-production.test.ts
+                - test/lifecycle-human-decisions.test.ts
+              changedDuringExecution: []
+              checkEpoch: 3
+              contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+              cwd: .
+              environment: e1adf17fca5b13997c76dbbdb2476a6607061b120a8e4b6ad150d5c0d9c5bb6d
+              exitCode: 0
+              inputAfter: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+              inputBefore: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+              manifestHash: 1fe5ede1f513268f40d3d33e3c103bf7ea2290907b4a1e8e9e8787f7d27ab207
+              manifestRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/261e4339-c18d-4d8d-b2cf-2a0a2597b6ac.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.check.evidence:
+            sequence: 21
+            value:
+              contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+              ref: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+          full.build.execute:
+            sequence: 19
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 17
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          full.build.plan.evidence:
+            sequence: 18
+            value:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        sequence: 22
       bind-verify-repair-approval-scope:4:
         results:
           full.open:
@@ -2280,11 +2625,89 @@ run_checkpoint:
           ref: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/22915e07-429b-4daf-bf83-deac02071284.log
           contentHash: 258d1c4e2c9b69bc27f3e87dd936e293d0efc105965fbcb3634b533eaccf3fb0
           submissionId: 4ff63bb7-2202-418f-859f-a5cb57244efe
+      - id: bind-verify-repair-approval-scope:18
+        stepId: full.build.plan.evidence
+        sequence: 18
+        kind: classic-build-plan
+        status: resolved
+        results:
+          full.build.plan:
+            sequence: 17
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+        receipt:
+          ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+          contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+          submissionId: 184e5a08-69d5-4967-90a1-119654e4a39e
+      - id: bind-verify-repair-approval-scope:21
+        stepId: full.build.check.evidence
+        sequence: 21
+        kind: classic-build-check
+        status: resolved
+        results:
+          full.build.check:
+            sequence: 20
+            value:
+              argv:
+                - node
+                - node_modules/vitest/vitest.mjs
+                - run
+                - test/repair-approval-scope.test.ts
+                - test/verify-repair-domain.test.ts
+                - test/verify-repair-production.test.ts
+                - test/lifecycle-human-decisions.test.ts
+              changedDuringExecution: []
+              checkEpoch: 3
+              contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+              cwd: .
+              environment: e1adf17fca5b13997c76dbbdb2476a6607061b120a8e4b6ad150d5c0d9c5bb6d
+              exitCode: 0
+              inputAfter: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+              inputBefore: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+              manifestHash: 1fe5ede1f513268f40d3d33e3c103bf7ea2290907b4a1e8e9e8787f7d27ab207
+              manifestRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/261e4339-c18d-4d8d-b2cf-2a0a2597b6ac.manifest
+              receiptRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+              reusable: false
+              reused: false
+              scope: build
+              tier: full
+              timeoutMs: 2700000
+          full.build.execute:
+            sequence: 19
+            value:
+              event: build-complete
+          full.build.plan:
+            sequence: 17
+            value:
+              designEvidence:
+                contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
+                ref: openspec/changes/bind-verify-repair-approval-scope/design.md
+              plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              planEvidence:
+                contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+                ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+              taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
+          full.build.plan.evidence:
+            sequence: 18
+            value:
+              contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
+              ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
+          contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+          submissionId: 64f9bb08-5508-4c56-a5ef-3888dfba1906
     ready: []
     joins: {}
     outputs:
       full.build.check:
-        sequence: 14
+        sequence: 20
         value:
           argv:
             - node
@@ -2295,26 +2718,26 @@ run_checkpoint:
             - test/verify-repair-production.test.ts
             - test/lifecycle-human-decisions.test.ts
           changedDuringExecution: []
-          checkEpoch: 2
-          contentHash: 258d1c4e2c9b69bc27f3e87dd936e293d0efc105965fbcb3634b533eaccf3fb0
+          checkEpoch: 3
+          contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
           cwd: .
           environment: e1adf17fca5b13997c76dbbdb2476a6607061b120a8e4b6ad150d5c0d9c5bb6d
           exitCode: 0
-          inputAfter: 64fa64c0672e8fe021f16b83809efdfbccb5b61d6459dada9ff02beeded54b79
-          inputBefore: 64fa64c0672e8fe021f16b83809efdfbccb5b61d6459dada9ff02beeded54b79
-          manifestHash: 0202b33ae60bd0b71805fcc665c5c8e2bddd48c8615b7c95d20b671b0045a7cb
-          manifestRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/22b10895-3e11-4f57-afc7-364fd0aa9e2d.manifest
-          receiptRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/22915e07-429b-4daf-bf83-deac02071284.log
+          inputAfter: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+          inputBefore: 512702a2472d879b453bde188ab7c2458b035de7ba95fa1b3a799ed215da784d
+          manifestHash: 1fe5ede1f513268f40d3d33e3c103bf7ea2290907b4a1e8e9e8787f7d27ab207
+          manifestRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/261e4339-c18d-4d8d-b2cf-2a0a2597b6ac.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
           reusable: false
           reused: false
           scope: build
           tier: full
           timeoutMs: 2700000
       full.build.check.evidence:
-        sequence: 15
+        sequence: 21
         value:
-          contentHash: 258d1c4e2c9b69bc27f3e87dd936e293d0efc105965fbcb3634b533eaccf3fb0
-          ref: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/22915e07-429b-4daf-bf83-deac02071284.log
+          contentHash: 4fd9b623089d3a6b55e88ebed48912ee8d3d601f4c2c96e1fc41393bd057e5ec
+          ref: .comet/runtime/classic-sdk-checks/c835dd98602b02b3e60bb8a3626d749126bb881cb79e965c3e089bf54e530e07/c09df151-2b1e-4019-80a9-bfeaf5e0623f.log
       full.build.configure:
         sequence: 9
         value:
@@ -2345,24 +2768,24 @@ run_checkpoint:
                 subagentDispatch: null
                 tddMode: tdd
       full.build.execute:
-        sequence: 13
+        sequence: 19
         value:
           event: build-complete
       full.build.plan:
-        sequence: 11
+        sequence: 17
         value:
           designEvidence:
             contentHash: 1b516702bc79c8a00df034eee6869bc09bb5fdff57129b496815ad7ea4e4cae0
             ref: openspec/changes/bind-verify-repair-approval-scope/design.md
           plan: docs/superpowers/plans/bind-verify-repair-approval-scope.md
           planEvidence:
-            contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+            contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
             ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
           taskRevision: f8b58d7c7b6867f936b3e0e79bf662bdc94e92b0d987d7169cd2a74afb1c65ca
       full.build.plan.evidence:
-        sequence: 12
+        sequence: 18
         value:
-          contentHash: b8bc3ac1b134a99fa03c3a7c243e2c8e1775ce3491cbcb4f5389eedc78f7b207
+          contentHash: 3f48147ab53a78d2fb1cd2c3321c2db3552c9c9caa84d069f450755caa74142c
           ref: docs/superpowers/plans/bind-verify-repair-approval-scope.md
       full.design.confirm:
         sequence: 6
@@ -2437,6 +2860,6 @@ run_checkpoint:
           contentHash: 4d6d8d4441135bc4a23382ae29b0ee3665525c63d23c9005fe1a411d44534312
     children: []
     lineage: []
-  sourceRevision: 24
-  sourceHash: 914d5da5ee5c3d398b6b040caac247e5361d03229470bd906e8c59f228dd97b2
-check_epoch: 3
+  sourceRevision: 33
+  sourceHash: 2c81c77b4a0776e38ddc61c8e1f4ef1e32d150f65a86f9470f4f1472d4771475
+check_epoch: 4
