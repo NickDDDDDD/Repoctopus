@@ -604,3 +604,19 @@ Runtime MUST 由既有组合兼容性权威决定当前实现能否接续 Archiv
 
 - **WHEN** 当前发布策略与 Archive 已冻结的策略摘要不一致
 - **THEN** Runtime 在执行发布副作用前拒绝当前策略，保留已接受的归档和发布事实
+
+### Requirement: Archive preflight explains publication scope
+
+Archive preflight SHALL identify the affected repository and failed publication check and give the user the Git facts required to correct the intended route.
+
+#### Scenario: Pending merge request in an accepted publication range
+
+- **WHEN** the source change is approved and its Git range excludes unaccepted external history
+- **THEN** Archive can complete after the requested publication actions while the merge request remains pending
+
+#### Scenario: Git publication with manual review
+
+- **WHEN** the approved publication policy selects the Git provider and the deliveries request push
+- **THEN** Archive completes after confirming the exact business and archived specification branch OIDs
+- **AND** the receipts represent the branch handoff with no merge request identity
+- **AND** recovery reobserves the recorded refs before completing and never uses a merge request API
