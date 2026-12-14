@@ -242,18 +242,20 @@ function initialize() {
       },
     })),
   };
-  projectApprove(
-    'configure-verify',
-    cli('configure-verify', [
-      'project',
+  if (!fixture.hostReview)
+    projectApprove(
       'configure-verify',
-      '--candidate',
-      write('profile', profile),
-    ]),
-  );
+      cli('configure-verify', [
+        'project',
+        'configure-verify',
+        '--candidate',
+        write('profile', profile),
+      ]),
+    );
   const configFile = path.join(workspace, 'repoctopus.yaml');
   const config = yaml.parse(fs.readFileSync(configFile, 'utf8'));
   assert.equal(config.repositories.length, names.length);
+  if (fixture.hostReview) assert.equal(config.profiles[0].nodes[0].type, 'host-review');
   config.delivery = {
     checkpoint: {
       automatic: false,
@@ -1155,10 +1157,12 @@ function verifyTerminal() {
       records('package-executions.jsonl').filter((item) => item.repository === name).length,
       1,
     );
-    assert.equal(
-      records('verify-commands.jsonl').filter((item) => item.repository === name).length,
-      1,
-    );
+    if (fixture.hostReview) assert(!fs.existsSync(path.join(evidence, 'verify-commands.jsonl')));
+    else
+      assert.equal(
+        records('verify-commands.jsonl').filter((item) => item.repository === name).length,
+        1,
+      );
   }
   const spec = receipt.items.find((item) => item.role === 'specification');
   const tree = git(workspaceId, 'ls-tree', '-r', '--name-only', spec.publishedOid).split(/\r?\n/u);

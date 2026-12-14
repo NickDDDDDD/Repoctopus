@@ -61,9 +61,10 @@ export function assertAttributableFailure(
 ) {
   if (packages < 2) return;
   const global = new Set(nodes.filter((n) => n.covers?.includes('*')).map((n) => n.id));
-  if (checks.some((c) => c.required && c.status === 'failed' && global.has(c.nodeId))) {
+  const failure = checks.find((c) => c.required && c.status === 'failed' && global.has(c.nodeId));
+  if (failure) {
     throw new VerifyRepairUnavailableError(
-      'global check failed. Inspect the failed Attempt and localize the defect or correct the check before re-verifying. Completed packages are preserved.',
+      `global check ${failure.nodeId} failed. Inspect the failed Attempt, fix its input or localize coverage with task selectors, then resume this Run. Completed packages are preserved.`,
     );
   }
 }

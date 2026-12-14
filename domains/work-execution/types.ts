@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { VerificationReview } from '../change-lifecycle/verification-review.js';
 
 import type { WorkspaceEntryHost } from '../project-configuration/entry-skills.js';
 import type { ActionIntent, ClaimedActionOutcome, WorkExecutorIdentity } from '../action/types.js';
@@ -225,7 +226,7 @@ export interface WorkOutcomeValidationRecord {
 }
 
 export type WorkExecutionResult =
-  | import('../change-lifecycle/verification-review.js').VerificationReview
+  | VerificationReview
   | OpenClarification
   | BuildStrategyCandidate
   | {

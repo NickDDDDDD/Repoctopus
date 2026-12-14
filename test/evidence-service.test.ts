@@ -61,6 +61,48 @@ function command(
 }
 
 describe('evidence command vertical slice', () => {
+  it('binds ordinary acceptance to the managed review and never substitutes a command receipt', async () => {
+    const workspace = await temporaryDirectory('host-review-receipt-');
+    cleanup.push(workspace);
+    const plan = compileEvidenceProfile(
+      config(workspace, [
+        {
+          type: 'host-review',
+          id: 'review',
+          required: true,
+          repository: 'workspace',
+          dependsOn: [],
+          covers: ['*'],
+        },
+      ]),
+      'verify',
+    );
+    const store = new FileEvidenceStore(workspace);
+    const service = new EvidenceService(
+      new FileArtifactStore(workspace),
+      store,
+      new LocalCommandAdapter(),
+    );
+    const acceptanceId = `acceptance-${'a'.repeat(64)}` as const;
+    const result = await service.run(plan, 'review-input', {
+      compositionDigest: TEST_COMPOSITION_DIGEST,
+      hostReviewReceiptId: 'managed:review-1',
+      acceptanceContext: {
+        verificationInputDigest: `sha256:${'1'.repeat(64)}`,
+        acceptanceSetHash: `sha256:${'2'.repeat(64)}`,
+        acceptanceIds: [acceptanceId],
+        acceptanceCoverage: [{ acceptanceId, nodeIds: ['review'] }],
+      },
+    });
+    expect(result.bundle.acceptanceTrace?.passed).toBe(1);
+    expect(await store.loadReceipt(result.bundle.receiptIds[0]!)).toMatchObject({
+      adapter: 'host-review',
+      hostReviewReceiptId: 'managed:review-1',
+    });
+    await expect(
+      service.run(plan, 'review-input', { compositionDigest: TEST_COMPOSITION_DIGEST }),
+    ).rejects.toThrow(/managed Verify Work/);
+  });
   it('persists a Receipt-backed Acceptance Trace in the Bundle and report', async () => {
     const workspace = await temporaryDirectory('repoctopus-evidence-acceptance-');
     cleanup.push(workspace);

@@ -31,6 +31,17 @@ describe('final integration review', () => {
   });
   it('blocks an unlocalized global failure while allowing an individually scoped check', () => {
     const failed = [{ nodeId: 'global', required: true, status: 'failed' }];
+    const local = { nodeId: 'local', required: true, status: 'failed' };
+    expect(() =>
+      assertAttributableFailure(2, [local, ...failed], [{ id: 'global', covers: ['*'] }]),
+    ).toThrow(/global/);
+    expect(() =>
+      assertAttributableFailure(
+        2,
+        [local, { nodeId: 'global', required: true, status: 'blocked' }],
+        [{ id: 'global', covers: ['*'] }],
+      ),
+    ).not.toThrow();
     expect(() => assertAttributableFailure(4, failed, [{ id: 'global', covers: ['*'] }])).toThrow(
       /global/,
     );

@@ -33,6 +33,7 @@ export interface EvidenceReceipt {
   attemptId: string;
   nodeId: string;
   adapter: string;
+  hostReviewReceiptId?: string;
   trust: EvidenceTrust;
   freshness: EvidenceFreshness;
   status: Exclude<EvidenceNodeStatus, 'blocked'>;

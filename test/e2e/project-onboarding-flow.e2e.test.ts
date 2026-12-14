@@ -490,7 +490,7 @@ describe('documented project onboarding flow', () => {
       code: 'ENOENT',
     });
     expect(await readFile(path.join(workspace, 'repoctopus.yaml'), 'utf8')).toContain(
-      'profiles: []',
+      'type: host-review',
     );
 
     const profileFile = path.join(root, 'verify-profile.json');
@@ -521,7 +521,7 @@ describe('documented project onboarding flow', () => {
     );
     const configFile = path.join(workspace, 'repoctopus.yaml');
     const before = parseSharedProjectConfig(parse(await readFile(configFile, 'utf8')));
-    expect(before.profiles).toEqual([]);
+    expect(before.profiles).toMatchObject([{ id: 'verify', nodes: [{ type: 'host-review' }] }]);
     expect(configured.result?.request.candidateConfig).toEqual({
       ...before,
       profiles: [candidate],
@@ -573,7 +573,7 @@ describe('documented project onboarding flow', () => {
       'init-host-test',
     );
     expect(prepared.result?.request.candidateConfig).toMatchObject({
-      profiles: [],
+      profiles: [{ id: 'verify', nodes: [{ type: 'host-review' }] }],
       repositories: [{ id: 'workspace', path: '.' }],
     });
     const { file, request } = prepared.result!;

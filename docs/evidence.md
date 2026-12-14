@@ -2,6 +2,14 @@
 
 Evidence 是 Repoctopus 对“实现已经获得正确反馈”的可审计证明。Agent 的文字说明不能替代 Receipt 或 Bundle。
 
+## 普通验收与团队必检
+
+新 Workspace 默认使用 `host-review`。宿主在 Verify 对每条验收标准提供当前候选的检查结果和依据。Runtime 核对完整性与来源，不会替宿主运行项目命令。团队通过 `repoctopus-configure-verify` 换成必检命令后，仍需逐项审查，且每条必检都要有真实的机器证据。原配置缺失或损坏时不会自动降级。
+
+Verify Work 读取当前 `change-inputs` 的 `inputDigest` 和所有任务的 `acceptanceCriteria`。成功时提交 `verification-review`，每项包含唯一的 `acceptanceId`、`passed` 状态和可复查的 `evidenceRef`。引用表示宿主提供了依据，Runtime 不会根据引用推断命令真实执行。若结果未知或失败，报告阻塞，不要提交通过结论。
+
+仅在正式 Run 内才能形成 `host-review` 回执。它证明当前候选有完整的宿主复核，记录原审查回执标识。团队命令的回执由执行器单独产生。多包共用的 `*` 检查若失败，先核对具体失败和输入，避免将所有包直接判为失败。
+
 ## 核心对象
 
 - **Attempt**：一次显式 Profile 执行，保留成功、失败、中断和恢复历史。

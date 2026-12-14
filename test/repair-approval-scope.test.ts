@@ -185,43 +185,48 @@ it.each([
       })),
     },
   };
-  const ec = Object.create(EvidenceCoordinator.prototype);
+  const ec = Object.create(EvidenceCoordinator.prototype) as EvidenceCoordinator;
   const sequence = [first, final];
   Object.defineProperties(ec, {
     status: {
-      value: async () => ({
-        context: {
-          workflowBinding: {
-            workflowRunId: f.runId,
-            workflowActionId: work.workId,
-            checkEpoch: 9,
-            workflowInputDigest: verification.digest,
+      value: () =>
+        Promise.resolve({
+          context: {
+            workflowBinding: {
+              workflowRunId: f.runId,
+              workflowActionId: work.workId,
+              checkEpoch: 9,
+              workflowInputDigest: verification.digest,
+            },
+            profileId: 'verify',
+            plan,
+            fingerprint: fp,
           },
-          profileId: 'verify',
-          plan,
-          fingerprint: fp,
-        },
-        bundle,
-      }),
+          bundle,
+        }),
     },
     store: {
-      value: { loadReceipt: async (id: string) => receipts.find((r) => r.receiptId === id) },
+      value: {
+        loadReceipt: (id: string) => Promise.resolve(receipts.find((r) => r.receiptId === id)),
+      },
     },
-    effectiveConfig: { value: async () => ({}) },
+    effectiveConfig: { value: () => Promise.resolve({}) },
     workspace: { value: process.cwd() },
     fingerprint: {
-      value: async () => {
+      value: () => {
         const n = sequence.shift() ?? final;
-        return n === 1
-          ? fp
-          : {
-              manifest: {
-                ...fp.manifest,
-                nodeInputs: fp.manifest.nodeInputs.map((x, i) =>
-                  i > 0 && i < n ? { ...x, fingerprint: sha('drift' + i).slice(7) } : x,
-                ),
+        return Promise.resolve(
+          n === 1
+            ? fp
+            : {
+                manifest: {
+                  ...fp.manifest,
+                  nodeInputs: fp.manifest.nodeInputs.map((x, i) =>
+                    i > 0 && i < n ? { ...x, fingerprint: sha('drift' + i).slice(7) } : x,
+                  ),
+                },
               },
-            };
+        );
       },
     },
   });
