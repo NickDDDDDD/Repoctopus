@@ -62,7 +62,25 @@ if (process.argv.includes('--json')) {
   }
 }
 
-if (results.some((result) => result.status === 'drifted')) process.exitCode = 1;
+if (process.argv.includes('--track')) {
+  if (
+    refsFixturePath ||
+    process.env.REPOCTOPUS_UPSTREAM_BASELINES ||
+    process.env.GITHUB_REF !== 'refs/heads/main'
+  ) {
+    throw new Error('Issue tracking requires the real manifest and refs on main');
+  }
+  const { trackUpstream, githubApi } = await import('./track-upstream-drift.ts');
+  const status = await trackUpstream(
+    manifest.upstreams,
+    results,
+    process.env.GITHUB_SHA,
+    githubApi,
+  );
+  if (status === 'review')
+    process.stderr.write('::warning::Upstream branch changes recorded for review\n');
+  if (status === 'error') process.exitCode = 1;
+} else if (results.some((result) => result.status === 'drifted')) process.exitCode = 1;
 
 async function remoteRefs(upstream) {
   const { stdout } = await execFileAsync(
@@ -78,7 +96,7 @@ async function remoteRefs(upstream) {
       encoding: 'utf8',
       timeout: 30_000,
       windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: { ...process.env, GH_TOKEN: undefined, GIT_TERMINAL_PROMPT: '0' },
     },
   );
   return Object.fromEntries(
