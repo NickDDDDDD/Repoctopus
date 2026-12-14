@@ -1255,3 +1255,59 @@ Runtime SHALL preserve the current Verify checkpoint and package completions whi
 - **WHEN** the current failed Evidence proves a repair scope that includes every completed package in a multiple-package Run
 - **THEN** Runtime presents the affected package and failed check facts before accepting a Build repair
 - **AND** changed Verify inputs invalidate the pending decision without discarding package completions
+
+### Requirement: 返工审批与实际影响范围一致
+
+当审批后、提交前输入发生变化时，Runtime MUST 保留当前验证及有效完成事实，拒绝扩大或替换获准范围。
+
+#### Scenario: 观察到一个包需要修复，创建工作前新增三个受影响包
+
+- **WHEN** 观察到一个包需要修复，创建工作前新增三个受影响包
+- **THEN** 停止自动返工，重新观察后按完整范围请求批准
+
+#### Scenario: 首次观察仅一个独立包失败且提交前事实不变
+
+- **WHEN** 首次观察仅一个独立包失败且提交前事实不变
+- **THEN** 仅使失败包及其依赖失效，不增加人工决定
+
+### Requirement: 按批准的行为逐项验收
+
+Runtime MUST 拒绝缺项、重复、过期或无依据的通过结论，区分全局阻断与可归属包的缺陷。
+
+#### Scenario: 最终结论缺失一个验收标识或对应其他候选
+
+- **WHEN** 最终结论缺失一个验收标识或对应其他候选
+- **THEN** 当前候选不能通过，保留可纠正的工作
+
+#### Scenario: 仅一条广域检查失败而无法定位到具体包
+
+- **WHEN** 仅一条广域检查失败而无法定位到具体包
+- **THEN** 保留原完成事实，先诊断或重新验证后再决定范围
+
+### Requirement: 区分宿主普通验收和团队必检
+
+Runtime MUST 仅在明确允许普通验收且逐项结果有效时接受宿主依据；团队必检的机器证据不能由宿主说明替代。
+
+#### Scenario: 新接入项目选择普通验收且每项有当前候选的依据
+
+- **WHEN** 新接入项目选择普通验收且每项有当前候选的依据
+- **THEN** 无需额外配置命令即可完成验证
+
+#### Scenario: 团队必检不存在、被移除或未执行
+
+- **WHEN** 团队必检不存在、被移除或未执行
+- **THEN** 暂停并提示修复，不使用普通验收替代
+
+### Requirement: 宿主只读定位与续跑指引
+
+Runtime MUST 只读定位原运行，在当前审批、纠正、待核实及终态下保留相应的恢复约束。
+
+#### Scenario: 用户已明确指定当前工作区的变更
+
+- **WHEN** 用户已明确指定当前工作区的变更
+- **THEN** 不新建运行或领取工作即可查到原标识及下一步
+
+#### Scenario: 运行已结束或仍在等待真实人工答复
+
+- **WHEN** 运行已结束或仍在等待真实人工答复
+- **THEN** 终态没有后续命令，等待时仅提供当前决定的读取入口

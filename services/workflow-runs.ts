@@ -11,6 +11,7 @@ import { measureArchiveCodeLines } from '../platform/git/archive-code-lines.js';
 import { archiveAgentHost, nonnegativeCount } from '../domains/telemetry/archive-change-metrics.js';
 import {
   createVerifyRepair,
+  VerifyRepairUnavailableError,
   type VerifyRepair,
 } from '../domains/change-lifecycle/verify-repair.js';
 import {
@@ -7007,6 +7008,7 @@ export class WorkflowRuns extends Service {
     result: 'implementation-failure' | 'evidence-drift' | 'evidence-unavailable',
     signal?: AbortSignal,
     attemptId?: string,
+    observed?: Awaited<ReturnType<EvidenceCoordinator['verifyRepairFacts']>>,
   ): Promise<{
     tasks?: SpecificationTask[];
     work: WorkDescriptor;
@@ -7083,7 +7085,8 @@ export class WorkflowRuns extends Service {
     const strategy = protocol.strategy;
     const binding = protocol.binding!;
     if (!attemptId) throw new Error('Verify repair requires the failed machine Attempt');
-    const facts = await this.ctx.evidenceCoordinator.verifyRepairFacts(state, attemptId);
+    const facts =
+      observed ?? (await this.ctx.evidenceCoordinator.verifyRepairFacts(state, attemptId));
     const invalidation = this.verifyRepairInvalidation(protocol, facts.affectedPackageIds);
     const verifyRepair = createVerifyRepair({
       source: {
@@ -7203,12 +7206,20 @@ export class WorkflowRuns extends Service {
             facts.affectedPackageIds,
           );
           if (
+            facts.attemptId !== attemptId ||
+            facts.bundleId !== bundleId ||
+            canonicalJson(facts.failedNodeIds) !==
+              canonicalJson(continuation.verifyRepair!.scope.failedNodeIds) ||
+            canonicalJson(facts.failedAcceptanceIds) !==
+              canonicalJson(continuation.verifyRepair!.scope.failedAcceptanceIds) ||
             invalidation.digest !== continuation.invalidation!.digest ||
             canonicalJson(
               facts.retained.filter((r) => !invalidation.affectedPackageIds.includes(r.packageId)),
             ) !== canonicalJson(continuation.verifyRepair!.retained)
           )
-            throw new Error('Verify repair inputs changed before the protected acceptance commit');
+            throw new VerifyRepairUnavailableError(
+              'inputs changed before the protected acceptance commit',
+            );
         },
       });
     }
@@ -7326,6 +7337,7 @@ export class WorkflowRuns extends Service {
     if (
       current?.failureSignature !== failure.failureSignature ||
       current.reasonCode !== failure.reasonCode ||
+      canonicalJson(current.affectedPackageIds) !== canonicalJson(failure.affectedPackageIds) ||
       canonicalJson(facts.failedNodeIds) !== canonicalJson(failure.failedNodeIds) ||
       canonicalJson(facts.failedAcceptanceIds) !== canonicalJson(failure.failedAcceptanceIds)
     )
@@ -7369,6 +7381,7 @@ export class WorkflowRuns extends Service {
     attemptId: string,
     bundleId: string,
     reason: string,
+    facts: Awaited<ReturnType<EvidenceCoordinator['verifyRepairFacts']>>,
     signal?: AbortSignal,
   ): Promise<RuntimeResult<RunStatusView> | null> {
     const lifecycle = state.changeLifecycle!;
@@ -7378,7 +7391,6 @@ export class WorkflowRuns extends Service {
       lifecycle.buildProtocol.packageCompletions.length < 2
     )
       return null;
-    const facts = await this.ctx.evidenceCoordinator.verifyRepairFacts(state, attemptId);
     const basis = await this.verifyRepairDecisionBasis(state, attemptId, bundleId, facts);
     if (!basis) return null;
     const work = lifecycle.currentWork!;
@@ -7736,12 +7748,17 @@ export class WorkflowRuns extends Service {
         }
         let continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>>;
         try {
-          if (rejected.result === 'implementation-failure' && rejected.bundleId) {
+          const observed =
+            rejected.result === 'implementation-failure'
+              ? await this.ctx.evidenceCoordinator.verifyRepairFacts(state, attemptId)
+              : undefined;
+          if (observed && rejected.bundleId) {
             const paused = await this.pauseVerifyRepair(
               state,
               attemptId,
               rejected.bundleId,
               rejected.reason,
+              observed,
               signal,
             );
             if (paused)
@@ -7760,6 +7777,7 @@ export class WorkflowRuns extends Service {
             rejected.result,
             signal,
             attemptId,
+            observed,
           );
         } catch (error) {
           return preserveEvaluated(
@@ -7780,9 +7798,12 @@ export class WorkflowRuns extends Service {
           },
           signal,
         ).catch((error: unknown) => {
+          if (error instanceof VerifyRepairUnavailableError) return error;
           if (planningObservationUnavailableError(error)) return null;
           throw error;
         });
+        if (fallback instanceof VerifyRepairUnavailableError)
+          return preserveEvaluated(fallback.message, 'reobserve');
         if (!fallback) {
           return preserveEvaluated(
             'Planning authority is unavailable during protected Verify recovery',

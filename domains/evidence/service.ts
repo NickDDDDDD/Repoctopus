@@ -64,6 +64,8 @@ export interface EvidenceRunOptions {
   afterNodeCommitted?: (receipt: EvidenceReceipt) => void | Promise<void>;
   maxParallel?: number;
   acceptanceContext?: EvidenceAcceptanceContext;
+  /** Runtime-validated managed review receipt. Never supplied by the CLI caller. */
+  hostReviewReceiptId?: string;
   nodeInputs?: readonly EvidenceNodeInputSnapshot[];
   inputProofs?: EvidenceInputProofPort;
   /** Internal execution context, populated from the frozen node snapshot and predecessor receipts. */
@@ -680,6 +682,39 @@ export class EvidenceService {
     return { receipt };
   }
 
+  private async hostReview(
+    node: PlannedEvidenceNode,
+    attemptId: string,
+    inputFingerprint: string,
+    options: EvidenceRunOptions,
+  ): Promise<NodeExecution> {
+    if (!options.hostReviewReceiptId || !options.acceptanceContext?.acceptanceIds.length)
+      throw new Error(
+        'host-review requires a managed Verify Work with a current, complete integration review',
+      );
+    const now = this.clock.now().toISOString();
+    // Verified here is the presence of the bound review, never execution of a command.
+    const receipt = this.receipt(
+      {
+        attemptId,
+        nodeId: node.id,
+        adapter: 'host-review',
+        hostReviewReceiptId: options.hostReviewReceiptId,
+        trust: 'verified',
+        freshness: 'fresh',
+        status: 'passed',
+        inputFingerprint,
+        startedAt: now,
+        completedAt: now,
+        artifacts: [],
+        findings: [],
+      },
+      options.compositionDigest,
+    );
+    await this.persist(receipt, options);
+    return { receipt };
+  }
+
   private execute(
     node: PlannedEvidenceNode,
     plan: EvidenceExecutionPlan,
@@ -688,6 +723,8 @@ export class EvidenceService {
     inputFingerprint: string,
     options: EvidenceRunOptions,
   ): Promise<NodeExecution> {
+    if (node.type === 'host-review')
+      return this.hostReview(node, attemptId, inputFingerprint, options);
     if (node.type === 'command') return this.command(node, attemptId, inputFingerprint, options);
     if (node.type === 'service') return this.service(node, attemptId, inputFingerprint, options);
     if (node.type === 'browser') return this.browser(node, attemptId, inputFingerprint, options);

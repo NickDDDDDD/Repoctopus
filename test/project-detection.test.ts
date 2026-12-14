@@ -76,7 +76,12 @@ describe('project configuration detection', () => {
     expect(draft.candidateConfig).toMatchObject({
       workspace: { repositoryId: 'single' },
       repositories: [{ id: 'single', path: '.' }],
-      profiles: [],
+      profiles: [
+        {
+          id: 'verify',
+          nodes: [{ type: 'host-review', repository: 'single', required: true, covers: ['*'] }],
+        },
+      ],
     });
     expect(draft.storeBinding?.workspaceRepositoryId).toBe('single');
     expect(draft.repositories[0]?.commands).toEqual([]);

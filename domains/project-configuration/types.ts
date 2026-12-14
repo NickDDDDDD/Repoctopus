@@ -78,7 +78,12 @@ export interface SpecificationNodeConfig extends EvidenceNodeBase {
   strict: boolean;
 }
 
+export interface HostReviewNodeConfig extends EvidenceNodeBase {
+  type: 'host-review';
+}
+
 export type EvidenceNodeConfig =
+  | HostReviewNodeConfig
   | CommandNodeConfig
   | ServiceNodeConfig
   | BrowserNodeConfig

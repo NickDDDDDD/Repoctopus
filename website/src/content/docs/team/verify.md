@@ -13,7 +13,9 @@ description: 使用项目真实的构建和测试命令验证 Change 的验收�
 
 ## 继续等候中的 Run
 
-新 Workspace 可以先做 Open、Design 和 Build。若 Build Check 通过后没有 Verify Profile，Runtime 会等待配置。补齐后使用原 Run ID 恢复，可以沿用仍有效的 Build 结果。有效的 Verify 证据是归档的前置条件。
+新 Workspace 默认使用 `host-review`。宿主在 Verify 对每条验收标准提供当前候选的检查结果和依据。Runtime 核对完整性与来源，不会替宿主运行项目命令。团队通过 `repoctopus-configure-verify` 换成必检命令后，仍需逐项审查，且每条必检都要有真实的机器证据。原配置缺失或损坏时不会自动降级。
+
+已有 Workspace 缺少 Profile 时，补齐后使用原 Run ID 恢复，可以沿用仍有效的 Build 结果。普通验收需要绑定运行中的 Verify，不能单独运行 `evidence run`。
 
 | 配置 | 放置位置 |
 | --- | --- |

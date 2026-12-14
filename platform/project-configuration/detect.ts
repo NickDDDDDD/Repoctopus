@@ -686,7 +686,23 @@ export async function detectProjectConfiguration(input: {
             id: repository.id,
             path: repository.path,
           })),
-          profiles: minimal ? (current?.profiles ?? []) : [{ id: 'verify', nodes: commandNodes }],
+          profiles: minimal
+            ? (current?.profiles ?? [
+                {
+                  id: 'verify',
+                  nodes: [
+                    {
+                      id: 'host-review',
+                      type: 'host-review',
+                      repository: workspaceRepository.id,
+                      covers: ['*'],
+                      required: true,
+                      dependsOn: [],
+                    },
+                  ],
+                },
+              ])
+            : [{ id: 'verify', nodes: commandNodes }],
           specificationProvider: {
             id: current?.specificationProvider?.id ?? 'specification-openspec',
             store: { id: storeId, repositoryId: workspaceRepository.id },

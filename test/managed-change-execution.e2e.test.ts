@@ -528,6 +528,19 @@ describe('managed Change execution production composition', () => {
                   implementationDigest: `sha256:${'e'.repeat(64)}`,
                 };
               }
+              if (packet.work.kind === 'evidence.verify')
+                return {
+                  schemaVersion: 1,
+                  kind: 'verification-review',
+                  inputDigest: packet.work.inputDigest,
+                  entries: inputs.tasks.flatMap((t) =>
+                    t.acceptanceCriteria.map(({ acceptanceId }) => ({
+                      acceptanceId,
+                      status: 'passed' as const,
+                      evidenceRef: 'review:' + acceptanceId,
+                    })),
+                  ),
+                } satisfies WorkExecutionResult;
               if (packet.work.kind === 'build.check') {
                 const candidate = {
                   schemaVersion: 1,

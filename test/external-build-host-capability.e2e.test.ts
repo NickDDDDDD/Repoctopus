@@ -471,7 +471,18 @@ describe('external Build Host Work-scoped capabilities', () => {
 
         if (multiRepository) {
           const verify = await claim(['evidence.write', 'process.execute', 'repository.read']);
-          await submit(verify, 'external-verify-review');
+          await submit(verify, 'external-verify-review', {
+            schemaVersion: 1,
+            kind: 'verification-review',
+            inputDigest: verify.packet.work.inputDigest,
+            entries: changeInputs(verify.packet).tasks.flatMap((t) =>
+              t.acceptanceCriteria.map(({ acceptanceId }) => ({
+                acceptanceId,
+                status: 'passed' as const,
+                evidenceRef: 'review:' + acceptanceId,
+              })),
+            ),
+          });
           const machine = await application.context.commandRouter.execute<
             { profileId: string; attemptId: string; workflowRunId: string },
             Awaited<ReturnType<EvidenceCoordinator['run']>>
