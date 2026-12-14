@@ -2,6 +2,8 @@
 comet_change: bind-verify-repair-approval-scope
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-12-15-bind-verify-repair-approval-scope
+status: final
 ---
 
 # 返工审批与实际影响范围一致

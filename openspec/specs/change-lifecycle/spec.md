@@ -1255,3 +1255,17 @@ Runtime SHALL preserve the current Verify checkpoint and package completions whi
 - **WHEN** the current failed Evidence proves a repair scope that includes every completed package in a multiple-package Run
 - **THEN** Runtime presents the affected package and failed check facts before accepting a Build repair
 - **AND** changed Verify inputs invalidate the pending decision without discarding package completions
+
+### Requirement: 返工审批与实际影响范围一致
+
+当审批后、提交前输入发生变化时，Runtime MUST 保留当前验证及有效完成事实，拒绝扩大或替换获准范围。
+
+#### Scenario: 观察到一个包需要修复，创建工作前新增三个受影响包
+
+- **WHEN** 观察到一个包需要修复，创建工作前新增三个受影响包
+- **THEN** 停止自动返工，重新观察后按完整范围请求批准
+
+#### Scenario: 首次观察仅一个独立包失败且提交前事实不变
+
+- **WHEN** 首次观察仅一个独立包失败且提交前事实不变
+- **THEN** 仅使失败包及其依赖失效，不增加人工决定

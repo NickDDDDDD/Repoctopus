@@ -2,6 +2,7 @@
 change: bind-verify-repair-approval-scope
 design-doc: openspec/changes/bind-verify-repair-approval-scope/design.md
 base-ref: 0e4521c3
+archived-with: 2026-12-15-bind-verify-repair-approval-scope
 ---
 
 # 返工审批与实际影响范围一致
