@@ -319,7 +319,8 @@
       "disposition": "repoctopus-native",
       "targets": [
         "domains/telemetry/**",
-        "platform/telemetry/**"
+        "platform/telemetry/**",
+        "platform/git/archive-code-lines.ts"
       ],
       "upstream": [
         "platform/process/runtime-metrics.ts"

@@ -7,6 +7,8 @@ import {
 } from '../domains/change-lifecycle/strategy-selection.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PRODUCT_VERSION } from '../platform/product/version.js';
+import { measureArchiveCodeLines } from '../platform/git/archive-code-lines.js';
+import { archiveAgentHost, nonnegativeCount } from '../domains/telemetry/archive-change-metrics.js';
 import {
   createVerifyRepair,
   type VerifyRepair,
@@ -286,6 +288,8 @@ export interface ExecuteArchiveDeliveryInput {
   policy: DeliveryPolicy;
   executor: WorkExecutorIdentity;
   attempt?: number;
+  agentHost?: string;
+  totalTokens?: number | null;
 }
 
 export interface ExecuteArchiveDeliveryResult {
@@ -8837,6 +8841,14 @@ export class WorkflowRuns extends Service {
         const advanced = await this.coordinator.acceptChangeObservation(input.runId, {
           kind: 'archive-publication-receipt-accepted',
           receipt,
+          archiveMetrics: {
+            agentHost: archiveAgentHost(input.agentHost) ?? 'unknown',
+            codeLines: await measureArchiveCodeLines(
+              input.project,
+              publication.snapshot.businessDeliveries,
+            ),
+            totalTokens: nonnegativeCount(input.totalTokens) ? input.totalTokens : null,
+          },
         });
         return {
           value: {

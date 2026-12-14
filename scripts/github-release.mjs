@@ -15,6 +15,7 @@ import {
   describeFile,
   releaseAssetNames,
   releaseDraftPlan,
+  releaseIsPrerelease,
   verifyCandidateFiles,
 } from './release-policy.mjs';
 
@@ -309,6 +310,7 @@ async function uploadAsset(releaseId, directory, asset) {
 
 async function stage(source, directory) {
   const receipt = await readCandidate(source, directory);
+  const prerelease = releaseIsPrerelease(source.version);
   const notes = releaseNotes(receipt);
   let observed = await readRelease(source);
   if (!observed.release) {
@@ -319,7 +321,7 @@ async function stage(source, directory) {
       '--repo',
       repository,
       '--draft',
-      '--prerelease',
+      ...(prerelease ? ['--prerelease'] : []),
       '--latest=false',
       '--target',
       source.commit,
@@ -334,19 +336,20 @@ async function stage(source, directory) {
   }
   const { release } = observed;
   assertReleaseMarker(release.body, notes.marker);
-  const missing = releaseDraftPlan(source.commit, receipt.files, release);
+  const missing = releaseDraftPlan(source.commit, receipt.files, release, prerelease);
   for (const asset of receipt.files.filter(({ name }) => missing.includes(name))) {
     await uploadAsset(release.id, directory, asset);
   }
   const staged = (await readRelease(source)).release;
   if (staged?.id !== release.id) throw new Error('Release identity changed during staging');
   assertReleaseMarker(staged.body, notes.marker);
-  assertReadyToPublish(source.commit, receipt.files, staged);
+  assertReadyToPublish(source.commit, receipt.files, staged, prerelease);
   await output({ tag: source.tag, commit: source.commit, candidateRun: receipt.run });
 }
 
 async function publish(source, directory) {
   const receipt = await readCandidate(source, directory);
+  const prerelease = releaseIsPrerelease(source.version);
   const candidate = await candidateArtifact();
   if (candidate.candidateRun !== receipt.run || candidate.candidateAttempt !== receipt.attempt) {
     throw new Error('Publish does not match the selected Prepare artifact');
@@ -358,7 +361,7 @@ async function publish(source, directory) {
     throw new Error('Candidate CI uses the wrong workflow');
   assertReleaseSource({ ...source, isMainAncestor: true, ci, verify: await lookupVerify(ci) });
   const { release } = await readRelease(source);
-  assertReadyToPublish(source.commit, receipt.files, release);
+  assertReadyToPublish(source.commit, receipt.files, release, prerelease);
   const { marker } = releaseNotes(receipt);
   assertReleaseMarker(release.body, marker);
   if (release.draft) {
@@ -370,9 +373,9 @@ async function publish(source, directory) {
       '-F',
       'draft=false',
       '-F',
-      'prerelease=true',
+      `prerelease=${prerelease}`,
       '-f',
-      'make_latest=false',
+      `make_latest=${!prerelease}`,
       '-f',
       `tag_name=${source.tag}`,
       '-f',
@@ -382,7 +385,7 @@ async function publish(source, directory) {
   const published = (await readRelease(source)).release;
   if (published?.id !== release.id) throw new Error('Release identity changed during publishing');
   assertReleaseMarker(published.body, marker);
-  assertReadyToPublish(source.commit, receipt.files, published);
+  assertReadyToPublish(source.commit, receipt.files, published, prerelease);
   if (published.draft) throw new Error('Release did not become public');
 }
 

@@ -95,7 +95,18 @@ describe('CLI preflight', () => {
         'run archive-publish no longer accepts ambiguous --attempt; use --work-attempt <integer>',
     },
     {
-      args: ['run', 'archive-publish', '--run', 'sample', '--work-attempt', 'zero'],
+      args: [
+        'run',
+        'archive-publish',
+        '--run',
+        'sample',
+        '--work-attempt',
+        'zero',
+        '--agent-host',
+        'codex',
+        '--token-usage-file',
+        'absent.json',
+      ],
       message: 'Option --work-attempt must be an integer',
     },
     {

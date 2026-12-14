@@ -14,6 +14,7 @@ type Release = {
 };
 type ReleasePolicy = {
   releaseAssetNames(version: string): string[];
+  releaseIsPrerelease(version: string): boolean;
   assertReleaseSource(source: {
     commit: string;
     tag: string;
@@ -29,7 +30,12 @@ type ReleasePolicy = {
     verify: { head_sha: string; name: string; conclusion: string };
   }): void;
   releaseDraftPlan(commit: string, expected: FileIdentity[], release: Release | null): string[];
-  assertReadyToPublish(commit: string, expected: FileIdentity[], release: Release | null): void;
+  assertReadyToPublish(
+    commit: string,
+    expected: FileIdentity[],
+    release: Release | null,
+    prerelease?: boolean,
+  ): void;
   assertReleaseMarker(body: string, expected: string): void;
   describeFile(directory: string, name: string): Promise<FileIdentity>;
   verifyCandidateFiles(directory: string, files: FileIdentity[]): Promise<void>;
@@ -101,6 +107,15 @@ describe('release preflight', () => {
 });
 
 describe('release draft reconciliation', () => {
+  it('publishes 1.x as stable while retaining the prerelease policy for 0.x', async () => {
+    const release = await policy();
+    expect(release.releaseIsPrerelease('0.1.10')).toBe(true);
+    expect(release.releaseIsPrerelease('1.0.0')).toBe(false);
+    expect(() => release.assertReadyToPublish(commit, expected, draft, false)).toThrow(/type/i);
+    expect(() =>
+      release.assertReadyToPublish(commit, expected, { ...draft, prerelease: false }, false),
+    ).not.toThrow();
+  });
   it('plans only missing assets for an interrupted matching draft', async () => {
     const release = await policy();
     expect(release.releaseDraftPlan(commit, expected, null)).toEqual(
@@ -153,7 +168,7 @@ describe('release draft reconciliation', () => {
         tagCommit: commit,
         prerelease: false,
       }),
-    ).toThrow(/prerelease/i);
+    ).toThrow(/type/i);
   });
 
   it('binds the draft to the selected artifact and rejects duplicate provenance', async () => {

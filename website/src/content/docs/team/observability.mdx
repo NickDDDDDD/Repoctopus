@@ -27,3 +27,7 @@ telemetry:
 从当前版本取得 <a href={`https://github.com/NickDDDDDD/Repoctopus/blob/v${version}/deploy/signoz/workflow-health.json`}>工作流健康看板 JSON</a>，在 SigNoz 用 **Dashboards → New dashboard → Import JSON** 导入。可以查看 Run 数和策略分布、终态失败率、未结束 Run 的阶段，以及平均回退次数。
 
 本地 Dashboard 和远端 SigNoz 接收同一套 OTLP 事件。Dashboard 面向正在进行的工作，SigNoz 面向团队历史、趋势和流程改进。 [端点配置、字段及校验](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md)
+
+## 查看已归档 Change 的交付数据
+
+在 SigNoz Logs 筛选 `change.lifecycle.transitioned`，再用 `repoctopus.observation.attribute.transition_id = archive.completed` 选出归档成功的 Run。每条记录包含已识别的 Agent 宿主与业务代码增删行数，代码统计排除文档。宿主提供完整 Run 用量时，记录也包含 Token 总数。 [查询字段和统计口径](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#归档成功后的-change-指标)

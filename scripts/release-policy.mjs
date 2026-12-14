@@ -13,6 +13,11 @@ export function releaseAssetNames(version) {
   return [`repoctopus-${version}.tgz`, `Repoctopus-Desktop-${version}-x64-Setup.exe`, 'SHA256SUMS'];
 }
 
+export function releaseIsPrerelease(version) {
+  releaseAssetNames(version);
+  return version.startsWith('0.');
+}
+
 export function assertWorkflowAcceptance(evidence, candidate) {
   const required = [
     'init-to-archive',
@@ -58,7 +63,7 @@ export function assertReleaseSource({ commit, tag, version, isMainAncestor, ci, 
   }
 }
 
-export function releaseDraftPlan(commit, expected, release) {
+export function releaseDraftPlan(commit, expected, release, prerelease = true) {
   if (!release) return expected.map(({ name }) => name);
   if (
     (release.tagCommit !== null && release.tagCommit !== commit) ||
@@ -69,7 +74,8 @@ export function releaseDraftPlan(commit, expected, release) {
   if (release.draft && release.tagCommit === null && release.target !== commit) {
     throw new Error('Draft release target does not match the expected commit');
   }
-  if (!release.prerelease) throw new Error('Expected a prerelease');
+  if (release.prerelease !== prerelease)
+    throw new Error('Release type does not match the package version');
 
   const missing = new Map(expected.map((file) => [file.name, file]));
   for (const asset of release.assets) {
@@ -85,9 +91,9 @@ export function releaseDraftPlan(commit, expected, release) {
   return [...missing.keys()];
 }
 
-export function assertReadyToPublish(commit, expected, release) {
+export function assertReadyToPublish(commit, expected, release, prerelease = true) {
   if (!release) throw new Error('The verified release draft is missing');
-  const missing = releaseDraftPlan(commit, expected, release);
+  const missing = releaseDraftPlan(commit, expected, release, prerelease);
   if (missing.length > 0) throw new Error(`Release is missing assets: ${missing.join(', ')}`);
 }
 

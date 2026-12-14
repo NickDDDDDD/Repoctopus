@@ -5,6 +5,10 @@ import { hostname, userInfo } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import {
+  archiveAgentHost,
+  parseArchiveTokenTotal,
+} from '../../domains/telemetry/archive-change-metrics.js';
 import { presentPlanningReview } from '../../domains/change-lifecycle/planning-review.js';
 import {
   parseExecutionIsolation,
@@ -223,6 +227,8 @@ const CLI_FLAGS = new Set([
   'run',
   'attempt',
   'work-attempt',
+  'agent-host',
+  'token-usage-file',
   'policy',
   'intent',
   'report',
@@ -369,7 +375,9 @@ function nextActions(status: RunStatusView): string[] {
     }
     if (work === 'evidence.verify') return ['repoctopus run verify --run <run-id>'];
     if (work === 'specification.close' || work === 'delivery.publish') {
-      return ['repoctopus run archive-publish --run <run-id> --work-attempt <integer>'];
+      return [
+        'repoctopus run archive-publish --run <run-id> --work-attempt <integer> [--agent-host <host>] [--token-usage-file <file>]',
+      ];
     }
     return lifecycle.nextActions.length > 0 ? ['repoctopus run next --run <run-id>'] : [];
   }
@@ -1531,6 +1539,14 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
   const attempt = integerFlag(parsed, 'work-attempt', { fallback: 1, minimum: 1 })!;
   const { workspace, config, policy } = await archiveRuntimeInputs(parsed);
   const runId = stringFlag(parsed, 'run', { required: true })!;
+  const declaredHost = stringFlag(parsed, 'agent-host');
+  const agentHost = archiveAgentHost(declaredHost);
+  if (declaredHost && !agentHost) throw new Error('Unsupported Archive Agent host');
+  const usageFile =
+    stringFlag(parsed, 'token-usage-file') ?? process.env.REPOCTOPUS_RUN_TOKEN_USAGE_FILE?.trim();
+  const totalTokens = usageFile
+    ? parseArchiveTokenTotal(JSON.parse(await readFile(path.resolve(usageFile), 'utf8')), runId)
+    : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const project = await deliveryProject(app, { workspace, config });
@@ -1539,6 +1555,8 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
       attempt,
       project,
       policy,
+      agentHost,
+      totalTokens,
       executor: {
         actorId: userInfo().username,
         runnerId: `cli:${process.pid}`,
