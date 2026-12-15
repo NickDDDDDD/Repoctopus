@@ -340,7 +340,7 @@ Repoctopus MUST 在受支持的 Windows 环境创建或恢复开发 Change Run �
 
 ### Requirement: 桌面只提供运行观测与审批指引
 
-桌面 MUST 保留 Run 详情、遥测健康及待审批提醒。诊断分享由用户在工作区显式调用 dignos 完成。桌面 SHALL NOT 提供诊断预览、诊断复制、审批提示复制或专用剪贴板 IPC。
+桌面 MUST 保留 Run 详情、遥测健康及待审批提醒。诊断分享由用户在工作区显式调用 `repoctopus-dignos` 完成。桌面 SHALL NOT 提供诊断预览、诊断复制、审批提示复制或专用剪贴板 IPC。
 
 #### Scenario: 用户查看等待审批的 Run
 

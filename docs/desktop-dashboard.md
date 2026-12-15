@@ -17,7 +17,7 @@ Repoctopus Desktop Dashboard 是 Windows x64 上的本地工作流观测界面�
 
 ## 提交问题报告
 
-在工作区手动调用 [dignos](skills.md#生成问题报告)，指定对应的 Run。即使桌面离线或未收到全部事件，也能从本地记录生成脱敏 Markdown。打开文件，复核并补充复现步骤后，将正文复制到 Issue。
+在工作区手动调用 [repoctopus-dignos](skills.md#生成问题报告)，有多个任务时按提示选择，无需填写 Run ID。即使桌面离线或未收到全部事件，也能从本地记录生成脱敏 Markdown。打开文件，复核并补充复现步骤后，将正文复制到 Issue。
 
 ## 状态含义
 

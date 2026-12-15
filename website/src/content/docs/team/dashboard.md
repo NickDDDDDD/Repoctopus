@@ -34,6 +34,6 @@ description: 从并行任务里找出需要你决定的那一个，查看子助�
 
 ## 带着现场反馈问题
 
-在工作区调用 `dignos` 并指定 Run ID，即可生成本地脱敏报告。打开 Markdown，核对数据缺口和首个已知异常，再补充复现步骤。[如何提交反馈](../../workflow/recover/#提取诊断摘要)
+在工作区调用 `repoctopus-dignos`，按需选择要排查的任务，即可生成本地脱敏报告。打开 Markdown，核对数据缺口和首个已知异常，再补充复现步骤。[如何提交反馈](../../workflow/recover/#提取诊断摘要)
 
 要看整个团队的趋势，去[配置 SigNoz](../observability/)。

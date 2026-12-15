@@ -190,7 +190,10 @@ it('marks partial coverage and ignores foreign, damaged and repeated events', as
 
 it('rejects missing, ambiguous and unsafe targets, identity mismatch and lost Git protection', async () => {
   const { workspace, run, invoke } = await fixture();
-  await expect(invoke()).rejects.toThrow(/--run/);
+  await expect(invoke('--run')).rejects.toThrow(/--run/);
+  await expect(invoke('--run=')).rejects.toThrow(/--run/);
+  await expect(invoke('--preview=invalid')).rejects.toThrow(/--preview/);
+  await expect(invoke('--preview', '--run', runId)).rejects.toThrow(/--preview/);
   for (const id of ['missing-run', '../private-run', 'bad'])
     await expect(exportRunReport(workspace, id)).rejects.toThrow(/Run unavailable/);
   await writeFile(path.join(workspace, '.gitignore'), '.repoctopus/runs/\n');

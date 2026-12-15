@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Repoctopus Dignos'
+  short_description: '生成本地脱敏的 Repoctopus Run 问题报告'
+policy:
+  allow_implicit_invocation: false

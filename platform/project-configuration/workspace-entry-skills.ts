@@ -29,7 +29,7 @@ type EntrySkill =
   | 'repoctopus-init'
   | 'repoctopus-configure-verify'
   | 'teach-codearts'
-  | 'dignos-codearts';
+  | 'repoctopus-dignos-codearts';
 type EntryTarget = { host: WorkspaceEntryHost; path: string; skill: EntrySkill };
 const DEFAULT_WORKSPACE_ENTRY_HOSTS = ['codex', 'opencode'] as const;
 
@@ -44,7 +44,11 @@ function workspaceTargets(): EntryTarget[] {
       }),
     );
     if (host === 'codearts') {
-      targets.push({ host, skill: 'dignos-codearts', path: directory + '/commands/dignos.md' });
+      targets.push({
+        host,
+        skill: 'repoctopus-dignos-codearts',
+        path: directory + '/commands/repoctopus-dignos.md',
+      });
       targets.push({ host, skill: 'teach-codearts', path: `${directory}/commands/teach.md` });
     }
     return targets;

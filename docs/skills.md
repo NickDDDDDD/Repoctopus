@@ -45,14 +45,21 @@ CodeArts 码道使用智能体模式，在「技能与规则」核对目标 Skil
 
 ## 生成问题报告
 
-手动调用 `dignos` 并指定要排查的 Run ID。CodeArts 码道使用 `/dignos` 命令。旧工作区可按上文补装，或直接在工作区根目录运行以下命令。无需启动桌面。
+在工作区手动调用 `repoctopus-dignos`，无需填写 Run ID 或打开桌面。Codex 用 `$repoctopus-dignos`，OpenCode 用 `@repoctopus-dignos`，CodeArts 码道用 `/repoctopus-dignos`。已有工作区可按上文补装。新版本只安装带前缀的入口，不会删除工作区里原有的同名短命令或个人 Skill。
+
+- 当前会话已明确目标，或工作区只有一个可确认的活跃任务时，直接生成报告。
+- 有多个活跃任务或任务信息不完整时，宿主用原生单选工具展示任务名、阶段、状态和更新时间。宿主没有问答工具时，回复列表编号即可。取消选择不会生成报告。
+- 只有历史任务时，先选中要排查的那一条。要查看之前失败的任务，也可以在调用时说明「排查历史任务」。找不到任务时先核对当前工作区。
+
+也可以在工作区根目录执行命令。
 
 ```powershell
-$runId = Read-Host 'Run ID'
-repoctopus.cmd run diagnose --workspace . --run $runId
+repoctopus.cmd run diagnose --workspace .
 ```
 
-命令返回新建的 `.repoctopus/diagnostics/run-<随机标识>.md` 相对路径。使用 `--json` 时读取 `result.reportPath`。打开文件，在开头补充复现步骤、预期和实际表现，检查后把正文粘贴到 Issue。请勿附上原始日志或凭据。报告留在本机，可自行删除。
+加 `--preview` 只列出候选任务。脚本可用 `--json` 读取 `result.kind`。返回 `choose` 时，从 `result.candidates` 选择并使用原始 `runId` 调用 `run diagnose --run <run-id>`。返回 `none` 时没有可诊断的任务。候选列表包含本地名称和标识，请勿粘贴到 Issue。
+
+返回 `report` 时，`result.reportPath` 指向新建的 `.repoctopus/diagnostics/run-<随机标识>.md`。打开文件，在开头补充复现步骤、预期和实际表现，检查后把正文粘贴到 Issue。请勿附上原始日志或凭据。报告留在本机，可自行删除。
 
 报告从指定 Run 的状态、检查点和轨迹提取阶段、工作包进度、等待、验证和修复记录。每个来源最多读取 16 MiB，超过上限会标注并跳过。首个已知异常单独保留，近期变化最多展示 8 条。缺失或不一致的数据会标明，未观测到异常并不能证明执行成功。命令不会恢复事务、推进工作流、发送遥测或创建 Issue。
 
@@ -69,7 +76,7 @@ repoctopus.cmd skill get --workspace . --audience user --name tdd --json
 
 `skill list` 返回当前目录下完成优先级裁决后的目录。`skill get` 返回正文和内容摘要；传入 `--run <run-id>` 时，Repoctopus 会把首次使用的 Skill 快照绑定到该 Run。
 
-模型调用使用 `--audience model`。Provider 可以通过 `modelInvocable` 与 `userInvocable` 分别控制模型和用户是否能调用 Skill。内置 `teach` 和 `dignos` 只允许用户主动调用。
+模型调用使用 `--audience model`。Provider 可以通过 `modelInvocable` 与 `userInvocable` 分别控制模型和用户是否能调用 Skill。内置 `teach` 和 `repoctopus-dignos` 只允许用户主动调用。
 
 ## Provider 优先级
 
@@ -77,16 +84,16 @@ repoctopus.cmd skill get --workspace . --audience user --name tdd --json
 
 普通的团队 Skill 接入沿用默认 Provider，按[提供项目 Skill](#提供项目-skill)绑定即可。显式填写 `skillProviders` 会替换整份默认列表，团队自定义来源时需要保留工作流所需的 Provider。
 
-| 优先级 | 来源                            | 用途                         |
-| -----: | ------------------------------- | ---------------------------- |
-|    100 | `<workspace>/.agents/skills`    | 项目为团队替换或新增 Skill   |
-|    500 | `~/.agents/skills`              | 成员在本机替换 Skill         |
-|    600 | Repoctopus 内置 Matt Skills     | 项目没有覆盖时使用的默认实现 |
-|    900 | Repoctopus 内置工作流和支持工具 | 含手动入口 `dignos`          |
+| 优先级 | 来源                            | 用途                           |
+| -----: | ------------------------------- | ------------------------------ |
+|    100 | `<workspace>/.agents/skills`    | 项目为团队替换或新增 Skill     |
+|    500 | `~/.agents/skills`              | 成员在本机替换 Skill           |
+|    600 | Repoctopus 内置 Matt Skills     | 项目没有覆盖时使用的默认实现   |
+|    900 | Repoctopus 内置工作流和支持工具 | 含手动入口 `repoctopus-dignos` |
 
 数值越小，优先级越高。项目定义因此会覆盖个人定义和内置定义。Provider 负责发现与加载，Skill 消费方不识别 Provider 名称。
 
-内置入口为 `dignos`、`grill-with-docs`、`codebase-design`、`tdd`、`diagnosing-bugs`、`code-review`、`pr` 和 `teach`。`grill-with-docs` 使用的 `grilling` 与 `domain-modeling` 也随固定上游快照提供。`to-spec` 与 `to-tickets` 仅作为方法采用的固定参考保存在 Provider roots 之外，不会出现在 Skill 目录或 IDE 投影中；Repoctopus 只通过版本化 Method Profile 使用其中已审核的规则，OpenSpec 仍是规格和任务的唯一结构权威。
+内置入口为 `repoctopus-dignos`、`grill-with-docs`、`codebase-design`、`tdd`、`diagnosing-bugs`、`code-review`、`pr` 和 `teach`。`grill-with-docs` 使用的 `grilling` 与 `domain-modeling` 也随固定上游快照提供。`to-spec` 与 `to-tickets` 仅作为方法采用的固定参考保存在 Provider roots 之外，不会出现在 Skill 目录或 IDE 投影中；Repoctopus 只通过版本化 Method Profile 使用其中已审核的规则，OpenSpec 仍是规格和任务的唯一结构权威。
 
 Change lifecycle definition 为每个 Work kind 固定一个 action Skill、有序 augmentation Skills、独立 Method Profile、能力、side-effect class、写入范围、输出契约、Validator 和 checkpoint。Runtime 解析并冻结真实正文，把它们装入不可变执行包而不只记录名称；Method Profile 不经过 Skill Registry，也不能由调用方参数替换或伪装成 Skill。
 

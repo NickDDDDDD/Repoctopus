@@ -77,8 +77,8 @@ export function workflowSkillTargets(
   if (host !== 'codearts') {
     targets.push({
       host,
-      path: directory + '/skills/dignos/SKILL.md',
-      asset: path.join(productRoot, 'skills/support/dignos'),
+      path: directory + '/skills/repoctopus-dignos/SKILL.md',
+      asset: path.join(productRoot, 'skills/support/repoctopus-dignos'),
     });
     targets.push({
       host,

@@ -149,7 +149,7 @@ describe('Change Run CLI', () => {
     const diagnosis = await runCli<{ reportPath: string }>({
       packageRoot,
       cwd: workspace,
-      args: ['run', 'diagnose', '--run', first.runId!],
+      args: ['run', 'diagnose'],
       environment,
     });
     const markdown = await readFile(path.join(workspace, diagnosis.result!.reportPath), 'utf8');

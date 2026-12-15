@@ -72,19 +72,22 @@ describe('Repoctopus Skill providers', () => {
     const names = catalog.skills.map((skill) => skill.name);
     expect(names).toEqual(expect.arrayContaining(['codebase-design', 'pr', 'tdd']));
     expect(names).not.toContain('teach');
-    expect(names).not.toContain('dignos');
+    expect(names).not.toContain('repoctopus-dignos');
     await expect(
       context.commandRouter.execute('skill.get', {
         cwd: workspaceRoot,
         audience: 'model',
-        name: 'dignos',
+        name: 'repoctopus-dignos',
       }),
     ).rejects.toThrow('unavailable for model invocation');
     const reportSkill = await context.commandRouter.execute<
       { cwd: string; audience: 'user'; name: string },
       { skill: { content: string } }
-    >('skill.get', { cwd: workspaceRoot, audience: 'user', name: 'dignos' });
-    expect(reportSkill.skill.content).toContain('run diagnose');
+    >('skill.get', { cwd: workspaceRoot, audience: 'user', name: 'repoctopus-dignos' });
+    expect(reportSkill.skill.content).toContain('run diagnose --workspace . --json');
+    expect(reportSkill.skill.content).toContain("Host's native question tool");
+    expect(reportSkill.skill.content).toContain('numbered options in chat');
+    expect(reportSkill.skill.content).toContain('Never show internal Run IDs');
     expect(names).not.toContain('to-spec');
     expect(names).not.toContain('to-tickets');
     await expect(
