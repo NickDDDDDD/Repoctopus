@@ -11,6 +11,11 @@ function apply(context: Context, config: { productRoot: string }): void {
         name: 'repoctopus-lifecycle',
         roots: [
           {
+            path: path.join(config.productRoot, 'skills', 'support'),
+            source: 'bundled',
+            rank: 900,
+          },
+          {
             path: path.join(config.productRoot, 'skills', 'lifecycle'),
             source: 'bundled',
             rank: 900,

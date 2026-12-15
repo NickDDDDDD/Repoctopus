@@ -302,7 +302,9 @@ describe('published package', () => {
     expect(skillCatalog.command).toBe('skill list');
     expect(skillCatalog.result?.apiVersion).toBe('repoctopus.skill/v1alpha1');
     expect(skillCatalog.result?.complete).toBe(true);
-    expect(skillCatalog.result?.skills.map((skill) => skill.name)).toContain('tdd');
+    expect(skillCatalog.result?.skills.map((skill) => skill.name)).toEqual(
+      expect.arrayContaining(['tdd', 'dignos']),
+    );
     const loadedSkill = await runCli<{ skill: { name: string; provider: string } }>({
       packageRoot: installedPackage,
       cwd: workspace,

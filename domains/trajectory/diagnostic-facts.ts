@@ -224,6 +224,14 @@ export function projectRunDiagnostics(
   envelope: ObservationEnvelope,
 ): void {
   const diagnostics = (change.diagnostics ??= diagnosticsFromSnapshot(change));
+  observeRunDiagnostics(diagnostics, envelope, change.lifecycle?.phase);
+}
+
+export function observeRunDiagnostics(
+  diagnostics: ProjectedRunDiagnostics,
+  envelope: ObservationEnvelope,
+  currentPhase?: string,
+): void {
   const { eventType, correlation, attributes, desktopDiagnostics: details } = envelope;
   if (eventType === 'run.started') {
     diagnostics.sawStart = envelope.identity.sequence === 1;
@@ -296,7 +304,7 @@ export function projectRunDiagnostics(
     kind,
     ...(gateReason ? { gateReason } : {}),
     from,
-    phase: phase ?? (kind === 'evidence-gate' ? null : (change.lifecycle?.phase ?? null)),
+    phase: phase ?? (kind === 'evidence-gate' ? null : (currentPhase ?? null)),
     reason,
     action,
     sequence: nonnegative(envelope.identity.sequence),

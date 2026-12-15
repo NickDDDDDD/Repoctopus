@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import {
   app,
   BrowserWindow,
-  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -17,7 +16,6 @@ import {
 
 import {
   DESKTOP_BACKEND_STATE_CHANNEL,
-  DESKTOP_COPY_RUN_DIAGNOSTICS_CHANNEL,
   DESKTOP_RETRY_CHANNEL,
   DESKTOP_PROJECTION_DELTA_CHANNEL,
   DESKTOP_RENDERER_PROTOCOL_VERSION,
@@ -295,13 +293,6 @@ if (ownsInstance) {
   ipcMain.handle(DESKTOP_BACKEND_STATE_CHANNEL, (event) => {
     if (!ownsSender(event)) throw new Error('Untrusted desktop IPC sender');
     return publicState(controller.state);
-  });
-  ipcMain.handle(DESKTOP_COPY_RUN_DIAGNOSTICS_CHANNEL, (event, text: unknown) => {
-    if (!ownsSender(event)) throw new Error('Untrusted desktop IPC sender');
-    if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > 8 * 1024) {
-      throw new Error('Invalid diagnostics text');
-    }
-    return clipboard.writeText(text);
   });
   ipcMain.on(DESKTOP_RETRY_CHANNEL, (event) => {
     if (!ownsSender(event)) return;

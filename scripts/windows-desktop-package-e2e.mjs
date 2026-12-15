@@ -16,7 +16,6 @@ const { version: packageVersion } = JSON.parse(
   await readFile(path.join(root, 'package.json'), 'utf8'),
 );
 const [, installerName] = releaseAssetNames(packageVersion);
-const diagnosticsArchive = process.env.REPOCTOPUS_DIAGNOSTICS_E2E_ARCHIVE;
 const installer = path.resolve(
   process.env.REPOCTOPUS_DESKTOP_E2E_INSTALLER ??
     path.join(root, 'dist', 'desktop-release', installerName),
@@ -466,13 +465,9 @@ async function writeEvidence(status, diagnostic) {
   const bytes = await readFile(installer).catch(() => null);
   const evidence = {
     schemaVersion: 1,
-    kind: diagnosticsArchive
-      ? 'WindowsRunDiagnosticsE2E'
-      : selfHostWorkspace
-        ? 'WindowsDesktopSelfHostE2E'
-        : 'WindowsDesktopPackageE2E',
-    taskId: diagnosticsArchive ? '2.2' : selfHostWorkspace ? '7.4' : '7.2',
-    ...(diagnosticsArchive ? {} : { runtimeRunId }),
+    kind: selfHostWorkspace ? 'WindowsDesktopSelfHostE2E' : 'WindowsDesktopPackageE2E',
+    taskId: selfHostWorkspace ? '7.4' : '7.2',
+    runtimeRunId,
     status,
     startedAt,
     completedAt: new Date().toISOString(),
@@ -545,12 +540,6 @@ async function main() {
     const body = await waitForText(page, 'installed-e2e-initial');
     assert(body.includes('Open'), 'OTLP projection did not render the Open phase');
   });
-
-  if (diagnosticsArchive) {
-    const { checkCopyAction } =
-      await import('../verification/share-run-diagnostics-for-github/acceptance.mjs');
-    await runCheck('diagnostic-copy-action', () => checkCopyAction(debugPort, trayProcess.pid));
-  }
 
   if (selfHostWorkspace) {
     await runCheck('self-hosted-run-projection', async () => {
@@ -719,42 +708,6 @@ async function main() {
     );
     quitPage.close();
   });
-
-  if (diagnosticsArchive) {
-    const { verifyInstalledRuns } =
-      await import('../verification/share-run-diagnostics-for-github/acceptance.mjs');
-    const userData = path.join(sandbox, 'diagnostic-user-data');
-    await writePreference(userData, 'quit');
-    async function withDesktop(inspect) {
-      const port = await freePort();
-      const child = await startInstalled({
-        userData,
-        debugPort: port,
-        changeId: 'diagnostic-start',
-        runId: 'diagnostic-start',
-      });
-      let connection;
-      try {
-        const discovery = await readDiscovery(userData, child);
-        connection = await CdpPage.connect(port);
-        const result = await inspect({ port, discovery, pid: child.pid });
-        await connection.evaluate('window.close(); true');
-        await waitForExit(child, 'diagnostics cold shutdown');
-        return result;
-      } finally {
-        connection?.close();
-        await forceStop(child);
-      }
-    }
-    await runCheck('multirepo-diagnostic-clipboard', () =>
-      verifyInstalledRuns({
-        archive: path.resolve(diagnosticsArchive),
-        installer,
-        sandbox,
-        withDesktop,
-      }),
-    );
-  }
 
   await runCheck('uninstall-candidate', async () => {
     const uninstaller = await findUninstaller(installRoot);

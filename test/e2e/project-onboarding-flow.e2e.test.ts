@@ -314,7 +314,9 @@ describe('documented project onboarding flow', () => {
         ...['repoctopus', 'repoctopus-configure-verify'].map(
           (skill) => `${directory}/skills/${skill}/SKILL.md`,
         ),
-        ...(directory === '.codeartsdoer' ? ['.codeartsdoer/commands/teach.md'] : []),
+        ...(directory === '.codeartsdoer'
+          ? ['.codeartsdoer/commands/dignos.md', '.codeartsdoer/commands/teach.md']
+          : []),
       ]),
     );
     expect(
@@ -390,6 +392,9 @@ describe('documented project onboarding flow', () => {
       await invoke('project', 'review', '--request', result!.file, '--response-file', responseFile);
     }
     expect(await readFile(file, 'utf8')).toContain('name: repoctopus');
+    expect(
+      await readFile(path.join(workspace, '.codeartsdoer/commands/dignos.md'), 'utf8'),
+    ).toContain('--name dignos');
     expect(await readFile(teach, 'utf8')).toContain(
       'skill get --workspace . --audience user --name teach',
     );
@@ -480,6 +485,13 @@ describe('documented project onboarding flow', () => {
       'name: repoctopus-configure-verify',
     );
     await expectManualTeach(workspace, '.agents');
+    const dignos = path.join(workspace, '.agents/skills/dignos');
+    expect(await readFile(path.join(dignos, 'SKILL.md'), 'utf8')).toContain(
+      'disable-model-invocation: true',
+    );
+    expect(await readFile(path.join(dignos, 'agents/openai.yaml'), 'utf8')).toContain(
+      'allow_implicit_invocation: false',
+    );
     expect(
       execFileSync('git', ['check-ignore', '.repoctopus/learning/sample/NOTES.md'], {
         cwd: workspace,

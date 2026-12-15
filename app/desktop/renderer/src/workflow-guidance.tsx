@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
 import type { ProjectedChange } from '../../../../domains/trajectory/projection.js';
 
@@ -147,33 +147,6 @@ export function workflowGuidance(change: ProjectedChange): {
   }
 }
 
-function ApprovalHandoff({ change, decisionId }: { change: ProjectedChange; decisionId: string }) {
-  const [result, setResult] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const prompt = `请读取 Workspace ${JSON.stringify(change.workspaceId)} 的 Repoctopus Run ${JSON.stringify(change.runId)} 的当前审批请求。桌面上报的请求为 ${JSON.stringify(decisionId)}。请先核对它仍是待处理请求，再展示材料并等待我的选择。`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(prompt);
-      setResult('copied');
-    } catch {
-      setResult('failed');
-    }
-  };
-  return (
-    <div className="approval-handoff">
-      <button type="button" className="primary-action" onClick={() => void copy()}>
-        复制给 Agent
-      </button>
-      {result === 'copied' ? <span role="status">已复制，回到当前 Agent 会话粘贴</span> : null}
-      {result === 'failed' ? (
-        <label role="status">
-          自动复制失败，请手动复制
-          <textarea readOnly rows={3} value={prompt} />
-        </label>
-      ) : null}
-    </div>
-  );
-}
-
 export function workflowTone(change: ProjectedChange, guidance = workflowGuidance(change)) {
   if (guidance.decisionId) return 'decision';
   switch (change.displayState) {
@@ -253,13 +226,6 @@ export function NextStep({
           <p>{guidance.description}</p>
         ) : null}
       </div>
-      {guidance.decisionId ? (
-        <ApprovalHandoff
-          key={guidance.decisionId}
-          change={change}
-          decisionId={guidance.decisionId}
-        />
-      ) : null}
       {progress ? (
         <label className="next-step__progress">
           <span>

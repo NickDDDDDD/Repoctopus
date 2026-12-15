@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -146,6 +146,16 @@ describe('Change Run CLI', () => {
       status: 'running',
       definition: { id: 'repoctopus-change', version: '4.12.0' },
     });
+    const diagnosis = await runCli<{ reportPath: string }>({
+      packageRoot,
+      cwd: workspace,
+      args: ['run', 'diagnose', '--run', first.runId!],
+      environment,
+    });
+    const markdown = await readFile(path.join(workspace, diagnosis.result!.reportPath), 'utf8');
+    expect(markdown).toContain('open · running');
+    expect(markdown).toContain('change.intake');
+    expect(markdown).not.toMatch(/team-platform|stable-create-or-resume|检查点与状态或轨迹不一致/);
     const firstLifecycle = first.result!.changeLifecycle!;
     const secondLifecycle = second.result!.changeLifecycle!;
     expect(secondLifecycle).toMatchObject({

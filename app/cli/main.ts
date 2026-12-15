@@ -44,6 +44,7 @@ import { parseWorkflowPackage } from '../../domains/workflow-contract/package.js
 import { loadDeliveryPolicy } from '../../platform/delivery/config.js';
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
 import { hostStep } from './host-step.js';
+import { exportRunReport } from '../../platform/runtime/run-report.js';
 import { locateChange } from '../../platform/runtime/locate-change.js';
 import {
   WORKSPACE_ENTRY_HOSTS,
@@ -174,6 +175,7 @@ const COMMANDS = new Set([
   'run isolation',
   'run locate',
   'run status',
+  'run diagnose',
   'run next',
   'run verify',
   'run archive-prepare',
@@ -210,6 +212,8 @@ function renderCliHelp(command: string): string {
     (candidate) => candidate === command || candidate.startsWith(`${command} `),
   );
   if (commands.length === 0) return USAGE;
+  if (command === 'run diagnose')
+    return 'Usage: repoctopus run diagnose --run <run-id> [--workspace <directory>] [--json]';
   if (COMMANDS.has(command)) return `Usage: repoctopus ${command} [options]`;
   return [
     `Usage: repoctopus ${command} <command> [options]`,
@@ -307,6 +311,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec approval status', ['change']],
   ['spec approval review', ['change']],
   ['run status', ['run']],
+  ['run diagnose', ['run']],
   ['run recover-design', ['run']],
   ['run upgrade-check', ['run']],
   ['run next', ['run']],
@@ -2359,6 +2364,18 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
       nextActions: result.argv
         ? [parsed.flags.has('workspace') ? JSON.stringify(result.argv) : result.argv.join(' ')]
         : [],
+    });
+  }
+  if (command === 'run diagnose') {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    const reportPath = await exportRunReport(
+      workspace,
+      stringFlag(parsed, 'run', { required: true })!,
+    );
+    return successEnvelope({
+      command,
+      result: { reportPath },
+      nextActions: ['Review the Markdown for sensitive details before copying it into an issue.'],
     });
   }
   if (command === 'run status') return runStatus(parsed);

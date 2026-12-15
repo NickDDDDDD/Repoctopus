@@ -16,7 +16,7 @@ import {
 } from './diagnostic-facts.js';
 
 const UNKNOWN = '未知';
-const WORK_KINDS = [
+export const WORK_KINDS = [
   'change.intake',
   'specification.plan',
   'build.configure',
@@ -58,8 +58,8 @@ function availability(reason: unknown, gate: unknown) {
   return UNKNOWN;
 }
 
-/** Only fixed vocabulary, numeric counters and report-local aliases can enter the clipboard. */
-export function formatRunDiagnostics(change: ProjectedChange): string {
+/** One alias table per report, shared by the snapshot and the trajectory. */
+export function diagnosticFormatter() {
   const workRef = alias('Work');
   const attemptRef = alias('Attempt');
   const gateRef = alias('Gate');
@@ -85,6 +85,11 @@ export function formatRunDiagnostics(change: ProjectedChange): string {
       .filter(Boolean)
       .join(' · ');
   };
+  return { workRef, attemptRef, gateRef, factLine };
+}
+
+export function formatRunDiagnostics(change: ProjectedChange): string {
+  const { workRef, attemptRef, gateRef, factLine } = diagnosticFormatter();
   const diagnostics = change.diagnostics ?? diagnosticsFromSnapshot(change);
   const work = change.currentWork;
   const workLine =

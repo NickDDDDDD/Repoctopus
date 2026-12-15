@@ -120,6 +120,7 @@
         "platform/process/execute.ts",
         "platform/runtime/paths.ts",
         "platform/runtime/locate-change.ts",
+        "platform/runtime/run-report.ts",
         "platform/workflow/**"
       ],
       "upstream": [

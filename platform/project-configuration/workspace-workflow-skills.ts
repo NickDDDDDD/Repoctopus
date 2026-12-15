@@ -77,6 +77,11 @@ export function workflowSkillTargets(
   if (host !== 'codearts') {
     targets.push({
       host,
+      path: directory + '/skills/dignos/SKILL.md',
+      asset: path.join(productRoot, 'skills/support/dignos'),
+    });
+    targets.push({
+      host,
       path: `${directory}/skills/${TEACH_SKILL_NAME}/SKILL.md`,
       asset: path.join(
         productRoot,

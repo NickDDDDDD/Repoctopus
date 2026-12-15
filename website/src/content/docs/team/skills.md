@@ -74,6 +74,8 @@ repoctopus.cmd project review --request $prepared.result.file
 
 ## 用 Teach 学习一个主题
 
+反馈运行问题时，选用 `dignos` 并指定 Run ID。Codex 用 `$dignos`，OpenCode 用 `@dignos`，CodeArts 码道用 `/dignos`。[生成本地脱敏报告](../../workflow/recover/#提取诊断摘要)
+
 需要个人学习时，主动选择 `teach`，例如「教我怎样判断一个接口修改会不会破坏旧客户端」。Codex 用 `$teach`，OpenCode 用 `@teach`，CodeArts 码道重启后可在智能体模式用 `/teach`。
 
 工作流不会自动调用 Teach。课程、笔记和学习记录留在本机的 `.repoctopus/learning/<topic>/`。
