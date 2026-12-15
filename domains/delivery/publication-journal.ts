@@ -29,7 +29,13 @@ export interface PublicationJournalItemIntent {
   operation: 'push-and-create-or-adopt-mr' | 'push-only';
 }
 
+// Match the normalized Git identity, never a URL substring or a GitHub API failure.
+export function isCodeHubRemote(identity: string): boolean {
+  return /^(?:[a-z0-9-]+\.)*codehub\.huawei\.com\/(?:[^/\s]+\/)+[^/\s]+$/iu.test(identity);
+}
+
 export interface PublicationJournalItem {
+  manualHandoff?: 'codehub';
   operationId: `sha256:${string}`;
   intent: PublicationJournalItemIntent;
   status: PublicationJournalItemStatus;
@@ -190,7 +196,11 @@ function assertOid(intent: PublicationJournalItemIntent, oid: string | null): vo
   }
 }
 
-function assertResult(intent: PublicationJournalItemIntent, result: PublicationReceiptItem): void {
+function assertResult(
+  intent: PublicationJournalItemIntent,
+  result: PublicationReceiptItem,
+  manual = false,
+): void {
   if (
     result.publicationId !== intent.publicationId ||
     result.role !== intent.role ||
@@ -201,7 +211,7 @@ function assertResult(intent: PublicationJournalItemIntent, result: PublicationR
     result.targetBranch !== intent.targetBranch ||
     result.publishedOid !== intent.expectedOid ||
     (intent.deliveryId ?? null) !== (result.deliveryId ?? null) ||
-    (result.mergeRequest === null) !== (intent.operation === 'push-only')
+    (result.mergeRequest === null) !== (intent.operation === 'push-only' || manual)
   ) {
     throw new Error(`Observed publication does not match stable item: ${intent.publicationId}`);
   }
@@ -240,7 +250,15 @@ export function assertPublicationJournal(journal: PublicationJournal): void {
     ) {
       throw new Error(`Publication Journal item state is invalid: ${item.intent.publicationId}`);
     }
-    if (item.result) assertResult(item.intent, item.result);
+    if (
+      item.manualHandoff !== undefined &&
+      (item.manualHandoff !== 'codehub' ||
+        item.status !== 'published' ||
+        item.intent.operation !== 'push-and-create-or-adopt-mr' ||
+        !isCodeHubRemote(item.intent.remoteIdentity))
+    )
+      throw new Error('Invalid manual publication handoff');
+    if (item.result) assertResult(item.intent, item.result, item.manualHandoff === 'codehub');
   }
   if (new Set(journal.items.map((item) => item.operationId)).size !== journal.items.length) {
     throw new Error('Publication Journal contains duplicate stable operations');
@@ -265,6 +283,7 @@ export class ResumablePublicationExecutor {
   ) {}
 
   async publish(input: {
+    codehubManualMr?: boolean;
     changeId: string;
     runId: string;
     items: readonly PublicationJournalItemIntent[];
@@ -285,6 +304,17 @@ export class ResumablePublicationExecutor {
       throw new Error('Publication request drifted from its durable Journal');
     }
 
+    if (!input.codehubManualMr && journal.items.some((item) => item.manualHandoff))
+      throw new Error('Resume the recorded manual CodeHub handoff with --codehub-manual-mr');
+    if (
+      input.codehubManualMr &&
+      journal.items.some(
+        (item) =>
+          isCodeHubRemote(item.intent.remoteIdentity) &&
+          ['mr-invoking', 'mr-unknown'].includes(item.status),
+      )
+    )
+      throw new Error('Cannot hand off an unresolved merge request');
     const persist = async (
       operationId: string,
       update: (item: PublicationJournalItem) => PublicationJournalItem,
@@ -311,7 +341,7 @@ export class ResumablePublicationExecutor {
       while (true) {
         const item = journal.items.find((candidate) => candidate.operationId === operationId)!;
         if (item.status === 'published') {
-          if (item.intent.operation === 'push-only') {
+          if (item.intent.operation === 'push-only' || item.manualHandoff === 'codehub') {
             assertOid(item.intent, await this.adapter.observePush(item.intent));
             break;
           }
@@ -409,7 +439,11 @@ export class ResumablePublicationExecutor {
         }
 
         if (item.status === 'pushed') {
-          if (item.intent.operation === 'push-only') {
+          const manual =
+            input.codehubManualMr &&
+            item.intent.operation === 'push-and-create-or-adopt-mr' &&
+            isCodeHubRemote(item.intent.remoteIdentity);
+          if (item.intent.operation === 'push-only' || manual) {
             const {
               publicationId,
               role,
@@ -426,6 +460,7 @@ export class ResumablePublicationExecutor {
               ...candidate,
               status: 'published',
               diagnostic: null,
+              ...(manual ? { manualHandoff: 'codehub' as const } : {}),
               result: {
                 publicationId,
                 role,

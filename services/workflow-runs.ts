@@ -203,6 +203,7 @@ import {
   assertWorkExecutionFindingReferences,
   normalizeWorkExecutionFindings,
 } from '../domains/work-execution/findings.js';
+import { isCodeHubRemote } from '../domains/delivery/publication-journal.js';
 import type { ArchivePublicationResult } from '../domains/delivery/service-v3.js';
 import { PublicationResultUnknownError } from '../domains/delivery/publication-result-unknown.js';
 import { PublicationNotAppliedError } from '../domains/delivery/publication-not-applied.js';
@@ -288,6 +289,7 @@ export interface PrepareArchiveDeliveryInput {
 }
 
 export interface ExecuteArchiveDeliveryInput {
+  codehubManualMr?: boolean;
   runId: string;
   project: ProjectSnapshot;
   policy: DeliveryPolicy;
@@ -298,6 +300,7 @@ export interface ExecuteArchiveDeliveryInput {
 }
 
 export interface ExecuteArchiveDeliveryResult {
+  manualMergeRequests?: PublicationReceiptItem[];
   stage:
     | 'specification-closed'
     | 'reverify-required'
@@ -8496,6 +8499,19 @@ export class WorkflowRuns extends Service {
         const archive = lifecycle?.archiveDeliveryInput;
         const workKind = lifecycle?.currentWork?.kind;
         if (
+          input.codehubManualMr &&
+          (workKind !== 'delivery.publish' ||
+            input.policy.publication.provider !== 'github' ||
+            !archive ||
+            !archive.publicationCheckpoint.repositories.some(
+              (r) => r.remoteIdentity && isCodeHubRemote(r.remoteIdentity),
+            ))
+        ) {
+          throw new Error(
+            '--codehub-manual-mr requires a CodeHub publication route at delivery.publish',
+          );
+        }
+        if (
           !lifecycle ||
           state.status !== 'running' ||
           lifecycle.phase !== 'archive' ||
@@ -8897,6 +8913,7 @@ export class WorkflowRuns extends Service {
                   policy: input.policy,
                   reportContents: `verification-report:sha256:${archive.verificationReport.sha256}`,
                   evidenceBundleIds: [archive.evidenceBundleId],
+                  codehubManualMr: input.codehubManualMr === true,
                   expectedRepositoryHeads: Object.fromEntries(
                     archive.publicationCheckpoint.repositories.map((repo) => [
                       repo.repositoryId,
@@ -8943,7 +8960,16 @@ export class WorkflowRuns extends Service {
               );
               if (
                 !pushReceipt?.remoteOid ||
-                (delivery.actions.includes('merge_request') && !mergeRequestReceipt?.mergeRequest)
+                (delivery.actions.includes('merge_request') &&
+                  !mergeRequestReceipt?.mergeRequest &&
+                  !(
+                    input.codehubManualMr &&
+                    pushReceipt.manualHandoff === 'codehub' &&
+                    isCodeHubRemote(
+                      input.project.repositories.find((r) => r.id === delivery.repositoryId)
+                        ?.remoteIdentity ?? '',
+                    )
+                  ))
               ) {
                 throw new Error(
                   `Business publication Receipt is incomplete: ${delivery.deliveryId}`,
@@ -8986,7 +9012,10 @@ export class WorkflowRuns extends Service {
                   changeBranch: archive.changeBranch,
                   closure,
                   remote: input.policy.publication.remote,
-                  ...(input.policy.publication.provider === 'git' ? { branchOnly: true } : {}),
+                  ...(input.policy.publication.provider === 'git' ||
+                  (input.codehubManualMr && isCodeHubRemote(archive.changeBranch.remoteIdentity))
+                    ? { branchOnly: true }
+                    : {}),
                   ...(input.policy.publication.archiveBranchPrefix
                     ? { archiveBranchPrefix: input.policy.publication.archiveBranchPrefix }
                     : {}),
@@ -9047,6 +9076,13 @@ export class WorkflowRuns extends Service {
             stage: 'published',
             publication,
             receipt,
+            ...(input.codehubManualMr
+              ? {
+                  manualMergeRequests: receipt.items.filter(
+                    (item) => !item.mergeRequest && isCodeHubRemote(item.remoteIdentity),
+                  ),
+                }
+              : {}),
             run: advanced.value,
           },
           diagnostics: advanced.diagnostics,

@@ -239,7 +239,11 @@ try {
       receipt.checks = [
         'init-to-archive',
         'build-cold-recovery',
-        gitPublication ? 'git-branch-handoff' : 'publication-response-loss',
+        process.env.REPOCTOPUS_CODEHUB_HANDOFF_TGZ
+          ? 'codehub-handoff'
+          : gitPublication
+            ? 'git-branch-handoff'
+            : 'publication-response-loss',
         'terminal-recovery',
       ].map((id) => ({ id, status: 'passed' }));
       assert.deepEqual(
@@ -249,7 +253,8 @@ try {
       );
       receipt.status = 'passed';
       if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
-      else if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
+      else if (!gitPublication && !process.env.REPOCTOPUS_CODEHUB_HANDOFF_TGZ)
+        assertWorkflowAcceptance(receipt, receipt.candidate);
     }
   }
 } catch (error) {

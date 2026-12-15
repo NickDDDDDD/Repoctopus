@@ -88,6 +88,14 @@ describe('CLI preflight', () => {
 
   it.each([
     { args: ['run', 'start', '--unknown'], message: 'Unknown option: --unknown' },
+    {
+      args: ['run', 'archive-publish', '--codehub-manual-mr'],
+      message: 'Missing required option: --run',
+    },
+    {
+      args: ['run', 'archive-prepare', '--codehub-manual-mr'],
+      message: 'Use --codehub-manual-mr only with run archive-publish',
+    },
     { args: ['spec', 'inspect'], message: 'Missing required option: --change' },
     { args: ['run', 'start', '--change', 'sample'], message: 'Missing required option: --target' },
     {

@@ -62,7 +62,9 @@ const names = [workspaceId, ...participants];
 const changeId = 'verify-package-workflow';
 const branch = (gitPublication ? 'TempBranch_' : 'change/') + changeId;
 const target = 'main';
-const remoteHost = 'github-fixture.localhost';
+const codehubCandidate = process.env.REPOCTOPUS_CODEHUB_HANDOFF_TGZ;
+// Git's curloptResolve below pins every remote to the local fixture.
+const remoteHost = codehubCandidate ? 'fixture.codehub.huawei.com' : 'github-fixture.localhost';
 const markerPath = 'docs/acceptance.txt';
 const externalPath = 'external-team.txt';
 const markers = Object.fromEntries(business.map((name) => [name, 'Workflow acceptance ' + name]));
@@ -1060,6 +1062,55 @@ function publish() {
   ).result.value;
 }
 function recoverPublication() {
+  if (codehubCandidate) {
+    const argv = ['run', 'archive-publish', '--run', state.runId, '--work-attempt', '1'];
+    const failure = cli('codehub-before', [...argv], false);
+    assert.match(
+      failure.diagnostics[0].message,
+      /Unsupported GitHub remote identity: fixture\.codehub\.huawei\.com/u,
+    );
+    const original = status();
+    assert.equal(original.hostStep.kind, 'archive-publish');
+    const before = writes();
+    const installation = path.join(root, 'codehub-handoff');
+    run(
+      process.execPath,
+      [
+        process.env.npm_execpath,
+        'install',
+        '--ignore-scripts',
+        '--omit=dev',
+        '--no-audit',
+        '--no-fund',
+        '--prefix',
+        installation,
+        codehubCandidate,
+      ],
+      root,
+    );
+    entry = path.join(installation, 'node_modules', 'repoctopus', 'bin', 'repoctopus.js');
+    const accepted = cli('codehub-result', [...argv, '--codehub-manual-mr']).result.value;
+    assert.equal(accepted.run.state.runId, state.runId);
+    assert.equal(accepted.run.state.status, 'completed');
+    assert(accepted.receipt.items.every((item) => item.mergeRequest === null));
+    assert.equal(accepted.manualMergeRequests.length, accepted.receipt.items.length);
+    assert.deepEqual(pulls(), []);
+    assert.deepEqual(
+      writes()
+        .slice(before.length)
+        .map((r) => r.repository),
+      [workspaceId],
+    );
+    write('published-receipt', accepted.receipt);
+    write('publication-recovery', {
+      runId: state.runId,
+      mode: 'codehub',
+      digest: hash(fs.readFileSync(codehubCandidate)),
+      before,
+      after: writes(),
+    });
+    return;
+  }
   if (gitPublication) {
     const accepted = publish();
     assert.equal(accepted.run.state.status, 'completed');
@@ -1237,7 +1288,7 @@ function verifyTerminal() {
         pr.head.ref === item.sourceBranch &&
         pr.base.ref === item.targetBranch,
     );
-    if (gitPublication) {
+    if (gitPublication || codehubCandidate) {
       assert.equal(matches.length, 0);
       assert.equal(item.mergeRequest, null);
     } else {
@@ -1318,7 +1369,7 @@ function verifyTerminal() {
   const effectsAfterPrepare = effects.slice(read('archive-write-baseline').length);
   assert.equal(
     effectsAfterPrepare.filter((item) => item.service === 'api').length,
-    gitPublication ? 0 : pendingBusiness.length + 1,
+    gitPublication || codehubCandidate ? 0 : pendingBusiness.length + 1,
   );
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),

@@ -236,6 +236,7 @@ const CLI_FLAGS = new Set([
   'run',
   'attempt',
   'work-attempt',
+  'codehub-manual-mr',
   'agent-host',
   'token-usage-file',
   'policy',
@@ -346,6 +347,8 @@ function preflightCli(parsed: ParsedArguments): void {
   if (booleanFlag(parsed, 'help') || booleanFlag(parsed, 'version')) return;
   const command = parsed.command.join(' ');
   if (!COMMANDS.has(command)) throw new Error(USAGE);
+  if (parsed.flags.has('codehub-manual-mr') && command !== 'run archive-publish')
+    throw new Error('Use --codehub-manual-mr only with run archive-publish');
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
   if (command === 'run start' && parsed.flags.has('change')) required.push('target');
   for (const flag of required) stringFlag(parsed, flag, { required: true });
@@ -1577,6 +1580,7 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
   try {
     const project = await deliveryProject(app, { workspace, config });
     const result = await app.context.commandRouter.execute('run.archive.publish', {
+      codehubManualMr: booleanFlag(parsed, 'codehub-manual-mr'),
       runId,
       attempt,
       project,

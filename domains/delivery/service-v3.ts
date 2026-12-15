@@ -60,6 +60,7 @@ export interface DeliveryV3Preparation {
 }
 
 export interface ArchivePublicationReceipt {
+  manualHandoff?: 'codehub';
   actionId: string;
   deliveryId: string;
   type: 'git.push' | 'mr.create_or_update';
@@ -215,6 +216,7 @@ export class DeliveryServiceV3 {
 
   async publishArchive(
     options: DeliveryV3Preparation & {
+      codehubManualMr?: boolean;
       expectedRepositoryHeads: Readonly<Record<string, string>>;
       authorizeBusinessEffect?: (facts: {
         repositoryId: string;
@@ -411,7 +413,12 @@ export class DeliveryServiceV3 {
     const journal = await new ResumablePublicationExecutor(
       this.publicationJournal,
       adapter,
-    ).publish({ changeId: options.intent.changeId, runId: options.runId, items });
+    ).publish({
+      changeId: options.intent.changeId,
+      runId: options.runId,
+      items,
+      codehubManualMr: options.codehubManualMr === true,
+    });
     const receipts: ArchivePublicationReceipt[] = [];
     for (const item of journal.items) {
       if (!item.result || !item.intent.deliveryId) {
@@ -431,6 +438,7 @@ export class DeliveryServiceV3 {
         status: 'succeeded',
         recovered: item.attempts === 0,
         remoteOid: item.intent.expectedOid,
+        ...(item.manualHandoff ? { manualHandoff: item.manualHandoff } : {}),
       });
       if (item.result.mergeRequest && mergeRequest)
         receipts.push({

@@ -12,6 +12,7 @@ const BOOLEAN_FLAGS = new Set([
   'preview',
   'parallel',
   'isolation-requested',
+  'codehub-manual-mr',
 ]);
 
 export function parseArguments(argv: readonly string[]): ParsedArguments {
