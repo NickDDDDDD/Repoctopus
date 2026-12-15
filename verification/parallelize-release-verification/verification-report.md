@@ -1,6 +1,6 @@
 # CI 分组和 Windows 发布验收并行化
 
-Tested implementation commit: `b083c9038936d8e17c5e67f65798f0997eea3fd5`
+Tested implementation commit: `aee829a322b4d22deeb9d76f3a0de1ce3e9e739b`
 
 Package content SHA-256: `35f0478814e2f5bb2649f0c091c47848d62db9dccde4b451dd3dca1a9d47fced`
 
@@ -13,6 +13,12 @@ Package content bytes: `7367148`
 依据[发布耗时调研](../../docs/superpowers/reports/release-performance-research.md)拆分最慢的 8 个场景。完整 CI 依旧覆盖 PR、主线 push 和人工触发。仓库验证组执行标准验证命令，三个托管执行组各自构建和测试，`verify` 只在所有任务成功时通过。未设置 `REPOCTOPUS_CI_GROUP` 的本地验证包括全部测试。
 
 Windows Prepare 针对每个 CLI 工件分别保存同版、Build 升级和 Design 升级回执。重跑失败任务时，工件 ID 继续区分原包和重新构建的包。封存按场景读取回执，复核候选和历史包摘要，发布仍只接受已封存的候选。详见[分发规格](../../openspec/specs/product-distribution/spec.md)。
+
+## 最终验收与提交对应关系
+
+[Comet Native 独立验收](../../docs/comet/archive/2026-12-15-parallelize-release-verification/verification.md)的 5 项标准全部通过，用户已接受并选择本地归档。代码实现为 `b083c903`，完整验证运行于 `1f0422ca`。在 WSL Ubuntu 22.04 预取并核对 Electron 后，完整 `npm run verify` 通过。Vitest 用时 540.21 秒，1548 项通过、14 项按现有规则跳过。三个慢场景文件分别用时约 193、382、337 秒。Windows 两轮全量测试遇到的基线锁竞争仍在，详见下文。
+
+归档提交 `aee829a3` 相比该候选仅增加 Native 规格和归档文件。仓库的验证报告检查会将 `docs/comet/` 计入提交差异，因此上方记录归档后的提交。归档后重新构建，复跑 40 项 CI 和发布契约测试、15 项规格校验并核对包内容。完整 Ubuntu 测试的结果仍对应原候选。未触发 GitHub Actions。
 
 ## Native Build 复核
 
