@@ -8,6 +8,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Repoctopus',
+      components: { PageTitle: './src/components/DocTitle.astro' },
       description: '安装、接入和使用 Repoctopus 的中文指南。',
       defaultLocale: 'root',
       locales: { root: { label: '简体中文', lang: 'zh-CN' } },
