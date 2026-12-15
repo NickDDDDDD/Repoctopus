@@ -161,14 +161,14 @@ Publication Receipt 是完成证明，不是第二套状态机。后续审查、
 
 ### v0.1.10 归档前 Design 返修的专用恢复
 
-v1.0.1 内置的 `run recover-design` 仅针对公开 v0.1.10 与 v1.0.0 的已审核内置组合，普通 `next` 和 `resume` 的兼容策略不放宽。按有序插件实现、配置、工作流定义、贡献者和 Skill 快照校验，在 Run Store 的受保护事务中写入一次 `composition.changed`。旧配置含发布参数，新版把发布策略留给 Archive。先按旧规则重算校验，再派生新版执行配置和 trigger 身份，保留旧摘要、旧 Skill 快照与原 Work。当前派发的 Work 必须未领取。
+自 v1.0.1 起，内置的 `run recover-design` 仅针对公开 v0.1.10 与 v1.0.0 的已审核内置组合，普通 `next` 和 `resume` 的兼容策略不放宽。按有序插件实现、配置、工作流定义、贡献者和 Skill 快照校验，在 Run Store 的受保护事务中写入一次 `composition.changed`。旧配置含发布参数，新版把发布策略留给 Archive。先按旧规则重算校验，再派生新版执行配置和 trigger 身份，保留旧摘要、旧 Skill 快照与原 Work。当前派发的 Work 必须未领取。
 
-正式版 v1.0.1 遇到任何残留认领都会拒绝交接。包含 #146 后续修复的构建会在同一个受保护事务中检查旧记录。如果最新认领属于同一 Run 的旧 Design 工作，轨迹证明它早于最后一次重新派发，原工作已被替换且没有待处理结果，交接可以撤销旧记录。`composition.changed` 的 `executionRetirement` 保留新旧 Work ID、检查轮次和旧尝试编号。校验失败不写入，重复执行不重复撤销。
+正式版 v1.0.1 遇到任何残留认领都会拒绝交接。从 v1.0.2 起，Runtime 会在同一个受保护事务中检查旧记录。如果最新认领属于同一 Run 的旧 Design 工作，轨迹证明它早于最后一次重新派发，原工作已被替换且没有待处理结果，交接可以撤销旧记录。`composition.changed` 的 `executionRetirement` 保留新旧 Work ID、检查轮次和旧尝试编号。校验失败不写入，重复执行不重复撤销。
 
 当前认领、正在调用（`invoking`）、等待结果接受（`submitted`）、结果未知（`unknown`）或来源无法核实的记录仍会阻断交接。不要手改 `.repoctopus`，也不要仅凭助手已退出就认定结果已结清。
 
 历史必须包含 Verify 成功、归档前规划漂移和当前 Design 重派。已有关闭、发布或在途执行不得采纳。业务仓前移时，操作者必须核对并显式指定每个新 HEAD，Runtime 检查快进和整个提交范围，使用既有 Build 依赖失效规则重新执行受影响的包。恢复前也会核对 OpenSpec 任务回执。改过验收条件的已勾选任务缺少对应版本的完成凭据时，先还原误改的标识或重新打开该任务，避免把旧勾选当作新任务的完成事实。归档仍需通过正式审批、Gate 和发布策略校验。
 
-使用 v1.0.1 时，在原 Workspace 核对 Run 状态后显式执行 `repoctopus.cmd run recover-design --workspace . --run $runId --json`，成功后用同一 CLI 执行 `run resume`。升级本身不会自动交接。
+使用 v1.0.2 时，在原 Workspace 核对 Run 状态后显式执行 `repoctopus.cmd run recover-design --workspace . --run $runId --json`，成功后用同一 CLI 执行 `run resume`。升级本身不会自动交接。
 
 维护者在 Windows 用 `npm run test:windows-multirepo-package-e2e -- <候选包> --design-upgrade <公开0.1.10包> <公开1.0.0包>` 复验。默认按 `branch` 隔离验收。复测 #146 使用的 `current` 隔离时，在 PowerShell 中先运行 `$env:REPOCTOPUS_UPGRADE_ISOLATION = "current"`。脚本按发布摘要核实两个对照包，恢复后只用未改动的正式 v1.0.0 CLI。实验使用本机 Git 远端和隔离的 PR 服务。
