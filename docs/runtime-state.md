@@ -158,3 +158,11 @@ Verify/Archive 恢复在通用启动 HEAD 检查前使用同一 Evidence authori
 旧 Delivery 状态仍可只读诊断和迁移，但新写入已经并入同一 Change Run 的 Archive phase。Archive 关闭规格，发布全部 Business MR 与最终 Change MR，并核对完整 `PublicationReceipt`；Receipt 被同一 Run 接受后立即进入 `completed`，不等待 MR 合入。所有 MR 都由人或托管平台合入，Runtime 不执行 merge。
 
 Publication Receipt 是完成证明，不是第二套状态机。后续审查、流水线或人工修改造成的远端 head/state 变化由 `change reconcile` 或下一次 `run start` 有界拉取。Reconciler 不修改已完成 Run；需要规格补偿时创建普通后续 Change。
+
+### v0.1.10 归档前 Design 返修的专用恢复
+
+独立候选包的 `run recover-design` 仅针对公开 v0.1.10 与 v1.0.0 的已审核内置组合，普通 `next` 和 `resume` 的兼容策略不放宽。按有序插件实现、配置、工作流定义、贡献者和 Skill 快照校验，在 Run Store 的受保护事务中写入一次 `composition.changed`。旧配置含发布参数，新版把发布策略留给 Archive。先按旧规则重算校验，再派生新版执行配置和 trigger 身份，保留旧摘要、旧 Skill 快照与原 Work。旧 Work 未领取才可恢复。
+
+历史必须包含 Verify 成功、归档前规划漂移和当前 Design 重派。已有关闭、发布或在途执行不得采纳。业务仓前移时，操作者必须核对并显式指定每个新 HEAD，Runtime 检查快进和整个提交范围，使用既有 Build 依赖失效规则重新执行受影响的包。恢复前也会核对 OpenSpec 任务回执。改过验收条件的已勾选任务缺少对应版本的完成凭据时，先还原误改的标识或重新打开该任务，避免把旧勾选当作新任务的完成事实。归档仍需通过正式审批、Gate 和发布策略校验。
+
+在 Windows 用 `npm run test:windows-multirepo-package-e2e -- <候选包> --design-upgrade <公开0.1.10包> <公开1.0.0包>` 复验。默认按 `branch` 隔离验收。复测 #146 使用的 `current` 隔离时，在 PowerShell 中先运行 `$env:REPOCTOPUS_UPGRADE_ISOLATION = "current"`。脚本按发布摘要核实两个对照包，恢复后只用未改动的正式 v1.0.0 CLI。实验使用本机 Git 远端和隔离的 PR 服务。
