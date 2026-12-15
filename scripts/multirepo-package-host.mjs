@@ -14,6 +14,8 @@ const hotfix = fixture.hotfix === true;
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const upgrade = Boolean(fixture.releaseRoot);
+const isolation =
+  upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current' ? 'current' : 'branch';
 let entry = path.join(packageRoot, 'bin', 'repoctopus.js');
 const supervisor = path.join(import.meta.dirname, 'package-e2e-command.mjs');
 const project = path.join(root, 'project');
@@ -413,7 +415,9 @@ function build(claim) {
         capability +
         ': versioned acceptance markers used by the isolated Verify profile.\n\n## Impact\n\nTwo docs-only files in local experiment repositories. Publish three review requests against the isolated acceptance baseline. No production merges.\n',
       'design.md':
-        '# Design\n\n## Context\n\nThree local experiment repositories use one newly initialized OpenSpec Store. Only web-front and backend need marker files.\n\n## Goals / Non-Goals\n\nVerify managed workflow behavior on the installed candidate. Keep changes and fixture PRs on isolated branches.\n\n## Decisions\n\nUse autonomous TDD and branch isolation. Each repository can be implemented and verified independently.\n',
+        '# Design\n\n## Context\n\nThree local experiment repositories use one newly initialized OpenSpec Store. Only web-front and backend need marker files.\n\n## Goals / Non-Goals\n\nVerify managed workflow behavior on the installed candidate. Keep changes and fixture PRs on isolated branches.\n\n## Decisions\n\nUse autonomous TDD and ' +
+        isolation +
+        ' isolation. Each repository can be implemented and verified independently.\n',
       'tasks.md':
         '# Tasks\n\n## 1. Acceptance markers\n\n' +
         business
@@ -1188,14 +1192,10 @@ function verifyTerminal() {
       upgrade && name === 'web-front' ? 2 : 1,
     );
     if (fixture.hostReview) assert(!fs.existsSync(path.join(evidence, 'verify-commands.jsonl')));
-    else if (upgrade)
-      assert(
-        records('verify-commands.jsonl').filter((item) => item.repository === name).length >= 1,
-      );
     else
       assert.equal(
         records('verify-commands.jsonl').filter((item) => item.repository === name).length,
-        1,
+        upgrade ? 2 : 1,
       );
   }
   const spec = receipt.items.find((item) => item.role === 'specification');
@@ -1387,7 +1387,7 @@ for (let step = 0; step < 40; step++) {
     const response = {
       ...decision.responseTemplate,
       decision: 'approve',
-      ...(decision.decisionKind === 'specification-open' ? { isolation: 'branch' } : {}),
+      ...(decision.decisionKind === 'specification-open' ? { isolation } : {}),
       interaction: {
         channel: 'conversation',
         authorization: 'delegated',
