@@ -1,0 +1,99 @@
+# comet-execution: managed-run
+schema: comet.native.v4
+name: resume-legacy-design
+language: zh-CN
+phase: shape
+status: await-user
+state_version: 2
+brief: brief.md
+document_constraints_version: 3
+shape_confirmation_hash: 5cec28c16ddb52a9a80e940de1f2429b0f879cd2736896267b3c8006bdaeb397
+shape_semantic_snapshot:
+  artifacts:
+    - auxiliary: []
+      commentsHash: cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92
+      contentHash: 652494b161acd0cfa40caaad6ab55b4cd5db74f388e4cc805f43662f1fb8f246
+      contractHash: 92b339516ec65de570f40b3c57fa6506972121daaa2bd34f6cb388b4ae8e33e1
+      inputHash: a6f2188f4d214d4aca333f130657db99d2164f34da05e52ca32c22e5eb157c98
+      legacyFingerprint: 4dbc77e4566a8e462c1d90fb5677e2f689a83e1998a4f6e5d001d29302e1f6bc
+      source: brief.md
+    - auxiliary: []
+      commentsHash: cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92
+      contentHash: e2b68d0c5204a269d77db58176c8d54981dab1daadb5e2072e5e3977d1efcd5c
+      contractHash: 46a303a27d13e46087d299aff8e2da2a411eb86377e4615e7b18392dc076f11d
+      inputHash: 8da02bb3f0eec3042fd033e1bdf7a6fd4385e69631988d2479fdda71979a84e3
+      legacyFingerprint: 2b17381ff198a3193df2f14ddfed7489c6099ea52239edf5b34ed89f78678c23
+      source: specs/design-upgrade-recovery/spec.md
+  schema: comet.native.shape-semantics.v1
+spec_changes:
+  - capability: design-upgrade-recovery
+    operation: create
+    source: specs/design-upgrade-recovery/spec.md
+workspace:
+  isolation: current
+  change_branch: codex/resume-legacy-design
+  target_branch: codex/resume-legacy-design
+  finish: null
+loop:
+  stage: await-user
+  goal_cycle: 1
+  iteration: 0
+  attempt: 0
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: confirm-shape
+acceptance:
+  - id: A1
+    source: brief.md
+    text: 用公开 v0.1.10 在 Windows 三仓实包复现归档前修订 Design 的重复派工，记录原 Run、任务、工作包和发布基线。用原版
+      v1.0.0 对照确认升级阻断。
+    result: pending
+    reason: null
+  - id: A2
+    source: brief.md
+    text: 在同一目录通过受支持的公开入口恢复同一 Run，核对实现身份、状态契约、当前阶段和未决操作。恢复事实可追踪，中断或重复恢复不产生第二次采纳。
+    result: pending
+    reason: null
+  - id: A3
+    source: brief.md
+    text: 未知来源或实现、配置和权限变动、不受支持的状态或阶段、未决调用或发布均安全停止。拒绝时不得重写原 Run 或触发远端写入。
+    result: pending
+    reason: null
+  - id: A4
+    source: brief.md
+    text: 验收覆盖失配明确指出原因，重复观察不重派。修正真实前置条件后出现当前设计的独立审批，旧批准不可替代新决定。保留有效工作，变更影响的输入必须重验。
+    result: pending
+    reason: null
+  - id: A5
+    source: brief.md
+    text: 用同一安装包实验走完必要的 Build、Verify、Archive 和发布。检查归档规格、实际远端提交、发布回执和同一 Run 的
+      completed 状态，发布响应丢失和冷重启均不重复发布。
+    result: pending
+    reason: null
+  - id: A6
+    source: brief.md
+    text: 文档给出已安装 v1.0.0 时应采取的实际步骤、版本限制和失败处理。报告区分复现现场与用户未提供的真实项目。
+    result: pending
+    reason: null
+builder_handoff: null
+blockers: []
+verification: null
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pending
+verification_report: null
+archived: false
+created_at: 2026-12-15T03:56:48.111Z
+run_checkpoint: {"schema":"comet.workflow-run-checkpoint.v1","hash":"3ea975bb4be9b3816aa35f2b19cfd0489aa7a90bc4a871b9e13f58425081b465","run":{"protocolVersion":1,"schemaVersion":1,"runId":"resume-legacy-design","revision":1,"workflow":{"id":"comet-native","version":"1","hash":"20c0b8f15998b9da37fbed5b602f669f2a5c7a91f576d5683229c7c5a445a6be"},"definitionHashes":{"[\"comet-native\",\"1\"]":"20c0b8f15998b9da37fbed5b602f669f2a5c7a91f576d5683229c7c5a445a6be"},"initialStateHash":"8f9acfdbf4dfe650b2fe58b9c3a6f56cbcede62d6304517813c717e756d4f16a","input":{"artifactRootRef":"docs","name":"resume-legacy-design"},"state":{"acceptance":[{"id":"A1","reason":null,"result":"pending","source":"brief.md","text":"用公开 v0.1.10 在 Windows 三仓实包复现归档前修订 Design 的重复派工，记录原 Run、任务、工作包和发布基线。用原版 v1.0.0 对照确认升级阻断。"},{"id":"A2","reason":null,"result":"pending","source":"brief.md","text":"在同一目录通过受支持的公开入口恢复同一 Run，核对实现身份、状态契约、当前阶段和未决操作。恢复事实可追踪，中断或重复恢复不产生第二次采纳。"},{"id":"A3","reason":null,"result":"pending","source":"brief.md","text":"未知来源或实现、配置和权限变动、不受支持的状态或阶段、未决调用或发布均安全停止。拒绝时不得重写原 Run 或触发远端写入。"},{"id":"A4","reason":null,"result":"pending","source":"brief.md","text":"验收覆盖失配明确指出原因，重复观察不重派。修正真实前置条件后出现当前设计的独立审批，旧批准不可替代新决定。保留有效工作，变更影响的输入必须重验。"},{"id":"A5","reason":null,"result":"pending","source":"brief.md","text":"用同一安装包实验走完必要的 Build、Verify、Archive 和发布。检查归档规格、实际远端提交、发布回执和同一 Run 的 completed 状态，发布响应丢失和冷重启均不重复发布。"},{"id":"A6","reason":null,"result":"pending","source":"brief.md","text":"文档给出已安装 v1.0.0 时应采取的实际步骤、版本限制和失败处理。报告区分复现现场与用户未提供的真实项目。"}],"archived":false,"blockers":[],"brief":"brief.md","builder_handoff":null,"created_at":"2026-12-15T03:56:48.111Z","document_constraints_version":3,"history":[],"history_overflow":{"dropped_entries":0,"first_dropped_at":null,"last_dropped_at":null,"outcome_counts":{"blocked":0,"execution-error":0,"fail":0,"pass":0,"recovery":0}},"language":"zh-CN","loop":{"attempt":0,"execution_failure_count":0,"failed_iteration_count":0,"goal_cycle":1,"iteration":0,"next_action":"confirm-shape","no_progress_count":0,"previous_unresolved_ids":[],"retry_epoch":0,"stage":"await-user"},"name":"resume-legacy-design","phase":"shape","schema":"comet.native.v4","shape_confirmation_hash":"5cec28c16ddb52a9a80e940de1f2429b0f879cd2736896267b3c8006bdaeb397","shape_semantic_snapshot":{"artifacts":[{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"652494b161acd0cfa40caaad6ab55b4cd5db74f388e4cc805f43662f1fb8f246","contractHash":"92b339516ec65de570f40b3c57fa6506972121daaa2bd34f6cb388b4ae8e33e1","inputHash":"a6f2188f4d214d4aca333f130657db99d2164f34da05e52ca32c22e5eb157c98","legacyFingerprint":"4dbc77e4566a8e462c1d90fb5677e2f689a83e1998a4f6e5d001d29302e1f6bc","source":"brief.md"},{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"e2b68d0c5204a269d77db58176c8d54981dab1daadb5e2072e5e3977d1efcd5c","contractHash":"46a303a27d13e46087d299aff8e2da2a411eb86377e4615e7b18392dc076f11d","inputHash":"8da02bb3f0eec3042fd033e1bdf7a6fd4385e69631988d2479fdda71979a84e3","legacyFingerprint":"2b17381ff198a3193df2f14ddfed7489c6099ea52239edf5b34ed89f78678c23","source":"specs/design-upgrade-recovery/spec.md"}],"schema":"comet.native.shape-semantics.v1"},"spec_changes":[{"capability":"design-upgrade-recovery","operation":"create","source":"specs/design-upgrade-recovery/spec.md"}],"state_version":2,"status":"await-user","verification":null,"verification_report":null,"verification_result":"pending","workspace":{"change_branch":"codex/resume-legacy-design","finish":null,"isolation":"current","target_branch":"codex/resume-legacy-design"}},"status":"waiting","sequence":2,"actions":[{"attempt":1,"claim":{"executorId":"comet-native-cli","token":"portable-11855d0e4e4a3e4121e97b049af8a9b888020ff336ab598ad2849357b9022c36"},"executionOrigin":{"workflow":{"hash":"20c0b8f15998b9da37fbed5b602f669f2a5c7a91f576d5683229c7c5a445a6be","id":"comet-native","version":"1"}},"id":"resume-legacy-design:1","input":{"input":{"artifactRootRef":"docs","name":"resume-legacy-design"},"outputs":{}},"inputHash":"40738879aa073745b72302040d4fcc611c78f025cdb66fafb8a6d946cc4b97b1","outcome":{"actionId":"resume-legacy-design:1","attempt":1,"claimToken":"portable-11855d0e4e4a3e4121e97b049af8a9b888020ff336ab598ad2849357b9022c36","inputHash":"40738879aa073745b72302040d4fcc611c78f025cdb66fafb8a6d946cc4b97b1","outcomeId":"8fdfe1e3-10b4-4877-8ef5-0427d9578563","output":{"acceptance":[{"id":"A1","source":"brief.md","text":"用公开 v0.1.10 在 Windows 三仓实包复现归档前修订 Design 的重复派工，记录原 Run、任务、工作包和发布基线。用原版 v1.0.0 对照确认升级阻断。"},{"id":"A2","source":"brief.md","text":"在同一目录通过受支持的公开入口恢复同一 Run，核对实现身份、状态契约、当前阶段和未决操作。恢复事实可追踪，中断或重复恢复不产生第二次采纳。"},{"id":"A3","source":"brief.md","text":"未知来源或实现、配置和权限变动、不受支持的状态或阶段、未决调用或发布均安全停止。拒绝时不得重写原 Run 或触发远端写入。"},{"id":"A4","source":"brief.md","text":"验收覆盖失配明确指出原因，重复观察不重派。修正真实前置条件后出现当前设计的独立审批，旧批准不可替代新决定。保留有效工作，变更影响的输入必须重验。"},{"id":"A5","source":"brief.md","text":"用同一安装包实验走完必要的 Build、Verify、Archive 和发布。检查归档规格、实际远端提交、发布回执和同一 Run 的 completed 状态，发布响应丢失和冷重启均不重复发布。"},{"id":"A6","source":"brief.md","text":"文档给出已安装 v1.0.0 时应采取的实际步骤、版本限制和失败处理。报告区分复现现场与用户未提供的真实项目。"}],"children":null,"formalHash":"bdf4c9b77499dfc88534ec89493d580c8411b6e504d552007c23d4eef00fdd0c","semanticSnapshot":{"artifacts":[{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"652494b161acd0cfa40caaad6ab55b4cd5db74f388e4cc805f43662f1fb8f246","contractHash":"92b339516ec65de570f40b3c57fa6506972121daaa2bd34f6cb388b4ae8e33e1","inputHash":"a6f2188f4d214d4aca333f130657db99d2164f34da05e52ca32c22e5eb157c98","legacyFingerprint":"4dbc77e4566a8e462c1d90fb5677e2f689a83e1998a4f6e5d001d29302e1f6bc","source":"brief.md"},{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"e2b68d0c5204a269d77db58176c8d54981dab1daadb5e2072e5e3977d1efcd5c","contractHash":"46a303a27d13e46087d299aff8e2da2a411eb86377e4615e7b18392dc076f11d","inputHash":"8da02bb3f0eec3042fd033e1bdf7a6fd4385e69631988d2479fdda71979a84e3","legacyFingerprint":"2b17381ff198a3193df2f14ddfed7489c6099ea52239edf5b34ed89f78678c23","source":"specs/design-upgrade-recovery/spec.md"}],"schema":"comet.native.shape-semantics.v1"},"shapeConfirmationHash":"5cec28c16ddb52a9a80e940de1f2429b0f879cd2736896267b3c8006bdaeb397","specChanges":[{"capability":"design-upgrade-recovery","operation":"create","source":"specs/design-upgrade-recovery/spec.md"}]},"status":"succeeded"},"protocolVersion":1,"receipts":[{"hash":"50b217f283cbdabc151c2a82d3234af3f824c6c99ff521bba465fe7e4b585aa0","outcomeId":"8fdfe1e3-10b4-4877-8ef5-0427d9578563"}],"reconciliations":[],"ref":"native-shape-prepare","requiredCapabilities":[],"retry":"manual","runId":"resume-legacy-design","status":"succeeded","stepId":"shape.prepare","type":"call_tool"}],"actionContexts":{"resume-legacy-design:1":{"results":{},"sequence":1}},"waits":[{"id":"resume-legacy-design:2","stepId":"shape.confirm","sequence":2,"status":"pending","proposal":{"input":{"artifactRootRef":"docs","name":"resume-legacy-design"},"outputs":{"shape.prepare":{"acceptance":[{"id":"A1","source":"brief.md","text":"用公开 v0.1.10 在 Windows 三仓实包复现归档前修订 Design 的重复派工，记录原 Run、任务、工作包和发布基线。用原版 v1.0.0 对照确认升级阻断。"},{"id":"A2","source":"brief.md","text":"在同一目录通过受支持的公开入口恢复同一 Run，核对实现身份、状态契约、当前阶段和未决操作。恢复事实可追踪，中断或重复恢复不产生第二次采纳。"},{"id":"A3","source":"brief.md","text":"未知来源或实现、配置和权限变动、不受支持的状态或阶段、未决调用或发布均安全停止。拒绝时不得重写原 Run 或触发远端写入。"},{"id":"A4","source":"brief.md","text":"验收覆盖失配明确指出原因，重复观察不重派。修正真实前置条件后出现当前设计的独立审批，旧批准不可替代新决定。保留有效工作，变更影响的输入必须重验。"},{"id":"A5","source":"brief.md","text":"用同一安装包实验走完必要的 Build、Verify、Archive 和发布。检查归档规格、实际远端提交、发布回执和同一 Run 的 completed 状态，发布响应丢失和冷重启均不重复发布。"},{"id":"A6","source":"brief.md","text":"文档给出已安装 v1.0.0 时应采取的实际步骤、版本限制和失败处理。报告区分复现现场与用户未提供的真实项目。"}],"children":null,"formalHash":"bdf4c9b77499dfc88534ec89493d580c8411b6e504d552007c23d4eef00fdd0c","semanticSnapshot":{"artifacts":[{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"652494b161acd0cfa40caaad6ab55b4cd5db74f388e4cc805f43662f1fb8f246","contractHash":"92b339516ec65de570f40b3c57fa6506972121daaa2bd34f6cb388b4ae8e33e1","inputHash":"a6f2188f4d214d4aca333f130657db99d2164f34da05e52ca32c22e5eb157c98","legacyFingerprint":"4dbc77e4566a8e462c1d90fb5677e2f689a83e1998a4f6e5d001d29302e1f6bc","source":"brief.md"},{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"e2b68d0c5204a269d77db58176c8d54981dab1daadb5e2072e5e3977d1efcd5c","contractHash":"46a303a27d13e46087d299aff8e2da2a411eb86377e4615e7b18392dc076f11d","inputHash":"8da02bb3f0eec3042fd033e1bdf7a6fd4385e69631988d2479fdda71979a84e3","legacyFingerprint":"2b17381ff198a3193df2f14ddfed7489c6099ea52239edf5b34ed89f78678c23","source":"specs/design-upgrade-recovery/spec.md"}],"schema":"comet.native.shape-semantics.v1"},"shapeConfirmationHash":"5cec28c16ddb52a9a80e940de1f2429b0f879cd2736896267b3c8006bdaeb397","specChanges":[{"capability":"design-upgrade-recovery","operation":"create","source":"specs/design-upgrade-recovery/spec.md"}]}}},"proposalHash":"e213f0786e6176868c0ad75ed26ccc89f7b7c59c50e5fdac5a43fdb1459da4c6","choices":["approved","rejected"],"results":{"shape.prepare":{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"用公开 v0.1.10 在 Windows 三仓实包复现归档前修订 Design 的重复派工，记录原 Run、任务、工作包和发布基线。用原版 v1.0.0 对照确认升级阻断。"},{"id":"A2","source":"brief.md","text":"在同一目录通过受支持的公开入口恢复同一 Run，核对实现身份、状态契约、当前阶段和未决操作。恢复事实可追踪，中断或重复恢复不产生第二次采纳。"},{"id":"A3","source":"brief.md","text":"未知来源或实现、配置和权限变动、不受支持的状态或阶段、未决调用或发布均安全停止。拒绝时不得重写原 Run 或触发远端写入。"},{"id":"A4","source":"brief.md","text":"验收覆盖失配明确指出原因，重复观察不重派。修正真实前置条件后出现当前设计的独立审批，旧批准不可替代新决定。保留有效工作，变更影响的输入必须重验。"},{"id":"A5","source":"brief.md","text":"用同一安装包实验走完必要的 Build、Verify、Archive 和发布。检查归档规格、实际远端提交、发布回执和同一 Run 的 completed 状态，发布响应丢失和冷重启均不重复发布。"},{"id":"A6","source":"brief.md","text":"文档给出已安装 v1.0.0 时应采取的实际步骤、版本限制和失败处理。报告区分复现现场与用户未提供的真实项目。"}],"children":null,"formalHash":"bdf4c9b77499dfc88534ec89493d580c8411b6e504d552007c23d4eef00fdd0c","semanticSnapshot":{"artifacts":[{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"652494b161acd0cfa40caaad6ab55b4cd5db74f388e4cc805f43662f1fb8f246","contractHash":"92b339516ec65de570f40b3c57fa6506972121daaa2bd34f6cb388b4ae8e33e1","inputHash":"a6f2188f4d214d4aca333f130657db99d2164f34da05e52ca32c22e5eb157c98","legacyFingerprint":"4dbc77e4566a8e462c1d90fb5677e2f689a83e1998a4f6e5d001d29302e1f6bc","source":"brief.md"},{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"e2b68d0c5204a269d77db58176c8d54981dab1daadb5e2072e5e3977d1efcd5c","contractHash":"46a303a27d13e46087d299aff8e2da2a411eb86377e4615e7b18392dc076f11d","inputHash":"8da02bb3f0eec3042fd033e1bdf7a6fd4385e69631988d2479fdda71979a84e3","legacyFingerprint":"2b17381ff198a3193df2f14ddfed7489c6099ea52239edf5b34ed89f78678c23","source":"specs/design-upgrade-recovery/spec.md"}],"schema":"comet.native.shape-semantics.v1"},"shapeConfirmationHash":"5cec28c16ddb52a9a80e940de1f2429b0f879cd2736896267b3c8006bdaeb397","specChanges":[{"capability":"design-upgrade-recovery","operation":"create","source":"specs/design-upgrade-recovery/spec.md"}]}}}}],"ready":[],"joins":{},"outputs":{"shape.prepare":{"sequence":1,"value":{"acceptance":[{"id":"A1","source":"brief.md","text":"用公开 v0.1.10 在 Windows 三仓实包复现归档前修订 Design 的重复派工，记录原 Run、任务、工作包和发布基线。用原版 v1.0.0 对照确认升级阻断。"},{"id":"A2","source":"brief.md","text":"在同一目录通过受支持的公开入口恢复同一 Run，核对实现身份、状态契约、当前阶段和未决操作。恢复事实可追踪，中断或重复恢复不产生第二次采纳。"},{"id":"A3","source":"brief.md","text":"未知来源或实现、配置和权限变动、不受支持的状态或阶段、未决调用或发布均安全停止。拒绝时不得重写原 Run 或触发远端写入。"},{"id":"A4","source":"brief.md","text":"验收覆盖失配明确指出原因，重复观察不重派。修正真实前置条件后出现当前设计的独立审批，旧批准不可替代新决定。保留有效工作，变更影响的输入必须重验。"},{"id":"A5","source":"brief.md","text":"用同一安装包实验走完必要的 Build、Verify、Archive 和发布。检查归档规格、实际远端提交、发布回执和同一 Run 的 completed 状态，发布响应丢失和冷重启均不重复发布。"},{"id":"A6","source":"brief.md","text":"文档给出已安装 v1.0.0 时应采取的实际步骤、版本限制和失败处理。报告区分复现现场与用户未提供的真实项目。"}],"children":null,"formalHash":"bdf4c9b77499dfc88534ec89493d580c8411b6e504d552007c23d4eef00fdd0c","semanticSnapshot":{"artifacts":[{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"652494b161acd0cfa40caaad6ab55b4cd5db74f388e4cc805f43662f1fb8f246","contractHash":"92b339516ec65de570f40b3c57fa6506972121daaa2bd34f6cb388b4ae8e33e1","inputHash":"a6f2188f4d214d4aca333f130657db99d2164f34da05e52ca32c22e5eb157c98","legacyFingerprint":"4dbc77e4566a8e462c1d90fb5677e2f689a83e1998a4f6e5d001d29302e1f6bc","source":"brief.md"},{"auxiliary":[],"commentsHash":"cda738d4fb7d0dbdff20df1cd09b859740e0671de31bcf78b8ddc8ff818dab92","contentHash":"e2b68d0c5204a269d77db58176c8d54981dab1daadb5e2072e5e3977d1efcd5c","contractHash":"46a303a27d13e46087d299aff8e2da2a411eb86377e4615e7b18392dc076f11d","inputHash":"8da02bb3f0eec3042fd033e1bdf7a6fd4385e69631988d2479fdda71979a84e3","legacyFingerprint":"2b17381ff198a3193df2f14ddfed7489c6099ea52239edf5b34ed89f78678c23","source":"specs/design-upgrade-recovery/spec.md"}],"schema":"comet.native.shape-semantics.v1"},"shapeConfirmationHash":"5cec28c16ddb52a9a80e940de1f2429b0f879cd2736896267b3c8006bdaeb397","specChanges":[{"capability":"design-upgrade-recovery","operation":"create","source":"specs/design-upgrade-recovery/spec.md"}]}}},"children":[],"lineage":[]},"sourceRevision":3,"sourceHash":"803e6373421abf2918d3c9b10be25be423cb94c62ed236c5c040ab164dc19a7c"}
