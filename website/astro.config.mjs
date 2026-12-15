@@ -30,9 +30,10 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/NickDDDDDD/Repoctopus' },
       ],
       sidebar: [
-        { label: '概览', slug: 'index' },
+        { label: '从这里开始', slug: 'index' },
+        { label: '团队培训 · 30 分钟', slug: 'training' },
         {
-          label: '安装与接入',
+          label: '准备开发环境',
           items: [
             { label: '安装与升级', slug: 'start/install' },
             { label: '首次接入项目', slug: 'start/quickstart' },
@@ -40,24 +41,38 @@ export default defineConfig({
           ],
         },
         {
-          label: '日常开发',
+          label: '开始和继续工作',
           items: [
             { label: '完成一次 Change', slug: 'workflow/change' },
             { label: '使用 Hotfix', slug: 'workflow/hotfix' },
-            { label: '恢复 Run 与排查', slug: 'workflow/recover' },
+            { label: '核对各仓交付', slug: 'workflow/deliver' },
+            { label: '找回进度与排查', slug: 'workflow/recover' },
           ],
         },
         {
-          label: '维护团队工作流',
+          label: '团队约定与进度',
           items: [
-            { label: '配置 Verify', slug: 'team/verify' },
-            { label: '接入团队 Skill', slug: 'team/skills' },
-            { label: 'Dashboard 与 SigNoz', slug: 'team/observability' },
+            { label: '要求测试通过', slug: 'team/verify' },
+            { label: '添加审查规则', slug: 'team/skills' },
+            { label: '看桌面与诊断', slug: 'team/dashboard' },
+            { label: '在 SigNoz 看趋势', slug: 'team/observability' },
+          ],
+        },
+        {
+          label: '情境练习',
+          items: [
+            { label: '找对项目入口', slug: 'lessons/choose' },
+            { label: '选择开发方式', slug: 'lessons/decide' },
+            { label: '审一次跨仓交付', slug: 'lessons/review' },
+            { label: '检查团队工作流', slug: 'lessons/operate' },
           ],
         },
         {
           label: '参考',
-          items: [{ label: '常用 CLI 命令', slug: 'reference/cli' }],
+          items: [
+            { label: '常用 CLI 命令', slug: 'reference/cli' },
+            { label: '按问题找手册', slug: 'reference/guides' },
+          ],
         },
       ],
       editLink: {

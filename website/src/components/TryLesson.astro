@@ -1,0 +1,27 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+const lessons = [
+  ['01', '找对项目入口', '新电脑、单仓项目、换编辑器，分别从哪一步开始？', 'choose'],
+  ['02', '选择开发方式', '什么时候用 Hotfix？跨仓任务一定要并行做吗？', 'decide'],
+  ['03', '审一次跨仓交付', '发现需求越界、测试不足或发布中断，你怎么回复？', 'review'],
+  ['04', '检查团队工作流', '看到检查通过和看板数字，能得出什么结论？', 'operate'],
+];
+---
+<nav class="practice-map not-content" aria-label="四组情境练习">
+  {lessons.map(([index, title, prompt, slug]) => (
+    <a href={`./lessons/${slug}/`}>
+      <strong><span>{index}</span>{title}<Icon name="right-arrow" /></strong>
+      <small>{prompt}</small>
+    </a>
+  ))}
+</nav>
+<style>
+  .practice-map { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap:.85rem; margin:1.25rem 0; }
+  .practice-map a { padding: 1rem; text-decoration:none; border-radius:.65rem; background:var(--docs-surface); border:1px solid var(--docs-line); }
+  .practice-map a:hover, .practice-map a:focus-visible { border-color:var(--sl-color-accent); }
+  strong { display:flex; align-items:center; gap:.7rem; color:var(--sl-color-white); }
+  strong span { color: var(--sl-color-accent); font:600 .85rem var(--sl-font-mono); }
+  strong :global(svg) { margin-inline-start:auto; color:var(--sl-color-accent); }
+  small { display:block; margin-top:.45rem; color:var(--sl-color-text); font-size:.9rem; }
+</style>

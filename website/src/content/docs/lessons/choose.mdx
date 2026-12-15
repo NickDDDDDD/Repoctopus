@@ -1,0 +1,34 @@
+---
+title: 在哪里打开助手
+description: 区分本机安装、首次接入和加入团队。先选正确的入口，再开始工作。
+---
+
+import Practice from '../../../components/Practice.astro';
+
+你拿到一个项目地址，准备让助手做事。先分清三个位置。**命令行工具**安装在电脑上。**团队入口**是一个带 `repoctopus.yaml` 的 Git 仓。**业务代码**可以在这个仓，也可以放在旁边的多个仓。
+
+## 我刚换了电脑
+
+同事发来 `platform` 仓，里面有 `repoctopus.yaml` 和团队指南。你已经能运行 `repoctopus.cmd --version`，但打开前端仓时没有发现团队工作流。
+
+<Practice id="existing" />
+
+去[加入已有团队](../../start/join-team/)完成登记。**自查**　能指出本机哪一个目录存放团队规格，哪个目录要改代码吗？
+
+## 我在给新项目接入
+
+同一个服务的客户端和后端全在 `shop` 仓。团队还没使用 Repoctopus，已经决定继续维护这一个 Git 仓。
+
+<Practice id="single" />
+
+若客户端和后端各有自己的 Git 历史，则用独立的 Workspace 与两个业务仓并排放置。去[首次接入](../../start/quickstart/)看两种方式的具体操作。
+
+## 我刚升级过
+
+命令行已经显示团队的新版本，只有一位同事换了编辑器后找不到入口。
+
+<Practice id="upgrade" />
+
+[检查版本和安装](../../start/install/) · [补装编辑器入口](../../team/skills/#更新已有-workspace-的宿主-skill)
+
+下次同事说「找不到工作流」，先让他给出版本、打开的 Git 根目录和所用编辑器。用这三条信息就能决定先排查哪一层。
