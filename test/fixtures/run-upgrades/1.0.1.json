@@ -1,0 +1,1670 @@
+{
+  "source": "sha256:79d6f0fb422c18b5da9b5c1ebf54e3ad55d0b27183d9ec83ff3c970c4ce4d244",
+  "composition": {
+    "id": "repoctopus-project",
+    "kind": "project",
+    "compositionDigest": "sha256:89e70a578bd4e4a5fcafcfc472d170873f706151f06f7d795fff2d0d96ffb989",
+    "plugins": [
+      {
+        "id": "action-dispatcher",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:e8ba3bcd6a5aa7e57dbe8d87bb6d911ac50fed49f3769388d665bdefce93aa32",
+        "codeDigest": "sha256:a12c4b50d623b1182cf30377563676c1e51df9c614cec811a216d5fca5c6ec8a",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "action-manual",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:fce7a13eeb9c91ccfc0811f191959e04581522499495b97e097d10bf52a74571",
+        "codeDigest": "sha256:1272b63d738fe89a81f05856b266e5fa2d9c5c6f7acd47dc65a4b5cf5eded5df",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["action-adapter:manual"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:8aa93effa7136d6ec4666e92ac196968750abaef7a14b2d5dbbcc064452486f8",
+            "descriptorDigest": "sha256:60335fd0b157c0c563527cd8f18db0ae48fdede38628edf9bb4c50894857fba2"
+          }
+        ]
+      },
+      {
+        "id": "action-store-file",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:d15a77d80c984ddab1370f4b33ca13a845d9f83b2f1e7b93f5fb0b0b93f383e1",
+        "codeDigest": "sha256:aaa73ecb266cab0c44726a697b76f0fbf24522267ad13b1dd6e44f827fca4fed",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["action-store-write"],
+        "stateSchemas": {
+          "action": "1"
+        }
+      },
+      {
+        "id": "action-work-contributors",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:c40f1ccbda2989bf687a620cb7add3a01b0e98dccae027759146caf117059db7",
+        "codeDigest": "sha256:c859197d8c1cf28951720f41da832a853d5a79a6f1aaf6aa1bc576c0f96ef9ab",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [
+          "action-adapter:git",
+          "action-adapter:process",
+          "action-adapter:specification"
+        ],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:eec329322b704c0332fac463f13e1e2904343f70a0b7f097cb5ca3614e8337d2",
+            "descriptorDigest": "sha256:7f96982ec70e6583f934bd964965510fd41547162a15414f71879a204a814873"
+          }
+        ]
+      },
+      {
+        "id": "browser-maintenance",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:3f7ec5fba8e49dcb826ba2350128f5e434cdfce972b5f611c7786b1141226853",
+        "codeDigest": "sha256:d0b4509782736d557e435075febff6118c61ec5f1454d0b13521e7004d3bb89f",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["managed-browser-install"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "command-router",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:6c4262e8406ed38461b1e4bab2f7031a127fe69861b1e78b71a4082ee940c39c",
+        "codeDigest": "sha256:3f8d401447d9ec532e84eac95d3d228e29501860a916bd9eb60969737c9529b3",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "consistency-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:4dcb61d27358033ad6bc41613994641163b7ed9d673d5344bad804ce658ede5f",
+        "codeDigest": "sha256:f11f41c7ece174fe440dc096384b14803b36f5530137501622e75ebfe132abe2",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "consistency-reconciler",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:81e0efd31aec699032f2091871f802b214b06fd9c8d2475d6bac8cf2f28da1b6",
+        "codeDigest": "sha256:d32584b4649e24ebfb8d3866a1e007c46369f0c2bd5265f197311ceee7c9b8e2",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["consistency-impact-review"],
+        "stateSchemas": {
+          "consistency": "1"
+        }
+      },
+      {
+        "id": "consistency-review",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:3382294d0c7e1d90ef68cdee274c5c5f139d3188493ee28074740eb203044389",
+        "codeDigest": "sha256:74d41a352adadb97cd663db67bc87f3915babba15e4181681a7b6e7ce50c40bd",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["consistency-review-write"],
+        "stateSchemas": {
+          "consistency": "1"
+        }
+      },
+      {
+        "id": "delivery-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:bf1707ebb7d9e2cef8c270bee0b6dbdd84a97a3806535e9dd5a74751593249ba",
+        "codeDigest": "sha256:c06c91488d292a29cfbd4cc2f39710f1e1c6c82ee11e4a6f8e284006f80dc6f5",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "delivery-file",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:ab4068e2b0aed352ba1e78ae17a5e8ffb92bbea160ade6cd2bc216212c61aa61",
+        "codeDigest": "sha256:96005ce053da1f1a4ed45e736a229ff3a6490bb354643843399a9939a3584ae2",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["delivery-state-write"],
+        "stateSchemas": {
+          "delivery": "2|3"
+        },
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:be5891af24c9b1d0e978a1a83a0587f1bcb2edbbe6e8d5b2fbee3ba1996b71b9",
+            "descriptorDigest": "sha256:d1e88beb9de8336b33f4a5acd3c08c3ccb6547f5701dc7eba490cf5e132087a5"
+          }
+        ]
+      },
+      {
+        "id": "desktop-instance-probe",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:1cd490f69223d7106e014699007e0ce3ad2415dc1c85ae5238036529b6dbc39c",
+        "codeDigest": "sha256:df4be1382969f939a7d4427216b4e05dc419e083fac9e2dda0ed3a6a37dd3d8c",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "desktop-launcher",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:1309a51b0954166a475b585a84bf1948b129a448d34a2d321fc2d259db3a7a79",
+        "codeDigest": "sha256:e2db4f53b5d1659f45b1f012eae6dcfb24fb7e599a485a68339e6cb626858e36",
+        "configDigest": "sha256:e997d775a5aeca407e01ec69497633196549530c9752d56b4fb9fccdf07ff786",
+        "authorities": ["desktop-launch"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "evidence-adapters",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:02df30289c0e2d4441960563162fd651e22ab093a949565fd8adbf28ccdd4291",
+        "codeDigest": "sha256:ab821a6aeada1f120de2e02494110037a4d1a963f14b794d0fc0ee419594ef65",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "evidence-browser-local",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:0542d3997421eca4e8a40b18aa58d556626fcba1a957f355ca5a0e5061dad07e",
+        "codeDigest": "sha256:f823795d8643ca6a3802b1dfb8963b6a433cb32b3ea14a9af189b0cfaf49cc44",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["browser-evidence-adapter"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "evidence-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:241eb4a98f73d4fdbac9ac8459098e38ea586507f1a6c28f5c54659b9995549d",
+        "codeDigest": "sha256:6cee1cb234a3d12cc340c7dd5f92eacaee75991dd0b9a3984e50cf90ea7b07f6",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "evidence-command-local",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:616cbd7bcc982e585bb0d032626e749cc767c8d9fb3bd565bbd61b6b115ef88e",
+        "codeDigest": "sha256:85afc720c18e2db818fbdeab14ca2fe68ca62eed7826cbab7f8e2b0a2499eaf1",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["command-evidence-adapter"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "evidence-coordinator",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:0653fdcb2cf76951bce5608b52dd3a62851ec9fbf9ef7a4cc20b7379342872d2",
+        "codeDigest": "sha256:f0e4b5c1e02f9fcf5be8382f3bd8aab58cad866d49d15026d10b76062096a67e",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["evidence-gate"],
+        "stateSchemas": {
+          "evidence": "1"
+        }
+      },
+      {
+        "id": "evidence-service-local",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:74f0ab56dd64217ee0dd41bf072a272cb664ceb922d7eff80f924728a79df4a7",
+        "codeDigest": "sha256:0db6338a196a3252a2011fc4327b1d1726b33f7a4541201de4cd0020ab4cc179",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["service-evidence-adapter"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "evidence-visual-file",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:2bba4034e17086cf9fd49d335b5f101774c9e0d8bb6fb18f177a2cab53bf0030",
+        "codeDigest": "sha256:a2748970ad7b037f7112c4541b222544654a10f995951ad833d3d641b71bab85",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["visual-evidence-adapter"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "execution-workspace-git",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:f3f94596574838980dc235dd793c0f4113efb58e8e7d09bc22678d9cc5b72989",
+        "codeDigest": "sha256:3cac63dca885215aee1721df5bcb986cecd56083d6352bee3cab920d3d9eca72",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["execution-workspace-binding"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:2603045f12a8dafdb92ee7c241181895fc86393bec5a4ae8d6fe1fb5f3ef3711",
+            "descriptorDigest": "sha256:0f9d40de09141cc04363049f815ffdd946bd6a614af3caa10dc153d8d924f34a"
+          }
+        ]
+      },
+      {
+        "id": "lifecycle-definition-builtin",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:059bbef82d8676992cb8fbdcc9f738065bfbb65b2e5ad8730a71b316aadcd76d",
+        "codeDigest": "sha256:70ae2beaae779762fa0a4a5ba02ada34ffb105ce746e77c17f7e9fee97f629b0",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["lifecycle-definition"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:f239d96521377e144d893c165d85efe7eb8b59a5fdd01637141d0d07c8a7aa84",
+            "descriptorDigest": "sha256:5edb8b84214405f7da4a2b12198bc37f459e481dec25309bdb5551f4b82acc27"
+          }
+        ]
+      },
+      {
+        "id": "lifecycle-definition-service",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:845c73a7c2824c44afa1b7c0c002010350d27cd22b81841e45f61a0a2532a64e",
+        "codeDigest": "sha256:55a1a631aae923ac4c1f0435641466c4173519f2528eab7403fce3775be8d072",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["lifecycle-definition-registry"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "lifecycle-extension-builtin",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:439dea1c035ba11ce0cd7e9ebf5cab988a0b1f5c5bb9fadda598c4c66eac24fa",
+        "codeDigest": "sha256:c1335bb8857efcfca3c9fd3d84a3de6e6b0394f2590e9b43df87b83a1309e5bd",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["lifecycle-extension"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:c9d53821a48860893e6867fedd26a1c109dd22dabd6a28e687b3b6bca9cfc470",
+            "descriptorDigest": "sha256:215b1bb171dd66af4c739c6539079eb5dce05f70e1b7011adac342051b886d21"
+          }
+        ]
+      },
+      {
+        "id": "lifecycle-extension-service",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:6cd05a03f9f68f87b92e42bf6c8e13f89fe5195f04c2b7872f672ecc8e30aacc",
+        "codeDigest": "sha256:55a1a631aae923ac4c1f0435641466c4173519f2528eab7403fce3775be8d072",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["lifecycle-extension-registry"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "lifecycle-validator-builtin",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:5ef9ef744c25ea2936c17a5e2ff65d2ef30efbf315ff8e79c104e5da24f4f4fe",
+        "codeDigest": "sha256:f50912f9c57d85c43c9c2373b227a60dd44a6849bc35540070df468484155bc4",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["lifecycle-validator"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:23443ba7521fd4eb71ee6d7f24cd6c56c14e9d5a9fe45a20321606dcbbae7658",
+            "descriptorDigest": "sha256:24b5ca587fd1daca92e7a2c78c66d7b714a977791341c5ec03bbf9bc38643865"
+          }
+        ]
+      },
+      {
+        "id": "lifecycle-validator-service",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:5447ffdd2c6939a47d2abab9a1effeb1d4794be28a428916288125dcbdc7e329",
+        "codeDigest": "sha256:55a1a631aae923ac4c1f0435641466c4173519f2528eab7403fce3775be8d072",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["lifecycle-validator-registry"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "maintenance-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:f655ffa047d45f5971fea45d8f6d719ba2f1e80c1061bcd0731ba32fe20b13e9",
+        "codeDigest": "sha256:a453e2371619f3c7b20310eb78bfd15e54ccc1304b547319036519fef40b4801",
+        "configDigest": "sha256:e997d775a5aeca407e01ec69497633196549530c9752d56b4fb9fccdf07ff786",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "managed-work-executor",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:bf4743ba9043b67d14f1e7d33bccee5d5b71f51f715a9baa87e815787af77443",
+        "codeDigest": "sha256:f03b45fb22fa3d10dbe19836d52f2f4c11748f26514381109ce14393c6972cde",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["managed-work-execution"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:b6c1c1a06f07f438192c24623a0c8ee5b7026703aa1b187aa2a7dc5322f3396f",
+            "descriptorDigest": "sha256:1484807be04f35293ac08ebbea0954fc99975f6c14509cf78a61e71c8b73f830"
+          }
+        ]
+      },
+      {
+        "id": "observation-delivery",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:98bde106d20941e465458ec141890582c5cfcba0328394c05a5bc3acf32322b0",
+        "codeDigest": "sha256:63ca70755ca394e960690f496dbd45cdc022dbc1291de8a43011787d95aaea61",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["observation-envelope-store"],
+        "stateSchemas": {
+          "observation-envelope-store": "2"
+        }
+      },
+      {
+        "id": "project-git",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:2e571d806b59bc6788431c85489f6da1de130bb43e3d9ddbaa8e9e35014d6b6b",
+        "codeDigest": "sha256:02b6746cf24b12ce345f909f557daa04a070d61c678c09fddbb3d9aa1f6b1c54",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["project-probe"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "project-onboarding",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:6283beca3c3e1b582ecd5720f6fa411640c43ed7ece85b22b81d3ab925db281d",
+        "codeDigest": "sha256:844ff521970bae6816853923f2636c6b7eb1f233777e070c0919471858d3a6f2",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["project-configuration-write"],
+        "stateSchemas": {
+          "project-configuration": "1"
+        }
+      },
+      {
+        "id": "project-onboarding-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:c3c3de4880d9c2bbc09a0cb37ca4cf2cadd804cb8f28c91ee14ed28c49a42db0",
+        "codeDigest": "sha256:b226cbf9b5ade3bd20ee20b26e36726baad6d71ef7bc7f2f43c39f5a4b77e1ee",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "project-probe-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:77465a7f0a9e19e95922b41d4030fd64ec4de09558e3b8cb2171e9afc601ceb4",
+        "codeDigest": "sha256:929aa95e2b2880dadf0e33986926eedb2ff1d306056964235158af47552a9c44",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "repository-input-policies",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:5867c73f7f59925d089c2cbfd7a7cc6f1b93c3938b42b5c3c001ff550e5760e8",
+        "codeDigest": "sha256:51a2d75d168022c90ce6b4d1c35ed601e5fd319b8288634a2e63f2cc5bd06a00",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "repository-input-policy-host",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:9f8863ceba3b8fe9b09a00b1426308744896bc482fb06b2b9686d031172d4147",
+        "codeDigest": "sha256:f22195c2ff1dac04128421d69f10ebdacb674bec4405d39534243a9a6dd08ceb",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "run-store-file",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:f6912a9888f305334565a6a74ae73b2c0a1857a67a3dce4a226d85b8aabf6e81",
+        "codeDigest": "sha256:864c5b3640b831d7f9f4623778717523e034cd6fab54ef362474e0f4aee9421e",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["run-store-write"],
+        "stateSchemas": {
+          "checkpoint": "1",
+          "run": "1",
+          "trajectory": "1"
+        }
+      },
+      {
+        "id": "runtime-work-guard",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:a9ed05a89efb6dbe1154d164e07dc3aa32be90ac54cced2bda18b1e0b9004190",
+        "codeDigest": "sha256:943a9c36915e03f265b41f1c29dfa5d02ac32174cbce581b8a040e52a5145099",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["runtime-work-guard"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "skill-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:5a551e23620e0d539ec5d3441887d44f80c0453e21d85b6c6dcf52c3f9e6245f",
+        "codeDigest": "sha256:16708f8f8cec1150117af278012575eaffbb7fe8075e98bd830efa3c8cdaeaf7",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "skill-provider-consistency-method",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:f4cad5284be925abf6c00e136f8423265941ee92e9a67a9e214aa32e9682d7bd",
+        "codeDigest": "sha256:5e83c285babe2130142fbaef1d15928fd263850799df9e56b5f95b912390957e",
+        "configDigest": "sha256:e997d775a5aeca407e01ec69497633196549530c9752d56b4fb9fccdf07ff786",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "skill-provider-filesystem",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:d471a201e2f870ec8d6a90dbb2a3481b8b05574d32fc9a9930675dbf59f605a3",
+        "codeDigest": "sha256:d5b426a2000b56165f0a443ae7f794f4753f3e6aa39f6b60d5dab890713f3902",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "skill-provider-lifecycle",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:d2bac159224234d111121526b4882f4e7bfde116f012e0e6e4ebc419cfb98d37",
+        "codeDigest": "sha256:6382400c99978aff4bd0773e3810c70bd57cea238b4cc2bad0eed67f3d3cf85a",
+        "configDigest": "sha256:e997d775a5aeca407e01ec69497633196549530c9752d56b4fb9fccdf07ff786",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "skill-provider-matt",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:66737916b407e31df3373c45171bd98616ae443ce41abe830aa0f45e89443907",
+        "codeDigest": "sha256:1818a60dd6bca5e44355dfb0e93fd4c3ce2e09222930cc9e047796c21e3602f4",
+        "configDigest": "sha256:e997d775a5aeca407e01ec69497633196549530c9752d56b4fb9fccdf07ff786",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "skill-registry",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:6e26f6de5ec24b7a7660f93f0fb7f7d5472ecf0dc597743caa7e309c5ea86a36",
+        "codeDigest": "sha256:3af72da4067fc7ea68ad3fbde64b6f1c42fa4a15368a955d80dc6be2a16a517f",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["skill-registry"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "specification-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:3f1d6744dae51eed7b9a7f2dfda5fe8a6075f2ea8db69675d48c310114fd7b47",
+        "codeDigest": "sha256:1d3e2ddb3e5a8d9d4ba7d01a9835447ec95da509c2efdad0ea18f45a27cb4c8e",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "specification-openspec",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:d441a9cb28c4154c1307f5d9225ca58b7eb1bf1f4542b9f15749ec002443c0c5",
+        "codeDigest": "sha256:518b408be2694f6111188c144a1fd15b6a8d08ed8c7fb83a386c72a2982daedb",
+        "configDigest": "sha256:be527bf0405df12a1fcd535c92a4ee447c627602f83c7c5a2e166d03983b3e66",
+        "authorities": ["specification-authority"],
+        "stateSchemas": {
+          "specification": "1"
+        }
+      },
+      {
+        "id": "specification-planning",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:bfd042d250c7b216a38862f9873325fc99f8e95cfe8247cad9e31b06f19bf9f0",
+        "codeDigest": "sha256:17dafc7f38ed43a5d710fd0fd3689079e3e26c2d2f2622a3d1fbcc6c55d4dd04",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": [],
+        "stateSchemas": {
+          "specification-approval": "1"
+        }
+      },
+      {
+        "id": "team-skill-composition",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:0ce7af3bc6f8593113aa03aed51e1f9c77d84b1cc83b8a3dfc83e7b9194842f1",
+        "codeDigest": "sha256:66f2e603230bbf169b91e33402b02aebbe3b3a25b48e797d77ecbba9dbd64877",
+        "configDigest": "sha256:f0bc2f57941d7b3f4ddba5aca37cc88b69754593dc347bed9827786ab6bba231",
+        "authorities": ["team-skill-composition"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "work-context-assembler",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:ebc1453d79ec2d8bb8460e1d5ec64e66ff67b5e6c9d297be2875b6c77bed3813",
+        "codeDigest": "sha256:636c8d05c3f0827d9db75f78ae9ff8f455147a08eb5a8682e97328ef41bbe835",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["work-context"],
+        "stateSchemas": {}
+      },
+      {
+        "id": "work-dispatcher",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:63e4a78054bee0ce9ec2f4b423c620fe17656660554a0cea01baa3a3e38472c8",
+        "codeDigest": "sha256:8562934ba62d07a3c9baa096ab0a4586905527b34afbc0e7d7ea88740a460303",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["work-dispatch"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:8871a99bb63291306173606554b1e9fc6a019cd261159350dbc7af5aa44f7135",
+            "descriptorDigest": "sha256:9ea17bc9df73f75b5c596e19167b91d89438914b99e92350f434accd6f3924c0"
+          }
+        ]
+      },
+      {
+        "id": "work-execution-authority",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:c036371ce01143c75db8c4b4da9897231ce6e451b98edbd3a8284c93ad083823",
+        "codeDigest": "sha256:72664e1d0d8641dbb2eb03aa027b0048adc13964e34909b52547790506c23f9a",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["work-execution-state"],
+        "stateSchemas": {
+          "work-execution": "2"
+        },
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:cf97d6949b11dcf5b9d4eb8c84a8962bf3aeae9d21675afb0497b1ca5889f74c",
+            "descriptorDigest": "sha256:eecfcc944df7ca93fde319036c6a3fe42a31f4c33e75d746ea3305144b7a2dee"
+          }
+        ]
+      },
+      {
+        "id": "work-execution-hosts",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:2fa9a9d11b6276d04e32a9d49a42635d397db67951a80cb2d44b6e0a4598797e",
+        "codeDigest": "sha256:ed345a206d896ab5f46f4c8f391edaa66bc0b860b93e928447293fd4a77032c7",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["work-execution-host-registry"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:02025f31a26c6bbc9fd55fdf75d58e19ff7d43e907eb3b702ef8116975b06fe4",
+            "descriptorDigest": "sha256:0d197abb829997893bab869e96e4d1bbbc4902ddaeddddecb852dc301ca767aa"
+          }
+        ]
+      },
+      {
+        "id": "work-execution-packet-store-file",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:b5c66196e0f5c09169b38e3ce705d7eefca728c88184ab283f877390a282a720",
+        "codeDigest": "sha256:c2b9c050493748c43c8d417906c65a072bd3f16661e76506c9c43169452cf1ea",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["work-execution-packet-store-write"],
+        "stateSchemas": {
+          "work-execution-packet": "1"
+        },
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:b30981bc7faaf165355b4178366ccf06de0a0ba3a947e481849b64fedbe84ab0",
+            "descriptorDigest": "sha256:0afa27bbb7ed289817f2fd7cf0c5fadc18847774df28e42143015ea9bf4d0a05"
+          }
+        ]
+      },
+      {
+        "id": "work-execution-sessions",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:826aa30913065c82c9ee14ea7a7cad3e5dd2e974bfcf8e6bedc991fb06681ffa",
+        "codeDigest": "sha256:ed345a206d896ab5f46f4c8f391edaa66bc0b860b93e928447293fd4a77032c7",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": ["work-execution-session"],
+        "stateSchemas": {},
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:02025f31a26c6bbc9fd55fdf75d58e19ff7d43e907eb3b702ef8116975b06fe4",
+            "descriptorDigest": "sha256:7a0c7292228b2a06c019eec92cf57d3109690e62951be89b5c54bdbf492706e9"
+          }
+        ]
+      },
+      {
+        "id": "workflow-run-command",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:5b23b872ec8e834ff69c01d742b1f74de856ef3d4ce0f5d830d3f264bbae6a87",
+        "codeDigest": "sha256:9d90d6d08ed1b67a458641f601b0b5d2c6d96d4c74435a17bc0671d954bc30b3",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "workflow-runs",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:4f508201b321c0d1aa21b102cf02424d78d855176cb3ad11e0d2007fb90b19ee",
+        "codeDigest": "sha256:6ca87e61d262043101fa9fa4807ffe918cbf1dda5a9a1d915216302e33f6faa4",
+        "configDigest": "sha256:9af7f0eb3815e1472aa62cccb36f5831fec375e1851eb8385c4524bda6eb32e1",
+        "authorities": ["workflow-transition"],
+        "stateSchemas": {
+          "run": "1"
+        },
+        "compatibleImplementations": [
+          {
+            "codeDigest": "sha256:5cec3c3022b3f17125739492a4b823b4d22c87d0601f96effe554d99a6274455",
+            "descriptorDigest": "sha256:b688e2f1af6be41b4eb522eb2c0e63bd7c411d4ec12d2bd93bf64a41d9395818"
+          }
+        ]
+      },
+      {
+        "id": "workflow-source-file",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:5a5baf35f9bc5eea043b760e9e49932788e4a8e7fedb939ab4d96b50e715b140",
+        "codeDigest": "sha256:57d88a6fb055e694d208831f00fcb70efe53314a3d32c0d5a4f4836a49e01371",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      },
+      {
+        "id": "workflow-telemetry-otel",
+        "version": "0.1.0",
+        "descriptorDigest": "sha256:1c8ebb89dc8501756fff18bdfd085450f0f724a3974b280e8a677d6eb96e16b1",
+        "codeDigest": "sha256:088519a8bf1743acf65417f8410b5317f982487a67b5b20a371ed2dec695fe00",
+        "configDigest": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "authorities": [],
+        "stateSchemas": {}
+      }
+    ]
+  },
+  "frames": [
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 16,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "open",
+        "checkEpoch": 0,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "completions": [],
+        "currentWork": {
+          "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:change.intake:bc3945700d95bf66",
+          "kind": "change.intake",
+          "capabilities": ["repository.read", "specification.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 24,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "open",
+        "checkEpoch": 0,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "completions": [],
+        "currentWork": {
+          "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:change.intake:bc3945700d95bf66",
+          "kind": "change.intake",
+          "capabilities": ["repository.read", "specification.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 76,
+      "status": "waiting",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "open",
+        "checkEpoch": 2,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "wait": "human-decision",
+        "completions": [],
+        "currentWork": null
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 81,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "design",
+        "checkEpoch": 4,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:ab39034deb52f082",
+          "kind": "specification.plan",
+          "capabilities": ["repository.read", "specification.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 89,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "design",
+        "checkEpoch": 4,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:ab39034deb52f082",
+          "kind": "specification.plan",
+          "capabilities": ["repository.read", "specification.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 98,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "outcome",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "design",
+        "checkEpoch": 4,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "change-workspace-verify-package-workflow-1084f1a8861b28e9:specification.plan:ab39034deb52f082",
+          "kind": "specification.plan",
+          "capabilities": ["repository.read", "specification.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 104,
+      "status": "waiting",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "design",
+        "checkEpoch": 5,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "wait": "human-decision",
+        "completions": [],
+        "currentWork": null
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 108,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 6,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "build.configure:8ed529c61d83",
+          "kind": "build.configure",
+          "capabilities": ["build.autonomous", "repository.read", "specification.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 114,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 6,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "build.configure:8ed529c61d83",
+          "kind": "build.configure",
+          "capabilities": ["build.autonomous", "repository.read", "specification.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 125,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 7,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "build.plan:91d42759a52d",
+          "kind": "build.plan",
+          "capabilities": ["build.autonomous", "repository.read", "specification.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 131,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 7,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "build.plan:91d42759a52d",
+          "kind": "build.plan",
+          "capabilities": ["build.autonomous", "repository.read", "specification.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 145,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 9,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "build.execute:150834f81edb",
+          "kind": "build.execute",
+          "capabilities": [
+            "build.autonomous",
+            "process.execute",
+            "repository.read",
+            "repository.write"
+          ],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 153,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 9,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [],
+        "currentWork": {
+          "workId": "build.execute:150834f81edb",
+          "kind": "build.execute",
+          "capabilities": [
+            "build.autonomous",
+            "process.execute",
+            "repository.read",
+            "repository.write"
+          ],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 167,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 10,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": ["package-completion:8802a89ab2a4937ff4e9aad8"],
+        "currentWork": {
+          "workId": "build.execute:7ead92fd6176",
+          "kind": "build.execute",
+          "capabilities": [
+            "build.autonomous",
+            "process.execute",
+            "repository.read",
+            "repository.write"
+          ],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 177,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 10,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": ["package-completion:8802a89ab2a4937ff4e9aad8"],
+        "currentWork": {
+          "workId": "build.execute:7ead92fd6176",
+          "kind": "build.execute",
+          "capabilities": [
+            "build.autonomous",
+            "process.execute",
+            "repository.read",
+            "repository.write"
+          ],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 191,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 11,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "build.check:65ba226a77c1",
+          "kind": "build.check",
+          "capabilities": ["build.autonomous", "process.execute", "repository.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 199,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "build",
+        "checkEpoch": 11,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "build.check:65ba226a77c1",
+          "kind": "build.check",
+          "capabilities": ["build.autonomous", "process.execute", "repository.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 214,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "verify",
+        "checkEpoch": 13,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "verify:1b281f27bf42",
+          "kind": "evidence.verify",
+          "capabilities": ["evidence.write", "process.execute", "repository.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 222,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "verify",
+        "checkEpoch": 13,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "verify:1b281f27bf42",
+          "kind": "evidence.verify",
+          "capabilities": ["evidence.write", "process.execute", "repository.read"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [
+            {
+              "provider": "matt-builtins"
+            }
+          ],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              },
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 234,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 14,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": null
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 239,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 15,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "archive:specification-close:8d78236dd92e",
+          "kind": "specification.close",
+          "capabilities": ["repository.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 245,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 15,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "archive:specification-close:8d78236dd92e",
+          "kind": "specification.close",
+          "capabilities": ["repository.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 252,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "outcome",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 15,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "archive:specification-close:8d78236dd92e",
+          "kind": "specification.close",
+          "capabilities": ["repository.read", "specification.write"],
+          "actionSkill": {
+            "provider": "repoctopus-lifecycle"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "repoctopus-lifecycle"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 257,
+      "status": "running",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 16,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "archive:delivery-publish:ab7d66d58130",
+          "kind": "delivery.publish",
+          "capabilities": ["git.publish", "platform.mutate", "repository.read"],
+          "actionSkill": {
+            "provider": "matt-builtins"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 263,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "invoking",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 16,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "archive:delivery-publish:ab7d66d58130",
+          "kind": "delivery.publish",
+          "capabilities": ["git.publish", "platform.mutate", "repository.read"],
+          "actionSkill": {
+            "provider": "matt-builtins"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 272,
+      "status": "running",
+      "pendingActionId": null,
+      "workExecution": {
+        "status": "unknown",
+        "attempt": 1
+      },
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 16,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": {
+          "workId": "archive:delivery-publish:ab7d66d58130",
+          "kind": "delivery.publish",
+          "capabilities": ["git.publish", "platform.mutate", "repository.read"],
+          "actionSkill": {
+            "provider": "matt-builtins"
+          },
+          "augmentationSkills": [],
+          "skillComposition": {
+            "layers": [
+              {
+                "skill": {
+                  "provider": "matt-builtins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "workflowVersion": "4.12.0",
+      "workflowDigest": "8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b",
+      "stateVersion": 275,
+      "status": "completed",
+      "pendingActionId": null,
+      "changeLifecycle": {
+        "phase": "archive",
+        "checkEpoch": 17,
+        "skillCompositionDigest": "sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e",
+        "openApprovalDigest": "sha256:69b840e50475e85bdcf0ef9218a30c5f6e7cc3facab7480535f90f8e1c1c06ad",
+        "completions": [
+          "package-completion:8802a89ab2a4937ff4e9aad8",
+          "package-completion:75444a45477a0ddaa5773fa7"
+        ],
+        "currentWork": null
+      }
+    }
+  ]
+}

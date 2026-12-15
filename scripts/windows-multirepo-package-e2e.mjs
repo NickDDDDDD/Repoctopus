@@ -10,6 +10,7 @@ import { once } from 'node:events';
 import { setTimeout, clearTimeout } from 'node:timers';
 import { runProcess, stopProcessTree } from './package-e2e-process.mjs';
 
+import { upgradeCases, releases as trustedReleases } from './upgrade-policy.mjs';
 import { describeFile, assertWorkflowAcceptance } from './release-policy.mjs';
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -73,10 +74,11 @@ try {
   const hotfix = process.argv[3] === '--hotfix' || hotfixUpgrade;
   const gitPublication = process.argv[3] === '--git-publication';
   const upgrade = process.argv[3] === '--design-upgrade';
+  const buildUpgrade = process.argv[3] === '--build-upgrade';
   const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -110,21 +112,19 @@ try {
   const bridgeRoot = await installPackage('installation', archive);
   let packageRoot = bridgeRoot;
   let releaseRoot;
-  if (upgrade) {
+  if (upgrade || buildUpgrade) {
+    const versions = upgradeCases.find((c) => c.id === process.argv[3].slice(2)).versions;
     const releases = await Promise.all(
       process.argv.slice(4).map((file) => describeFile(path.dirname(file), path.basename(file))),
     );
     assert.deepEqual(
       releases.map((r) => r.digest),
-      [
-        'sha256:270bef2c327dbc1737e75407854454ee143a66422b94ce3313326b8823389b69',
-        'sha256:145462a94f60270182d715088040fcad9340ef9cc9e4814d7405e54c48589667',
-      ],
-      'Pass the public v0.1.10 and v1.0.0 tgz files in order',
+      versions.map((version) => trustedReleases[version]),
+      'Pass the verified historical release packages in order',
     );
     receipt.releases = releases;
     packageRoot = await installPackage('legacy', path.resolve(process.argv[4]));
-    releaseRoot = await installPackage('release', path.resolve(process.argv[5]));
+    if (upgrade) releaseRoot = await installPackage('release', path.resolve(process.argv[5]));
   }
   stage = 'start-fixture';
   await execute(await openssl(), [
@@ -173,6 +173,7 @@ try {
       evidence: path.join(root, 'evidence'),
       packageRoot,
       ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
+      ...(buildUpgrade ? { resumeRoot: bridgeRoot } : {}),
       hotfix,
       hotfixUpgrade,
       gitPublication,
@@ -237,6 +238,7 @@ try {
       );
       receipt.status = 'passed';
       if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
+      else if (buildUpgrade) receipt.checks.push({ id: 'build-upgrade', status: 'passed' });
       else if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
     }
   }

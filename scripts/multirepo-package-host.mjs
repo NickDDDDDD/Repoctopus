@@ -9,7 +9,9 @@ import { createRequire } from 'node:module';
 
 const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-const { root, evidence, packageRoot, gitPort, apiPort } = fixture;
+const { root, evidence, gitPort, apiPort } = fixture;
+const packageRoot =
+  mode === 'finish' && fixture.resumeRoot ? fixture.resumeRoot : fixture.packageRoot;
 const hotfix = fixture.hotfix === true;
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
@@ -1295,7 +1297,24 @@ if (mode === 'first') {
   }
   if (observer && driftScenario !== 'active-read-input') observeOutsideChange();
   const action = driftScenario === 'external-commit' ? 'next' : 'resume';
+  let upgradePreview;
+  if (fixture.resumeRoot) {
+    assert.notEqual(fixture.packageRoot, packageRoot);
+    assert.equal(before.completions.length, 1);
+    const preview = pull('upgrade-check').result;
+    upgradePreview = preview;
+    assert.equal(preview.runId, before.runId);
+    assert(['same', 'compatible'].includes(preview.kind), JSON.stringify(preview));
+    assert.equal(preview.origin.workId, before.workId);
+    assert.deepEqual(records('decisions.jsonl'), read('upgrade-decisions'));
+  }
   const recoveredView = pull(action).result;
+  if (fixture.resumeRoot) {
+    assert.deepEqual(records('decisions.jsonl'), read('upgrade-decisions'));
+    const adopted = recordsAtTrajectory().filter((e) => e.type === 'composition.changed');
+    assert.equal(adopted.length, upgradePreview.kind === 'compatible' ? 1 : 0);
+    if (adopted.length) assert.deepEqual(adopted[0].data.executionOrigin, upgradePreview.origin);
+  }
   assert.equal(
     recoveredView.state.reconciliationRequired,
     false,
@@ -1551,6 +1570,7 @@ for (let step = 0; step < 40; step++) {
       assert.equal(accepted.externalInputHead, external.head);
       assert.equal(boundary.completions[0].packageId, external.activePackage);
     }
+    if (fixture.resumeRoot) write('upgrade-decisions', records('decisions.jsonl'));
     write('cold-before', boundary);
     reachedBoundary = true;
     break;

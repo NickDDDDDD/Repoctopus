@@ -1,0 +1,97 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { expect, it } from 'vitest';
+import { compositionIdentity } from '../app/boot/composition.js';
+import { compileProjectComposition } from '../app/boot/project-composition.js';
+import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
+import { createRepoctopusBuiltinCatalog } from '../plugins/builtin-catalog.js';
+import type { CompositionIdentitySnapshot } from '../domains/composition/types.js';
+import type { RunState } from '../domains/engine/types.js';
+import { planRunUpgrade, executionOrigin } from '../domains/runtime/run-upgrade.js';
+import { createHash } from 'node:crypto';
+import { canonicalJson } from '../domains/workflow-contract/canonical.js';
+import { DESIGN_TARGET } from '../domains/runtime/upgrade-targets.js';
+
+const root = path.resolve(import.meta.dirname, '..');
+const sample = JSON.parse(
+  await readFile(path.join(import.meta.dirname, 'fixtures/run-upgrades/1.0.1.json'), 'utf8'),
+) as {
+  source: string;
+  composition: CompositionIdentitySnapshot;
+  frames: Array<RunState & { changeLifecycle: { wait?: string; completions: string[] } }>;
+};
+const current = compositionIdentity(
+  compileProjectComposition(
+    root,
+    root,
+    await loadProjectConfig(root),
+    await createRepoctopusBuiltinCatalog(root),
+  ),
+);
+
+it('retains the exact reviewed migration target for the published Design regression', () => {
+  const plugins = current.plugins.map((plugin) => {
+    const inspected: Partial<typeof plugin> = { ...plugin };
+    delete inspected.configDigest;
+    return inspected;
+  });
+  expect(createHash('sha256').update(canonicalJson(plugins)).digest('hex')).toBe(DESIGN_TARGET);
+});
+it('keeps review, execution and ambiguous publication boundaries from the public CLI', () => {
+  expect(sample.source).toBe(
+    'sha256:79d6f0fb422c18b5da9b5c1ebf54e3ad55d0b27183d9ec83ff3c970c4ce4d244',
+  );
+  const frames = sample.frames;
+  expect([...new Set(frames.map((f) => f.changeLifecycle.phase))]).toEqual([
+    'open',
+    'design',
+    'build',
+    'verify',
+    'archive',
+  ]);
+  expect(
+    frames
+      .filter((f) => f.changeLifecycle.wait === 'human-decision')
+      .map((f) => f.changeLifecycle.phase),
+  ).toEqual(['open', 'design']);
+  expect(
+    frames.some(
+      (f) => f.changeLifecycle.completions.length === 1 && f.workExecution?.status === 'invoking',
+    ),
+  ).toBe(true);
+  expect(
+    frames.some(
+      (f) =>
+        f.changeLifecycle.currentWork?.kind === 'delivery.publish' &&
+        f.workExecution?.status === 'unknown',
+    ),
+  ).toBe(true);
+  expect(frames.at(-1)?.status).toBe('completed');
+});
+it('classifies every historical checkpoint against current code without substituting local configuration', () => {
+  // Hold the original fixture configuration constant. Real config checks run in Windows E2E.
+  const target = structuredClone(current);
+  for (const plugin of target.plugins) {
+    const original = sample.composition.plugins.find((p) => p.id === plugin.id);
+    if (original) plugin.configDigest = original.configDigest;
+  }
+  for (const frame of sample.frames) {
+    const state = { ...frame, composition: sample.composition };
+    const before = structuredClone(state);
+    expect(planRunUpgrade(state, target).kind, 'revision ' + state.stateVersion).toBe(
+      state.status === 'completed' ? 'terminal' : 'compatible',
+    );
+    expect(executionOrigin(state)).toMatchObject({
+      compositionDigest: sample.composition.compositionDigest,
+      stateVersion: frame.stateVersion,
+      workId: frame.changeLifecycle.currentWork?.workId ?? null,
+      workAttempt: frame.workExecution?.attempt ?? null,
+    });
+    expect(state).toEqual(before);
+  }
+  const drift = target.plugins.find((p) => p.id === 'workflow-runs')!;
+  drift.configDigest = 'sha256:unapproved';
+  expect(
+    planRunUpgrade({ ...sample.frames[0]!, composition: sample.composition }, target).kind,
+  ).toBe('blocked');
+});

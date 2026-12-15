@@ -1,0 +1,86 @@
+import type { RunState } from '../engine/types.js';
+import type { CompositionIdentitySnapshot } from '../composition/types.js';
+import { compareCompositions } from '../composition/compatibility.js';
+import { DESIGN_TARGET } from './upgrade-targets.js';
+import { catalogFingerprint, isDesignUpgradePair, UPGRADE } from './design-upgrade.js';
+
+export function compositionDependencyClosure(state: RunState): {
+  pluginIds: string[];
+  authorities: string[];
+} {
+  const work = state.changeLifecycle?.currentWork;
+  return {
+    pluginIds: [
+      work?.actionSkill?.provider,
+      ...(work?.augmentationSkills?.map((skill) => skill.provider) ?? []),
+      ...(work?.skillComposition?.layers.map((layer) => layer.skill.provider) ?? []),
+    ].filter((value): value is string => Boolean(value)),
+    authorities: [
+      'run-store-write',
+      'workflow-transition',
+      'lifecycle-definition',
+      'lifecycle-validator',
+      ...(state.changeLifecycle?.phase === 'archive' && state.status !== 'completed'
+        ? ['specification-authority', 'delivery-state-write']
+        : []),
+      ...(work?.capabilities ?? []),
+    ],
+  };
+}
+
+// The scoped-skills release shipped alongside the older direct predecessor.
+// Recognize only that reviewed pair of full catalogs. Never broaden a plugin's
+// predecessor declaration or waive a configuration or authority change.
+const SCOPED_SKILLS = '22ada36b9fc1a6b51fbd2c68897b9d37f6cddb141a30d3d36fd660b067a601d7';
+
+export function compareRunCompositions(state: RunState, target: CompositionIdentitySnapshot) {
+  const source = state.composition;
+  const result = compareCompositions(source, target, compositionDependencyClosure(state));
+  if (
+    result.status !== 'migration_required' ||
+    source.id !== 'repoctopus-project' ||
+    source.kind !== 'project' ||
+    target.id !== source.id ||
+    target.kind !== source.kind ||
+    result.changedPluginIds.length !== 1 ||
+    result.changedPluginIds[0] !== 'workflow-runs' ||
+    catalogFingerprint(source) !== SCOPED_SKILLS ||
+    catalogFingerprint(target) !== DESIGN_TARGET ||
+    source.plugins.some((plugin, i) => plugin.configDigest !== target.plugins[i]?.configDigest)
+  )
+    return result;
+  return {
+    ...result,
+    status: 'compatible' as const,
+    reason: 'reviewed workflow coordinator update for the scoped Skill catalog',
+  };
+}
+
+// Match persisted protocols, never the package version supplied by a caller.
+const adapters = [{ id: UPGRADE, matches: isDesignUpgradePair }] as const;
+
+export function planRunUpgrade(state: RunState, target: CompositionIdentitySnapshot) {
+  if (state.status === 'completed' || state.status === 'failed')
+    return { kind: 'terminal' as const };
+  const compatibility = compareRunCompositions(state, target);
+  if (compatibility.status !== 'migration_required')
+    return { kind: compatibility.status, reason: compatibility.reason };
+  const candidates = adapters.filter((a) => a.matches(state.composition, target));
+  if (candidates.length === 1) return { kind: 'convert' as const, adapter: candidates[0]!.id };
+  return { kind: 'blocked' as const, reason: compatibility.reason };
+}
+
+// Snapshot provenance before changing any binding. Historical receipts and claims stay intact.
+export function executionOrigin(state: RunState) {
+  return {
+    stateVersion: state.stateVersion,
+    workflowDigest: state.workflowDigest,
+    workflowVersion: state.workflowVersion,
+    compositionDigest: state.composition.compositionDigest,
+    workId: state.changeLifecycle?.currentWork?.workId ?? null,
+    checkEpoch: state.changeLifecycle?.checkEpoch ?? null,
+    pendingActionId: state.pendingActionId ?? null,
+    workAttempt: state.workExecution?.attempt ?? null,
+    skillCompositionDigest: state.changeLifecycle?.skillCompositionDigest ?? null,
+  };
+}
