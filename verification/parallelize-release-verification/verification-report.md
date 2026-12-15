@@ -20,6 +20,12 @@ Windows Prepare 针对每个 CLI 工件分别保存同版、Build 升级和 Desi
 
 再次核实四组文件清单的并集及互斥性、40 项 CI 与发布相关测试、两份工作流的 actionlint 检查、PowerShell 语法、TypeScript、ESLint 和 15 项 OpenSpec 规格。全部通过。完整验证和独立验收以 Comet Native 实际检查记录为准。
 
+### 完整验证的首次失败与对照
+
+Native 首轮分组、契约和候选回执检查通过。完整验证有 1557 项通过、4 项跳过，唯一失败在 `test/evidence-runtime-binding.test.ts` 的跨配置并发测试。两个调用在同一执行标识上竞争，失败方有时收到 `RaceSafeReadError: resource lease changed while opening`，测试预期为 `Evidence attempt already exists`。
+
+在 Windows 上单独复测，当前工作树 3 次中复现 1 次，原始提交 `0feec1d1` 的独立干净工作树 5 次中复现 4 次。这两组样本确认原始提交也存在该现象，不用于估算失败概率。本次保留原运行时、测试、断言及时间限制。完整复验沿用同一命令，后续通过仍不能证明竞争问题已经修复。
+
 ## 原型阶段的本地验证
 
 本地使用 Windows 和 Node.js 24。两份工作流通过 actionlint v1.7.12，四段 PowerShell 脚本通过语法解析。Vitest 列出 236 个文件，四组分别为 233、1、1、1，排序合并与完整清单相同。CI、发布策略、升级、封存和工作流契约的 40 个测试通过，覆盖缺少或错用分组回执、候选摘要冲突及旧汇总文件无法替代新回执。15 项 OpenSpec 规格校验通过。
