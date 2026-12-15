@@ -1272,7 +1272,7 @@ function verifyTerminal() {
   const effectsAfterPrepare = effects.slice(read('archive-write-baseline').length);
   assert.equal(
     effectsAfterPrepare.filter((item) => item.service === 'api').length,
-    gitPublication ? 0 : 3,
+    gitPublication ? 0 : pendingBusiness.length + 1,
   );
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),
