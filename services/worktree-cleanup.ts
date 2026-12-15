@@ -128,11 +128,24 @@ async function exists(file: string) {
     },
   );
 }
+async function assertIdle(r: WorktreeRecord, c: ManagedCheckout) {
+  // A manually created Workspace may use a managed checkout as a business repo.
+  const workspaces = await registered(r.primary);
+  if (
+    await inUse(
+      r,
+      c.root,
+      workspaces.map((w) => w.root),
+    )
+  )
+    throw new Error('other-run');
+}
+
 async function inspect(r: WorktreeRecord, c: ManagedCheckout) {
   const ws = linkedRoot(r);
   const owner = r.checkouts.find((o) => o.root === ws)!;
   const source = owner.stage === 'removed' ? dataRoot(r) : ws;
-  if (await inUse(r, c.root)) throw new Error('other-run');
+  await assertIdle(r, c);
   if (
     r.checkouts.some(
       (other) => other !== c && (inside(c.root, other.root) || inside(other.root, c.root)),
@@ -178,7 +191,7 @@ export async function cleanup(r: WorktreeRecord, apply: boolean, repositoryId?: 
           const latest = await inspect(r, c);
           if (latest.head !== head || latest.snapshot !== snapshot)
             throw new Error('checkout-changed');
-          if (await inUse(r, c.root)) throw new Error('other-run');
+          await assertIdle(r, c);
           if (
             c.id === r.workspaceRepositoryId &&
             (await runtimeDigest(dataRoot(r), r.runId)) !== snapshot

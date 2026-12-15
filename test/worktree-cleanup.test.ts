@@ -1,3 +1,6 @@
+import { withManagedWorkspace } from '../app/cli/worktree.js';
+import { parseArguments } from '../app/cli/arguments.js';
+import { successEnvelope } from '../app/cli/envelope.js';
 import type * as os from 'node:os';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import path from 'node:path';
@@ -273,4 +276,48 @@ it('rejects an invalid retained snapshot before Git removal', async () => {
   expect((await apply(r)).reason).toBe('incomplete-run-data');
   await access(workspace);
   expect(await readFile(archive.run, 'utf8')).toBe('{}');
+}, 30000);
+
+it('protects active Runs in a manually created sibling and common Git ref locks', async () => {
+  const { r, workspace } = await setup();
+  const sibling = path.join(parent, 'manual');
+  await git(primary, 'worktree', 'add', '--detach', sibling);
+  const paths = runPaths(sibling, 'manual-run');
+  await mkdir(paths.root, { recursive: true });
+  await writeFile(paths.run, JSON.stringify({ status: 'running' }));
+  await writeFile(paths.projectSnapshot, JSON.stringify({ repositories: [{ path: workspace }] }));
+  expect((await apply(r)).reason).toBe('other-run');
+  await writeFile(paths.run, JSON.stringify({ status: 'completed' }));
+  const lock = path.join(primary, '.git', 'refs', 'heads', branch + '.lock');
+  await writeFile(lock, 'in use');
+  expect((await apply(r)).reason).toBe('git-operation-in-progress');
+  await access(workspace);
+  await unlink(lock);
+  expect((await apply(r)).status).toBe('removed');
+  await access(sibling);
+}, 60000);
+
+it('serializes primary and manual Run commands with cleanup for the same Git workspace', async () => {
+  await setup();
+  const sibling = path.join(parent, 'manual');
+  await git(primary, 'worktree', 'add', '--detach', sibling);
+  const attempts: Promise<unknown>[] = [];
+  const seen: string[] = [];
+  await exclusive(primary, async () => {
+    for (const root of [primary, sibling]) {
+      for (const command of ['start', 'resume', 'work-claim']) {
+        const args = parseArguments(['run', command, '--workspace', root]);
+        attempts.push(
+          withManagedWorkspace(args, () => {
+            seen.push(root + command);
+            return Promise.resolve(successEnvelope({ command, result: {} }));
+          }),
+        );
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(seen).toEqual([]);
+  });
+  await Promise.all(attempts);
+  expect(seen).toHaveLength(6);
 }, 30000);

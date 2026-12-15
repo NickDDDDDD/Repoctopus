@@ -169,8 +169,8 @@ export async function preserve(r: WorktreeRecord, expected: string) {
 
 // Other Runs can use different Workspaces. Consult both managed checkouts and
 // their primary snapshots. Never infer exclusive ownership from a Git branch.
-export async function inUse(r: WorktreeRecord, root: string) {
-  const workspaces = new Set([r.primary, linkedRoot(r)]);
+export async function inUse(r: WorktreeRecord, root: string, registeredRoots: string[]) {
+  const workspaces = new Set([r.primary, linkedRoot(r), ...registeredRoots]);
   for (const other of await managedRecords()) {
     workspaces.add(other.primary);
     if (
@@ -183,8 +183,10 @@ export async function inUse(r: WorktreeRecord, root: string) {
   }
   for (const ws of workspaces) {
     for (const id of await listNames(path.join(ws, '.repoctopus', 'runs'))) {
-      if (ws === linkedRoot(r) && id === r.runId) continue;
-      if (ws === linkedRoot(r)) return true;
+      if (!path.relative(ws, linkedRoot(r))) {
+        if (id === r.runId) continue;
+        return true;
+      }
       const paths = runPaths(ws, id);
       const state = await stateAt(ws, id);
       if (state.status === 'completed' || state.status === 'failed') continue;

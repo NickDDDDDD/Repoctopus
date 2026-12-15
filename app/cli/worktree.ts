@@ -7,7 +7,7 @@ import {
   retainedRun,
 } from '../../services/worktree-cleanup.js';
 import { exclusive, managedOwner, managedRecords } from '../../platform/runtime/worktree-record.js';
-import { samePath } from '../../platform/git/managed-worktree.js';
+import { primaryForRun, samePath } from '../../platform/git/managed-worktree.js';
 import { stringFlag, booleanFlag, type ParsedArguments } from './arguments.js';
 import { successEnvelope, type CliEnvelope } from './envelope.js';
 
@@ -52,9 +52,12 @@ export async function withManagedWorkspace(
   const root = await realpath(workspace);
   const owner = await managedOwner(root);
   if (!owner) {
+    const records = await managedRecords(false);
+    const primary = await primaryForRun(root, records);
+    // A manual checkout can reference the same business paths as a managed Run.
     if (['run status', 'run resume', 'run next', 'run locate'].includes(command)) {
       if (command === 'run locate' && parsed.flags.has('run')) return dispatch();
-      const record = (await managedRecords(false)).find(
+      const record = records.find(
         (r) =>
           samePath(root, r.primary) &&
           (command === 'run locate'
@@ -88,7 +91,7 @@ export async function withManagedWorkspace(
           });
       }
     }
-    return dispatch();
+    return primary ? exclusive(primary, dispatch) : dispatch();
   }
   return exclusive(owner.primary, async () => {
     const record = await managedOwner(root);

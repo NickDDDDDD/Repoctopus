@@ -50,6 +50,21 @@ async function remoteUrl(root: string, remote: string) {
   };
 }
 
+// Manual worktrees share the same Git common directory as the primary.
+export async function primaryForRun(root: string, records: WorktreeRecord[]) {
+  const active = records.filter((r) => r.checkouts.some((c) => c.stage !== 'removed'));
+  if (!active.length) return;
+  const meta = await lstat(path.join(root, '.git')).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+    return undefined;
+  });
+  if (!meta) return;
+  const common = await realpath(
+    await git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir'),
+  );
+  return active.find((r) => samePath(path.join(r.primary, '.git'), common))?.primary;
+}
+
 export async function registered(primary: string) {
   const entries = await git(primary, 'worktree', 'list', '--porcelain', '-z');
   return entries
@@ -167,7 +182,15 @@ export async function checkLocal(c: ManagedCheckout, owner: WorktreeRecord) {
       .some((f) => f.startsWith('160000 '))
   )
     throw new Error('nested-checkout');
-  const metadata = await readdir(path.join(c.primary, '.git', 'worktrees', c.registration));
+  const common = path.join(c.primary, '.git');
+  const branchLock = path.join(common, 'refs', 'heads', owner.branch + '.lock');
+  const locked = await lstat(branchLock).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  if (locked || (await readdir(common)).some((f) => f.endsWith('.lock')))
+    throw new Error('git-operation-in-progress');
+  const metadata = await readdir(path.join(common, 'worktrees', c.registration));
   if (
     metadata.some(
       (f) =>
