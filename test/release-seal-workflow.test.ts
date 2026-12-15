@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 describe('release seal workflow evidence', () => {
-  it.each(['passed', 'missing', 'mismatched'])(
+  it.each(['passed', 'missing', 'mismatched', 'missing-upgrade', 'stale-upgrade'])(
     'checks %s workflow evidence before sealing',
     async (mode) => {
       const root = await mkdtemp(path.join(os.tmpdir(), 'rp-seal-'));
@@ -76,6 +76,29 @@ describe('release seal workflow evidence', () => {
             }),
           );
         }
+        const upgradeEvidence = path.join(root, 'upgrades.json');
+        if (mode !== 'missing' && mode !== 'missing-upgrade') {
+          const { upgradeCases, releases } = (await import(
+            new URL('../scripts/upgrade-policy.mjs', import.meta.url).href
+          )) as {
+            upgradeCases: { id: string; versions: string[] }[];
+            releases: Record<string, string>;
+          };
+          const baseline = JSON.parse(await readFile(workflowEvidence, 'utf8')) as {
+            checks: unknown[];
+          };
+          const upgrades = upgradeCases.map(({ id, versions }) => ({
+            ...baseline,
+            candidate: {
+              name: 'repoctopus-0.1.0.tgz',
+              size: cli.length,
+              digest: mode === 'stale-upgrade' ? digest(desktop) : digest(cli),
+            },
+            releases: versions.map((v) => ({ digest: releases[v] })),
+            checks: [...baseline.checks, { id, status: 'passed' }],
+          }));
+          await writeFile(upgradeEvidence, JSON.stringify(upgrades));
+        }
         const result = spawnSync(
           process.execPath,
           [
@@ -94,6 +117,7 @@ describe('release seal workflow evidence', () => {
               RELEASE_TAG: 'v0.1.0',
               RELEASE_DESKTOP_EVIDENCE: desktopEvidence,
               RELEASE_WORKFLOW_EVIDENCE: workflowEvidence,
+              RELEASE_UPGRADE_EVIDENCE: upgradeEvidence,
               RELEASE_CLI_DIGEST: digest(cli),
               GITHUB_RUN_ID: '1',
               GITHUB_RUN_ATTEMPT: '1',
@@ -109,7 +133,7 @@ describe('release seal workflow evidence', () => {
           );
           expect(
             JSON.parse(await readFile(path.join(assets, 'release-candidate.json'), 'utf8')),
-          ).toMatchObject({ version: '0.1.0' });
+          ).toMatchObject({ version: '0.1.0', schemaVersion: 2 });
         } else {
           expect(result.status).toBe(1);
           await expect(readFile(path.join(assets, 'SHA256SUMS'))).rejects.toThrow();
