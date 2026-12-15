@@ -122,4 +122,8 @@ repoctopus.cmd run decide --workspace . --run $runId
 
 ## 提取诊断摘要
 
-在 Windows 看板放大对应任务，展开「运行与诊断详情」，点击「复制诊断摘要」。核对并移除不宜公开的项目名、路径或凭据，再附上所用版本、最后一次操作、期待和实际结果，[提交问题](https://github.com/NickDDDDDD/Repoctopus/issues)。
+在工作区手动调用 `repoctopus-dignos`，无需打开看板或输入 Run ID。目标明确时直接生成报告，否则在宿主的单选列表中选择任务。不支持单选的宿主可用对话编号。只有历史记录时，也能选择之前失败或已结束的任务。
+
+生成后会返回 `.repoctopus/diagnostics/` 下新建的 Markdown 路径。若 Git 未忽略报告，命令会拒绝写入。
+
+打开文件，检查脱敏内容，填写复现步骤、预期和实际表现，避免包含凭据或私有信息。复制正文后，手动[提交问题](https://github.com/NickDDDDDD/Repoctopus/issues)。

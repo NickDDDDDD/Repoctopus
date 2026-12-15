@@ -472,38 +472,6 @@ footer {
   border-radius: 0;
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
-.primary-action {
-  min-height: 44px;
-  padding: 8px 15px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--waiting), var(--panel) 85%);
-  color: var(--ink);
-  border-color: color-mix(in srgb, var(--waiting), var(--panel) 62%);
-  font-weight: 650;
-  cursor: pointer;
-}
-.primary-action:hover {
-  background: color-mix(in srgb, var(--waiting), var(--panel) 74%);
-}
-.approval-handoff {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.approval-handoff label,
-.approval-handoff textarea {
-  width: 100%;
-}
-.approval-handoff textarea {
-  margin-top: 6px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--panel);
-}
 .next-step__progress {
   display: grid;
   gap: 5px;
@@ -567,48 +535,6 @@ footer {
 .run-details > .metadata-list {
   padding: 10px 16px;
   border-top: 1px solid var(--line);
-}
-.run-diagnostics {
-  padding: 10px 16px;
-  border-top: 1px solid var(--line);
-}
-.run-diagnostics__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-.run-diagnostics button {
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
-  background: var(--panel);
-  color: var(--ink);
-  cursor: pointer;
-}
-.run-diagnostics button[aria-expanded] {
-  border-color: transparent;
-  color: var(--active);
-}
-.run-diagnostics button:hover {
-  background: var(--selected);
-}
-.run-diagnostics textarea {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
-  padding: 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
-  color: var(--ink);
-  background: var(--panel);
-  font:
-    0.8125rem/1.5 Consolas,
-    monospace;
-  resize: vertical;
 }
 .helper-copy,
 .empty-copy {
@@ -1129,9 +1055,6 @@ body:has(.run-focus[open]) {
 }
 .change-view > .next-step .next-step__progress {
   flex: 0 1 205px;
-}
-.change-view > .next-step .approval-handoff {
-  flex: 0 1 auto;
 }
 .change-view .run-details {
   margin: 18px 0 0;

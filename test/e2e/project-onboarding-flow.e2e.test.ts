@@ -314,7 +314,9 @@ describe('documented project onboarding flow', () => {
         ...['repoctopus', 'repoctopus-configure-verify'].map(
           (skill) => `${directory}/skills/${skill}/SKILL.md`,
         ),
-        ...(directory === '.codeartsdoer' ? ['.codeartsdoer/commands/teach.md'] : []),
+        ...(directory === '.codeartsdoer'
+          ? ['.codeartsdoer/commands/repoctopus-dignos.md', '.codeartsdoer/commands/teach.md']
+          : []),
       ]),
     );
     expect(
@@ -360,7 +362,7 @@ describe('documented project onboarding flow', () => {
       );
     const file = path.join(workspace, '.codeartsdoer/skills/repoctopus/SKILL.md');
     const teach = path.join(workspace, '.codeartsdoer/commands/teach.md');
-    const customCommand = path.join(workspace, '.codeartsdoer/commands/custom.md');
+    const customCommand = path.join(workspace, '.codeartsdoer/commands/dignos.md');
     await mkdir(path.dirname(customCommand), { recursive: true });
     await writeFile(customCommand, 'Team command\n');
     const responseFile = path.join(root, 'decision.json');
@@ -390,10 +392,25 @@ describe('documented project onboarding flow', () => {
       await invoke('project', 'review', '--request', result!.file, '--response-file', responseFile);
     }
     expect(await readFile(file, 'utf8')).toContain('name: repoctopus');
+    expect(
+      await readFile(path.join(workspace, '.codeartsdoer/commands/repoctopus-dignos.md'), 'utf8'),
+    ).toContain('--name repoctopus-dignos');
     expect(await readFile(teach, 'utf8')).toContain(
       'skill get --workspace . --audience user --name teach',
     );
     expect(await readFile(customCommand, 'utf8')).toBe('Team command\n');
+    const diagnostic = await invoke<{ skill: { provider: string; content: string } }>(
+      'skill',
+      'get',
+      '--workspace',
+      '.',
+      '--audience',
+      'user',
+      '--name',
+      'repoctopus-dignos',
+    );
+    expect(diagnostic.result?.skill.provider).toBe('repoctopus-lifecycle');
+    expect(diagnostic.result?.skill.content).toContain('run diagnose --workspace . --json');
     await expect(access(path.join(workspace, '.codeartsdoer/skills/teach'))).rejects.toMatchObject({
       code: 'ENOENT',
     });
@@ -480,6 +497,16 @@ describe('documented project onboarding flow', () => {
       'name: repoctopus-configure-verify',
     );
     await expectManualTeach(workspace, '.agents');
+    const dignos = path.join(workspace, '.agents/skills/repoctopus-dignos');
+    expect(await readFile(path.join(dignos, 'SKILL.md'), 'utf8')).toContain(
+      'name: repoctopus-dignos',
+    );
+    expect(await readFile(path.join(dignos, 'SKILL.md'), 'utf8')).toContain(
+      'disable-model-invocation: true',
+    );
+    expect(await readFile(path.join(dignos, 'agents/openai.yaml'), 'utf8')).toContain(
+      'allow_implicit_invocation: false',
+    );
     expect(
       execFileSync('git', ['check-ignore', '.repoctopus/learning/sample/NOTES.md'], {
         cwd: workspace,

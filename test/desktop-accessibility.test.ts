@@ -100,7 +100,8 @@ describe('desktop dashboard accessibility and resilient content', () => {
       createElement(Dashboard, { projection: waiting, application }),
     );
     expect(waitingMarkup).toContain('请审核设计方案');
-    expect(waitingMarkup).toContain('复制给 Agent');
+    expect(waitingMarkup).not.toContain('复制给 Agent');
+    expect(waitingMarkup).toContain('在当前 Agent 会话审阅方案');
     expect(waitingMarkup).toContain('需要你决定');
     expect(waitingMarkup).toContain('data-tone="decision"');
     const build = reduceChangeProjection(waiting, {

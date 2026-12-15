@@ -45,6 +45,7 @@ import { parseWorkflowPackage } from '../../domains/workflow-contract/package.js
 import { loadDeliveryPolicy } from '../../platform/delivery/config.js';
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
 import { hostStep } from './host-step.js';
+import { discoverReportRuns, exportRunReport } from '../../platform/runtime/run-report.js';
 import { locateChange } from '../../platform/runtime/locate-change.js';
 import {
   WORKSPACE_ENTRY_HOSTS,
@@ -178,6 +179,7 @@ const COMMANDS = new Set([
   'run isolation',
   'run locate',
   'run status',
+  'run diagnose',
   'run next',
   'run verify',
   'run archive-prepare',
@@ -218,6 +220,8 @@ function renderCliHelp(command: string): string {
     return 'Usage: repoctopus worktree prepare --change <id> [--branch <new-branch>] [--workspace <primary>] [--json]';
   if (command === 'worktree cleanup')
     return 'Usage: repoctopus worktree cleanup [--run <id> [--repository-id <id>] [--apply]] [--workspace <primary>] [--json]\nPreview by default. Apply requires a Run ID and the primary Workspace.';
+  if (command === 'run diagnose')
+    return 'Usage: repoctopus run diagnose [--run <run-id> | --preview] [--workspace <directory>] [--json]';
   if (COMMANDS.has(command)) return `Usage: repoctopus ${command} [options]`;
   return [
     `Usage: repoctopus ${command} <command> [options]`,
@@ -2368,6 +2372,36 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
       nextActions: result.argv
         ? [parsed.flags.has('workspace') ? JSON.stringify(result.argv) : result.argv.join(' ')]
         : [],
+    });
+  }
+  if (command === 'run diagnose') {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    let runId = stringFlag(parsed, 'run', { required: parsed.flags.has('run') });
+    const preview = booleanFlag(parsed, 'preview');
+    if (
+      (parsed.flags.has('preview') && !preview) ||
+      parsed.flags.has('change') ||
+      (preview && runId)
+    )
+      throw new Error('Use run diagnose --preview to list tasks or --run to export one Run.');
+    if (!runId) {
+      const { candidates, skipped, single } = await discoverReportRuns(workspace);
+      if (preview || !single) {
+        return successEnvelope({
+          command,
+          result: { kind: candidates.length ? 'choose' : 'none', candidates, skipped },
+          nextActions: candidates.length
+            ? ['Choose a task, then run repoctopus run diagnose --run <run-id>.']
+            : ['No diagnosable task found in this Workspace.'],
+        });
+      }
+      runId = single.runId;
+    }
+    const reportPath = await exportRunReport(workspace, runId);
+    return successEnvelope({
+      command,
+      result: { kind: 'report', reportPath },
+      nextActions: ['Review the Markdown for sensitive details before copying it into an issue.'],
     });
   }
   if (command === 'run status') return runStatus(parsed);

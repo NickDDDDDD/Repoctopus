@@ -44,6 +44,7 @@ repoctopus.cmd run status --run $runId --json
 | 你要做什么 | 命令 | 会产生的影响 |
 | --- | --- | --- |
 | 打开请求和审批材料 | `repoctopus.cmd run decision --run $runId --json` | 只读 |
+| [生成问题报告](../../workflow/recover/#提取诊断摘要) | `repoctopus.cmd run diagnose` | 仅有一个明确的活跃任务时生成本地脱敏 Markdown，否则列出候选。加 `--preview` 只查看候选，加 `--run $runId` 指定任务 |
 | 继续原来的任务 | `repoctopus.cmd run resume --run $runId --json` | 核对并恢复 |
 | 在真实终端答复审批 | `repoctopus.cmd run decide --run $runId` | 确认后记录决定 |
 
