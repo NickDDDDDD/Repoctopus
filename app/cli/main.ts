@@ -291,6 +291,7 @@ const CLI_FLAGS = new Set([
   'skip-pointer',
   'entry-hosts',
   'reviewed-heads',
+  'reviewed-targets',
   'preview',
   'layout',
   'repositories',
@@ -2377,6 +2378,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         workspace,
         runId,
         stringFlag(parsed, 'reviewed-heads'),
+        stringFlag(parsed, 'reviewed-targets'),
       );
       return successEnvelope({
         command,

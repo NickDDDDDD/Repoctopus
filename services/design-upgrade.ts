@@ -1,5 +1,5 @@
 import {
-  advanceBuildWorkspaceCheckpoint,
+  adoptReviewedDesignCheckpoint,
   createBuildInvalidation,
   type BuildProtocolState,
 } from '../domains/change-lifecycle/build-protocol.js';
@@ -27,6 +27,7 @@ export async function recoverDesign(
   workspaceRoot: string,
   runId: string,
   reviewedHeads?: string,
+  reviewedTargets?: string,
 ) {
   const target = ctx.compositionIdentity.current();
   const contributors = lifecycleContributorSnapshot([
@@ -113,6 +114,12 @@ export async function recoverDesign(
         project,
         config.shared.workspace.repositoryId,
         reviewedHeads,
+        await confirmDesignTargets(
+          ctx.project,
+          project,
+          config.shared.delivery?.publication.remote ?? 'origin',
+          reviewedTargets,
+        ),
       );
       const changeId = state.changeLifecycle!.identity.changeId;
       if (await ctx.specification.closureExecutionStarted(changeId)) {
@@ -153,6 +160,56 @@ export async function recoverDesign(
   );
 }
 
+type ReviewedTarget = { targetBranch: string; remoteOid: string };
+
+export async function confirmDesignTargets(
+  provider: Pick<Context['project'], 'targetBranch'>,
+  project: ProjectSnapshot,
+  remote: string,
+  requested?: string,
+) {
+  const targets = new Map<string, ReviewedTarget>();
+  if (!requested) return targets;
+  for (const item of requested.split(',')) {
+    const match = /^([^=,]+)=(.+)@([a-f0-9]{40}(?:[a-f0-9]{24})?)$/u.exec(item);
+    const repo = project.repositories.find((r) => r.id === match?.[1]);
+    const branch = match?.[2];
+    if (
+      !repo?.remoteIdentity ||
+      !branch ||
+      branch === repo.branch ||
+      targets.has(repo.id) ||
+      branch.startsWith('-') ||
+      branch.startsWith('refs/') ||
+      branch.includes('@{')
+    ) {
+      throw new Error(
+        'migration_required: expected unique --reviewed-targets repo=target-branch@full-oid for business targets distinct from the source',
+      );
+    }
+    const target = await provider.targetBranch({
+      repositoryId: repo.id,
+      repositoryPath: repo.path,
+      remote,
+      targetBranch: branch,
+      fetchMissingTarget: true,
+    });
+    if (
+      target.remoteIdentity !== repo.remoteIdentity ||
+      target.repositoryId !== repo.id ||
+      target.remote !== remote ||
+      target.targetBranch !== branch ||
+      target.remoteOid !== match?.[3]
+    ) {
+      throw new Error(
+        'migration_required: reviewed target does not match the published branch in ' + repo.id,
+      );
+    }
+    targets.set(repo.id, { targetBranch: branch, remoteOid: target.remoteOid });
+  }
+  return targets;
+}
+
 // A change to a managed business checkout needs a separate, explicit Git
 // review. It can invalidate work, but can never establish a new completion.
 export async function reviewRevision(
@@ -161,12 +218,21 @@ export async function reviewRevision(
   project: ProjectSnapshot,
   workspaceId: string,
   requested?: string,
+  targets: ReadonlyMap<string, ReviewedTarget> = new Map(),
 ) {
   const checkpoint = protocol.workspaceCheckpoint,
     plan = protocol.plan;
   if (!checkpoint || !plan || protocol.verifyRepair || protocol.readInputRevalidations?.length)
     throw new Error('migration_required: incomplete or unsettled Build checkpoint');
-  const reviewed: { repositoryId: string; from: string; head: string }[] = [];
+  const reviewed: {
+    repositoryId: string;
+    from: string;
+    head: string;
+    targetBranch?: string;
+    targetHead?: string;
+  }[] = [];
+  const targetHeads = new Map<string, string>();
+  const rewritten = new Set<string>();
   for (const baseline of checkpoint.repositories) {
     const repo = project.repositories.find((r) => r.id === baseline.repositoryId);
     if (!repo || repo.branch !== baseline.branchRef)
@@ -175,9 +241,35 @@ export async function reviewRevision(
     const scopes = plan.packages
       .flatMap((p) => p.writeScopes)
       .filter((s) => s.repositoryId === repo.id);
-    if (!scopes.length || !(await git.isAncestor(repo.path, baseline.headRevision, repo.head)))
+    const target = targets.get(repo.id);
+    const forward = await git.isAncestor(repo.path, baseline.headRevision, repo.head);
+    if (!scopes.length || (!forward && !target))
       throw new Error('migration_required: unrelated or divergent repository ' + repo.id);
-    const files = await git.commitPaths(repo.path, baseline.headRevision, repo.head);
+    if (target) {
+      const base = protocol.binding?.repositories.find(
+        (r) => r.repositoryId === repo.id,
+      )?.headRevision;
+      if (
+        !base ||
+        target.targetBranch === repo.branch ||
+        !(await git.isAncestor(repo.path, base, target.remoteOid)) ||
+        !(await git.isAncestor(repo.path, base, repo.head)) ||
+        !(await git.isAncestor(repo.path, base, baseline.headRevision)) ||
+        (baseline.externalInputHead &&
+          !(await git.isAncestor(repo.path, baseline.externalInputHead, target.remoteOid)))
+      ) {
+        throw new Error(
+          'migration_required: unrelated target or missing original history in ' + repo.id,
+        );
+      }
+      if (!forward) rewritten.add(repo.id);
+      targetHeads.set(repo.id, target.remoteOid);
+    }
+    const files = await git.commitPaths(
+      repo.path,
+      target?.remoteOid ?? baseline.headRevision,
+      repo.head,
+    );
     if (
       !files.length ||
       files.some(
@@ -187,8 +279,15 @@ export async function reviewRevision(
     ) {
       throw new Error('migration_required: commits outside approved write scopes in ' + repo.id);
     }
-    reviewed.push({ repositoryId: repo.id, from: baseline.headRevision, head: repo.head });
+    reviewed.push({
+      repositoryId: repo.id,
+      from: baseline.headRevision,
+      head: repo.head,
+      ...(target ? { targetBranch: target.targetBranch, targetHead: target.remoteOid } : {}),
+    });
   }
+  if (targetHeads.size !== targets.size)
+    throw new Error('migration_required: remove stale or non-business target reviews');
   const expected = reviewed
     .map((r) => r.repositoryId + '=' + r.head)
     .sort()
@@ -196,7 +295,9 @@ export async function reviewRevision(
   if ((requested ?? '').split(',').sort().join(',') !== expected) {
     throw new Error(
       'migration_required: review every commit before accepting these changes: ' +
-        reviewed.map((r) => r.repositoryId + ' ' + r.from + '..' + r.head).join(', ') +
+        reviewed
+          .map((r) => r.repositoryId + ' ' + (r.targetHead ?? r.from) + '..' + r.head)
+          .join(', ') +
         '. ' +
         (expected
           ? 'Only if all commits belong to this Change, repeat with --reviewed-heads ' + expected
@@ -215,20 +316,27 @@ export async function reviewRevision(
       .map((p) => p.packageId),
     reason: 'Reviewed business revisions before resuming Design',
   });
-  const workspaceCheckpoint = advanceBuildWorkspaceCheckpoint({
-    current: checkpoint,
-    observed: checkpoint.repositories.map((r) => ({
-      ...r,
-      headRevision: heads.get(r.repositoryId) ?? r.headRevision,
-    })),
-    writableRepositoryIds: [...heads.keys()],
-    relations: Object.fromEntries(
-      checkpoint.repositories.map((r) => [
-        r.repositoryId,
-        heads.has(r.repositoryId) ? 'fast-forward' : 'unchanged',
-      ]),
-    ),
-  });
+  const workspaceCheckpoint = adoptReviewedDesignCheckpoint(
+    {
+      current: checkpoint,
+      observed: checkpoint.repositories.map((r) => ({
+        ...r,
+        headRevision: heads.get(r.repositoryId) ?? r.headRevision,
+      })),
+      writableRepositoryIds: [...heads.keys()],
+      relations: Object.fromEntries(
+        checkpoint.repositories.map((r) => [
+          r.repositoryId,
+          rewritten.has(r.repositoryId)
+            ? 'non-fast-forward'
+            : heads.has(r.repositoryId)
+              ? 'fast-forward'
+              : 'unchanged',
+        ]),
+      ),
+    },
+    targetHeads,
+  );
   return {
     reviewed,
     invalidation,

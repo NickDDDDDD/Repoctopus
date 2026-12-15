@@ -321,20 +321,40 @@ export function createBuildWorkspaceCheckpoint(
   return deepFreeze({ ...stable, digest: digest(stable) });
 }
 
-export function advanceBuildWorkspaceCheckpoint(input: {
+type WorkspaceAdvance = {
   current: BuildWorkspaceCheckpoint;
   observed: readonly BuildWorkspaceCheckpointRepository[];
   writableRepositoryIds: readonly string[];
   externalInputHeads?: ReadonlyMap<string, string>;
   relations: Readonly<Record<string, BuildWorkspaceHeadRelation>>;
-}): BuildWorkspaceCheckpoint {
+};
+
+export function advanceBuildWorkspaceCheckpoint(input: WorkspaceAdvance): BuildWorkspaceCheckpoint {
+  return advanceCheckpoint(input, new Map());
+}
+
+// Only the Design handoff has verified the target history and the complete PR range.
+// Persist the target as an external input so Archive must still prove its inclusion.
+export function adoptReviewedDesignCheckpoint(
+  input: WorkspaceAdvance,
+  targets: ReadonlyMap<string, string>,
+): BuildWorkspaceCheckpoint {
+  return advanceCheckpoint(input, targets);
+}
+
+function advanceCheckpoint(
+  input: WorkspaceAdvance,
+  targets: ReadonlyMap<string, string>,
+): BuildWorkspaceCheckpoint {
   const observed = [...input.observed]
     .map((repository) => {
       const original = input.current.repositories.find(
         ({ repositoryId }) => repositoryId === repository.repositoryId,
       );
       const externalInputHead =
-        input.externalInputHeads?.get(repository.repositoryId) ?? original?.externalInputHead;
+        targets.get(repository.repositoryId) ??
+        input.externalInputHeads?.get(repository.repositoryId) ??
+        original?.externalInputHead;
       return {
         repositoryId: text(repository.repositoryId, 'Repository identity'),
         branchRef: text(repository.branchRef, 'Repository branch'),
@@ -386,7 +406,7 @@ export function advanceBuildWorkspaceCheckpoint(input: {
         'unauthorized-head-change',
       );
     }
-    if (relation === 'non-fast-forward') {
+    if (relation === 'non-fast-forward' && !targets.has(previous.repositoryId)) {
       throw new BuildWorkspaceProgressError(
         `Build workspace history did not advance by fast-forward: ${previous.repositoryId}`,
         'non-fast-forward',

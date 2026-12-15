@@ -35,7 +35,7 @@ export function recoverDesignRevision({
     commit('workspace', message, [task]);
   };
   fs.appendFileSync(path.join(repository('web-front'), markerPath), 'Experimental extra line.\n');
-  const head = commit('web-front', 'test: record the manual revision before Design', [markerPath]);
+  let head = commit('web-front', 'test: record the manual revision before Design', [markerPath]);
   publish(
     revised.replace('1.2 Add', '1.3 Add'),
     'docs: revise acceptance with a stale coverage selector',
@@ -102,6 +102,28 @@ export function recoverDesignRevision({
     assert.equal(execution.checkEpoch, stalled.checkEpoch);
     assert(execution.pendingSubmission);
   }
+  const rebase = process.env.REPOCTOPUS_UPGRADE_REBASE === '1';
+  let target;
+  if (rebase) {
+    // Only the disposable fixture remote may be rewritten in this scenario.
+    const source = git('web-front', 'branch', '--show-current');
+    const bare = path.join(fixture.root, 'remotes', 'acceptance', 'web-front.git');
+    assert(fs.existsSync(path.join(bare, 'HEAD')));
+    git('web-front', 'switch', 'main');
+    fs.writeFileSync(path.join(repository('web-front'), 'teammate.txt'), 'target-only change\n');
+    target = commit('web-front', 'test: another developer advances the target', ['teammate.txt']);
+    git('web-front', 'switch', source);
+    git('web-front', 'rebase', 'main');
+    git(
+      'web-front',
+      'push',
+      '--force-with-lease=refs/heads/' + source + ':' + head,
+      bare,
+      'HEAD:refs/heads/' + source,
+    );
+    git('web-front', 'fetch', 'origin', source);
+    head = git('web-front', 'rev-parse', 'HEAD');
+  }
   selectPackage(fixture.releaseRoot);
   const denied = cli('stock-resume', ['run', 'resume', '--run', runId], false);
   assert.match(JSON.stringify(denied.diagnostics), /migration_required/u);
@@ -113,6 +135,22 @@ export function recoverDesignRevision({
   assert.match(JSON.stringify(mismatch.diagnostics), /migration_required/u);
   git('backend', 'switch', 'change/' + changeId);
   assert.deepEqual(status().state, before);
+  if (rebase) {
+    const blocked = cli(
+      'unconfirmed-target',
+      [...upgrade, '--reviewed-heads', 'web-front=' + head],
+      false,
+    );
+    assert.match(JSON.stringify(blocked.diagnostics), /divergent|outside approved/u);
+    const stale = cli(
+      'wrong-target',
+      [...upgrade, '--reviewed-targets', 'web-front=main@' + head],
+      false,
+    );
+    assert.match(JSON.stringify(stale.diagnostics), /published branch/u);
+    assert.deepEqual(status().state, before);
+    upgrade.push('--reviewed-targets', 'web-front=main@' + target);
+  }
   const unreviewed = cli('unreviewed', upgrade, false);
   assert.match(JSON.stringify(unreviewed.diagnostics), /review every commit/u);
   assert.deepEqual(status().state, before);

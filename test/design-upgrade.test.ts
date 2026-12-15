@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { expect, it } from 'vitest';
-import { reviewRevision } from '../services/design-upgrade.js';
+import { confirmDesignTargets, reviewRevision } from '../services/design-upgrade.js';
+import { execFileSync } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
+import {
+  executionCommitPaths,
+  isExecutionRevisionAncestor,
+} from '../platform/git/execution-workspace.js';
 import type { BuildProtocolState } from '../domains/change-lifecycle/build-protocol.js';
 import type { ProjectSnapshot } from '../domains/project/types.js';
 import type { RunState } from '../domains/engine/types.js';
@@ -450,16 +458,17 @@ it('stops when the suspended Build or its accepted check cannot be established',
   }
 });
 
-function external() {
+function external(base = 'base', before = 'before') {
   const project = {
     repositories: [{ id: 'web', branch: 'fix', path: '/web', head: 'after' }],
   } as unknown as ProjectSnapshot;
   const protocol = {
     revision: 7,
+    binding: { repositories: [{ repositoryId: 'web', headRevision: base }] },
     invalidations: [],
     workspaceCheckpoint: {
       revision: 3,
-      repositories: [{ repositoryId: 'web', branchRef: 'fix', headRevision: 'before' }],
+      repositories: [{ repositoryId: 'web', branchRef: 'fix', headRevision: before }],
     },
     plan: {
       digest: 'sha256:' + 'a'.repeat(64),
@@ -514,4 +523,131 @@ it('requires new execution of reviewed changes and dependents while retaining un
   expect(result?.protocol.packageCompletions).toEqual([protocol.packageCompletions[2]]);
   expect(result?.protocol.workspaceCheckpoint?.repositories[0]?.headRevision).toBe('after');
   expect(protocol.packageCompletions).toHaveLength(3);
+});
+
+it('reviews rebased changes against the confirmed target and retains the target for Archive', async () => {
+  const { git, project, protocol } = external();
+  const oid = 'a'.repeat(40);
+  const reviewed = new Map([['web', { targetBranch: 'main', remoteOid: oid }]]);
+
+  const history = {
+    ...git,
+    isAncestor: (_path: string, from: string, to: string) =>
+      Promise.resolve(from === 'base' && [oid, 'after', 'before'].includes(to)),
+    commitPaths: (_path: string, from: string) =>
+      Promise.resolve(from === oid ? ['a.ts'] : ['others.ts']),
+  };
+  await expect(
+    reviewRevision(history, protocol, project, 'workspace', 'web=after'),
+  ).rejects.toThrow(/divergent/);
+  const recover = () =>
+    reviewRevision(history, protocol, project, 'workspace', 'web=after', reviewed);
+  const result = await recover();
+  expect(result?.protocol.workspaceCheckpoint?.repositories[0]).toMatchObject({
+    headRevision: 'after',
+    externalInputHead: oid,
+  });
+  expect(result?.invalidation.affectedPackageIds).toEqual(['p1', 'p2']);
+  expect(result?.reviewed[0]).toMatchObject({
+    from: 'before',
+    head: 'after',
+    targetBranch: 'main',
+    targetHead: oid,
+  });
+  history.commitPaths = () => Promise.resolve(['a.ts', 'outside.ts']);
+  await expect(recover()).rejects.toThrow(/outside approved/);
+  history.isAncestor = () => Promise.resolve(false);
+  await expect(recover()).rejects.toThrow(/unrelated/);
+});
+
+it('checks the entire PR even when the old checkpoint is still an ancestor', async () => {
+  const { git, project, protocol } = external();
+
+  const targets = new Map([['web', { targetBranch: 'main', remoteOid: 'target' }]]);
+  const history = {
+    ...git,
+    commitPaths: (_path: string, from: string) =>
+      Promise.resolve(from === 'target' ? ['a.ts'] : ['others.ts']),
+  };
+  await expect(
+    reviewRevision(history, protocol, project, 'workspace', 'web=after', targets),
+  ).resolves.toBeDefined();
+  await expect(
+    reviewRevision(history, protocol, project, 'workspace', 'web=old', targets),
+  ).rejects.toThrow(/review every/);
+  targets.set('extra', { targetBranch: 'main', remoteOid: 'other' });
+  await expect(
+    reviewRevision(history, protocol, project, 'workspace', 'web=after', targets),
+  ).rejects.toThrow(/target/);
+});
+it('filters target-only changes after a real rebase, never reverted source commits (#146)', async () => {
+  const root = await temporaryDirectory('repoctopus-rebase-scope-');
+  const run = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, stdio: 'pipe', encoding: 'utf8' }).trim();
+  const commit = async (name: string, content: string) => {
+    await writeFile(path.join(root, name), content);
+    run('add', '--', name);
+    run('commit', '--no-gpg-sign', '-m', name);
+    return run('rev-parse', 'HEAD');
+  };
+  try {
+    run('init', '-b', 'main');
+    run('config', 'user.name', 'Fixture');
+    run('config', 'user.email', 'test@example.invalid');
+    const base = await commit('base.txt', 'base');
+    run('switch', '-c', 'fix');
+    const before = await commit('a.ts', 'v1');
+    run('switch', 'main');
+    const target = await commit('team.ts', 'team');
+    run('switch', 'fix');
+    run('rebase', 'main');
+    const after = await commit('a.ts', 'v2');
+    const { project, protocol } = external(base, before);
+    const repo = project.repositories[0]!;
+    Object.assign(repo, { head: after, path: root, remoteIdentity: 'local' });
+
+    const history = { isAncestor: isExecutionRevisionAncestor, commitPaths: executionCommitPaths };
+    const provider = {
+      targetBranch: () =>
+        Promise.resolve({
+          repositoryId: 'web',
+          remote: 'origin',
+          remoteIdentity: 'local',
+          targetBranch: 'main',
+          remoteOid: target,
+        }),
+    };
+    const confirm = (value: string) => confirmDesignTargets(provider, project, 'origin', value);
+    const spec = 'web=main@' + target;
+    for (const wrong of [
+      'web=fix@' + target,
+      'web=main@' + after,
+      spec + ',' + spec,
+      'web=main@bad',
+      'web=main@' + target.slice(0, 8),
+    ]) {
+      await expect(confirm(wrong)).rejects.toThrow(/migration_required/);
+    }
+    const targets = await confirm(spec);
+    const review = () =>
+      reviewRevision(history, protocol, project, 'workspace', 'web=' + repo.head, targets);
+    await expect(
+      reviewRevision(history, protocol, project, 'workspace', 'web=' + after),
+    ).rejects.toThrow(/divergent/);
+    expect(await executionCommitPaths(root, before, after)).toContain('team.ts');
+    await expect(review()).resolves.toMatchObject({
+      reviewed: [{ targetHead: target, head: after }],
+    });
+    run('switch', 'main');
+    const later = await commit('next.ts', 'next');
+    run('switch', 'fix');
+    targets.set('web', { targetBranch: 'main', remoteOid: later });
+    await expect(review()).resolves.toBeDefined();
+    await commit('outside.ts', 'not allowed');
+    run('revert', '--no-edit', 'HEAD');
+    repo.head = run('rev-parse', 'HEAD');
+    await expect(review()).rejects.toThrow(/outside approved/);
+  } finally {
+    await removeTemporaryDirectory(root);
+  }
 });
