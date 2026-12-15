@@ -44,5 +44,11 @@ for (const [file, html] of pages) {
     }
   }
 }
+const workshop = pages.get('workshop.html');
+if (!workshop || !workshop.includes('<section') || !workshop.includes('aria-controls="answer-')) {
+  errors.push('Expected workshop.html with interactive practice');
+} else if (/<(?:script|link|img|iframe)\b[^>]*\s(?:src|href)=|@import\s|url\(/iu.test(workshop)) {
+  errors.push('Keep the training session usable offline without external assets');
+}
 if (errors.length) throw new Error(errors.join('\n'));
 console.log(`Verified links, anchors and documentation sidebars under ${base.pathname}`);
