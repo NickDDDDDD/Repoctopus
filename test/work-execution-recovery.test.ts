@@ -1724,6 +1724,9 @@ describe('Managed Host reconciliation', () => {
           resumeClaim: vi.fn().mockResolvedValue({
             packet: {
               work: { kind: 'evidence.verify', inputDigest: 'candidate' },
+              hostRequirement: {
+                capabilities: ['evidence.write', 'process.execute', 'repository.read'],
+              },
               context: {
                 layers: [
                   {

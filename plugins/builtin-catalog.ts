@@ -750,6 +750,7 @@ const definitions: readonly BuiltinDefinition[] = [
     plugin: RuntimeWorkGuard,
     sourceFiles: [
       'domains/change-lifecycle/work-guard.ts',
+      'domains/work-execution/mcp.ts',
       'services/runtime-work-guard.ts',
       'services/command-router.ts',
     ],
@@ -824,6 +825,7 @@ const definitions: readonly BuiltinDefinition[] = [
     sourceFiles: [
       'domains/work-execution/acceptance.ts',
       'domains/work-execution/types.ts',
+      'domains/work-execution/mcp.ts',
       'services/managed-work-executor.ts',
       'services/work-execution-authority.ts',
       'services/work-execution-hosts.ts',

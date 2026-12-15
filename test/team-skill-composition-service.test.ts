@@ -22,7 +22,9 @@ function provider(
     ...(work.actionSkill ? [work.actionSkill.name] : []),
     ...work.augmentationSkills.map((skill) => skill.name),
   ]);
-  const candidates = [...new Set([...builtins, 'tdd', 'team-guide', 'team-design'])].map(
+  const candidates = [
+    ...new Set([...builtins, 'tdd', 'team-guide', 'team-design', 'team-work']),
+  ].map(
     (name): SkillCandidate => ({
       name,
       description: `${name} description`,
@@ -86,6 +88,58 @@ async function service(
 }
 
 describe('TeamSkillComposition service', () => {
+  it('freezes scoped guidance and the most specific server grant for each Work', async () => {
+    const context = new Context();
+    contexts.push(context);
+    await context.plugin(SkillRegistry);
+    context.skills.registerProvider(() => provider());
+    const scopes = {
+      global: { skills: ['team-guide'], mcp: ['docs', 'search'] },
+      phases: {
+        build: {
+          skills: ['team-design', 'team-guide'],
+          mcp: [{ server: 'docs', tools: ['read', 'search'] }],
+        },
+      },
+      works: {
+        'build.execute': {
+          skills: ['team-work', 'team-guide'],
+          mcp: [{ server: 'docs', tools: ['read'] }],
+        },
+      },
+    };
+    const composition = new TeamSkillComposition(context, { scopes });
+    const definition = BUILTIN_CHANGE_LIFECYCLE_DEFINITION;
+    const compiled = await composition.compile(definition);
+    for (const work of compiled.works) {
+      expect(work.layers.filter((layer) => layer.skill.name === 'team-guide')).toHaveLength(1);
+      expect(work.mcpCapabilities).toContain('mcp:search');
+      if (!work.workKind.startsWith('build.')) {
+        expect(work.mcpCapabilities).toContain('mcp:docs');
+        expect(work.layers.some((layer) => layer.skill.name === 'team-design')).toBe(false);
+      } else if (work.workKind !== 'build.execute') {
+        expect(work.mcpCapabilities).toEqual(['mcp:docs:read', 'mcp:docs:search', 'mcp:search']);
+      }
+    }
+    const execute = await composition.resolveWork(definition, 'build.execute', undefined, ['tdd']);
+    expect(execute.augmentationSkills.map((skill) => skill.name)).toEqual([
+      'tdd',
+      'team-guide',
+      'team-design',
+      'team-work',
+    ]);
+    expect(execute.skillComposition.mcpCapabilities).toEqual(['mcp:docs:read', 'mcp:search']);
+    expect(Object.isFrozen(execute.skillComposition.mcpCapabilities)).toBe(true);
+    scopes.works['build.execute'].mcp[0]!.tools.push('write');
+    const restarted = new Context();
+    contexts.push(restarted);
+    await restarted.plugin(SkillRegistry);
+    restarted.skills.registerProvider(() => provider());
+    const other = new TeamSkillComposition(restarted, { scopes });
+    expect((await other.compile(definition)).digest).not.toBe(compiled.digest);
+    expect((await composition.compile(definition)).digest).toBe(compiled.digest);
+  });
+
   it('resolves project Provider content and freezes replacement and guidance roles', async () => {
     const first = await service();
     const resolved = await first.resolveWork(

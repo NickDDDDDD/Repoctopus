@@ -110,7 +110,7 @@ export function materializeLifecycleWorkBinding(input: {
     augmentationSkills: structuredClone(input.augmentationSkills),
     skillComposition: structuredClone(skillComposition),
     methodProfile: structuredClone(work.methodProfile),
-    capabilities: [...work.capabilities],
+    capabilities: [...work.capabilities, ...(skillComposition.mcpCapabilities ?? [])],
     sideEffectClass: work.sideEffectClass,
     writeScopes: work.writeScopes.flatMap((scope) =>
       (scope.repositorySelector === 'workspace' ? [input.workspaceRepositoryId] : repositories).map(

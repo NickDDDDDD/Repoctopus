@@ -1,4 +1,4 @@
-import { compositionDependencyClosure, executionOrigin } from './run-upgrade.js';
+import { compareRunCompositions, executionOrigin } from './run-upgrade.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { decide, recordOutcome, startRun } from '../engine/loop.js';
@@ -22,7 +22,6 @@ import type {
 } from '../trajectory/types.js';
 import type { WorkflowPackage } from '../workflow-contract/types.js';
 import type { CompositionIdentitySnapshot } from '../composition/types.js';
-import { compareCompositions } from '../composition/compatibility.js';
 import { sameSkillUsageSnapshot, type SkillUsageSnapshot } from '../skill/types.js';
 import type { SpecificationUsageSnapshot } from '../specification/types.js';
 import type {
@@ -445,11 +444,7 @@ export class WorkflowRunCoordinator {
         ? { ...pendingStep.action, id: state.pendingActionId, stepId: pendingStep.id }
         : null;
     const workflowDrift = await this.inspectWorkflowDrift(state);
-    const compositionCompatibility = compareCompositions(
-      state.composition,
-      this.composition,
-      compositionDependencyClosure(state),
-    );
+    const compositionCompatibility = compareRunCompositions(state, this.composition);
     const lifecycleContributorCompatibility =
       state.lifecycleContributorSnapshot && this.lifecycleContributors
         ? compareLifecycleContributorSnapshots(
@@ -1635,11 +1630,7 @@ export class WorkflowRunCoordinator {
       this.store.loadRun(runId),
       this.store.loadTrajectory(runId),
     ]);
-    const compatibility = compareCompositions(
-      state.composition,
-      this.composition,
-      compositionDependencyClosure(state),
-    );
+    const compatibility = compareRunCompositions(state, this.composition);
     const contributorCompatibility =
       state.lifecycleContributorSnapshot && this.lifecycleContributors
         ? compareLifecycleContributorSnapshots(

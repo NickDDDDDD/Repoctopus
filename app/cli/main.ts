@@ -258,6 +258,7 @@ const CLI_FLAGS = new Set([
   'host-id',
   'packet-digest',
   'consumed-layers',
+  'mcp-calls',
   'host-capabilities',
   'skill-reference-host',
   'language',
@@ -1732,6 +1733,7 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
   const structuredResult = resultFile
     ? (JSON.parse(await readFile(path.resolve(resultFile), 'utf8')) as WorkExecutionResult)
     : undefined;
+  const mcpCalls = stringFlag(parsed, 'mcp-calls');
   const findingsFile = stringFlag(parsed, 'findings-file');
   const findings = findingsFile
     ? (JSON.parse(
@@ -1767,6 +1769,11 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
           .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
         ...(structuredResult ? { result: structuredResult } : {}),
         ...(findings ? { findings } : {}),
+        ...(mcpCalls === undefined
+          ? {}
+          : {
+              mcpCalls: mcpCalls === 'none' ? [] : mcpCalls.split(',').map((call) => call.trim()),
+            }),
         ...(receiptsFile ? { delegationReceipts } : {}),
       },
     );

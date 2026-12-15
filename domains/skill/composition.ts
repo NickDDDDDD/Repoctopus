@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { SkillSource } from '@deepseek-ai/dsh-skill';
 
 import type { ChangeLifecycleDefinition } from '../change-lifecycle/transition.js';
-import type { TeamSkillBindingConfig } from '../project-configuration/types.js';
+import type { LifecycleScopes, TeamSkillBindingConfig } from '../project-configuration/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import type { SkillUsageSnapshot } from './types.js';
 
@@ -42,6 +42,7 @@ export type EffectiveSkillLayerInput = Omit<
 export interface EffectiveWorkSkillComposition {
   schemaVersion: 1;
   workKind: string;
+  mcpCapabilities?: readonly string[];
   layers: readonly EffectiveSkillLayer[];
   digest: `sha256:${string}`;
 }
@@ -114,11 +115,13 @@ function stableLayer(layer: EffectiveSkillLayer) {
 
 export function createEffectiveWorkSkillComposition(input: {
   workKind: string;
+  mcpCapabilities?: readonly string[];
   layers: readonly EffectiveSkillLayerInput[];
 }): EffectiveWorkSkillComposition {
   const stable = {
     schemaVersion: 1 as const,
     workKind: input.workKind,
+    ...(input.mcpCapabilities?.length ? { mcpCapabilities: [...input.mcpCapabilities] } : {}),
     layers: input.layers.map((layer, position) =>
       structuredClone(
         stableLayer({ ...layer, position, replacedSkillName: layer.replacedSkillName ?? null }),
@@ -128,10 +131,50 @@ export function createEffectiveWorkSkillComposition(input: {
   return deepFreeze({ ...stable, digest: digest(stable) });
 }
 
+function resolveWorkScope(
+  { kind, phase }: ChangeLifecycleDefinition['works'][number],
+  scopes: LifecycleScopes = {},
+) {
+  const guidance = new Map<string, TeamSkillBindingConfig>();
+  const servers = new Map<string, string[]>();
+  const levels = [
+    ['global', scopes.global],
+    [`phase:${phase}`, scopes.phases?.[phase]],
+    [`work:${kind}`, scopes.works?.[kind]],
+  ] as const;
+  for (const [source, scope] of levels) {
+    for (const skill of scope?.skills ?? []) {
+      if (!guidance.has(skill)) {
+        guidance.set(skill, {
+          id: `scope:${source}:${skill}`,
+          target: kind,
+          role: 'guidance',
+          skill,
+          order: guidance.size,
+        });
+      }
+    }
+    for (const entry of scope?.mcp ?? []) {
+      // Replace the entire server grant, so a narrower scope can restrict tools.
+      if (typeof entry === 'string') servers.set(entry, [`mcp:${entry}`]);
+      else
+        servers.set(
+          entry.server,
+          entry.tools.map((tool) => `mcp:${entry.server}:${tool}`),
+        );
+    }
+  }
+  return {
+    guidance: [...guidance.values()],
+    mcpCapabilities: [...servers.values()].flat().sort(),
+  };
+}
+
 export function compileEffectiveSkillComposition(input: {
   definition: ChangeLifecycleDefinition;
   bindings: readonly TeamSkillBindingConfig[];
   catalog: readonly SkillCompositionCatalogEntry[];
+  scopes?: LifecycleScopes;
 }): EffectiveSkillComposition {
   const bindingIds = input.bindings.map((binding) => binding.id);
   if (new Set(bindingIds).size !== bindingIds.length) {
@@ -156,6 +199,7 @@ export function compileEffectiveSkillComposition(input: {
 
   const works = input.definition.works
     .map((work): EffectiveWorkSkillComposition => {
+      const scoped = resolveWorkScope(work, input.scopes);
       const action = work.actionSkill ? catalogByName.get(work.actionSkill.name) : undefined;
       if (work.actionSkill && !action) {
         throw new Error(`Lifecycle Action Skill is unavailable: ${work.actionSkill.name}`);
@@ -240,10 +284,18 @@ export function compileEffectiveSkillComposition(input: {
           skill: structuredClone(builtin.snapshot),
         });
       });
-      for (const binding of workBindings
+      const explicit = workBindings
         .filter((candidate) => candidate.role === 'guidance')
-        .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))) {
-        const entry = catalogByName.get(binding.skill)!;
+        .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
+      const reserved = new Set([
+        ...layers.map((layer) => layer.skill.name),
+        ...explicit.map((binding) => binding.skill),
+      ]);
+      const inherited = scoped.guidance.filter((binding) => !reserved.has(binding.skill));
+      for (const binding of [...inherited, ...explicit]) {
+        const entry = catalogByName.get(binding.skill);
+        if (!entry) throw new Error(`Team Skill ${binding.skill} is unavailable`);
+        assertTeamSkill(entry, binding);
         if (
           entry.artifactKinds.some((kind) =>
             work.outputContract.artifactKinds.includes(kind as never),
@@ -261,7 +313,11 @@ export function compileEffectiveSkillComposition(input: {
           skill: structuredClone(entry.snapshot),
         });
       }
-      return createEffectiveWorkSkillComposition({ workKind: work.kind, layers });
+      return createEffectiveWorkSkillComposition({
+        workKind: work.kind,
+        layers,
+        mcpCapabilities: scoped.mcpCapabilities,
+      });
     })
     .sort((left, right) => left.workKind.localeCompare(right.workKind));
   const stable = {

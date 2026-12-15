@@ -268,6 +268,8 @@ describe('managed Change execution production composition', () => {
             store: { id: 'managed-blackbox', repositoryId: 'workspace' },
           },
           lifecycle: {
+            global: { skills: ['team-build-guidance'] },
+            phases: { build: { skills: ['team-build-guidance'] } },
             skillBindings: {
               schemaVersion: 1,
               bindings: [
@@ -354,16 +356,19 @@ describe('managed Change execution production composition', () => {
               const roles = packet.context.layers
                 .filter((layer) => ['action-skill', 'augmentation-skill'].includes(layer.kind))
                 .map((layer) => [layer.skillRole, layer.source]);
+              expect(roles.filter(([, name]) => name === 'team-build-guidance')).toHaveLength(1);
               if (packet.work.kind === 'change.intake') {
                 expect(roles).toEqual([
                   ['action', 'repoctopus-open-change'],
                   ['builtin-augmentation', 'grilling'],
+                  ['team-guidance', 'team-build-guidance'],
                 ]);
               }
               if (packet.work.kind === 'specification.plan') {
                 expect(roles).toEqual([
                   ['action', 'repoctopus-design-change'],
                   ['team-replacement', 'team-design-method'],
+                  ['team-guidance', 'team-build-guidance'],
                 ]);
               }
               if (

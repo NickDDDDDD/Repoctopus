@@ -147,6 +147,12 @@ export function createArchiveDeliveryInput(input: {
   return { ...stable, digest: sha256(stable) };
 }
 
+function archiveAugmentations(composition?: EffectiveWorkSkillComposition): SkillUsageSnapshot[] {
+  return (
+    composition?.layers.filter((layer) => layer.role !== 'action').map((layer) => layer.skill) ?? []
+  );
+}
+
 export function createSpecificationCloseWork(facts: {
   definition: ChangeLifecycleDefinition;
   checkEpoch: number;
@@ -160,7 +166,7 @@ export function createSpecificationCloseWork(facts: {
     definition: facts.definition,
     kind: 'specification.close',
     actionSkill: facts.actionSkill,
-    augmentationSkills: [],
+    augmentationSkills: archiveAugmentations(facts.skillComposition),
     ...(facts.skillComposition ? { skillComposition: facts.skillComposition } : {}),
     workspaceRepositoryId: facts.workspaceRepositoryId,
     repositoryIds: facts.repositoryIds,
@@ -188,7 +194,7 @@ export function createDeliveryPublishWork(facts: {
     definition: facts.definition,
     kind: 'delivery.publish',
     actionSkill: facts.actionSkill,
-    augmentationSkills: [],
+    augmentationSkills: archiveAugmentations(facts.skillComposition),
     ...(facts.skillComposition ? { skillComposition: facts.skillComposition } : {}),
     workspaceRepositoryId: facts.workspaceRepositoryId,
     repositoryIds: facts.repositoryIds,

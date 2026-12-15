@@ -236,7 +236,7 @@
       "source": "domains/comet-classic/classic-guard.ts",
       "sourceSha256": "9d34982be2edce5a1ceb067310b4e82610beb6a874cd1ddbfa0fb5898ac36108",
       "target": "domains/runtime/workflow-runs.ts",
-      "sha256": "c859ac2e5c018eef42d31ef484ff2eada1228234097f2b14cd1bc313a8cba866",
+      "sha256": "36246418717d1bb5ed1cb0747a42b4ad00041054814dd4c2f892b9adcf04a9d7",
       "adoption": "modified"
     },
     {

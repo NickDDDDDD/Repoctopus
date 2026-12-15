@@ -74,6 +74,9 @@ export async function previewWorkSkills(ctx: Context, workspace: string) {
     works: works.map(({ kind, phase, planningArtifacts, variants }) => ({
       kind,
       phase,
+      ...(base.get(kind)?.mcpCapabilities
+        ? { mcpCapabilities: base.get(kind)!.mcpCapabilities }
+        : {}),
       variants: variants.map(({ tddMode, augmentationSkills }) => {
         const dynamic = augmentationSkills.map((name) => catalog.get(name)!);
         const compiled = compiler.withBuiltinAugmentations(base.get(kind)!, dynamic);
@@ -106,8 +109,9 @@ export async function previewWorkSkills(ctx: Context, workspace: string) {
 export type WorkSkillPreview = Awaited<ReturnType<typeof previewWorkSkills>>;
 
 export function renderWorkSkillPreview(preview: WorkSkillPreview): string[] {
-  return preview.works.flatMap(({ kind, phase, variants, retrySkill }) => [
+  return preview.works.flatMap(({ kind, phase, variants, retrySkill, mcpCapabilities }) => [
     `${kind} (${phase})`,
+    ...(mcpCapabilities?.length ? [`  MCP: ${mcpCapabilities.join(', ')}`] : []),
     ...variants.flatMap(({ tddMode, layers }) => [
       ...(tddMode ? [`  TDD mode: ${tddMode}`] : []),
       ...layers.map(

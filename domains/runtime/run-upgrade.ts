@@ -1,7 +1,8 @@
 import type { RunState } from '../engine/types.js';
 import type { CompositionIdentitySnapshot } from '../composition/types.js';
 import { compareCompositions } from '../composition/compatibility.js';
-import { isDesignUpgradePair, UPGRADE } from './design-upgrade.js';
+import { DESIGN_TARGET } from './upgrade-targets.js';
+import { catalogFingerprint, isDesignUpgradePair, UPGRADE } from './design-upgrade.js';
 
 export function compositionDependencyClosure(state: RunState): {
   pluginIds: string[];
@@ -27,17 +28,41 @@ export function compositionDependencyClosure(state: RunState): {
   };
 }
 
+// The scoped-skills release shipped alongside the older direct predecessor.
+// Recognize only that reviewed pair of full catalogs. Never broaden a plugin's
+// predecessor declaration or waive a configuration or authority change.
+const SCOPED_SKILLS = '22ada36b9fc1a6b51fbd2c68897b9d37f6cddb141a30d3d36fd660b067a601d7';
+
+export function compareRunCompositions(state: RunState, target: CompositionIdentitySnapshot) {
+  const source = state.composition;
+  const result = compareCompositions(source, target, compositionDependencyClosure(state));
+  if (
+    result.status !== 'migration_required' ||
+    source.id !== 'repoctopus-project' ||
+    source.kind !== 'project' ||
+    target.id !== source.id ||
+    target.kind !== source.kind ||
+    result.changedPluginIds.length !== 1 ||
+    result.changedPluginIds[0] !== 'workflow-runs' ||
+    catalogFingerprint(source) !== SCOPED_SKILLS ||
+    catalogFingerprint(target) !== DESIGN_TARGET ||
+    source.plugins.some((plugin, i) => plugin.configDigest !== target.plugins[i]?.configDigest)
+  )
+    return result;
+  return {
+    ...result,
+    status: 'compatible' as const,
+    reason: 'reviewed workflow coordinator update for the scoped Skill catalog',
+  };
+}
+
 // Match persisted protocols, never the package version supplied by a caller.
 const adapters = [{ id: UPGRADE, matches: isDesignUpgradePair }] as const;
 
 export function planRunUpgrade(state: RunState, target: CompositionIdentitySnapshot) {
   if (state.status === 'completed' || state.status === 'failed')
     return { kind: 'terminal' as const };
-  const compatibility = compareCompositions(
-    state.composition,
-    target,
-    compositionDependencyClosure(state),
-  );
+  const compatibility = compareRunCompositions(state, target);
   if (compatibility.status !== 'migration_required')
     return { kind: compatibility.status, reason: compatibility.reason };
   const candidates = adapters.filter((a) => a.matches(state.composition, target));
