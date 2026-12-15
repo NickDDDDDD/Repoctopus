@@ -6,7 +6,15 @@
 
 Repoctopus 的适配使用现有 Cordis WorkflowRuns、共享 PlanningApprovalStore 与 Run guarded transition journal。公开响应文件如实记录本机 CLI 主体与独立的宿主交互来源，不能独立证明一次人类点击。规划批准可以共享；Run 参与关系、原始 isolation 与 Open/Design 请求仍须分别核对。Desktop 和 OTLP 只读展示，不成为批准入口或存储权威。
 
-## 固定基线
+## 单文件同步
+
+2026-12-15 单独同步 [Comet 0.5.9 的读取实现](https://github.com/rpamis/comet/blob/bdcf1567967e7dc37f3a20a2c0d3567a0853f2bf/platform/fs/race-safe-read.ts)，保留原字节和 MIT 许可证。两个版本的 file-identity.ts 一致。文件级 sourceCommit 与 sourceVersion 优先于默认来源。其余来源保持固定，未升级 Comet 整体基线。
+
+Windows 在同一打开句柄上复核初读字节或流式摘要，再核对路径、对象身份和内容状态。正常读取多一轮 I/O。调用方仍应在不可逆操作前检查自己的输入是否有效。
+
+设置 COMET_UPSTREAM_ROOT 时，该目录应检出默认基线并包含单文件固定提交的 Git 对象。运行 npm run check:provenance 将直接读取固定 Git blob，无需切换 checkout。未设置时，离线校验只使用登记的摘要和发布文件。
+
+## 默认基线
 
 - 上游：`https://github.com/rpamis/comet.git`
 - 版本：`0.5.1`
@@ -14,7 +22,7 @@ Repoctopus 的适配使用现有 Cordis WorkflowRuns、共享 PlanningApprovalSt
 - 许可证：MIT，原文保存在同目录 `LICENSE`
 - 2026-10-30 复核：采用发布为 `0.5.1`，另行审计 `master` 到 `9208b4beef7a71e45b1bbf734eee50af63e4059b`。0.5.0→0.5.1 及发布后分支尾部的完整增量审计见 `0.5.1-audit.md`。
 
-最初采用发生在 0.4.5 基线；当前来源摘要已经逐文件移动到 0.5.1。目标文件仍按 Repoctopus 的产品边界保持修改版，不能把来源基线移动理解为盲目覆盖本地实现。
+最初采用发生在 0.4.5 基线；2026-10-30 的来源摘要已逐文件移动到 0.5.1，后续单文件同步见上文。目标文件仍按 Repoctopus 的产品边界保持修改版，不能把来源基线移动理解为盲目覆盖本地实现。
 
 ## 已采用并改造
 
@@ -31,7 +39,7 @@ Repoctopus 的适配使用现有 Cordis WorkflowRuns、共享 PlanningApprovalSt
 | 进程创建身份   | `platform/process/process-identity.ts`、`windows-process-identity.ts` | 同名平台文件                                 | 保留 PID 复用防护；替换 Windows 探测缓存与类型命名；所有权核对对瞬时探测失败执行有限重试，仍未知时拒绝终止 |
 | 进程树终止     | `platform/process/terminate-process-tree.ts`                          | `platform/process/terminate-process-tree.ts` | 原样采用受控进程树终止机制                                                                                 |
 | 文件对象身份   | `platform/fs/file-identity.ts`                                        | `platform/filesystem/file-identity.ts`       | 原样采用跨平台 dev/ino/birthtime 降级比较                                                                  |
-| 竞态安全读取   | `platform/fs/race-safe-read.ts`                                       | `platform/filesystem/race-safe-read.ts`      | 原样采用描述符读取、路径身份复核和有界读取/流式哈希                                                        |
+| 竞态安全读取   | `platform/fs/race-safe-read.ts`                                       | `platform/filesystem/race-safe-read.ts`      | 原样采用 0.5.9 句柄复读、内容状态核对与流式摘要复算                                                        |
 | 短暂失败重试   | `platform/fs/transient-retry.ts`                                      | `platform/filesystem/transient-retry.ts`     | 采用 Windows 文件占用短退避，按 Repoctopus Lint 约束做无行为改动                                           |
 | 原子文件写入   | `domains/comet-native/native-atomic-file.ts`                          | `platform/filesystem/atomic-write.ts`        | 去除 Native 命名，保留父目录身份、临时文件身份、目录同步和 exclusive publish；Workspace 入口安装用请求专属临时名称识别中断留下的文件                               |
 | 资源 Lease     | `domains/comet-native/native-lock.ts`                                 | `platform/runtime/resource-lease.ts`         | 保留 Repoctopus resource key；采用 race-safe owner、文件身份和 rename 前后所有权核对                       |

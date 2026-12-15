@@ -190,10 +190,12 @@
     },
     {
       "source": "platform/fs/race-safe-read.ts",
-      "sourceSha256": "897cc42b6fe2656d0787f59889076e3fb248bccabd1281a953cfc256ec5947dd",
+      "sourceSha256": "a00fc8436504b7f9a98247a64466f2a44664d5174ac24c17bb5b9fd325a85d27",
       "target": "platform/filesystem/race-safe-read.ts",
-      "sha256": "897cc42b6fe2656d0787f59889076e3fb248bccabd1281a953cfc256ec5947dd",
-      "adoption": "copied"
+      "sha256": "a00fc8436504b7f9a98247a64466f2a44664d5174ac24c17bb5b9fd325a85d27",
+      "adoption": "copied",
+      "sourceCommit": "bdcf1567967e7dc37f3a20a2c0d3567a0853f2bf",
+      "sourceVersion": "0.5.9"
     },
     {
       "source": "platform/fs/transient-retry.ts",
