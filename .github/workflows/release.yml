@@ -72,12 +72,163 @@ jobs:
           fi
           node scripts/github-release.mjs preflight
 
-  candidate:
-    name: Build and verify candidate packages
+  cli:
+    name: Pack CLI once
     if: inputs.operation == 'prepare'
     needs: [preflight]
     runs-on: windows-latest
-    timeout-minutes: 85
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - id: pack
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $directory = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'cli')
+          npm.cmd ci
+          npm.cmd run build
+          npm.cmd pack --ignore-scripts --pack-destination $directory.FullName
+          node scripts/github-release.mjs cli-digest $directory.FullName
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: repoctopus-internal-cli-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cli/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  acceptance:
+    name: Windows CLI (${{ matrix.check }})
+    if: inputs.operation == 'prepare'
+    needs: [preflight, cli]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [package, same-version, build-upgrade, design-upgrade]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.cli.outputs.artifact-id }}
+          path: ${{ runner.temp }}/cli
+          merge-multiple: true
+      - name: Verify exact CLI bytes and run selected check
+        shell: pwsh
+        env:
+          CHECK: ${{ matrix.check }}
+          RELEASE_CLI_DIGEST: ${{ needs.cli.outputs.digest }}
+          REPOCTOPUS_WORKFLOW_E2E_EVIDENCE: ${{ runner.temp }}/proof/same-version.json
+          RELEASE_UPGRADE_EVIDENCE: ${{ runner.temp }}/proof/upgrades.json
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $directory = Join-Path $env:RUNNER_TEMP 'cli'
+          $names = node scripts/github-release.mjs names | ConvertFrom-Json
+          $env:REPOCTOPUS_PACKAGE_CANDIDATE = Join-Path $directory $names.cli
+          function Assert-CliDigest {
+            $digest = (node scripts/github-release.mjs cli-digest $directory | ConvertFrom-Json).digest
+            if (!$digest -or $digest -cne $env:RELEASE_CLI_DIGEST) { throw 'CLI digest mismatch' }
+          }
+          npm.cmd ci
+          Assert-CliDigest
+          if ($env:CHECK -eq 'package') {
+            npm.cmd run test:package-e2e
+            npm.cmd run test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
+          } elseif ($env:CHECK -eq 'same-version') {
+            npm.cmd run test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
+          } else {
+            $env:RELEASE_UPGRADE_CASE = $env:CHECK
+            npm.cmd run test:release-upgrade -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
+          }
+          Assert-CliDigest
+      # A failed-job rerun can reuse the CLI job. Bind proofs to its immutable artifact ID.
+      - name: Preserve bounded acceptance receipt
+        if: always() && matrix.check != 'package'
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-${{ matrix.check }}
+          path: ${{ runner.temp }}/proof/${{ matrix.check }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Preserve workflow acceptance diagnostics
+        if: always() && matrix.check == 'same-version'
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoctopus-workflow-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: warn
+
+  desktop:
+    name: Build and verify Windows installer
+    if: inputs.operation == 'prepare'
+    needs: [preflight]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Test the exact installer
+        shell: pwsh
+        env:
+          REPOCTOPUS_DESKTOP_E2E_EVIDENCE: ${{ runner.temp }}/desktop/desktop.json
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $names = node scripts/github-release.mjs names | ConvertFrom-Json
+          npm.cmd ci
+          npm.cmd run build:cli
+          npm.cmd run package:desktop
+          npm.cmd run check:desktop-package
+          npm.cmd run test:desktop-package-e2e
+          Copy-Item -LiteralPath (Join-Path 'dist/desktop-release' $names.desktop) -Destination (Join-Path $env:RUNNER_TEMP 'desktop')
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: repoctopus-internal-desktop-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/desktop
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  candidate:
+    name: Seal verified candidate packages
+    if: inputs.operation == 'prepare'
+    needs: [preflight, cli, acceptance, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -91,46 +242,42 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - name: Build and verify the exact CLI and Windows packages
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.cli.outputs.artifact-id }}
+          path: ${{ runner.temp }}/repoctopus-release
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.desktop.outputs.artifact-id }}
+          path: ${{ runner.temp }}/desktop
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-same-version
+          path: ${{ runner.temp }}/proof
+      - uses: actions/download-artifact@v4
+        with:
+          name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-build-upgrade
+          path: ${{ runner.temp }}/proof
+      - uses: actions/download-artifact@v4
+        with:
+          name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-design-upgrade
+          path: ${{ runner.temp }}/proof
+      - name: Seal CLI and installer after all acceptance jobs
         id: package
-        shell: pwsh
         env:
           RELEASE_CI_RUN: ${{ needs.preflight.outputs.ci-run }}
           RELEASE_CI_ATTEMPT: ${{ needs.preflight.outputs.ci-attempt }}
-          REPOCTOPUS_DESKTOP_E2E_EVIDENCE: ${{ runner.temp }}/repoctopus-desktop-evidence.json
-          REPOCTOPUS_WORKFLOW_E2E_EVIDENCE: ${{ runner.temp }}/repoctopus-workflow-evidence/receipt.json
-          RELEASE_UPGRADE_EVIDENCE: ${{ runner.temp }}/repoctopus-workflow-evidence/upgrades.json
+          RELEASE_CLI_DIGEST: ${{ needs.cli.outputs.digest }}
+          RELEASE_DESKTOP_EVIDENCE: ${{ runner.temp }}/desktop/desktop.json
+          RELEASE_WORKFLOW_EVIDENCE: ${{ runner.temp }}/proof/same-version.json
+          RELEASE_UPGRADE_DIRECTORY: ${{ runner.temp }}/proof
         run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          $directory = Join-Path $env:RUNNER_TEMP 'repoctopus-release'
-          New-Item -ItemType Directory -Path $directory | Out-Null
-          $names = node scripts/github-release.mjs names | ConvertFrom-Json
-          npm.cmd ci
-          npm.cmd run build
-          npm.cmd pack --ignore-scripts --pack-destination $directory
-          $env:REPOCTOPUS_PACKAGE_CANDIDATE = Join-Path $directory $names.cli
-          $env:RELEASE_CLI_DIGEST = (node scripts/github-release.mjs cli-digest $directory | ConvertFrom-Json).digest
-          npm.cmd run test:package-e2e
-          npm.cmd run test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
-          npm.cmd run test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
-          npm.cmd run test:release-upgrade -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
-          npm.cmd run package:desktop
-          npm.cmd run check:desktop-package
-          npm.cmd run test:desktop-package-e2e
-          Copy-Item -LiteralPath (Join-Path 'dist/desktop-release' $names.desktop) -Destination $directory
-          $env:RELEASE_DESKTOP_EVIDENCE = $env:REPOCTOPUS_DESKTOP_E2E_EVIDENCE
-          $env:RELEASE_WORKFLOW_EVIDENCE = $env:REPOCTOPUS_WORKFLOW_E2E_EVIDENCE
-          node scripts/github-release.mjs seal $directory
-          "attempt=$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
-      - name: Preserve workflow acceptance diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: repoctopus-workflow-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/repoctopus-workflow-evidence
-          if-no-files-found: warn
+          directory="$RUNNER_TEMP/repoctopus-release"
+          cp "$RUNNER_TEMP"/desktop/*.exe "$directory/"
+          node scripts/github-release.mjs seal "$directory"
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         id: upload
         with:

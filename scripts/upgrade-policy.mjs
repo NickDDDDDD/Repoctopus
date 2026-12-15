@@ -13,27 +13,30 @@ export const upgradeCases = [
 export function assertUpgradeAcceptance(records, candidate) {
   if (!Array.isArray(records) || records.length !== upgradeCases.length)
     throw new Error('Missing release upgrade evidence');
-  for (const [index, { id, versions }] of upgradeCases.entries()) {
-    const record = records[index];
-    const failure = 'Invalid release upgrade evidence for ' + id;
-    if (
-      !record ||
-      !Array.isArray(record.releases) ||
-      record.releases.length !== versions.length ||
-      !versions.every((v, i) => record.releases[i]?.digest === releases[v]) ||
-      record.candidate?.name !== candidate.name ||
-      !Array.isArray(record.checks) ||
-      record.checks.filter((check) => check?.id === id).length !== 1 ||
-      !record.checks.some((check) => check?.id === id && check.status === 'passed')
-    )
-      throw new Error(failure);
-    try {
-      assertWorkflowAcceptance(
-        { ...record, checks: record.checks.filter((check) => check.id !== id) },
-        candidate,
-      );
-    } catch (cause) {
-      throw new Error(failure, { cause });
-    }
+  for (const [index, scenario] of upgradeCases.entries()) {
+    assertUpgradeCase(records[index], candidate, scenario);
+  }
+}
+
+export function assertUpgradeCase(record, candidate, { id, versions }) {
+  const failure = 'Invalid release upgrade evidence for ' + id;
+  if (
+    !record ||
+    !Array.isArray(record.releases) ||
+    record.releases.length !== versions.length ||
+    !versions.every((v, i) => record.releases[i]?.digest === releases[v]) ||
+    record.candidate?.name !== candidate.name ||
+    !Array.isArray(record.checks) ||
+    record.checks.filter((check) => check?.id === id).length !== 1 ||
+    !record.checks.some((check) => check?.id === id && check.status === 'passed')
+  )
+    throw new Error(failure);
+  try {
+    assertWorkflowAcceptance(
+      { ...record, checks: record.checks.filter((check) => check.id !== id) },
+      candidate,
+    );
+  } catch (cause) {
+    throw new Error(failure, { cause });
   }
 }

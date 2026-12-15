@@ -1,4 +1,4 @@
-import { assertUpgradeAcceptance } from './upgrade-policy.mjs';
+import { assertUpgradeAcceptance, upgradeCases } from './upgrade-policy.mjs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -192,7 +192,15 @@ async function seal(source, directory) {
     await readFile(process.env.RELEASE_WORKFLOW_EVIDENCE, 'utf8'),
   );
   assertWorkflowAcceptance(workflowEvidence, files[0]);
-  const upgrades = JSON.parse(await readFile(process.env.RELEASE_UPGRADE_EVIDENCE, 'utf8'));
+  // Matrix completion order is arbitrary. Reconstruct the canonical order by scenario ID.
+  const proofDirectory = process.env.RELEASE_UPGRADE_DIRECTORY;
+  const upgrades = proofDirectory
+    ? await Promise.all(
+        upgradeCases.map(async ({ id }) =>
+          JSON.parse(await readFile(path.join(proofDirectory, id + '.json'), 'utf8')),
+        ),
+      )
+    : JSON.parse(await readFile(process.env.RELEASE_UPGRADE_EVIDENCE, 'utf8'));
   assertUpgradeAcceptance(upgrades, files[0]);
   await writeFile(path.join(directory, checksums), sums(files), { flag: 'wx' });
   files.push(await describeFile(directory, checksums));

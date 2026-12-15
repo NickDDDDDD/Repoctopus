@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { managedGroups, testSelection } from './helpers/ci-groups.js';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 const workflowPath = path.join(repositoryRoot, '.github', 'workflows', 'ci.yml');
@@ -20,8 +21,8 @@ function workflowProblems(workflow: unknown): string[] {
   const triggers = record(root.on);
   const permissions = record(root.permissions);
   const concurrency = record(root.concurrency);
-  const verify = record(record(root.jobs).verify);
-  const steps = Array.isArray(verify.steps) ? verify.steps.map(record) : [];
+  const repository = record(record(root.jobs).repository);
+  const steps = Array.isArray(repository.steps) ? repository.steps.map(record) : [];
   const setupNode = steps.find((step) => step.uses === 'actions/setup-node@v4');
   const checkout = steps.find((step) => step.uses === 'actions/checkout@v4');
   const commands = steps
@@ -40,14 +41,14 @@ function workflowProblems(workflow: unknown): string[] {
   if (Object.keys(permissions).length !== 1 || permissions.contents !== 'read') {
     problems.push('read-only-permissions');
   }
-  if (Object.hasOwn(verify, 'permissions')) problems.push('job-permission-override');
+  if (Object.hasOwn(repository, 'permissions')) problems.push('job-permission-override');
   if (
     concurrency.group !== '${{ github.workflow }}-${{ github.ref }}' ||
     concurrency['cancel-in-progress'] !== true
   ) {
     problems.push('concurrency-cancellation');
   }
-  if (verify['runs-on'] !== 'ubuntu-latest') problems.push('ubuntu-runner');
+  if (repository['runs-on'] !== 'ubuntu-latest') problems.push('ubuntu-runner');
   if (!checkout) problems.push('checkout-step');
   const checkoutOptions = record(checkout?.with);
   if (checkoutOptions['fetch-depth'] !== 0) problems.push('full-history-checkout');
@@ -76,7 +77,7 @@ function validWorkflowFixture(): JsonRecord {
       'cancel-in-progress': true,
     },
     jobs: {
-      verify: {
+      repository: {
         'runs-on': 'ubuntu-latest',
         steps: [
           { uses: 'actions/checkout@v4', with: { 'fetch-depth': 0 } },
@@ -106,7 +107,7 @@ describe('repository continuous integration contract', () => {
     expect(workflowProblems(writable)).toContain('read-only-permissions');
 
     const jobPermissionOverride = validWorkflowFixture();
-    record(record(jobPermissionOverride.jobs).verify).permissions = { contents: 'write' };
+    record(record(jobPermissionOverride.jobs).repository).permissions = { contents: 'write' };
     expect(workflowProblems(jobPermissionOverride)).toContain('job-permission-override');
 
     const wrongBranch = validWorkflowFixture();
@@ -114,15 +115,57 @@ describe('repository continuous integration contract', () => {
     expect(workflowProblems(wrongBranch)).toContain('main-push-trigger');
 
     const duplicatedChecks = validWorkflowFixture();
-    const verify = record(record(duplicatedChecks.jobs).verify);
-    (verify.steps as JsonRecord[]).splice(3, 0, { run: 'npm run lint' });
+    const repository = record(record(duplicatedChecks.jobs).repository);
+    (repository.steps as JsonRecord[]).splice(3, 0, { run: 'npm run lint' });
     expect(workflowProblems(duplicatedChecks)).toContain('canonical-verify-commands');
 
     const shallowCheckout = validWorkflowFixture();
-    const shallowVerify = record(record(shallowCheckout.jobs).verify);
-    const shallowStep = (shallowVerify.steps as JsonRecord[])[0]!;
+    const shallowRepository = record(record(shallowCheckout.jobs).repository);
+    const shallowStep = (shallowRepository.steps as JsonRecord[])[0]!;
     shallowStep.with = { 'fetch-depth': 1 };
     expect(workflowProblems(shallowCheckout)).toContain('full-history-checkout');
+  });
+
+  it('partitions the entire local suite exactly once and requires every group', async () => {
+    const { jobs } = parse(await readFile(workflowPath, 'utf8')) as {
+      jobs: Record<
+        'repository' | 'managed' | 'verify',
+        {
+          permissions?: unknown;
+          strategy: { matrix: { group: string[] } };
+          steps: JsonRecord[];
+        }
+      >;
+    };
+    expect(jobs.repository.steps.at(-1)?.env).toEqual({ REPOCTOPUS_CI_GROUP: 'repository' });
+    expect(jobs.managed.permissions).toBeUndefined();
+    expect(jobs.managed.strategy.matrix).toEqual({ group: Object.keys(managedGroups) });
+    expect(jobs.managed.steps.flatMap(({ run }) => (run ? [run] : []))).toEqual([
+      'npm ci',
+      'npm test',
+    ]);
+    expect(jobs.managed.steps.at(-1)?.env).toEqual({ REPOCTOPUS_CI_GROUP: '${{ matrix.group }}' });
+    const files = jobs.managed.strategy.matrix.group.flatMap(
+      (group) => testSelection(group).include,
+    );
+    expect(new Set(files).size).toBe(files.length);
+    await Promise.all(files.map((file) => access(path.join(repositoryRoot, file))));
+    expect(testSelection(undefined)).toEqual({ include: ['test/**/*.test.ts'] });
+    expect(testSelection('repository')).toEqual({ ...testSelection(undefined), exclude: files });
+    expect(() => testSelection('typo')).toThrow('Unknown CI test group');
+    expect(jobs.verify).toMatchObject({
+      needs: ['repository', 'managed'],
+      if: 'always()',
+      steps: [
+        {
+          env: {
+            REPOSITORY: '${{ needs.repository.result }}',
+            MANAGED: '${{ needs.managed.result }}',
+          },
+          run: 'test "$REPOSITORY" = success && test "$MANAGED" = success',
+        },
+      ],
+    });
   });
 
   it('builds current sources before the standalone package acceptance command', async () => {

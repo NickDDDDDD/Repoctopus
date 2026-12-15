@@ -11,6 +11,7 @@ type Job = {
   if: string;
   permissions: Record<string, string>;
   needs?: string[];
+  strategy?: unknown;
   steps: Array<{
     uses?: string;
     run?: string;
@@ -18,7 +19,21 @@ type Job = {
     with?: Record<string, unknown>;
   }>;
 };
-type Workflow = { on: Record<string, unknown>; permissions: object; jobs: Record<string, Job> };
+type Workflow = {
+  on: Record<string, unknown>;
+  permissions: object;
+  jobs: Record<
+    | 'cli'
+    | 'desktop'
+    | 'candidate'
+    | 'acceptance'
+    | 'draft'
+    | 'publish'
+    | 'preflight'
+    | 'public-smoke',
+    Job
+  >;
+};
 
 describe('GitHub release workflow contract', () => {
   it('only runs manually and restricts write permissions to release jobs', async () => {
@@ -44,7 +59,7 @@ describe('GitHub release workflow contract', () => {
       expect(download?.with?.['merge-multiple']).toBe(true);
     }
     expect(
-      workflow.jobs.candidate?.steps.some(({ run }) => run?.includes('test:desktop-package-e2e')),
+      workflow.jobs.desktop.steps.some(({ run }) => run?.includes('test:desktop-package-e2e')),
     ).toBe(true);
   });
 
@@ -60,7 +75,7 @@ describe('GitHub release workflow contract', () => {
 
   it('pins public npx consumption to the selected release commit when main advances', async () => {
     const workflow = parse(await read('../.github/workflows/release.yml')) as Workflow;
-    for (const name of ['candidate', 'public-smoke']) {
+    for (const name of ['cli', 'desktop', 'acceptance', 'candidate', 'public-smoke'] as const) {
       const checkout = workflow.jobs[name]?.steps.find(({ uses }) =>
         uses?.startsWith('actions/checkout@'),
       );
@@ -68,25 +83,77 @@ describe('GitHub release workflow contract', () => {
     }
   });
 
-  it('gates sealing on multirepository acceptance of the exact tarball and keeps diagnostics separate', async () => {
-    const workflow = parse(await read('../.github/workflows/release.yml')) as Workflow;
-    const candidate = workflow.jobs.candidate!;
-    const commands = candidate.steps.map(({ run }) => run ?? '').join('\n');
-    expect(commands).toContain(
-      'npm.cmd run test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE',
+  it('binds every Windows check and the sealed output to one CLI artifact', async () => {
+    const { jobs } = parse(await read('../.github/workflows/release.yml')) as Workflow;
+    const { cli, desktop, acceptance, candidate, draft } = jobs;
+    const commands = (job: Job) => job.steps.map(({ run }) => run ?? '').join('\n');
+    expect(cli.needs).toEqual(['preflight']);
+    expect(desktop.needs).toEqual(['preflight']);
+    expect(acceptance.needs).toEqual(['preflight', 'cli']);
+    expect(candidate.needs).toEqual(['preflight', 'cli', 'acceptance', 'desktop']);
+    expect(draft.needs).toEqual(['preflight', 'candidate']);
+    for (const job of [cli, desktop, acceptance, candidate]) {
+      expect(job.if).toBe("inputs.operation == 'prepare'");
+      expect(job.permissions).toEqual({ contents: 'read' });
+    }
+    expect(commands(cli)).toContain('npm.cmd pack --ignore-scripts');
+    expect(commands(acceptance)).not.toContain('npm.cmd pack');
+    expect(acceptance.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { check: ['package', 'same-version', 'build-upgrade', 'design-upgrade'] },
+    });
+    const artifactId = '${{ needs.cli.outputs.artifact-id }}';
+    const digest = '${{ needs.cli.outputs.digest }}';
+    for (const job of [acceptance, candidate]) {
+      expect(job.steps.some((step) => step.with?.['artifact-ids'] === artifactId)).toBe(true);
+      expect(job.steps.some((step) => step.env?.RELEASE_CLI_DIGEST === digest)).toBe(true);
+    }
+    expect(commands(acceptance)).toContain('test:package-e2e');
+    expect(commands(acceptance)).toContain('test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE');
+    expect(commands(acceptance)).toContain(
+      'test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE',
     );
-    expect(commands.indexOf('test:windows-multirepo-package-e2e')).toBeLessThan(
-      commands.indexOf('scripts/github-release.mjs seal'),
+    expect(commands(acceptance)).toContain('$env:RELEASE_UPGRADE_CASE = $env:CHECK');
+    expect(
+      acceptance.steps.some(
+        (step) => step.with?.name === 'repoctopus-proof-' + artifactId + '-${{ matrix.check }}',
+      ),
+    ).toBe(true);
+    const receipts = candidate.steps.filter(
+      (step) =>
+        step.uses === 'actions/download-artifact@v4' &&
+        step.with?.path === '${{ runner.temp }}/proof',
     );
-    expect(commands).toContain('RELEASE_WORKFLOW_EVIDENCE');
-    expect(await read('../scripts/github-release.mjs')).toContain('assertWorkflowAcceptance');
-    const diagnostic = candidate.steps.find(
+    expect(receipts.map((step) => step.with?.name)).toEqual(
+      ['same-version', 'build-upgrade', 'design-upgrade'].map(
+        (id) => 'repoctopus-proof-' + artifactId + '-' + id,
+      ),
+    );
+    expect(
+      candidate.steps.some(
+        (step) => step.with?.['artifact-ids'] === '${{ needs.desktop.outputs.artifact-id }}',
+      ),
+    ).toBe(true);
+    const seal = candidate.steps.find((step) =>
+      step.run?.includes('scripts/github-release.mjs seal'),
+    );
+    expect(seal?.env).toMatchObject({
+      RELEASE_UPGRADE_DIRECTORY: '${{ runner.temp }}/proof',
+      RELEASE_WORKFLOW_EVIDENCE: '${{ runner.temp }}/proof/same-version.json',
+      RELEASE_DESKTOP_EVIDENCE: '${{ runner.temp }}/desktop/desktop.json',
+    });
+    expect(
+      draft.steps.some(
+        (step) => step.with?.['artifact-ids'] === '${{ needs.candidate.outputs.artifact-id }}',
+      ),
+    ).toBe(true);
+    const diagnostic = acceptance.steps.find(
       (step) =>
         step.with?.name ===
         'repoctopus-workflow-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}',
     );
-    expect(diagnostic).toMatchObject({ if: 'always()' });
-    expect(diagnostic?.with?.path).not.toBe('${{ runner.temp }}/repoctopus-release');
+    expect(diagnostic).toMatchObject({ if: "always() && matrix.check == 'same-version'" });
+    expect(diagnostic?.with?.path).toBe('${{ runner.temp }}/proof');
     expect(await read('../.github/workflows/ci.yml')).not.toContain(
       'test:windows-multirepo-package-e2e',
     );
