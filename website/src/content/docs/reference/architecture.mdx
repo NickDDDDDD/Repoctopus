@@ -1,0 +1,64 @@
+---
+title: 工作流架构
+description: 从一次跨仓需求看助手、Cordis 和工作流服务怎样分工，审批和进度保存在哪里，以及断开后怎样继续。
+---
+
+import '../../../styles/architecture.css';
+import { runPath } from '../../../lib/architecture.mjs';
+
+在设置页显示发布渠道，需要后端提供数据，前端兼容旧响应。假设助手已经改完后端，编辑器却在前端开工前关掉了。重新打开会话后，**同一次执行的进度保存在 Workspace 的 Run 记录里**。助手可以查到哪些结果已经通过检查，接下来该做哪一步。
+
+## 谁决定下一步
+
+<ol class="run-path" aria-label="一次任务的双向调用关系">
+  {runPath.map(([name, role]) => <li><strong>{name}</strong><span>{role}</span></li>)}
+</ol>
+
+助手通过 CLI 交回结果，工作流服务核对后把接受的结果写入 Run。助手再次请求工作时，服务先读回进度，再给出当前任务或等待原因。
+
+以完整流程的 Design 审批为例。
+
+1. **助手领取工作。** Codex、CodeBuddy 等运行助手的工具叫宿主（Host）。宿主通过 Repoctopus 入口找到这次 Run，领取当前工作（Work），加载这一步指定的 Skill。
+2. **你审阅方案。** 助手提交设计后，工作流服务核对提交与当前任务是否匹配。需要你审批时，宿主展示这次的材料和选项。即使 Open 已经获批，设计仍要单独确认。
+3. **工作流检查决定。** 宿主传回你的选择。只有这份答复对应当前有效的审批请求，且前置条件满足，工作流才会进入 Build。助手不能自行指定目标阶段。
+4. **下一次调用接着执行。** 服务读取已接受的结果，给出接下来能做的工作。每次 CLI 调用结束后进程都可以退出，核心工作流无需后台守护进程。
+
+完整流程和 Hotfix 有不同的审批规则。[查看五阶段流程](../../workflow/change/)或[判断是否适合 Hotfix](../../workflow/hotfix/)。
+
+## Cordis 和插件负责什么
+
+**Cordis** 是 Repoctopus 的应用运行时（Runtime），负责装配插件、管理服务之间的依赖和生命周期。Repoctopus 的工作流规则定义每一步接受什么结果、什么时候可以推进。比如换一家代码托管平台，需要改变发起评审的方式，前面的设计审批规则仍然适用。
+
+| 团队要改变什么 | 应该调整哪里 | 怎样确认生效 |
+| --- | --- | --- |
+| 审查时检查旧客户端兼容性 | [团队 Skill](../../team/skills/) | 看本次审查是否指出旧响应的风险 |
+| 每次都要跑前端和后端测试 | [Verify 必检配置](../../team/verify/) | 查两条命令在各自仓库的执行记录 |
+| 改用另一套规格工具 | [规格提供方插件](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/specification.md#替换-provider) | 在隔离项目验证缺失或无效的规格能否被拦住 |
+
+默认的规格提供方是 OpenSpec。提供方（Provider）实现一种服务，扩展插件（Contributor）可以为指定步骤补充检查。插件要遵守声明的权限，不能自行批准请求或跳过验收。
+
+## 一次跨仓工作，三类记录
+
+| 要查的事实 | 到哪里看 | 发布渠道示例 |
+| --- | --- | --- |
+| 团队约定交付什么 | 共享的 OpenSpec Change | 旧接口缺少渠道字段时显示「未知」 |
+| 这次执行完成到哪 | Workspace 本机的 Run Store | 后端工作包已通过，前端工作包仍待执行 |
+| 代码和评审到了哪里 | 各仓的 Git 历史与托管平台 | 交付时分别核对前端与后端的 PR |
+
+**OpenSpec Store 存团队共享的规格，Run Store 存本机的执行进度。** 两个业务仓可以使用同一份 Change，同时保留各自的分支、提交和交付回执。克隆团队的 Workspace 能拿到已提交的配置与规格，另一台电脑上的本地执行记录不会随 Git 自动传过来。
+
+## 中断后为什么能续跑
+
+工作流服务在 `.repoctopus/runs/<run-id>/` 保存当前状态、已接受的事件和检查点。检查点记录工作进行到哪里，以及当时依据的输入。恢复时，服务还会核对当前工作目录、分支和相关输入。
+
+- **只是会话断了。** 在原 Workspace [找回原 Run](../../workflow/recover/)，输入仍有效时沿用已完成的工作包。
+- **切到了其他分支。** 先核对仓库和分支，按提示恢复获准的工作目录。不要通过手改检查点强行推进。
+- **发起评审后断线。** 远端可能已经创建 PR。先用分支和提交号[核对交付结果](../../workflow/deliver/)，避免再发一份。
+
+## 看板如何知道进度
+
+工作流把已记录的事件转换成遥测数据，通过 OTLP 发给观测端。[桌面看板](../../team/dashboard/)帮助个人判断当前哪次 Run 在等决定，[SigNoz](../../team/observability/)帮助团队看一段时间内有多少任务停滞、在哪一步返工。
+
+如果看板提示数据过期，回到 Workspace [查询原 Run 状态](../cli/#已有任务先查状态)。看板可以提醒你处理审批，最终决定仍由工作流服务核对并记录。
+
+维护者可继续阅读[插件内核架构](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/architecture.md)、[插件权限](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/plugins.md)和[状态与恢复](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)。

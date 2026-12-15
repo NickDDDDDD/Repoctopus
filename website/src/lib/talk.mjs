@@ -1,3 +1,5 @@
+import { runPath } from './architecture.mjs';
+
 // The slides tell one story. Each doc slug also anchors the first slide for that guide.
 export const talk = [
   {
@@ -25,6 +27,37 @@ export const talk = [
       '先把两个输入分别读给大家听。后端要提供渠道，前端要兼容没有这个字段的旧响应。如果只告诉助手“加一行渠道”，它很容易只覆盖第一种情况。',
       '把用户能看到的结果写进同一个 Change。前端和后端各自提交代码，共同对这两条约定负责。这个例子只读，不增加编辑和保存。',
       '在 Workspace 里选 repoctopus，把上述行为、web 和 backend 两个仓、目标分支 main 一起告诉助手，要求先核对现有代码。',
+    ],
+  },
+  {
+    doc: 'reference/architecture',
+    kind: 'architecture',
+    minutes: 2,
+    title: '助手执行任务，工作流决定下一步',
+    lead: '宿主每次通过 CLI 请求工作，交回结果后再领取下一项。',
+    rows: runPath,
+    takeaway: 'Cordis 负责装配服务和插件。Repoctopus 的规则决定何时能进入下一阶段。',
+    notes: [
+      '从左往右看。Codex 或 CodeBuddy 是运行助手的宿主。助手领取当前 Work，加载这一步的 Skill，然后把结果交给工作流服务核对。通过检查的进度写入右边的 Run Store。',
+      '从右往左看。下次助手来领取工作，服务先读进度。如果设计还在等你批准，它会把请求交回助手展示。助手不能自己挑一个阶段跳过去。',
+      '这里说的 Runtime 包含用 Cordis 装配起来的应用服务。OpenSpec 提供规格，Git 负责各仓的版本记录。换一个接入工具，团队仍然可以沿用同一套阶段规则。',
+    ],
+  },
+  {
+    doc: 'reference/architecture',
+    minutes: 2,
+    title: '关掉会话，进度仍在原 Workspace',
+    lead: '假设后端已经跑完，前端还没开始。',
+    rows: [
+      ['OpenSpec Store', '共享约定仍是缺字段时显示「未知」'],
+      ['Run Store', '本机记录后端包已完成，前端包待执行'],
+      ['各仓 Git', '恢复时核对目录、分支和相关提交'],
+    ],
+    takeaway: '回到原 Run，检查通过后就能接着做前端。',
+    notes: [
+      '先分清两种存储。团队把规格提交到共享仓，同事能读到需求。每一次执行的事件和检查点留在本机，重新克隆仓库不会带回另一台电脑的执行记录。',
+      'CLI 每次调用完都能退出，核心工作流无需后台进程一直在线。再打开助手时，恢复依据是 Run 记录和当前仓库的实际状态。',
+      '如果目录、分支或输入已经变化，先核实变化影响了哪一部分。桌面和 SigNoz 能展示进度，但不能替你决定跳过检查。',
     ],
   },
   {
@@ -69,7 +102,7 @@ export const talk = [
   },
   {
     doc: 'reference/cli',
-    minutes: 2,
+    minutes: 1,
     title: '先决定这次改动放在哪里',
     lead: '核对各仓的实际目录、当前分支和已有改动。',
     rows: [
@@ -86,7 +119,7 @@ export const talk = [
   {
     doc: 'workflow/change',
     kind: 'route',
-    minutes: 2,
+    minutes: 1,
     title: '完整流程在写代码前有两次审批',
     rows: [
       ['Open', '你确认范围'],
@@ -188,7 +221,7 @@ export const talk = [
   {
     doc: 'team/dashboard',
     kind: 'pair',
-    minutes: 2,
+    minutes: 1,
     title: '桌面看板告诉你现在该谁处理',
     lead: '每个格子对应一次 Run，先核对任务名和编号。',
     rows: [
@@ -203,7 +236,7 @@ export const talk = [
   },
   {
     doc: 'workflow/recover',
-    minutes: 2,
+    minutes: 1,
     title: '会话断了，回到原来的 Run',
     lead: '在原 Workspace 和对应分支上，先查状态再继续。',
     rows: [

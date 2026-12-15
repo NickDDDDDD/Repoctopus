@@ -8,6 +8,17 @@ const escape = (value) =>
 function exhibit({ kind, command, rows }) {
   if (command) return '<pre><code>' + escape(command) + '</code></pre>';
   if (!rows) return '';
+  if (kind === 'architecture') {
+    return (
+      '<ol class="run-path" aria-label="一次任务的双向调用关系">' +
+      rows
+        .map(
+          ([name, role]) => `<li><strong>${escape(name)}</strong><span>${escape(role)}</span></li>`,
+        )
+        .join('') +
+      '</ol>'
+    );
+  }
   if (kind === 'case' || kind === 'evidence') {
     return `<table><thead><tr><th>接口响应</th><th>设置页显示</th></tr></thead>
       <tbody>${rows.map(([input, output]) => `<tr><td>${escape(input)}</td><td>${escape(output)}</td></tr>`).join('')}</tbody></table>`;
@@ -53,7 +64,7 @@ export function presentation(chapters, base) {
   if (minutes !== 30) throw new Error('Check the presentation schedule: ' + minutes + ' minutes');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Repoctopus 跨仓开发演示</title><style>${source('styles/workshop.css')}</style></head>
+<title>Repoctopus 跨仓开发演示</title><style>${source('styles/workshop.css')}\n${source('styles/architecture.css')}</style></head>
 <body>
 <header><strong><img width="34" height="34" src="favicon.ico" alt=""> Repoctopus</strong>
 <nav aria-label="演示工具"><button id="menu">目录</button><button id="speaker" title="在独立窗口打开讲者备注 (S)">讲者备注 ↗</button><button id="full" title="快捷键 F">全屏</button></nav></header>

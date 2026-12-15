@@ -32,6 +32,7 @@ export default defineConfig({
       ],
       sidebar: [
         { label: '从这里开始', slug: 'index' },
+        { label: '工作流架构', slug: 'reference/architecture' },
         {
           label: '准备开发环境',
           items: [
