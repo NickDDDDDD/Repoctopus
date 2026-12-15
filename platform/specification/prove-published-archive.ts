@@ -1,4 +1,5 @@
 import type { ArchiveConfigEvidence } from '../../domains/specification/types.js';
+import { verifyArchiveTrees } from './archive-tree-proof.js';
 import { verifyArchiveConfig } from '../project-configuration/archive-config.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, rename } from 'node:fs/promises';
@@ -104,11 +105,13 @@ export async function provePublishedArchive(
     await git(checkout.root, 'add', '-A', '--', 'openspec');
     if (evidence && changedFiles.includes('repoctopus.yaml'))
       await git(checkout.root, 'restore', '--staged', '--source=' + head, '--', 'repoctopus.yaml');
-    if (
-      (await git(checkout.root, 'write-tree')) !==
-      (await git(workspace, 'rev-parse', head + '^{tree}'))
-    )
-      throw new Error('Published tree differs from the approved OpenSpec archive');
+    await verifyArchiveTrees(
+      checkout.root,
+      base,
+      await git(checkout.root, 'write-tree'),
+      await git(workspace, 'rev-parse', head + '^{tree}'),
+      archiveId,
+    );
   } finally {
     await manager.cleanup(checkout);
   }

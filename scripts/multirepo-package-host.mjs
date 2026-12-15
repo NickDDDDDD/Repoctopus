@@ -513,6 +513,14 @@ function build(claim) {
         .replaceAll('  **Acceptance:**', '  - **Acceptance:**')
         .replaceAll('  **Requirements:**', '  - **Requirements:**');
     }
+    if (process.env.REPOCTOPUS_EXTERNAL_ARCHIVE === '1') {
+      draft['.openspec.yaml'] = 'schema: spec-driven\ncreated: 2026-12-16\n';
+      draft['notes.md'] = 'External archive acceptance\n';
+    }
+    if (process.env.REPOCTOPUS_ARCHIVE_EOL === '1') {
+      git(workspaceId, 'config', 'core.autocrlf', 'true');
+      for (const name of Object.keys(draft)) draft[name] = draft[name].replaceAll('\n', '\r\n');
+    }
     for (const [filename, text] of Object.entries(draft))
       fs.writeFileSync(path.join(spec, filename), text);
     cli(
@@ -1292,7 +1300,7 @@ function verifyTerminal() {
   assert.equal(
     tree.filter((name) => name.startsWith('openspec/changes/archive/') && name.includes(changeId))
       .length,
-    4,
+    process.env.REPOCTOPUS_EXTERNAL_ARCHIVE === '1' ? 6 : 4,
   );
   assert(tree.includes('openspec/specs/' + changeId + '-markers/spec.md'));
   const effectsAfterPrepare = effects.slice(read('archive-write-baseline').length);
@@ -1677,12 +1685,22 @@ for (let step = 0; step < 40; step++) {
       'bin',
       'openspec.js',
     );
-    run(process.execPath, [openspec, 'archive', changeId, '--yes'], workspace);
-    const head = commit(
-      workspaceId,
-      'docs: archive externally before submitting the close Outcome',
-      ['openspec'],
+    run(
+      process.execPath,
+      [openspec, 'archive', changeId, '--yes', '--store', 'package-workflow'],
+      workspace,
     );
+    // A separate Git client may stage the untouched CRLF checkout without a clean filter.
+    if (process.env.REPOCTOPUS_ARCHIVE_EOL === '1') {
+      git(workspaceId, '-c', 'core.autocrlf=false', 'add', '--', 'openspec/');
+      git(workspaceId, 'commit', '-m', 'docs: archive externally with unfiltered Windows checkout');
+      git(workspaceId, 'push');
+    } else {
+      commit(workspaceId, 'docs: archive externally before submitting the close Outcome', [
+        'openspec',
+      ]);
+    }
+    const head = git(workspaceId, 'rev-parse', 'HEAD');
     write('external-close', { head, workId: current.currentWork.workId });
     build(claim);
     const accepted = status().state;

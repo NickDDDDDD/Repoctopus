@@ -156,7 +156,22 @@ async function close(cwd: string, day: string, text: string) {
   await writeFile(path.join(cwd, capability, 'spec.md'), text);
 }
 describe('published OpenSpec archive proof', () => {
-  it.each(['matching', 'extra code', 'wrong main spec', 'local only', 'wrong base'])(
+  it.each([
+    'matching',
+    'extra code',
+    'wrong main spec',
+    'local only',
+    'wrong base',
+    'windows eol',
+    'mixed drift',
+    'extra document',
+    'missing newline',
+    'file mode',
+    'binary',
+    'invalid utf8',
+    'double CR',
+    'unrelated eol',
+  ])(
     'verifies the entire commit and cleans up the isolated replay for %s',
     async (testCase) => {
       const root = await temporaryDirectory('archive-proof-');
@@ -170,6 +185,12 @@ describe('published OpenSpec archive proof', () => {
       await writeFile(path.join(workspace, '.gitignore'), '.repoctopus/\n');
       await mkdir(path.join(workspace, active), { recursive: true });
       await writeFile(path.join(workspace, active, 'design.md'), 'approved\n');
+      const unrelated = path.join(workspace, 'openspec/specs/unrelated/spec.md');
+      if (testCase === 'unrelated eol') {
+        await git('config', 'core.autocrlf', 'false');
+        await mkdir(path.dirname(unrelated), { recursive: true });
+        await writeFile(unrelated, 'existing\n');
+      }
       await commitGitRepository(workspace, 'approved');
       await git('push', 'origin', 'feature');
       const base = await git('rev-parse', testCase === 'wrong base' ? 'HEAD^' : 'HEAD');
@@ -178,6 +199,34 @@ describe('published OpenSpec archive proof', () => {
         '2026-12-16',
         testCase === 'wrong main spec' ? 'unexpected\n' : 'approved\n',
       );
+      const archive = 'openspec/changes/archive/2026-12-16-' + change;
+      if (testCase === 'unrelated eol') await writeFile(unrelated, 'existing\r\n');
+      const main = path.join(workspace, capability, 'spec.md');
+      if (
+        [
+          'windows eol',
+          'mixed drift',
+          'missing newline',
+          'binary',
+          'invalid utf8',
+          'double CR',
+        ].includes(testCase)
+      ) {
+        await git('config', 'core.autocrlf', 'false');
+        await writeFile(path.join(workspace, archive, 'design.md'), 'approved\r\n');
+        if (testCase === 'windows eol') await writeFile(main, 'approved\r\n');
+        if (testCase === 'mixed drift') await writeFile(main, 'private unexpected content\r\n');
+        if (testCase === 'missing newline') await writeFile(main, 'approved');
+        if (testCase === 'binary') await writeFile(main, 'approved\0\r\n');
+        if (testCase === 'invalid utf8') await writeFile(main, Buffer.from([0xff, 13, 10]));
+        if (testCase === 'double CR') await writeFile(main, 'approved\r\r\n');
+      }
+      if (testCase === 'extra document')
+        await writeFile(path.join(workspace, archive, 'extra.md'), 'unapproved');
+      if (testCase === 'file mode') {
+        await git('add', '--', 'openspec');
+        await git('update-index', '--chmod=+x', capability + '/spec.md');
+      }
       if (testCase === 'extra code')
         await writeFile(path.join(workspace, 'extra.ts'), 'export {};\n');
       await commitGitRepository(workspace, 'archive');
@@ -191,11 +240,23 @@ describe('published OpenSpec archive proof', () => {
         head,
         'origin',
         'feature',
-        (cwd) => close(cwd, '2026-12-17', 'approved\n'),
+        async (cwd) => {
+          await close(cwd, '2026-12-17', 'approved\n');
+          const target = path.join(cwd, capability, 'spec.md');
+          if (testCase === 'binary') await writeFile(target, 'approved\0\n');
+          if (testCase === 'invalid utf8') await writeFile(target, Buffer.from([0xfe, 10]));
+        },
       );
-      if (testCase === 'matching')
+      if (testCase === 'matching' || testCase === 'windows eol')
         await expect(proof).resolves.toMatchObject({ archiveId: '2026-12-16-' + change });
-      else await expect(proof).rejects.toThrow(/published tree|outside this Change|one clean/i);
+      else if (testCase === 'extra document')
+        await expect(proof).rejects.toThrow(/added.*extra\.md/);
+      else if (testCase === 'file mode')
+        await expect(proof).rejects.toThrow(/mode.*books\/spec\.md/);
+      else if (testCase === 'mixed drift') {
+        await expect(proof).rejects.toThrow(/content.*openspec\/specs\/books\/spec\.md/);
+        await expect(proof).rejects.not.toThrow(/private unexpected content/);
+      } else await expect(proof).rejects.toThrow(/published tree|outside this Change|one clean/i);
       expect(await git('worktree', 'list', '--porcelain')).toBe(before);
       expect(await git('status', '--porcelain')).toBe('');
       expect(await git('rev-parse', 'HEAD')).toBe(head);
