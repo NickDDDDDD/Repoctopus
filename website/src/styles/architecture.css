@@ -1,0 +1,53 @@
+.run-path {
+  --accent: var(--sl-color-text-accent, var(--mint));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5em;
+  list-style: none;
+  padding: 0;
+  margin-block: 1.8em;
+  text-align: center;
+}
+.run-path > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.85em 0.4em;
+  border-block: 1px solid var(--sl-color-gray-5, var(--line));
+  margin: 0;
+}
+.run-path > li:nth-child(2) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.run-path > li + li::before {
+  content: '↔';
+  color: var(--accent);
+  position: absolute;
+  top: 50%;
+  left: -1.25em;
+  transform: translate(-50%, -50%);
+  font:
+    1em/1 'Segoe UI Symbol',
+    sans-serif;
+}
+.run-path strong {
+  font-size: 1.18em;
+}
+.run-path span {
+  font-size: 0.92em;
+  margin-top: 0.36em;
+  color: var(--sl-color-gray-2, var(--soft));
+}
+@media (max-width: 760px) {
+  .run-path {
+    grid-template-columns: 1fr;
+    gap: 1.8em;
+  }
+  .run-path > li + li::before {
+    content: '↕';
+    top: -0.9em;
+    left: 50%;
+  }
+}
