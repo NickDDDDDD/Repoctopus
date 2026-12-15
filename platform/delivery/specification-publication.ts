@@ -304,7 +304,10 @@ export class SpecificationPublicationAdapter {
       return { expectedPublishedOid: item.publishedOid, item };
     }
 
-    const checkout = await checkouts.find(journal.intent.checkoutId);
+    const adopted = request.closure.candidate.adoptedFrom;
+    const checkout = adopted
+      ? await checkouts.create(journal.intent.checkoutId, journal.intent.baseOid)
+      : await checkouts.find(journal.intent.checkoutId);
     if (!checkout) throw new Error('Specification publication candidate checkout is missing');
     const currentHead = await git(checkout.root, ['rev-parse', 'HEAD']);
     if (journal.state !== 'prepared' && journal.publishedOid !== currentHead) {
@@ -312,7 +315,15 @@ export class SpecificationPublicationAdapter {
     }
 
     if (journal.state === 'prepared') {
-      const committedOid = await this.adoptOrCommit(journal, checkout.root);
+      if (
+        adopted &&
+        (currentHead !== journal.intent.baseOid ||
+          (await git(checkout.root, ['rev-list', '--parents', '-n', '1', 'HEAD'])) !==
+            currentHead + ' ' + adopted ||
+          (await changedPaths(checkout.root)).length)
+      )
+        throw new Error('Recovered Archive candidate changed');
+      const committedOid = adopted ? currentHead : await this.adoptOrCommit(journal, checkout.root);
       const committed = recordSpecificationPublicationCommit(journal, committedOid);
       await stores.compareAndSet(committed, journal.digest);
       journal = committed;

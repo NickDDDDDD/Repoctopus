@@ -799,7 +799,14 @@ function build(claim) {
         (delivery) => delivery.sourceBranch === branch && delivery.targetBranch === target,
       ),
     );
-    assert.equal(archive.changeBranch.remoteOid, git(workspaceId, 'rev-parse', 'HEAD'));
+    assert.equal(
+      archive.changeBranch.remoteOid,
+      git(
+        workspaceId,
+        'rev-parse',
+        exists('external-close') && kind === 'specification.close' ? 'HEAD^' : 'HEAD',
+      ),
+    );
     for (const name of names) assert.equal(git(name, 'status', '--porcelain'), '');
     message =
       kind === 'specification.close'
@@ -1148,6 +1155,9 @@ function verifyTerminal() {
           ]
         : []),
       'specification.close',
+      ...(exists('outside-after-next') && read('outside-after-next').phase === 'design'
+        ? ['specification.plan']
+        : []),
       'delivery.publish',
     ],
     'Expected the complete approved workflow without skipped or repeated Work',
@@ -1276,8 +1286,9 @@ function verifyTerminal() {
   );
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),
-    ['workspace'],
+    exists('external-close') ? ['workspace', 'workspace'] : ['workspace'],
   );
+  if (exists('external-close')) assert.equal(spec.publishedOid, read('external-close').head);
   return write('terminal', { runId: state.runId, status: 'completed', hashes, receipt });
 }
 
@@ -1614,6 +1625,114 @@ for (let step = 0; step < 40; step++) {
   }
   const claim = claimCurrent();
   inspectPacket(claim);
+  if (
+    current.currentWork.kind === 'specification.close' &&
+    process.env.REPOCTOPUS_EXTERNAL_ARCHIVE === '1'
+  ) {
+    const original = status().state;
+    const openspec = path.join(
+      path.dirname(fixture.bridgeRoot ?? fixture.packageRoot),
+      '@fission-ai',
+      'openspec',
+      'bin',
+      'openspec.js',
+    );
+    run(process.execPath, [openspec, 'archive', changeId, '--yes'], workspace);
+    const head = commit(
+      workspaceId,
+      'docs: archive externally before submitting the close Outcome',
+      ['openspec'],
+    );
+    write('external-close', { head, workId: current.currentWork.workId });
+    build(claim);
+    const accepted = status().state;
+    const next = pull('next');
+    fs.copyFileSync(
+      path.join(workspace, '.repoctopus', 'runs', state.runId, 'trajectory.jsonl'),
+      path.join(evidence, 'post-close-trajectory.jsonl'),
+    );
+    write('outside-after-next', {
+      diagnostics: next.diagnostics,
+      phase: next.result.state.changeLifecycle.phase,
+      work: next.result.state.changeLifecycle.currentWork?.kind,
+    });
+    if (next.result.state.changeLifecycle.currentWork?.kind === 'specification.plan') {
+      const plan = claimCurrent();
+      inspectPacket(plan);
+      const candidate = fs
+        .readdirSync(evidence)
+        .filter((n) => n.startsWith('result-'))
+        .map((n) => JSON.parse(fs.readFileSync(path.join(evidence, n), 'utf8')))
+        .find((x) => x.kind === 'build-strategy-candidate');
+      assert(candidate);
+      submit(plan, candidate, 'Reconfirmed the previously approved strategy.');
+      for (let index = 0; index < 3; index++) {
+        const response = cli('stuck-' + index, ['run', 'next', '--run', state.runId]);
+        assert.equal(response.diagnostics[0].code, 'runtime.planning-observation-unavailable');
+      }
+    }
+    if (!process.env.REPOCTOPUS_RECOVER_TGZ) {
+      assert.equal(next.result.state.changeLifecycle.phase, 'archive');
+      assert.equal(next.diagnostics[0].code, 'change.archive-reconciliation-required');
+    }
+    const currentState = status().state;
+    write('external-repro', {
+      original: original.stateVersion,
+      accepted: accepted.stateVersion,
+      latest: currentState.stateVersion,
+      work: currentState.changeLifecycle.currentWork?.kind,
+    });
+    fs.copyFileSync(
+      path.join(workspace, '.repoctopus', 'runs', state.runId, 'trajectory.jsonl'),
+      path.join(evidence, 'external-trajectory.jsonl'),
+    );
+    const candidatePath = process.env.REPOCTOPUS_RECOVER_TGZ;
+    if (candidatePath) {
+      const installation = path.join(root, 'archive-recovery');
+      run(
+        process.execPath,
+        [
+          process.env.npm_execpath,
+          'install',
+          '--ignore-scripts',
+          '--omit=dev',
+          '--no-audit',
+          '--no-fund',
+          '--prefix',
+          installation,
+          candidatePath,
+        ],
+        root,
+      );
+      entry = path.join(installation, 'node_modules', 'repoctopus', 'bin', 'repoctopus.js');
+      write('recovery-package', { digest: hash(fs.readFileSync(candidatePath)) });
+    }
+    const invokeRecovery = (oid, ok = true) =>
+      cli(
+        'recovery-' + Date.now(),
+        ['run', 'recover-archive', '--run', state.runId, '--archive-commit', oid],
+        ok,
+      );
+    const beforeEffects = writes();
+    invokeRecovery(git(workspaceId, 'rev-parse', 'HEAD^'), false);
+    assert.equal(invokeRecovery(head).result.adopted, true);
+    assert.equal(invokeRecovery(head).result.adopted, false);
+    const recovered = pull('resume').result;
+    assert.equal(recovered.state.runId, state.runId);
+    assert.equal(lifecycle(recovered).currentWork.kind, 'delivery.publish');
+    assert.equal(
+      lifecycle(recovered).archiveDeliveryInput.evidenceBundleId,
+      original.changeLifecycle.archiveDeliveryInput.evidenceBundleId,
+    );
+    assert.deepEqual(
+      lifecycle(recovered).buildProtocol.packageCompletions,
+      original.changeLifecycle.buildProtocol.packageCompletions,
+    );
+    assert.deepEqual(writes(), beforeEffects);
+    assert.equal(git(workspaceId, 'rev-parse', 'HEAD'), head);
+    assert.equal(pull('next').result.state.changeLifecycle.currentWork.kind, 'delivery.publish');
+    continue;
+  }
   build(claim);
   if (current.currentWork.kind === 'specification.plan' && !exists('design-revision-start')) {
     const accepted = status().state;

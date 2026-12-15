@@ -3359,6 +3359,33 @@ export class WorkflowRuns extends Service {
         return complete();
       }
       const planning = await this.observeChangePlanning(latest, active, signal);
+      // A submitted close can already have moved the active spec. Do not destroy
+      // its preflight before the committed archive is proven or reconciled.
+      if (
+        active.phase === 'archive' &&
+        active.currentWork?.kind === 'specification.close' &&
+        latest.workExecution?.workId === active.currentWork.workId &&
+        latest.workExecution.hostOutcome?.status === 'succeeded' &&
+        planning.status === 'invalid' &&
+        planning.reasonCode === 'planning-incomplete' &&
+        !planning.snapshot
+      ) {
+        const reason =
+          'The active Change disappeared after a successful close Outcome. Check the published archive and use run recover-archive --run ' +
+          runId +
+          ' --archive-commit <full-oid> only for the exact pushed closure.';
+        const result = await this.planningObservationUnavailable(runId);
+        return {
+          ...result,
+          value: {
+            ...result.value,
+            continuation: { ...result.value.continuation!, workspaceCorrection: reason },
+          },
+          diagnostics: [
+            { level: 'warning', code: 'change.archive-reconciliation-required', message: reason },
+          ],
+        };
+      }
       if (planning.status === 'unavailable') {
         if (!paused) return this.planningObservationUnavailable(runId);
         throw new Error('Planning authority is unavailable for paused Verify');

@@ -7,6 +7,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import { parse as parseYaml } from 'yaml';
 
 import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
+import { provePublishedArchive } from './prove-published-archive.js';
 import type { SpecificationFileIdentity } from '../../domains/specification/closure-journal.js';
 import {
   SPECIFICATION_API_VERSION,
@@ -642,6 +643,18 @@ export class OpenSpecProvider extends Specification {
     signal?: AbortSignal,
   ): Promise<SpecificationEvidenceProjection> {
     return this.evidenceProjectionAt(this.workspace, changeId, signal);
+  }
+
+  override provePublishedArchive(
+    changeId: string,
+    base: string,
+    head: string,
+    remote: string,
+    branch: string,
+  ) {
+    return provePublishedArchive(this.workspace, changeId, base, head, remote, branch, (cwd) =>
+      this.json<ArchiveResult>(cwd, ['archive', changeId, '--yes']),
+    );
   }
 
   override closureExecutionStarted(changeId: string): Promise<boolean> {

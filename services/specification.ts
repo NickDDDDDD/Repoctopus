@@ -192,6 +192,14 @@ export abstract class Specification extends Service implements SpecificationWork
       ),
     );
   }
+  provePublishedArchive?(
+    changeId: string,
+    base: string,
+    head: string,
+    remote: string,
+    branch: string,
+  ): Promise<{ archiveId: string; changedFiles: string[] }>;
+
   closureExecutionStarted(changeId: string): Promise<boolean> {
     return Promise.reject(
       new Error(

@@ -406,6 +406,8 @@ export interface SpecificationClosureResult {
   candidate: {
     checkoutId: string;
     baseOid: string;
+    /** Frozen parent of an exact, already pushed OpenSpec archive. */
+    adoptedFrom?: string;
   };
 }
 

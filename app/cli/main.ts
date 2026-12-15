@@ -1,3 +1,4 @@
+import { recoverArchive } from '../../services/archive-upgrade.js';
 import { recoverDesign } from '../../services/design-upgrade.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
@@ -189,6 +190,7 @@ const COMMANDS = new Set([
   'run present',
   'run record',
   'run resume',
+  'run recover-archive',
   'run recover-design',
   'change reconcile',
   'delivery checkpoint',
@@ -290,6 +292,7 @@ const CLI_FLAGS = new Set([
   'scan-root',
   'skip-pointer',
   'entry-hosts',
+  'archive-commit',
   'reviewed-heads',
   'reviewed-targets',
   'preview',
@@ -306,6 +309,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec approval status', ['change']],
   ['spec approval review', ['change']],
   ['run status', ['run']],
+  ['run recover-archive', ['run', 'archive-commit']],
   ['run recover-design', ['run']],
   ['run next', ['run']],
   ['run verify', ['run']],
@@ -1681,7 +1685,18 @@ async function runWorkClaim(parsed: ParsedArguments): Promise<CliEnvelope<unknow
             packet: await workPacketReferenceView(workspace, result.packet, referenceHost),
           }
         : result;
-    return successEnvelope({ command: 'run work-claim', runId, result: delivery });
+    return successEnvelope({
+      command: 'run work-claim',
+      runId,
+      result: delivery,
+      ...(result.executionAcquired && result.packet.work.kind === 'specification.close'
+        ? {
+            nextActions: [
+              'Review the approved Archive inputs and submit the Work Outcome. Leave the active Change and Workspace HEAD intact. Only the Runtime archive-publish step may execute OpenSpec archive and publish the result.',
+            ],
+          }
+        : {}),
+    });
   } finally {
     await app.close();
   }
@@ -2368,6 +2383,23 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
+  if (command === 'run recover-archive') {
+    const { workspace, policy } = await archiveRuntimeInputs(parsed);
+    const runId = stringFlag(parsed, 'run', { required: true })!;
+    const head = stringFlag(parsed, 'archive-commit', { required: true })!;
+    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+    try {
+      const result = await recoverArchive(app.context, workspace, runId, head, policy);
+      return successEnvelope({
+        command,
+        runId,
+        result,
+        nextActions: ['repoctopus run resume --run ' + runId + ' --json'],
+      });
+    } finally {
+      await app.close();
+    }
+  }
   if (command === 'run recover-design') {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
     const runId = stringFlag(parsed, 'run', { required: true })!;
