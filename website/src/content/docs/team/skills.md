@@ -1,27 +1,34 @@
 ---
-title: 接入团队 Skill
-description: 把团队的审查规则、开发指南和方法接入工作流，并预览实际加载顺序。
+title: 让助手按团队规则审查
+description: 绑定一条 API 兼容性规则，确认何时加载，再按需补装助手入口。
 ---
 
-团队可以为指定步骤配置 Skill。这个例子把 API 兼容性规则加到 Build Check，适用于已接入的单仓和多仓 Workspace。
+团队希望每次改接口都有人检查旧客户端能否继续工作。你可以把这条规则写成一份 **Skill**，让助手在实现后的审查步骤读取它。
 
-## 1. 添加 Skill
+如果你要的是「某条测试命令必须成功」，请[配置 Verify](../verify/)。如果只是编辑器里看不到 `repoctopus`，直接[补装入口](#更新已有-workspace-的宿主-skill)。
 
-在 Workspace 保存 `.agents/skills/team-api-review/SKILL.md`。
+<span id="1-添加-skill"></span>
+
+## 1. 把团队经验写成能执行的要求
+
+在 Workspace 新建 `.agents/skills/team-api-review/SKILL.md`。写清助手需要比较什么、遇到问题应当告诉你什么。
 
 ```markdown
 ---
 name: team-api-review
-description: Review public API compatibility during Build Check.
+description: 检查本次接口改动对旧客户端的影响。
 ---
 
-对照客户端契约检查改动的公开 API、请求参数和响应字段。
-发现不兼容的变更时，报告受影响的端点和文件位置。
+对照旧版响应和客户端读取逻辑，检查字段删除、改名和类型变化。
+如果新增可选字段，检查客户端收到旧响应时的表现。
+发现不兼容时，指出端点、受影响的调用位置和可复现的输入。
 ```
 
-## 2. 绑定 Build Check
+<span id="2-绑定-build-check"></span>
 
-将以下配置合并到 Workspace 的 `repoctopus.yaml`。如果已经有 `bindings`，追加这条记录，保留现有条目。
+## 2. 指定什么时候使用
+
+在 Workspace 的 `repoctopus.yaml` 里合并下面的设置。已有 `bindings` 时只追加从 `- id` 开始的条目，保留原来的设置。
 
 ```yaml
 lifecycle:
@@ -35,19 +42,27 @@ lifecycle:
         order: 20
 ```
 
-## 3. 预览并提交
+`target` 选中实现后的审查步骤。`guidance` 为这一步补充方法，原有审查仍会执行。`skill` 必须能找到刚才创建的同名 Skill。
+
+<span id="3-预览并提交"></span>
+
+## 3. 先预览，再看实际结果
+
+在 Workspace 运行只读预览，无需为测试配置创建任务。
 
 ```powershell
 repoctopus.cmd skill preview --workspace .
 ```
 
-在 `build.check` 找到默认 `code-review` 和其后的 `team-api-review`。确认来源是 `project-agents`，再将共享配置、Skill 和资源提交到 Workspace 仓。新 Run 会冻结当时解析出的组合。
+找到 `build.check`。默认的 `code-review` 后应出现 `team-api-review`，来源为 `project-agents`。若预览提示不支持可执行插件，先检查项目的插件配置。若找不到 Skill，逐字核对目录名、`name` 和 `skill`。
 
-[绑定目标、角色与规则](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合)
+提交配置、Skill 及它用到的资源。**新 Run 启动时确定所用组合**，已经启动的任务不会中途换规则。
+
+预览只能证明能加载。下一次涉及渠道字段的真实改动，在审查结果中找旧响应的处理依据。例如，助手应能指出旧响应缺少 `channel` 时，哪个页面分支会显示「未知」。[更多绑定规则](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合)
 
 ## 更新已有 Workspace 的宿主 Skill
 
-在 Workspace 根目录准备补装或更新请求。下面用 CodeArts 码道举例，其他宿主使用[对应的参数](../../start/quickstart/#2-安装个人-init-skill)。
+团队换了编辑器，或升级后缺少入口时，从 Workspace 准备安装请求。以 CodeArts 码道为例，使用其他工具时替换 [`codearts` 参数](../../start/quickstart/#2-安装个人-init-skill)。
 
 ```powershell
 $prepared = repoctopus.cmd project install-entry-skills --entry-hosts codearts --json | ConvertFrom-Json
@@ -55,10 +70,10 @@ if (-not $prepared.ok) { throw '准备失败，请先查看 CLI 诊断' }
 repoctopus.cmd project review --request $prepared.result.file
 ```
 
-检查预览后批准。把更新后的 Skill、资源和同级管理记录提交到 Workspace，然后在宿主里打开新会话。
+看清将更新哪些文件再批准。把入口、资源和管理记录一起提交，在编辑器中打开新会话，确认能选到 `repoctopus`。
 
 ## 用 Teach 学习一个主题
 
-首次接入或获批补装后，在宿主里选择 `teach` 并提供要学习的主题。Codex 可用 `$teach`，OpenCode 可用 `@teach`。CodeArts 码道重启后，在智能体模式使用项目命令 `/teach`。只有你主动调用时才开始学习，阶段 Work 不会加载它。
+需要个人学习时，主动选择 `teach`，例如「教我怎样判断一个接口修改会不会破坏旧客户端」。Codex 用 `$teach`，OpenCode 用 `@teach`，CodeArts 码道重启后可在智能体模式用 `/teach`。
 
-课程、笔记和学习记录写入 Workspace 的 `.repoctopus/learning/<topic>/`。学习文件留在本机。
+工作流不会自动调用 Teach。课程、笔记和学习记录留在本机的 `.repoctopus/learning/<topic>/`。

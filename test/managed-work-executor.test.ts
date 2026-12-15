@@ -18,7 +18,7 @@ import { WorkExecutionAuthority } from '../services/work-execution-authority.js'
 
 const digest = (character: string) => `sha256:${character.repeat(64)}` as const;
 
-function frozenPacket(kind = 'build.execute'): WorkExecutionPacket {
+function frozenPacket(kind = 'build.execute', capabilities: string[] = []): WorkExecutionPacket {
   const packet = {
     schemaVersion: 2,
     identity: {
@@ -59,7 +59,7 @@ function frozenPacket(kind = 'build.execute'): WorkExecutionPacket {
     hostRequirement: {
       schemaVersion: 1,
       actionKind: 'agent',
-      capabilities: ['subagent.dispatch.attested'],
+      capabilities: ['subagent.dispatch.attested', ...capabilities],
       sideEffectClass: 'repository-write',
     },
   } as unknown as WorkExecutionPacket;
@@ -182,8 +182,12 @@ function executor(
   return { service, authority, host, invoke, workDispatcher };
 }
 
-function externalReplayHarness(persisted = true, rejectedSubmissionId?: string) {
-  const packet = frozenPacket();
+function externalReplayHarness(
+  persisted = true,
+  rejectedSubmissionId?: string,
+  capabilities: string[] = [],
+) {
+  const packet = frozenPacket('build.execute', capabilities);
   const persistedOutcome: WorkExecutionHostOutcome = {
     schemaVersion: 1,
     invocationId: 'invocation-1',
@@ -239,7 +243,7 @@ function externalReplayHarness(persisted = true, rejectedSubmissionId?: string) 
                 id: persistedOutcome.hostId,
                 version: '1',
                 codeDigest: digest('8'),
-                capabilities: ['subagent.dispatch.attested'],
+                capabilities: ['subagent.dispatch.attested', ...capabilities],
                 actionKinds: ['agent'],
                 reconcile: false,
               },
@@ -448,6 +452,39 @@ describe('Managed Work Executor Build contract', () => {
     );
     expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
   });
+  it.each([
+    { calls: undefined, accepted: false },
+    { calls: [], accepted: true },
+    { calls: ['mcp:docs:lookup'], accepted: true },
+    { calls: ['mcp:docs:edit'], accepted: false },
+    { calls: ['mcp:docs:lookup', 'mcp:other:lookup'], accepted: false },
+    { calls: ['mcp:docs:lookup:payload'], accepted: false },
+    { calls: Array<string>(257).fill('mcp:docs:lookup'), accepted: false },
+  ])('checks external MCP receipts against the frozen Work %#', async ({ calls, accepted }) => {
+    const { input, service, markHostCompleted } = externalReplayHarness(false, undefined, [
+      'mcp:docs:lookup',
+    ]);
+    await service.acceptExternalOutcome({ ...input, ...(calls ? { mcpCalls: calls } : {}) });
+    expect(markHostCompleted).toHaveBeenCalledOnce();
+    const rejection = markHostCompleted.mock.calls[0]?.[3] as { diagnostic: string } | undefined;
+    if (accepted) expect(rejection).toBeUndefined();
+    else expect(rejection?.diagnostic).toMatch(/mcp/iu);
+  });
+
+  it('keeps malformed MCP parameters out of the rejected submission', async () => {
+    const { input, service, markHostCompleted } = externalReplayHarness(false, undefined, [
+      'mcp:docs:lookup',
+    ]);
+    const invalid = {
+      ...input,
+      mcpCalls: [{ tool: 'lookup', args: 'private-argument' }],
+    } as unknown as ExternalWorkExecutionOutcome;
+    await service.acceptExternalOutcome(invalid);
+    expect(markHostCompleted).toHaveBeenCalledOnce();
+    expect(JSON.stringify(markHostCompleted.mock.calls)).not.toContain('private-argument');
+    expect(JSON.stringify(markHostCompleted.mock.calls)).toContain('mcpCallsDigest');
+  });
+
   it('does not invoke the Host when another Runner owns the durable invocation', async () => {
     const { service, authority, invoke } = executor();
     authority.markHostStarted.mockImplementation(
@@ -493,6 +530,10 @@ describe('Managed Work Executor Build contract', () => {
         ...input,
         findings: [{ ...input.findings![0]!, summary: 'drifted finding' }],
       }),
+    ],
+    [
+      'MCP calls',
+      (input: ExternalWorkExecutionOutcome) => ({ ...input, mcpCalls: ['mcp:docs:read'] }),
     ],
     [
       'delegation receipts',

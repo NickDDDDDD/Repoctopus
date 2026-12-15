@@ -1,26 +1,49 @@
 ---
-title: 配置 Verify
-description: 使用项目真实的构建和测试命令验证 Change 的验收条件。
+title: 让团队要求的检查真正执行
+description: 分清助手逐项审查和团队命令必检，学会为项目配置可重复的验收。
 ---
 
-在 Workspace 使用 `repoctopus-configure-verify`，为团队登记能真正检查验收条件的命令。你可以在接入后提前做，也可以在某条 Run 提示缺少配置时补齐。
+设置页应该显示什么，已经写进了规格。**谁来证明它做到了？** 新接入的项目默认由助手逐项给出依据。如果团队要求每次交付都必须通过固定测试，再把这些命令登记为必检。
 
-## 提供可以复现的检查
+## 先选验收方式
 
-例如，要确认 Web 设置页展示的渠道与 Backend 接口一致，就告诉 Agent 接口测试在哪个仓运行，前端检查怎么启动，以及预期比较什么。命令和目录用项目实际能运行的值。
+| 你的要求 | 使用方式 | 验收时应该看到 |
+| --- | --- | --- |
+| 对照每条要求检查本次改动 | 默认的 `host-review` | 助手给出每条要求对应的检查结果和依据 |
+| 每次都必须执行团队规定的命令 | 用 `repoctopus-configure-verify` 配置必检 | 逐条审查结果，加上每条必检命令的真实执行记录 |
 
-打开 Agent 生成的候选，核对命令参数、运行目录和必需检查。批准后，确认 Workspace 的 `repoctopus.yaml` 出现对应的 Verify Profile，再按团队流程提交并推送。
+默认方式会检查依据是否齐全、是否对应本次改动。它不会自动运行一套项目测试。需要强制执行的命令应登记在团队的验证配置（Verify Profile）里。
+
+<span id="提供可以复现的检查"></span>
+
+## 先在各仓里跑通一次
+
+假设后端在 `backend` 测试响应字段，前端在 `web` 测试页面展示。先在各自仓里运行团队平常用的命令，记下执行目录、完整参数和通过标志。检查前端测试是否真的覆盖了「字段缺失时显示未知」。单独编译成功无法证明这一点。
+
+在 Workspace 的助手里选择 `repoctopus-configure-verify`，把下面方括号里的内容替换成刚才跑通的实际命令。
+
+> 把这两条检查设为交付必检。在 backend 根目录运行 [接口测试命令]，验证渠道字段。在 web 根目录运行 [页面测试命令]，验证有值和缺失两种显示。先给我看候选配置。
+
+## 批准前检查工作目录
+
+逐条对照仓库 ID、执行目录、命令参数和是否必需。同一条 `npm test` 在两个仓里可能执行完全不同的测试。确认后批准，检查 `repoctopus.yaml` 中的验证配置，再提交到团队分支。
+
+**下一次验收时**，找出两条命令各自的运行结果。缺少任一条必检记录时，让助手解释是哪一步没有执行。
+
+## 检查命令有没有选对
+
+团队的配置名是 `verify` 时，可以先在 Workspace 预览将要执行的检查。其他名称请换成自己的配置名。
+
+```powershell
+repoctopus.cmd evidence plan --workspace . --profile verify --json
+```
+
+逐项看工作目录、参数和需要先启动的服务。预览只能说明准备执行什么。真实任务结束后，回到 Verify 查看本次运行的记录。
+
+**测试数为零时**　即使命令返回成功，也应先核对测试筛选条件和目录。团队需要阻止空跑时，可以在命令节点设置 `zeroTests: blocking`。识别到运行数为零时，结果会标为未完成。没有可识别的摘要时，工具不会猜测测试数。[支持的测试摘要](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/evidence.md#零测试)
 
 ## 继续等候中的 Run
 
-新 Workspace 默认使用 `host-review`。宿主在 Verify 对每条验收标准提供当前候选的检查结果和依据。Runtime 核对完整性与来源，不会替宿主运行项目命令。团队通过 `repoctopus-configure-verify` 换成必检命令后，仍需逐项审查，且每条必检都要有真实的机器证据。原配置缺失或损坏时不会自动降级。
+已有项目的配置缺失或损坏时，会等待修复。向助手提供原 Run ID，在原项目补齐配置后[恢复原 Run](../../workflow/recover/)，仍有效的开发结果可以沿用。普通验收要在该 Run 的 Verify 阶段完成，单独调用 `evidence run` 无法代替。
 
-已有 Workspace 缺少 Profile 时，补齐后使用原 Run ID 恢复，可以沿用仍有效的 Build 结果。普通验收需要绑定运行中的 Verify，不能单独运行 `evidence run`。
-
-| 配置 | 放置位置 |
-| --- | --- |
-| 团队共享的验证、交付、仓库 ID 和 Skill 绑定 | Workspace 的 `repoctopus.yaml` |
-| 本机仓库路径和本机覆盖 | `.repoctopus/local.yaml` |
-| 托管平台凭据 | 启动 CLI 或 Agent 的进程环境 |
-
-[终端配置及 YAML 示例](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md#按需配置-verify) · [恢复 Run](../../workflow/recover/)
+团队规则写入 `repoctopus.yaml`，个人仓库路径留在 `.repoctopus/local.yaml`。凭据通过启动助手或 CLI 的进程环境提供。[终端配置及 YAML 示例](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md#按需配置-verify)

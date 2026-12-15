@@ -2,7 +2,10 @@ import { Service, type Context } from '@deepseek-ai/cordis';
 import { isModelInvocable, type SkillDefinition } from '@deepseek-ai/dsh-skill';
 
 import type { ChangeLifecycleDefinition } from '../domains/change-lifecycle/transition.js';
-import type { TeamSkillBindingConfig } from '../domains/project-configuration/types.js';
+import type {
+  LifecycleScopes,
+  TeamSkillBindingConfig,
+} from '../domains/project-configuration/types.js';
 import {
   compileEffectiveSkillComposition,
   createEffectiveWorkSkillComposition,
@@ -16,6 +19,7 @@ import { snapshotSkillDefinition } from '../platform/skill/snapshot.js';
 interface Config {
   workspaceRoot?: string;
   bindings?: readonly TeamSkillBindingConfig[];
+  scopes?: LifecycleScopes;
 }
 
 export function skillProtocolMetadata(definition: SkillDefinition): {
@@ -49,10 +53,12 @@ export class TeamSkillComposition extends Service {
   static inject = ['skills'];
 
   private readonly workspaceRoot: string;
+  private readonly scopes: LifecycleScopes;
   private readonly bindings: readonly TeamSkillBindingConfig[];
 
   constructor(context: Context, config: Config = {}) {
     super(context, 'teamSkillComposition');
+    this.scopes = structuredClone(config.scopes ?? {});
     this.workspaceRoot = config.workspaceRoot ?? process.cwd();
     this.bindings = Object.freeze(structuredClone(config.bindings ?? []));
   }
@@ -79,6 +85,13 @@ export class TeamSkillComposition extends Service {
     }
     for (const binding of this.bindings) names.add(binding.skill);
 
+    for (const scope of [
+      this.scopes.global,
+      ...Object.values(this.scopes.phases ?? {}),
+      ...Object.values(this.scopes.works ?? {}),
+    ]) {
+      for (const skill of scope?.skills ?? []) names.add(skill);
+    }
     const catalog = await Promise.all(
       [...names].sort().map((name) => this.resolveCatalogEntry(name, signal)),
     );
@@ -86,6 +99,7 @@ export class TeamSkillComposition extends Service {
       effectiveComposition: compileEffectiveSkillComposition({
         definition,
         bindings: this.bindings,
+        scopes: this.scopes,
         catalog,
       }),
       catalog: new Map(catalog.map((entry) => [entry.snapshot.name, entry])),
@@ -149,10 +163,17 @@ export class TeamSkillComposition extends Service {
     const insertion = firstGuidance < 0 ? compiled.layers.length : firstGuidance;
     return createEffectiveWorkSkillComposition({
       workKind: compiled.workKind,
+      ...(compiled.mcpCapabilities ? { mcpCapabilities: compiled.mcpCapabilities } : {}),
       layers: [
         ...compiled.layers.slice(0, insertion),
         ...dynamic,
-        ...compiled.layers.slice(insertion),
+        ...compiled.layers
+          .slice(insertion)
+          .filter(
+            (layer) =>
+              !layer.bindingId?.startsWith('scope:') ||
+              !dynamic.some((entry) => entry.skill.name === layer.skill.name),
+          ),
       ].map((layer, index) => ({ ...layer, order: index })),
     });
   }

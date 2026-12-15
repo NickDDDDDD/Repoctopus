@@ -84,6 +84,34 @@ describe('third-party provenance', () => {
     expect(result.fileCount).toBe(113);
   });
 
+  it('rejects an unpinned or misattributed single-file Comet refresh', async () => {
+    const root = await provenanceFixture();
+    const file = path.join(root, 'third_party/comet/source-manifest.json');
+    const manifest = JSON.parse(await readFile(file, 'utf8')) as {
+      files: Array<{
+        target: string;
+        sourceCommit?: string;
+        sourceVersion?: string;
+        sourceSha256: string;
+      }>;
+    };
+    const reader = manifest.files.find(
+      (item) => item.target === 'platform/filesystem/race-safe-read.ts',
+    )!;
+    expect(reader.sourceVersion).toBe('0.5.9');
+    expect(reader.sourceCommit).toBe('bdcf1567967e7dc37f3a20a2c0d3567a0853f2bf');
+    const original = { ...reader };
+    for (const patch of [
+      { sourceCommit: 'master' },
+      { sourceVersion: '0.5.1' },
+      { sourceSha256: 'a'.repeat(64) },
+    ]) {
+      Object.assign(reader, original, patch);
+      await writeFile(file, JSON.stringify(manifest));
+      const result = await checkProvenance(root);
+      expect(result.findings).toContain('Invalid provenance entry: ' + reader.target);
+    }
+  });
   it('rejects a modified Cordis source file', async () => {
     const root = await provenanceFixture();
     const target = path.join(root, 'third_party', 'cordis', 'src', 'context.ts');
@@ -357,7 +385,11 @@ describe('development source provenance audit', () => {
     async (kind) => {
       const root = await provenanceFixture(true);
       await mkdir(path.join(root, 'scripts/provenance'), { recursive: true });
-      for (const file of ['scripts/check-provenance.mjs', 'scripts/provenance/comet.mjs']) {
+      for (const file of [
+        'scripts/check-provenance.mjs',
+        'scripts/provenance/comet.mjs',
+        'platform/provenance/check.ts',
+      ]) {
         await cp(path.join(productRoot, file), path.join(root, file));
       }
       const run = () =>

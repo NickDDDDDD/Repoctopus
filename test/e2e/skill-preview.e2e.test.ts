@@ -72,6 +72,40 @@ async function previewFailure(cwd: string): Promise<CliResult<never>> {
 }
 
 describe('public skill preview', () => {
+  it('previews inherited guidance and narrowed tools for all nine Work kinds', async () => {
+    const cwd = await workspace({
+      ...config,
+      lifecycle: {
+        ...config.lifecycle,
+        global: { skills: ['team-api-review'], mcp: ['docs', 'search'] },
+        phases: { build: { mcp: [{ server: 'docs', tools: ['query', 'read'] }] } },
+        works: { 'build.execute': { mcp: [{ server: 'docs', tools: ['read'] }] } },
+      },
+    });
+    const { stdout } = await exec(process.execPath, [entry, 'skill', 'preview', '--json'], { cwd });
+    const preview = (JSON.parse(stdout) as CliResult<WorkSkillPreview>).result!;
+    expect(preview.works).toHaveLength(9);
+    for (const work of preview.works) {
+      const expected =
+        work.kind === 'build.execute'
+          ? ['mcp:docs:read']
+          : work.phase === 'build'
+            ? ['mcp:docs:query', 'mcp:docs:read']
+            : ['mcp:docs'];
+      expect(work.mcpCapabilities).toEqual([...expected, 'mcp:search']);
+      for (const variant of work.variants) {
+        const guidance = variant.layers.filter((layer) => layer.name === 'team-api-review');
+        expect(guidance).toHaveLength(1);
+        expect(guidance[0]?.bindingId).toBe(
+          work.kind === 'build.check' ? 'team-api-review' : 'scope:global:team-api-review',
+        );
+      }
+    }
+    const human = await exec(process.execPath, [entry, 'skill', 'preview'], { cwd });
+    expect(human.stdout).toContain('MCP: mcp:docs:read, mcp:search');
+    expect(await readdir(cwd)).toEqual(['.agents', 'repoctopus.yaml']);
+  });
+
   it('shows the effective order and conditional Build variants without writing Workspace state', async () => {
     const cwd = await workspace();
     const result = await exec(process.execPath, [entry, 'skill', 'preview', '--json'], { cwd });

@@ -4,8 +4,21 @@ import path from 'node:path';
 
 import type { ArtifactStore, PutArtifactOptions } from '../../domains/evidence/ports.js';
 import { EVIDENCE_API_VERSION, type ArtifactRef } from '../../domains/evidence/types.js';
-import { readFileRaceSafe } from '../filesystem/race-safe-read.js';
+import { RaceSafeReadError, readFileRaceSafe } from '../filesystem/race-safe-read.js';
 import { linkWithRetry, unlinkWithRetry } from '../filesystem/transient-retry.js';
+
+// Publishing an immutable object removes its temporary hard link, which changes
+// ctime. Discard an unstable read and observe once more. Callers still verify
+// every byte against the proposed contents or the recorded digest and size.
+async function readObject(file: string, size: number): Promise<Buffer> {
+  const observe = () => readFileRaceSafe(file, Math.max(1, size), { label: 'artifact object' });
+  try {
+    return (await observe()).bytes;
+  } catch (error) {
+    if (!(error instanceof RaceSafeReadError) || error.reason !== 'changed') throw error;
+    return (await observe()).bytes;
+  }
+}
 
 export class FileArtifactStore implements ArtifactStore {
   constructor(private readonly workspace: string) {}
@@ -29,11 +42,7 @@ export class FileArtifactStore implements ArtifactStore {
     const target = this.objectPath(sha256);
     await mkdir(path.dirname(target), { recursive: true });
     try {
-      const existing = (
-        await readFileRaceSafe(target, Math.max(1, bytes.byteLength), {
-          label: 'artifact object',
-        })
-      ).bytes;
+      const existing = await readObject(target, bytes.byteLength);
       if (!existing.equals(bytes)) throw new Error(`Artifact digest collision: ${sha256}`);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -49,11 +58,7 @@ export class FileArtifactStore implements ArtifactStore {
         await linkWithRetry(temporary, target);
       } catch (publishError) {
         if ((publishError as NodeJS.ErrnoException).code !== 'EEXIST') throw publishError;
-        const winner = (
-          await readFileRaceSafe(target, Math.max(1, bytes.byteLength), {
-            label: 'artifact object',
-          })
-        ).bytes;
+        const winner = await readObject(target, bytes.byteLength);
         if (!winner.equals(bytes)) {
           throw new Error(`Artifact digest collision: ${sha256}`, { cause: publishError });
         }
@@ -75,11 +80,7 @@ export class FileArtifactStore implements ArtifactStore {
   }
 
   async read(reference: ArtifactRef): Promise<Buffer> {
-    const contents = (
-      await readFileRaceSafe(this.objectPath(reference.sha256), Math.max(1, reference.size), {
-        label: 'artifact object',
-      })
-    ).bytes;
+    const contents = await readObject(this.objectPath(reference.sha256), reference.size);
     const digest = createHash('sha256').update(contents).digest('hex');
     if (digest !== reference.sha256 || contents.byteLength !== reference.size) {
       throw new Error(`Artifact integrity check failed: ${reference.sha256}`);

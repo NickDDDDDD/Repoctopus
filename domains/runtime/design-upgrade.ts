@@ -1,0 +1,280 @@
+import { classifyWorkContinuation } from '../change-lifecycle/continuation.js';
+import { hashProjectConfig } from '../project-configuration/config.js';
+import type { EffectiveProjectConfig } from '../project-configuration/types.js';
+import { createHash } from 'node:crypto';
+import type { CompositionIdentitySnapshot } from '../composition/types.js';
+import type { RunState } from '../engine/types.js';
+import type { TrajectoryEvent } from '../trajectory/types.js';
+import { canonicalJson } from '../workflow-contract/canonical.js';
+
+// Fingerprints of the ordered builtin catalogs from the two public Windows packages.
+// Workspace-specific config is checked independently, including each plugin's config.
+const SOURCE = '40fadadf2eabf5e7ea519f10d294ccea77f1b49d5f5162bc853ad29951a8784a';
+const TARGET = 'd6343957a60caf23c6e51d92911afe28f3c52e80fcb77fc1d228a435c47c1b6a';
+export const UPGRADE = 'design-revision/v0.1.10-to-v1.0.0';
+
+function implementation(identity: CompositionIdentitySnapshot) {
+  return createHash('sha256')
+    .update(
+      canonicalJson(
+        identity.plugins.map((plugin) => {
+          const copy: Partial<typeof plugin> = { ...plugin };
+          delete copy.configDigest;
+          return copy;
+        }),
+      ),
+    )
+    .digest('hex');
+}
+
+function hash(value: unknown) {
+  return createHash('sha256').update(canonicalJson(value)).digest('hex');
+}
+
+// In v0.1.10 execution included delivery settings. v1.0.0 freezes these at
+// publication instead. Prove the old binding before deriving the new identity.
+function legacyConfiguration(config: EffectiveProjectConfig, includeProfiles: boolean) {
+  const shared = { ...config.shared };
+  delete shared.telemetry;
+  if (!includeProfiles) shared.profiles = [];
+  const sharedDigest = hashProjectConfig(shared);
+  const localDigest = config.local ? hashProjectConfig(config.local) : null;
+  return { sharedDigest, localDigest, effectiveDigest: hash({ sharedDigest, localDigest }) };
+}
+
+export function assertUpgradePair(
+  source: CompositionIdentitySnapshot,
+  target: CompositionIdentitySnapshot,
+  config: EffectiveProjectConfig,
+  boundDigest: unknown,
+) {
+  if (
+    source.id !== 'repoctopus-project' ||
+    source.kind !== 'project' ||
+    target.kind !== source.kind ||
+    target.id !== source.id ||
+    implementation(source) !== SOURCE ||
+    implementation(target) !== TARGET
+  ) {
+    throw new Error(
+      'migration_required: unsupported project implementation. Use the verified v0.1.10 and v1.0.0 package pair.',
+    );
+  }
+  if (
+    !source.configuration ||
+    canonicalJson(source.configuration) !== canonicalJson(legacyConfiguration(config, false)) ||
+    boundDigest !== 'sha256:' + legacyConfiguration(config, true).effectiveDigest ||
+    source.plugins.some((plugin, index) => {
+      if (plugin.id === 'delivery-file') {
+        const workspaceRoot = '@repoctopus/workspace-root';
+        const githubTokenVariable = config.shared.delivery?.publication.apiCredential?.variable;
+        return (
+          plugin.configDigest !==
+            'sha256:' +
+              hash({ workspaceRoot, ...(githubTokenVariable ? { githubTokenVariable } : {}) }) ||
+          target.plugins[index]?.configDigest !== 'sha256:' + hash({ workspaceRoot })
+        );
+      }
+      return plugin.configDigest !== target.plugins[index]?.configDigest;
+    })
+  ) {
+    throw new Error(
+      'migration_required: restore the original Workspace configuration before recovery.',
+    );
+  }
+}
+
+export function assertDesignRevision(state: RunState, history: readonly TrajectoryEvent[]) {
+  const l = state.changeLifecycle,
+    build = l?.buildProtocol,
+    work = l?.currentWork;
+  if (
+    state.schemaVersion !== 1 ||
+    state.workflowName !== 'change-lifecycle-host' ||
+    state.workflowVersion !== '4.12.0' ||
+    state.workflowDigest !== '8014b883a97c7b75580fb6141e0d131154fb77cce8b206af177ed6e50dc0a90b' ||
+    state.status !== 'running' ||
+    state.pendingActionId !== null ||
+    state.reconciliationRequired !== false ||
+    l?.schemaVersion !== 2 ||
+    l.identity.runId !== state.runId ||
+    l.definition.digest !==
+      'sha256:7eebe322d5319097e2cf854bdc5ffad58dbf5937ea191b8aee157ad568cb959a' ||
+    l.phase !== 'design' ||
+    l.mode ||
+    l.waitCondition ||
+    l.blocker ||
+    l.strategyProposal ||
+    l.strategyRevisionRequest ||
+    l.archiveDeliveryInput ||
+    l.specificationClosure ||
+    l.publicationReceipt ||
+    work?.kind !== 'specification.plan' ||
+    work.phase !== 'design' ||
+    work.checkEpoch !== l.checkEpoch ||
+    build?.schemaVersion !== 3 ||
+    build.status !== 'suspended-for-design' ||
+    build.suspension?.reasonCode !== 'semantic-drift' ||
+    !build.checkEvidence?.accepted ||
+    !build.packageCompletions.length ||
+    !state.acceptedEvidenceBundleIds.length
+  ) {
+    throw new Error(
+      'migration_required: expected a Design revision after Verify with no pending action or publication. Inspect run status in the original version.',
+    );
+  }
+  const transitions = history.flatMap((e) =>
+    e.data.changeLifecycleTransition ? [e.data.changeLifecycleTransition] : [],
+  );
+  const last = transitions.at(-1);
+  while (transitions.at(-1)?.transitionId === 'design.work-repaired') transitions.pop();
+  if (
+    last?.transitionId !== 'design.work-repaired' ||
+    last.workId !== work.workId ||
+    last.revision !== l.revision ||
+    last.to.phase !== 'design' ||
+    last.to.checkEpoch !== l.checkEpoch ||
+    transitions.at(-1)?.transitionId !== 'archive.planning-drift' ||
+    transitions.at(-2)?.transitionId !== 'verify.satisfied'
+  ) {
+    throw new Error(
+      'migration_required: Design repair history does not match this checkpoint. Preserve the original Run.',
+    );
+  }
+
+  const execution = state.workExecution;
+  if (!execution) return;
+  // The regular pull cannot reconcile before composition adoption. Classify
+  // without writing, then require this Run's original claim before the repair.
+  const recovery = classifyWorkContinuation({ runStatus: state.status, lifecycle: l, execution });
+  const claim = history.findLast((e) => e.type === 'work.claimed');
+  if (
+    recovery.reason !== 'checkpoint-superseded' ||
+    execution.schemaVersion !== 3 ||
+    !['claimed', 'context-delivered', 'not-executed', 'outcome', 'validated'].includes(
+      execution.status,
+    ) ||
+    execution.pendingSubmission ||
+    execution.unknownKind ||
+    (['claimed', 'context-delivered'].includes(execution.status) && execution.hostInvocation) ||
+    !execution.workId ||
+    execution.workId === work.workId ||
+    !Number.isSafeInteger(execution.checkEpoch) ||
+    execution.checkEpoch < 0 ||
+    execution.checkEpoch > l.checkEpoch ||
+    !execution.intentId ||
+    !execution.packet?.packetDigest ||
+    !Number.isSafeInteger(execution.attempt) ||
+    execution.attempt < 1 ||
+    !claim ||
+    claim.runId !== state.runId ||
+    claim.data.phase !== 'design' ||
+    claim.data.workKind !== 'specification.plan' ||
+    claim.data.workId !== execution.workId ||
+    claim.data.checkEpoch !== execution.checkEpoch ||
+    claim.data.attempt !== execution.attempt ||
+    claim.data.intentId !== execution.intentId ||
+    claim.data.packetDigest !== execution.packet.packetDigest ||
+    history.indexOf(claim) >=
+      history.findLastIndex((e) => e.data.changeLifecycleTransition === last)
+  ) {
+    throw new Error(
+      'migration_required: cannot retire Design execution (' +
+        recovery.reason +
+        ', status=' +
+        execution.status +
+        '). Preserve the original Run and reconcile any pending Host result.',
+    );
+  }
+  return {
+    reason: 'checkpoint-superseded' as const,
+    retiredWorkId: execution.workId,
+    retiredCheckEpoch: execution.checkEpoch,
+    attempt: execution.attempt,
+    nextWorkId: work.workId,
+    nextCheckEpoch: l.checkEpoch,
+  };
+}
+
+export function assertSkillUpgrade(
+  state: RunState,
+  targetSkills: RunState['skillUsageSnapshots'],
+  effective: string,
+) {
+  if (
+    state.changeLifecycle?.skillCompositionDigest !==
+      'sha256:fe4ed954250954a30a62b12de420ddf903a374a061fc8fbcc121d7df19534d84' ||
+    effective !== 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e' ||
+    !state.skillUsageSnapshots ||
+    hash(state.skillUsageSnapshots) !==
+      '0726eb68287210bde956afa234779df830a35e834a11343f2c4115035bfd0738' ||
+    !targetSkills ||
+    hash(targetSkills) !== 'b7e6eeb6af092a8c5436856b36cc9a4810ab54a86c120b834ad84256218f3887'
+  ) {
+    throw new Error(
+      'migration_required: Skill bindings do not match the reviewed builtin snapshots.',
+    );
+  }
+}
+export function designUpgradeCommit(
+  previous: RunState,
+  target: CompositionIdentitySnapshot,
+  sequence: number,
+  timestamp: string,
+  projectConfigDigest: string,
+  skills: NonNullable<RunState['skillUsageSnapshots']>,
+  skillCompositionDigest: `sha256:${string}`,
+  retirement: ReturnType<typeof assertDesignRevision>,
+) {
+  if (
+    !previous.trigger ||
+    !previous.changeLifecycle ||
+    previous.trigger.identityDigest !== 'sha256:' + hash(previous.trigger.facts)
+  )
+    throw new Error('migration_required: missing trigger');
+  const facts = { ...previous.trigger.facts, projectConfigDigest };
+  const state: RunState = {
+    ...previous,
+    skillUsageSnapshots: skills,
+    changeLifecycle: { ...previous.changeLifecycle, skillCompositionDigest },
+    trigger: { ...previous.trigger, identityDigest: `sha256:${hash(facts)}`, facts },
+    composition: target,
+    updatedAt: timestamp,
+    stateVersion: previous.stateVersion + 1,
+  };
+  if (retirement) delete state.workExecution;
+  const previousCompositionDigest = previous.composition.compositionDigest;
+  const compositionDigest = target.compositionDigest;
+  const event: TrajectoryEvent = {
+    schemaVersion: 1,
+    sequence,
+    eventId: createHash('sha256')
+      .update(
+        [state.runId, previousCompositionDigest, compositionDigest, 'composition.changed'].join(
+          ':',
+        ),
+      )
+      .digest('hex'),
+    timestamp,
+    type: 'composition.changed',
+    runId: state.runId,
+    stateVersion: state.stateVersion,
+    compositionDigest,
+    data: {
+      upgrade: UPGRADE,
+      ...(retirement ? { executionRetirement: retirement } : {}),
+      previousSkills: previous.skillUsageSnapshots,
+      previousSkillCompositionDigest: previous.changeLifecycle.skillCompositionDigest,
+      skillCompositionDigest,
+      previousTriggerDigest: previous.trigger.identityDigest,
+      previousProjectConfigDigest: previous.trigger.facts.projectConfigDigest,
+      projectConfigDigest,
+      previousCompositionDigest,
+      compositionDigest,
+      changedPluginIds: target.plugins
+        .filter((p, i) => p.descriptorDigest !== previous.composition.plugins[i]?.descriptorDigest)
+        .map((p) => p.id),
+    },
+  };
+  return { state, event };
+}

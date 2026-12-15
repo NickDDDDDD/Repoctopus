@@ -1,0 +1,47 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const slug = Astro.url.pathname.slice(base.length).split('/').filter(Boolean).join('-') || 'index';
+---
+<div class="doc-title">
+  <PageTitle />
+  {import.meta.env.PROD && slug !== '404' && (
+    <div class="doc-actions">
+    <a href={`${base}/workshop.html#${slug}`}>演示</a>
+    <details>
+      <summary>下载 Markdown</summary>
+      <nav aria-label="下载 Markdown">
+        <a href={`${base}/markdown/${slug}.md`} download={`repoctopus-${slug}.md`}>当前页</a>
+        <a href={`${base}/markdown/repoctopus.md`} download="repoctopus.md">完整手册</a>
+      </nav>
+    </details>
+    </div>
+  )}
+</div>
+<style>
+  .doc-title { display:flex; align-items:baseline; gap:.6rem 1rem; flex-wrap:wrap; justify-content:space-between; }
+  .doc-actions { display:flex; align-items:center; gap:1rem; font-size:.9rem; }
+  .doc-actions > a { color:var(--sl-color-accent); text-decoration:none; }
+  .doc-actions > a:hover { text-decoration:underline; }
+  details { position:relative; font-size:.9rem; }
+  summary { cursor:pointer; color:var(--sl-color-accent); padding:.3rem 0; }
+  nav { position:absolute; inset-inline-end:0; z-index:3; width:max-content; min-width:100%; border:1px solid var(--docs-line); background:var(--docs-surface); padding:.35rem; box-shadow:0 .5rem 1.5rem #0002; border-radius:.5rem; }
+  nav a { display:block; text-decoration:none; padding:.38rem .75rem; color:var(--sl-color-white); border-radius:.3rem; }
+  nav a:hover, nav a:focus-visible { background:var(--sl-color-accent-low); }
+  @media(max-width: 42rem) { nav { inset-inline:0 auto; } }
+</style>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.doc-title details');
+  if (menu) {
+    document.addEventListener('click', (event) => {
+      if (event.target instanceof Element && !menu.querySelector('summary')?.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      }
+    });
+  }
+</script>

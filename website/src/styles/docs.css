@@ -237,3 +237,7 @@ main > .content-panel + .content-panel {
     font-weight: 650;
   }
 }
+
+.sl-markdown-content :is(h2, h3), h1#_top {
+  text-wrap: balance;
+}

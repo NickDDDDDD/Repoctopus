@@ -71,11 +71,15 @@ function teamSkillSelection(
   workspaceRoot: string,
   config: EffectiveProjectConfig,
 ): CompositionPluginSelection {
-  const bindings = config.shared.lifecycle?.skillBindings.bindings ?? [];
+  const { skillBindings, ...scopes } = config.shared.lifecycle ?? {};
+  const team = {
+    bindings: skillBindings?.bindings ?? [],
+    ...(Object.keys(scopes).length ? { scopes } : {}),
+  };
   return runtimeSelection(
     'team-skill-composition',
-    { workspaceRoot, bindings },
-    { workspaceRoot: WORKSPACE_ROOT_IDENTITY, bindings },
+    { workspaceRoot, ...team },
+    { workspaceRoot: WORKSPACE_ROOT_IDENTITY, ...team },
   );
 }
 

@@ -4,11 +4,15 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/check-links.mjs",
+    "build": "astro build && node scripts/export-markdown.mjs && node scripts/check-links.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.2",
     "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "node-html-markdown": "2.0.0",
+    "node-html-parser": "6.1.13"
   }
 }

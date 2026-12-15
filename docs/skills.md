@@ -74,6 +74,56 @@ repoctopus.cmd skill get --workspace . --audience user --name tdd --json
 
 Change lifecycle definition 为每个 Work kind 固定一个 action Skill、有序 augmentation Skills、独立 Method Profile、能力、side-effect class、写入范围、输出契约、Validator 和 checkpoint。Runtime 解析并冻结真实正文，把它们装入不可变执行包而不只记录名称；Method Profile 不经过 Skill Registry，也不能由调用方参数替换或伪装成 Skill。
 
+## 全局、阶段与工作配置
+
+在工作区根目录的 `repoctopus.yaml` 下配置 `lifecycle`。下面的例子让所有工作加载团队规范，让 Build 额外加载编码规范，让执行编码的工作再加载前端规范。每个示例 Skill 都需要有对应的项目文件，例如 `.agents/skills/team-guide/SKILL.md`。
+
+```yaml
+lifecycle:
+  global:
+    skills: [team-guide]
+    mcp:
+      - server: docs
+        tools: [search, read]
+  phases:
+    build:
+      skills: [clean-code]
+    design:
+      mcp:
+        - server: figma
+          tools: [get_design_context]
+  works:
+    build.execute:
+      skills: [frontend-design]
+      mcp:
+        - server: docs
+          tools: [read]
+```
+
+| 阶段      | 可用的工作名                                                    |
+| --------- | --------------------------------------------------------------- |
+| `open`    | `change.intake`                                                 |
+| `design`  | `specification.plan`                                            |
+| `build`   | `build.configure`、`build.plan`、`build.execute`、`build.check` |
+| `verify`  | `evidence.verify`                                               |
+| `archive` | `specification.close`、`delivery.publish`                       |
+
+`plan-evidence` 由运行时自动处理，没有独立的执行包。每一层可单独写 `skills` 或 `mcp`。名称区分大小写，作用域和列表不能为空。个人配置不能覆盖团队声明。
+
+**Skill 合并顺序**为内置方法、全局、阶段、具体工作、显式 guidance。同一 Skill 出现在多个简写列表时保留第一次的位置。与原有显式绑定重叠时保留显式绑定的 ID 和排序。简写仅添加只读指导，替换插槽仍用下文的 `skillBindings`。创建 Run 时冻结组合，变更后请用新 Run 验证。
+
+运行 `repoctopus.cmd skill preview --workspace .` 可以在启动前核对每个工作的 Skill 顺序与 MCP 能力。加上 `--json` 后，已声明工具的工作会返回 `mcpCapabilities`。预览不连接宿主或服务器。
+
+### 宿主 MCP 契约
+
+MCP 连接、凭据、调用前授权和工具执行由宿主负责。共享文件只接受逻辑名称。优先用 `server` 和非空 `tools` 列表精确授权。简写 `mcp: [docs]` 允许整个服务，包括其未来新增工具。同一层不能重复声明同名服务。不同层声明同名服务时，最具体层的列表完整替换上层列表，其他服务继续继承。声明工具不会扩大工作写入路径或改变副作用限制。
+
+1. 宿主先检查实际可用的服务与工具。外部 Runner 在 `run work-claim --host-capabilities` 的逗号分隔列表中加入相应能力，同时保留原有工作能力。服务简写要求 `mcp:docs`，明确列出的工具各要求一个精确标识，如 `mcp:docs:read`。上例的 `build.execute` 只要求 `mcp:docs:read`，并不要求 `mcp:docs:search`。缺少能力时领取失败。
+2. 宿主按 `packet.hostRequirement.capabilities` 限制本次可调用工具。内嵌宿主可在调用前用当前会话执行 `runtimeWorkGuard.authorize`，传入 `kind: 'mcp'` 和 `call: 'mcp:docs:read'`，结束后调用 `complete` 记录结果。
+3. 启用了 MCP 的 Work 成功提交时，外部 Runner 在 `run work-outcome` 附上 `--mcp-calls mcp:docs:read`，多次调用按顺序用逗号分隔。未调用时写 `--mcp-calls none`。内嵌宿主对应返回 `mcpCalls: ['mcp:docs:read']` 或 `mcpCalls: []`。上限为 256 次，禁止附带参数、凭据或工具输出。缺少必填清单或越界会拒绝提交。
+
+运行时核验的是宿主声明和回执，无法发现外部宿主隐瞒的调用。宿主需要自行隔离未授权工具。仅在 YAML 填写名称不会启动服务器、安装工具或强制模型调用工具。
+
 ## 团队生命周期组合
 
 团队在受版本控制的 `repoctopus.yaml` 中声明 guidance 或显式 slot replacement：

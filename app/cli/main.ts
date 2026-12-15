@@ -1,3 +1,4 @@
+import { recoverDesign } from '../../services/design-upgrade.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
@@ -188,6 +189,7 @@ const COMMANDS = new Set([
   'run present',
   'run record',
   'run resume',
+  'run recover-design',
   'change reconcile',
   'delivery checkpoint',
   'delivery prepare',
@@ -255,6 +257,7 @@ const CLI_FLAGS = new Set([
   'host-id',
   'packet-digest',
   'consumed-layers',
+  'mcp-calls',
   'host-capabilities',
   'skill-reference-host',
   'language',
@@ -288,6 +291,7 @@ const CLI_FLAGS = new Set([
   'scan-root',
   'skip-pointer',
   'entry-hosts',
+  'reviewed-heads',
   'preview',
   'layout',
   'repositories',
@@ -302,6 +306,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec approval status', ['change']],
   ['spec approval review', ['change']],
   ['run status', ['run']],
+  ['run recover-design', ['run']],
   ['run next', ['run']],
   ['run verify', ['run']],
   ['run decision', ['run']],
@@ -1726,6 +1731,7 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
   const structuredResult = resultFile
     ? (JSON.parse(await readFile(path.resolve(resultFile), 'utf8')) as WorkExecutionResult)
     : undefined;
+  const mcpCalls = stringFlag(parsed, 'mcp-calls');
   const findingsFile = stringFlag(parsed, 'findings-file');
   const findings = findingsFile
     ? (JSON.parse(
@@ -1761,6 +1767,11 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
           .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
         ...(structuredResult ? { result: structuredResult } : {}),
         ...(findings ? { findings } : {}),
+        ...(mcpCalls === undefined
+          ? {}
+          : {
+              mcpCalls: mcpCalls === 'none' ? [] : mcpCalls.split(',').map((call) => call.trim()),
+            }),
         ...(receiptsFile ? { delegationReceipts } : {}),
       },
     );
@@ -2363,6 +2374,27 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
+  if (command === 'run recover-design') {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    const runId = stringFlag(parsed, 'run', { required: true })!;
+    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+    try {
+      const result = await recoverDesign(
+        app.context,
+        workspace,
+        runId,
+        stringFlag(parsed, 'reviewed-heads'),
+      );
+      return successEnvelope({
+        command,
+        runId,
+        result,
+        nextActions: ['repoctopus run resume --run ' + runId + ' --json'],
+      });
+    } finally {
+      await app.close();
+    }
+  }
   if (command === 'run resume') return runResume(parsed);
   if (command === 'change reconcile') return changeReconcile(parsed);
   if (command === 'delivery checkpoint') return deliveryCheckpoint(parsed);
