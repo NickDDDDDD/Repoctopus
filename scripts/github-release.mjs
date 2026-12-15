@@ -1,3 +1,4 @@
+import { assertUpgradeAcceptance } from './upgrade-policy.mjs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -191,11 +192,14 @@ async function seal(source, directory) {
     await readFile(process.env.RELEASE_WORKFLOW_EVIDENCE, 'utf8'),
   );
   assertWorkflowAcceptance(workflowEvidence, files[0]);
+  const upgrades = JSON.parse(await readFile(process.env.RELEASE_UPGRADE_EVIDENCE, 'utf8'));
+  assertUpgradeAcceptance(upgrades, files[0]);
   await writeFile(path.join(directory, checksums), sums(files), { flag: 'wx' });
   files.push(await describeFile(directory, checksums));
   const receipt = {
     ...source,
-    schemaVersion: 1,
+    upgrades,
+    schemaVersion: 2,
     run: numericId(process.env.GITHUB_RUN_ID),
     attempt: numericId(process.env.GITHUB_RUN_ATTEMPT),
     ciRun: numericId(process.env.RELEASE_CI_RUN),
@@ -237,7 +241,7 @@ async function readCandidate(source, directory) {
     entries.length !== names.length + 1 ||
     !entries.includes(receiptName) ||
     !names.every((name) => entries.includes(name)) ||
-    receipt.schemaVersion !== 1 ||
+    receipt.schemaVersion !== 2 ||
     receipt.commit !== source.commit ||
     receipt.tag !== source.tag ||
     receipt.version !== source.version ||
@@ -249,6 +253,7 @@ async function readCandidate(source, directory) {
   ) {
     throw new Error('Candidate artifact does not match the selected release source');
   }
+  assertUpgradeAcceptance(receipt.upgrades, receipt.files[0]);
   await verifyCandidateFiles(directory, receipt.files);
   if (
     (await readFile(path.join(directory, 'SHA256SUMS'), 'utf8')) !== sums(receipt.files.slice(0, 2))
