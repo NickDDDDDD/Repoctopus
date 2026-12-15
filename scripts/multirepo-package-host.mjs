@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createRequire } from 'node:module';
+import { URL } from 'node:url';
 
 const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -116,7 +117,26 @@ function run(command, argv, cwd, expected = [0]) {
 }
 
 const git = (name, ...argv) => run('git', argv, repository(name)).stdout.trim();
+let interruptSubmission = false;
 function cli(label, argv, expectOk = true) {
+  if (interruptSubmission && argv[1] === 'work-outcome') {
+    interruptSubmission = false;
+    run(
+      process.execPath,
+      [
+        '--import',
+        new URL('./interrupt-design-submission.mjs', import.meta.url).href,
+        entry,
+        ...argv,
+        '--workspace',
+        workspace,
+        '--json',
+      ],
+      workspace,
+      [86],
+    );
+    return;
+  }
   const result = run(
     process.execPath,
     [entry, ...argv, '--workspace', workspace, '--json'],
@@ -1470,7 +1490,8 @@ for (let step = 0; step < 40; step++) {
         selectPackage(dir) {
           entry = path.join(dir, 'bin', 'repoctopus.js');
         },
-        executeDesign() {
+        executeDesign(interrupt = false) {
+          interruptSubmission = interrupt;
           const claim = claimCurrent();
           inspectPacket(claim);
           build(claim);

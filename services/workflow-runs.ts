@@ -4307,7 +4307,21 @@ export class WorkflowRuns extends Service {
     const operation = this.operations.run<RuntimeResult<RunStatusView>>(
       { cancellable: false, signal },
       async () => {
-        const state = await this.ctx.runStore.loadRun(runId);
+        let state = await this.ctx.runStore.loadRun(runId);
+        const design = state.changeLifecycle?.currentWork;
+        const pendingDesign = state.workExecution;
+        if (
+          state.status === 'running' &&
+          design?.kind === 'specification.plan' &&
+          pendingDesign?.status === 'submitted' &&
+          pendingDesign.workId === design.workId &&
+          pendingDesign.checkEpoch === design.checkEpoch &&
+          pendingDesign.pendingSubmission?.outcome.status === 'succeeded' &&
+          pendingDesign.pendingSubmission.rawPayload === undefined
+        ) {
+          await this.ctx.managedWorkExecutor.resumePendingDesign(runId, pendingDesign);
+          state = await this.ctx.runStore.loadRun(runId);
+        }
         if (state.changeLifecycle) {
           const work = state.changeLifecycle.currentWork;
           const execution = state.workExecution;

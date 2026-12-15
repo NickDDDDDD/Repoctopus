@@ -578,7 +578,13 @@ export class ManagedWorkExecutor extends Service {
       return incomplete;
     }
     const acceptance = await this.ctx.workDispatcher.acceptOutcome(
-      this.ctx.workDispatcher.outcome(intent, hostOutcome.status, hostOutcome.summary),
+      this.ctx.workDispatcher.outcome(
+        intent,
+        hostOutcome.status,
+        hostOutcome.summary,
+        existing?.pendingSubmission ? existing.pendingSubmission.payloadDigest : undefined,
+      ),
+      existing?.pendingSubmission ?? undefined,
     );
     return { ...incomplete, acceptance };
   }
@@ -736,6 +742,35 @@ export class ManagedWorkExecutor extends Service {
       throw new Error('Work content request does not match the active external invocation');
     }
     return packet;
+  }
+
+  async resumePendingDesign(runId: string, checkpoint: WorkExecutionCheckpoint) {
+    const { intent, packet } = await this.ctx.workExecutionAuthority.loadAuthoritativePacket(runId);
+    const pending = checkpoint.pendingSubmission,
+      invocation = checkpoint.hostInvocation;
+    if (
+      packet.work.kind !== 'specification.plan' ||
+      checkpoint.status !== 'submitted' ||
+      !pending ||
+      !invocation ||
+      intent.intentId !== checkpoint.intentId ||
+      invocation.packet.packetDigest !== packet.identity.packetDigest
+    ) {
+      throw new Error('Pending Design no longer matches the authoritative invocation');
+    }
+    const parsed = parseHostOutcomeEnvelope(pending.outcome, {
+      invocationId: invocation.invocationId,
+      hostId: invocation.host.id,
+      packetDigest: packet.identity.packetDigest,
+    });
+    return this.completeHostOutcome({
+      intent,
+      packet,
+      invocation,
+      parsed,
+      submissionId: pending.submissionId,
+      existing: checkpoint,
+    });
   }
 
   async acceptExternalOutcome(

@@ -59,7 +59,13 @@ export async function recoverDesign(
         return { value: { adopted: false, runId, stateVersion: state.stateVersion } };
       }
 
-      const retirement = assertDesignRevision(state, trajectory);
+      const execution = assertDesignRevision(state, trajectory);
+      if (execution?.reason === 'validator-pending') {
+        const { intent } = await ctx.workExecutionAuthority.loadAuthoritativePacket(runId);
+        if (intent.compositionDigest !== state.composition.compositionDigest) {
+          throw new Error('migration_required: pending Design intent has a different composition.');
+        }
+      }
       const config = await loadProjectConfig(workspaceRoot);
       assertUpgradePair(
         state.composition,
@@ -131,7 +137,7 @@ export async function recoverDesign(
         'sha256:' + config.effectiveDigest,
         skills,
         effective.digest,
-        retirement,
+        execution,
       );
       if (revision) {
         updated.state.changeLifecycle!.buildProtocol = revision.protocol;

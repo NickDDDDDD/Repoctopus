@@ -1,3 +1,5 @@
+import type { ActionIntent, ClaimedActionOutcome } from '../action/types.js';
+import { createWorkExecutionSubmission } from '../work-execution/submission.js';
 import { classifyWorkContinuation } from '../change-lifecycle/continuation.js';
 import { hashProjectConfig } from '../project-configuration/config.js';
 import type { EffectiveProjectConfig } from '../project-configuration/types.js';
@@ -7,11 +9,11 @@ import type { RunState } from '../engine/types.js';
 import type { TrajectoryEvent } from '../trajectory/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 
-// Fingerprints of the ordered builtin catalogs from the two public Windows packages.
+// Pin the legacy source and the reviewed target containing pending Design recovery.
 // Workspace-specific config is checked independently, including each plugin's config.
 const SOURCE = '40fadadf2eabf5e7ea519f10d294ccea77f1b49d5f5162bc853ad29951a8784a';
-const TARGET = 'd6343957a60caf23c6e51d92911afe28f3c52e80fcb77fc1d228a435c47c1b6a';
-export const UPGRADE = 'design-revision/v0.1.10-to-v1.0.0';
+const TARGET = '3cc307225ae588972d8a9fc96d531ddaf229522e9b6b42d99526645b0ab6fe27';
+export const UPGRADE = 'design-revision/v0.1.10-to-pending-design-v1';
 
 function implementation(identity: CompositionIdentitySnapshot) {
   return createHash('sha256')
@@ -57,7 +59,7 @@ export function assertUpgradePair(
     implementation(target) !== TARGET
   ) {
     throw new Error(
-      'migration_required: unsupported project implementation. Use the verified v0.1.10 and v1.0.0 package pair.',
+      'migration_required: unsupported project implementation. Use the verified v0.1.10 source and the matching Design recovery package.',
     );
   }
   if (
@@ -82,6 +84,75 @@ export function assertUpgradePair(
       'migration_required: restore the original Workspace configuration before recovery.',
     );
   }
+}
+
+// A submitted current Work already has a Host result. Keep it attached to the
+// original packet. Only the normal validator may accept or reject it after adoption.
+function preserveDesignSubmission(
+  state: RunState,
+  history: readonly TrajectoryEvent[],
+  claim: TrajectoryEvent,
+) {
+  const execution = state.workExecution!;
+  const pending = execution.pendingSubmission;
+  const invocation = execution.hostInvocation;
+  const completed = history.findLast((event) => event.type === 'work.host-completed');
+  if (
+    !pending ||
+    pending.schemaVersion !== 1 ||
+    pending.rawPayload !== undefined ||
+    !pending.outcome ||
+    pending.outcome.status !== 'succeeded' ||
+    execution.acceptedSubmission ||
+    execution.actionOutcome ||
+    execution.hostOutcome ||
+    execution.validationRecord ||
+    execution.receiptId ||
+    !invocation?.invocationId ||
+    !invocation.host?.id ||
+    invocation.packet?.packetDigest !== execution.packet.packetDigest ||
+    pending.outcome.invocationId !== invocation.invocationId ||
+    pending.outcome.hostId !== invocation.host.id ||
+    pending.outcome.packetDigest !== execution.packet.packetDigest ||
+    !completed ||
+    completed.runId !== state.runId ||
+    history.indexOf(completed) <= history.indexOf(claim) ||
+    completed.data.workId !== execution.workId ||
+    completed.data.checkEpoch !== execution.checkEpoch ||
+    completed.data.attempt !== execution.attempt ||
+    completed.data.invocationId !== invocation.invocationId ||
+    completed.data.hostId !== invocation.host.id ||
+    completed.data.packetDigest !== execution.packet.packetDigest ||
+    completed.data.submissionId !== pending.submissionId ||
+    completed.data.submissionDigest !== pending.payloadDigest ||
+    completed.data.result !== pending.outcome.status
+  ) {
+    throw new Error(
+      'migration_required: cannot verify the pending Design submission. Preserve the original Run and submission.',
+    );
+  }
+  try {
+    const expected = createWorkExecutionSubmission(pending.submissionId, pending.outcome);
+    if (
+      expected.submissionId !== pending.submissionId ||
+      expected.payloadDigest !== pending.payloadDigest ||
+      expected.submittedAt !== pending.submittedAt
+    )
+      throw new Error('Submission mismatch');
+  } catch {
+    throw new Error(
+      'migration_required: pending Design submission identity is invalid. Preserve the original Run.',
+    );
+  }
+  return {
+    reason: 'validator-pending' as const,
+    workId: execution.workId,
+    checkEpoch: execution.checkEpoch,
+    attempt: execution.attempt,
+    intentId: execution.intentId,
+    submissionIdDigest: hash(pending.submissionId),
+    submissionDigest: pending.payloadDigest,
+  };
 }
 
 export function assertDesignRevision(state: RunState, history: readonly TrajectoryEvent[]) {
@@ -148,17 +219,11 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
   // without writing, then require this Run's original claim before the repair.
   const recovery = classifyWorkContinuation({ runStatus: state.status, lifecycle: l, execution });
   const claim = history.findLast((e) => e.type === 'work.claimed');
+  const repairIndex = history.findLastIndex((e) => e.data.changeLifecycleTransition === last);
   if (
-    recovery.reason !== 'checkpoint-superseded' ||
     execution.schemaVersion !== 3 ||
-    !['claimed', 'context-delivered', 'not-executed', 'outcome', 'validated'].includes(
-      execution.status,
-    ) ||
-    execution.pendingSubmission ||
     execution.unknownKind ||
-    (['claimed', 'context-delivered'].includes(execution.status) && execution.hostInvocation) ||
     !execution.workId ||
-    execution.workId === work.workId ||
     !Number.isSafeInteger(execution.checkEpoch) ||
     execution.checkEpoch < 0 ||
     execution.checkEpoch > l.checkEpoch ||
@@ -174,16 +239,35 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
     claim.data.checkEpoch !== execution.checkEpoch ||
     claim.data.attempt !== execution.attempt ||
     claim.data.intentId !== execution.intentId ||
-    claim.data.packetDigest !== execution.packet.packetDigest ||
-    history.indexOf(claim) >=
-      history.findLastIndex((e) => e.data.changeLifecycleTransition === last)
+    claim.data.packetDigest !== execution.packet.packetDigest
+  ) {
+    throw new Error(
+      'migration_required: cannot verify the original Design claim. Preserve the original Run.',
+    );
+  }
+  if (
+    recovery.reason === 'validator-pending' &&
+    execution.status === 'submitted' &&
+    history.indexOf(claim) > repairIndex
+  ) {
+    return preserveDesignSubmission(state, history, claim);
+  }
+  if (
+    recovery.reason !== 'checkpoint-superseded' ||
+    !['claimed', 'context-delivered', 'not-executed', 'outcome', 'validated'].includes(
+      execution.status,
+    ) ||
+    execution.pendingSubmission ||
+    (['claimed', 'context-delivered'].includes(execution.status) && execution.hostInvocation) ||
+    execution.workId === work.workId ||
+    history.indexOf(claim) >= repairIndex
   ) {
     throw new Error(
       'migration_required: cannot retire Design execution (' +
         recovery.reason +
         ', status=' +
         execution.status +
-        '). Preserve the original Run and reconcile any pending Host result.',
+        '). Preserve the original Run. Do not clear the execution or submit a replacement.',
     );
   }
   return {
@@ -194,6 +278,54 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
     nextWorkId: work.workId,
     nextCheckEpoch: l.checkEpoch,
   };
+}
+
+// Only the exact stored Design result may finish on its previous Action intent.
+// No proposal, retry or other Work receives a compatibility exemption.
+export function matchesPreservedDesign(
+  state: RunState,
+  history: readonly TrajectoryEvent[],
+  intent: ActionIntent,
+  outcome: ClaimedActionOutcome,
+  targetDigest: string,
+): boolean {
+  const event = history.findLast((e) => e.type === 'composition.changed');
+  const execution = state.workExecution;
+  const work = state.changeLifecycle?.currentWork;
+  const pending = execution?.pendingSubmission;
+  if (
+    !event ||
+    event.runId !== state.runId ||
+    event.data.upgrade !== UPGRADE ||
+    event.compositionDigest !== targetDigest ||
+    state.composition.compositionDigest !== targetDigest ||
+    event.data.previousCompositionDigest !== intent.compositionDigest ||
+    intent.runId !== state.runId ||
+    intent.composition.compositionDigest !== intent.compositionDigest ||
+    state.status !== 'running' ||
+    state.changeLifecycle?.phase !== 'design' ||
+    work?.kind !== 'specification.plan' ||
+    work.workId !== intent.workId ||
+    work.checkEpoch !== intent.checkEpoch ||
+    work.inputDigest !== intent.inputDigest ||
+    execution?.status !== 'submitted' ||
+    execution.intentId !== intent.intentId ||
+    execution.workId !== work.workId ||
+    execution.attempt !== intent.attempt ||
+    execution.checkEpoch !== work.checkEpoch ||
+    !pending ||
+    !event.data.preservedSubmission ||
+    outcome.status !== 'succeeded' ||
+    outcome.outcomeId !== pending.payloadDigest ||
+    outcome.summary !== pending.outcome.summary
+  )
+    return false;
+  const claim = history.findLast((e) => e.type === 'work.claimed');
+  if (!claim || history.indexOf(claim) >= history.indexOf(event)) return false;
+  return (
+    canonicalJson(preserveDesignSubmission(state, history, claim)) ===
+    canonicalJson(event.data.preservedSubmission)
+  );
 }
 
 export function assertSkillUpgrade(
@@ -224,7 +356,7 @@ export function designUpgradeCommit(
   projectConfigDigest: string,
   skills: NonNullable<RunState['skillUsageSnapshots']>,
   skillCompositionDigest: `sha256:${string}`,
-  retirement: ReturnType<typeof assertDesignRevision>,
+  execution: ReturnType<typeof assertDesignRevision>,
 ) {
   if (
     !previous.trigger ||
@@ -242,7 +374,7 @@ export function designUpgradeCommit(
     updatedAt: timestamp,
     stateVersion: previous.stateVersion + 1,
   };
-  if (retirement) delete state.workExecution;
+  if (execution?.reason === 'checkpoint-superseded') delete state.workExecution;
   const previousCompositionDigest = previous.composition.compositionDigest;
   const compositionDigest = target.compositionDigest;
   const event: TrajectoryEvent = {
@@ -262,7 +394,8 @@ export function designUpgradeCommit(
     compositionDigest,
     data: {
       upgrade: UPGRADE,
-      ...(retirement ? { executionRetirement: retirement } : {}),
+      ...(execution?.reason === 'checkpoint-superseded' ? { executionRetirement: execution } : {}),
+      ...(execution?.reason === 'validator-pending' ? { preservedSubmission: execution } : {}),
       previousSkills: previous.skillUsageSnapshots,
       previousSkillCompositionDigest: previous.changeLifecycle.skillCompositionDigest,
       skillCompositionDigest,
