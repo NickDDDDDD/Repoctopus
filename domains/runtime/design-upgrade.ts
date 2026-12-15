@@ -7,13 +7,16 @@ import type { RunState } from '../engine/types.js';
 import type { TrajectoryEvent } from '../trajectory/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 
-// Fingerprints of the ordered builtin catalogs from the two public Windows packages.
+import { DESIGN_TARGET } from './upgrade-targets.js';
+
+// Source is the ordered builtin catalog from the published Windows package.
 // Workspace-specific config is checked independently, including each plugin's config.
 const SOURCE = '40fadadf2eabf5e7ea519f10d294ccea77f1b49d5f5162bc853ad29951a8784a';
-const TARGET = 'd6343957a60caf23c6e51d92911afe28f3c52e80fcb77fc1d228a435c47c1b6a';
+
+// Durable event key for the protocol introduced in v1.0.0. Do not key upgrades by the CLI label.
 export const UPGRADE = 'design-revision/v0.1.10-to-v1.0.0';
 
-function implementation(identity: CompositionIdentitySnapshot) {
+export function catalogFingerprint(identity: CompositionIdentitySnapshot) {
   return createHash('sha256')
     .update(
       canonicalJson(
@@ -42,22 +45,29 @@ function legacyConfiguration(config: EffectiveProjectConfig, includeProfiles: bo
   return { sharedDigest, localDigest, effectiveDigest: hash({ sharedDigest, localDigest }) };
 }
 
+export function isDesignUpgradePair(
+  source: CompositionIdentitySnapshot,
+  target: CompositionIdentitySnapshot,
+) {
+  return (
+    source.id === 'repoctopus-project' &&
+    source.kind === 'project' &&
+    target.kind === source.kind &&
+    target.id === source.id &&
+    catalogFingerprint(source) === SOURCE &&
+    catalogFingerprint(target) === DESIGN_TARGET
+  );
+}
+
 export function assertUpgradePair(
   source: CompositionIdentitySnapshot,
   target: CompositionIdentitySnapshot,
   config: EffectiveProjectConfig,
   boundDigest: unknown,
 ) {
-  if (
-    source.id !== 'repoctopus-project' ||
-    source.kind !== 'project' ||
-    target.kind !== source.kind ||
-    target.id !== source.id ||
-    implementation(source) !== SOURCE ||
-    implementation(target) !== TARGET
-  ) {
+  if (!isDesignUpgradePair(source, target)) {
     throw new Error(
-      'migration_required: unsupported project implementation. Use the verified v0.1.10 and v1.0.0 package pair.',
+      'migration_required: unsupported project implementation. Check the source and target implementation fingerprints.',
     );
   }
   if (

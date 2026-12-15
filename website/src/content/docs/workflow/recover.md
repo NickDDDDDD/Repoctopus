@@ -43,9 +43,31 @@ repoctopus.cmd run resume --workspace . --run $runId --json
 
 **核对结果**　编号应当与中断前相同。提示目录或分支不符时，回到当初选择的检出再试。如果创建 PR 时断线，让原 Run 先核对远端结果，不要手工重复创建。
 
+## 升级后继续原任务
+
+回到原 Workspace，暂停其他正在处理这个 Run 的助手，保留运行记录和 Git 分支。先用 `repoctopus.cmd --help` 检查当前 CLI 是否列出 `run upgrade-check`。支持该命令时可先只读检查。
+
+```powershell
+$runId = Read-Host '原 Run ID'
+repoctopus.cmd run upgrade-check --workspace . --run $runId --json
+```
+
+| 结果 | 下一步 |
+| --- | --- |
+| `same` 或 `compatible` | 按正常流程继续，仍需通过当前任务的检查 |
+| `convert` | 核对将重做的包，使用下方命令继续，Runtime 会再次检查并转换原 Run |
+| `blocked` | 按原因处理。未知协议请保留现场，用原版本排查 |
+| `terminal` | 已结束，查看原结果即可 |
+
+```powershell
+repoctopus.cmd run resume --workspace . --run $runId --json
+```
+
+遇到新增业务提交时，请按下节方法逐仓审核。确认全部属于本次需求后，把提示的 `--reviewed-heads` 参数附在 `run resume` 命令上。需要预览时也可把同一参数传给 `run upgrade-check`。不可跳过新的审批或重放结果未知的发布。
+
 ## 从 v0.1.10 恢复归档前的 Design 返修
 
-从 v1.0.1 起，CLI 内置 `run recover-design`。如果 v0.1.10 的 Run 已通过 Verify，归档前改过规划，助手反复领取 `specification.plan`，请先暂停自动重试。v1.0.0 没有这条命令。升级后需要显式执行一次交接。
+从 v1.0.1 起，CLI 内置 `run recover-design`。如果 v0.1.10 的 Run 已通过 Verify，归档前改过规划，助手反复领取 `specification.plan`，请先暂停自动重试。v1.0.0 没有这条命令。如果使用 v1.0.1、v1.0.2 或 v1.1.0，需要按下列步骤显式交接。支持上方统一续跑入口的新版可直接使用上方流程。
 
 **先判断是否适用。** 普通中断按上面的 `run resume` 继续。此命令只处理已核验的内置组合，当前的 Design 返修工作必须尚未领取。已经有审批请求时直接审阅材料。有在途操作、发布结果未明或配置变化时保留现场，先排查原因。
 

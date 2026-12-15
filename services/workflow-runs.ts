@@ -1,3 +1,4 @@
+import { prepareRunUpgrade } from './run-upgrade.js';
 import { VerifyEvidenceCheckpointError, type EvidenceCoordinator } from './evidence-coordinator.js';
 import {
   parseBuildStrategyCandidate,
@@ -4240,6 +4241,7 @@ export class WorkflowRuns extends Service {
     if (await this.coordinator.completedChangeStatus(runId)) {
       return this.coordinator.next(runId, confirmations);
     }
+    await prepareRunUpgrade(this.ctx, this.workspaceRoot, runId);
     await this.coordinator.recoverChangeLifecycleDefinition(runId);
     await this.ctx.workExecutionAuthority.reconcileCurrentCheckpoint(runId);
     const workspaceRecovery = await this.recoverBoundBuildWorkspace(runId, 'next');
@@ -9004,6 +9006,7 @@ export class WorkflowRuns extends Service {
     options: {
       runId: string;
       currentProjectSnapshot?: ProjectSnapshot;
+      reviewedHeads?: string;
     },
     signal?: AbortSignal,
   ): Promise<RuntimeResult<ResumeView>> {
@@ -9011,6 +9014,7 @@ export class WorkflowRuns extends Service {
       if (await this.coordinator.completedChangeStatus(options.runId)) {
         return this.coordinator.resume(options);
       }
+      await prepareRunUpgrade(this.ctx, this.workspaceRoot, options.runId, options.reviewedHeads);
       let currentProjectSnapshot = options.currentProjectSnapshot;
       if (!currentProjectSnapshot) {
         if (!this.projectInput)

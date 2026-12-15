@@ -38,7 +38,7 @@ CLI 的 `run status` 和桌面读取已提交的状态。需要继续工作时�
 
 Design 返工会把现有 Build Protocol 标记为 `suspended-for-design`。该候选保留 Configuration、Plan 和 package completion，但不可 claim 或 dispatch。新 Design 批准后，Runtime 从 Configuration 开始逐层重验；配置仍兼容时直接回到 Plan，新 Plan 只保留 package identity 和输入都匹配的 completion。无法证明精确范围时，Runtime 使用保守失效或 Human Decision，不静默采用旧 completion。
 
-预发布旧 Run 保持只读并返回 `migration_required`。当前 Store 只验证当前 schema，不使用第二套 legacy reader 解释旧授权；审计工具可以保留和导出原始字节，但不能把它转换成当前执行权。Runtime 不提供 v1/v2 双读、自动转换、Store 修复命令或用当前内容重组旧 packet。
+除下文列出的已验证转换外，预发布旧 Run 保持只读并返回 `migration_required`。当前 Store 只验证当前 schema，不使用第二套 legacy reader 解释旧授权；审计工具可以保留和导出原始字节，但不能把它转换成当前执行权。Runtime 不提供 v1/v2 双读、自动转换、Store 修复命令或用当前内容重组旧 packet。
 
 ## 受管 Work 与 continuation
 
@@ -126,7 +126,7 @@ Archive 的兼容性依赖包含实际规格关闭与发布 Provider；Work 的 
 
 每次 commit 后立即 push 的规则不变。提交和远端 OID 属于代码或发布坐标；插件组合摘要来自登记源码和配置，两者分别核验。仅提交进度或报告不等于替换 Runtime 实现，也不能通过延迟 push 规避真实发布漂移。
 
-Change Run 还冻结 Lifecycle Definition、Work Contributor、Validator、Extension、`EffectiveSkillComposition` 与 Specification Provider 身份。团队 guidance/replacement 的角色、顺序、binding/slot、Provider 内容和资源摘要随 Run 固定；当前 Work packet 只装入该 Work 的冻结层。恢复时摘要相同才继续，活动 Provider 内容或合同漂移会在 claim 前 fail closed。核心 transition、Validator 或写入范围不兼容时进入只读 `migration_required`。预发布旧 lifecycle 状态不会被扫描或原地升级，也没有 successor Run。
+Change Run 还冻结 Lifecycle Definition、Work Contributor、Validator、Extension、`EffectiveSkillComposition` 与 Specification Provider 身份。团队 guidance/replacement 的角色、顺序、binding/slot、Provider 内容和资源摘要随 Run 固定；当前 Work packet 只装入该 Work 的冻结层。恢复时摘要相同才继续，活动 Provider 内容或合同漂移会在 claim 前 fail closed。核心 transition、Validator 或写入范围不兼容时进入只读 `migration_required`。仅显式支持的旧协议在指定 Run 续跑时转换，不扫描历史目录，也没有 successor Run。
 
 ## 恢复时的多仓核对
 
@@ -159,9 +159,15 @@ Verify/Archive 恢复在通用启动 HEAD 检查前使用同一 Evidence authori
 
 Publication Receipt 是完成证明，不是第二套状态机。后续审查、流水线或人工修改造成的远端 head/state 变化由 `change reconcile` 或下一次 `run start` 有界拉取。Reconciler 不修改已完成 Run；需要规格补偿时创建普通后续 Change。
 
-### v0.1.10 归档前 Design 返修的专用恢复
+## 跨版本续跑
 
-自 v1.0.1 起，内置的 `run recover-design` 仅针对公开 v0.1.10 与 v1.0.0 的已审核内置组合，普通 `next` 和 `resume` 的兼容策略不放宽。按有序插件实现、配置、工作流定义、贡献者和 Skill 快照校验，在 Run Store 的受保护事务中写入一次 `composition.changed`。旧配置含发布参数，新版把发布策略留给 Archive。先按旧规则重算校验，再派生新版执行配置和 trigger 身份，保留旧摘要、旧 Skill 快照与原 Work。当前派发的 Work 必须未领取。
+`run upgrade-check --run <id> --json` 只读预览组合兼容性。terminal 表示终态，same 表示组合一致，compatible 表示依赖范围内的变化可由原有规则处理，convert 表示命中受支持的转换，blocked 表示没有可用路径或前置条件不满足。组合通过仍须核对当前 Work、Skill、Provider 和授权。预览不签发执行许可。
+
+`run resume` 与 `run next` 在继续旧 Run 前选择同一转换。遵循 Comet Native 的历史协议适配方式，转换按已审核实现和历史状态匹配，不相信安装包版本号。先只读规划，再在 Run 事务中重新选择并核验，转换后的状态和来源事件一起提交。事件保留旧工作流摘要、Work、执行尝试及组合身份，原审批、回执与已受理的结果不被重写。写入竞争时重新查询；已提交的同一转换不重放。终态沿用原有只读路径。
+
+### v0.1.10 归档前 Design 返修
+
+从 v1.0.1 开始提供专用入口。支持统一续跑的版本仍保留该入口。按有序插件实现、配置、工作流定义、贡献者和 Skill 快照校验，在 Run Store 的受保护事务中写入一次 `composition.changed`。旧配置含发布参数，新版把发布策略留给 Archive。先按旧规则重算校验，再派生新版执行配置和 trigger 身份，保留旧摘要、旧 Skill 快照与原 Work。当前派发的 Work 必须未领取。
 
 正式版 v1.0.1 遇到任何残留认领都会拒绝交接。从 v1.0.2 起，Runtime 会在同一个受保护事务中检查旧记录。如果最新认领属于同一 Run 的旧 Design 工作，轨迹证明它早于最后一次重新派发，原工作已被替换且没有待处理结果，交接可以撤销旧记录。`composition.changed` 的 `executionRetirement` 保留新旧 Work ID、检查轮次和旧尝试编号。校验失败不写入，重复执行不重复撤销。
 
@@ -169,6 +175,6 @@ Publication Receipt 是完成证明，不是第二套状态机。后续审查、
 
 历史必须包含 Verify 成功、归档前规划漂移和当前 Design 重派。已有关闭、发布或在途执行不得采纳。业务仓前移时，操作者必须核对并显式指定每个新 HEAD，Runtime 检查快进和整个提交范围，使用既有 Build 依赖失效规则重新执行受影响的包。恢复前也会核对 OpenSpec 任务回执。改过验收条件的已勾选任务缺少对应版本的完成凭据时，先还原误改的标识或重新打开该任务，避免把旧勾选当作新任务的完成事实。归档仍需通过正式审批、Gate 和发布策略校验。
 
-使用 v1.0.2 时，在原 Workspace 核对 Run 状态后显式执行 `repoctopus.cmd run recover-design --workspace . --run $runId --json`，成功后用同一 CLI 执行 `run resume`。升级本身不会自动交接。
+使用 v1.0.1、v1.0.2 或 v1.1.0 时，在原 Workspace 核对 Run 状态后显式执行 `repoctopus.cmd run recover-design --workspace . --run $runId --json`，成功后用同一 CLI 执行 `run resume`。支持 `run upgrade-check` 的版本可直接使用统一续跑流程。
 
-维护者在 Windows 用 `npm run test:windows-multirepo-package-e2e -- <候选包> --design-upgrade <公开0.1.10包> <公开1.0.0包>` 复验。默认按 `branch` 隔离验收。复测 #146 使用的 `current` 隔离时，在 PowerShell 中先运行 `$env:REPOCTOPUS_UPGRADE_ISOLATION = "current"`。脚本按发布摘要核实两个对照包，恢复后只用未改动的正式 v1.0.0 CLI。实验使用本机 Git 远端和隔离的 PR 服务。
+维护者在 Windows 用 `npm run test:windows-multirepo-package-e2e -- <候选包> --design-upgrade <公开0.1.10包> <公开1.0.0包>` 复验。默认按 `branch` 隔离验收。复测 #146 使用的 `current` 隔离时，在 PowerShell 中先运行 `$env:REPOCTOPUS_UPGRADE_ISOLATION = "current"`。脚本按发布摘要核实两个对照包，确认原 v1.0.0 无法接管后，使用候选包从预览、提交核实、续跑一直到终态。实验使用本机 Git 远端和隔离的 PR 服务。
