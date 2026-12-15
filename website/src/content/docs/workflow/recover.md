@@ -45,26 +45,28 @@ repoctopus.cmd run resume --workspace . --run $runId --json
 
 ## 从 v0.1.10 恢复归档前的 Design 返修
 
-如果已经通过 Verify，修改规划后助手却反复领取 `specification.plan`，先暂停自动重试。回到原工作目录，用上面的 `run status` 检查是否正在等待领取 Design 工作。已经有审批请求时，直接审阅当前材料。
+从 v1.0.1 起，CLI 内置 `run recover-design`。如果 v0.1.10 的 Run 已通过 Verify，归档前改过规划，助手反复领取 `specification.plan`，请先暂停自动重试。v1.0.0 没有这条命令。升级后需要显式执行一次交接。
 
-**版本限制**　公开的 v1.0.0 可以读取旧记录，直接执行 `resume` 可能提示 `migration_required`。以下命令需要维护者提供的独立候选恢复包，公开 v1.0.0 不含该命令。仅支持已核验的内置组合和归档前的 Design 重派。已有在途操作、发布结果未明或配置变化时，请保留现场并先排查。
+**先判断是否适用。** 普通中断按上面的 `run resume` 继续。此命令只处理已核验的内置组合、尚未领取的 Design 返修。已经有审批请求时直接审阅材料。有在途操作、发布结果未明或配置变化时保留现场，先排查原因。
 
-1. 暂停其它操作该 Run 的助手。核对仓库根目录、分支和远端，确保工作区干净。备份 Workspace 中的运行记录和涉及的 Git 分支。保留已安装的 v1.0.0。
-2. 在同一 PowerShell 窗口设置原编号和已核实来源的恢复包路径。命令将恢复包安装到独立临时目录，不替换全局 CLI。
+1. 暂停其他操作该 Run 的助手。备份 Workspace 运行记录和涉及的 Git 分支，核对各仓根目录、分支、远端和未提交改动。
+2. [升级 CLI](../../start/install/#从旧版升级) 后，在原 Workspace 打开 PowerShell。确认版本支持恢复，并用原编号核对当前阶段和 Work。
 
 ```powershell
+repoctopus.cmd --version
 $runId = Read-Host '原 Run ID'
-$package = Read-Host '恢复包 .tgz 的完整路径'
-$tool = Join-Path $env:TEMP ("repoctopus-recovery-" + [guid]::NewGuid())
-npm.cmd install --ignore-scripts --no-audit --no-fund --prefix $tool $package
-if ($LASTEXITCODE -ne 0) { throw '安装失败，请检查恢复包' }
-$bridge = Join-Path $tool 'node_modules/.bin/repoctopus.cmd'
-& $bridge run recover-design --workspace . --run $runId --json
+repoctopus.cmd run status --workspace . --run $runId --json
+```
+
+确认符合上面的条件且各仓干净后，在同一窗口执行交接。
+
+```powershell
+repoctopus.cmd run recover-design --workspace . --run $runId --json
 ```
 
 3. 如果提示业务仓有新提交，请逐仓用 `git log --stat` 和 `git diff` 核对提示中的提交范围。只有确认整个范围都属于本次需求时，才按提示附上 `--reviewed-heads` 重试。值为仓库 ID 和完整提交号，例如 `web-front=完整提交号`，多仓用逗号分隔并用引号包住。受影响的包及其依赖方会重新执行。混入他人提交、超出写入范围或历史分叉时停止，不要强推或重置分支。
 4. 若提示 `checked tasks without matching Runtime receipts`，核对列出的任务。编号误改时还原原编号。验收条件确实改过时，只把这些任务在 `tasks.md` 中的勾选从 `[x]` 改回 `[ ]`。提交并推送后重试，让 Runtime 根据重新执行的结果记录完成。保留其他有效任务的勾选。
-5. 看到 `adopted: true` 或重复执行得到的 `adopted: false` 后，切回平时使用的 v1.0.0，在原 Workspace 继续同一个 Run。
+5. 看到 `adopted: true` 或重复执行得到的 `adopted: false` 后，使用同一版本的 CLI 在原 Workspace 继续同一个 Run。
 
 ```powershell
 repoctopus.cmd run resume --workspace . --run $runId --json
@@ -92,7 +94,7 @@ repoctopus.cmd run decide --workspace . --run $runId
 
 - **找不到验证配置**　先让团队[补齐 Verify](../../team/verify/)，批准后恢复原 Run。
 - **检查命令失败**　打开失败项，对照命令、工作目录和结果。工具没装好就先修环境。页面实际显示错了，再让助手修实现并重新验证相关要求。
-- **提示 `migration_required`**　保留现场，使用创建该 Run 的版本恢复。[恢复机制说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)
+- **提示 `migration_required`**　先核对上面的 v0.1.10 Design 返修条件。其他情况请保留现场，使用创建该 Run 的版本恢复。[恢复机制说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)
 
 ## 提取诊断摘要
 
