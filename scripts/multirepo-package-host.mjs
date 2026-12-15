@@ -947,7 +947,7 @@ function prepareArchive() {
       const completed = fs.readFileSync(path.join(workspace, task), 'utf8');
       assert.equal(completed.match(/^- \[x\]/gmu)?.length, business.length);
       write('verified-checkboxes', { task, completed });
-      git(workspaceId, 'restore', '--worktree', '--', task);
+      // Keep the completed working copy visible to Verify until OpenSpec moves it.
       assert.equal(
         git(workspaceId, 'show', 'HEAD:' + task).match(/^- \[ \]/gmu)?.length,
         business.length,
@@ -1699,7 +1699,7 @@ for (let step = 0; step < 40; step++) {
     );
     if (beforeRecovery) {
       const { task, completed } = read('verified-checkboxes');
-      fs.writeFileSync(path.join(workspace, task), completed);
+      assert.equal(fs.readFileSync(path.join(workspace, task), 'utf8'), completed);
     }
     run(
       process.execPath,
