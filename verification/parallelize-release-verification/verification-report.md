@@ -20,11 +20,13 @@ Windows Prepare 针对每个 CLI 工件分别保存同版、Build 升级和 Desi
 
 再次核实四组文件清单的并集及互斥性、40 项 CI 与发布相关测试、两份工作流的 actionlint 检查、PowerShell 语法、TypeScript、ESLint 和 15 项 OpenSpec 规格。全部通过。完整验证和独立验收以 Comet Native 实际检查记录为准。
 
-### 完整验证的首次失败与对照
+### Windows 完整验证与对照
 
 Native 首轮分组、契约和候选回执检查通过。完整验证有 1557 项通过、4 项跳过，唯一失败在 `test/evidence-runtime-binding.test.ts` 的跨配置并发测试。两个调用在同一执行标识上竞争，失败方有时收到 `RaceSafeReadError: resource lease changed while opening`，测试预期为 `Evidence attempt already exists`。
 
-在 Windows 上单独复测，当前工作树 3 次中复现 1 次，原始提交 `0feec1d1` 的独立干净工作树 5 次中复现 4 次。这两组样本确认原始提交也存在该现象，不用于估算失败概率。本次保留原运行时、测试、断言及时间限制。完整复验沿用同一命令，后续通过仍不能证明竞争问题已经修复。
+在 Windows 上单独复测，当前工作树 3 次中复现 1 次，原始提交 `0feec1d1` 的独立干净工作树 5 次中复现 4 次。这两组样本确认原始提交也存在该现象，不用于估算失败概率。本次保留原运行时、测试、断言及时间限制。第二轮 Windows 完整验证沿用相同命令，仍只有上述用例失败。两次 Windows 失败都保留在 Native 检查记录中。
+
+GitHub 仓库验证使用 Ubuntu。为验证该环境，用 WSL Ubuntu 22.04 从当前提交和完整历史新建干净检出，校验 Node.js 24.21.0 发行包摘要后按锁文件安装依赖。单独运行上述用例、构建及包内容摘要检查通过。Linux 结果只说明该环境的验证情况，Windows 争用问题仍待单独处理。
 
 ## 原型阶段的本地验证
 
