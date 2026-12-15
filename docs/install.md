@@ -72,7 +72,7 @@ npm.cmd run test:windows-multirepo-package-e2e -- "./repoctopus-$version.tgz"
 
 成功时输出 `PASSED Windows multirepo package acceptance` 和证据路径。默认在系统临时目录的 `repoctopus-workflow-evidence-<本次时间戳>/` 保存收据、CLI 原始输出、Skill 消费记录和服务请求账本。需要固定证据路径时，在本次终端设置 `REPOCTOPUS_WORKFLOW_E2E_EVIDENCE` 指向打包目录以外的目标 JSON 文件。失败时查看收据的 `failure.stage` 和同目录的 `driver.log`。测试退出会清理临时仓、安装目录和自己启动的服务。
 
-验收预算为 15 分钟，覆盖安装及流程执行。网络或工具缺失导致的失败同样阻止候选通过。Prepare 在原 Windows candidate 作业内调用上述入口，使用 `always()` 单独保留 `repoctopus-workflow-diagnostics-<run>-<attempt>` 诊断工件。候选工件中的 CLI 摘要需与多仓通过收据一致，才会封存上传。
+验收预算为 15 分钟，覆盖安装及流程执行。网络或工具缺失导致的失败同样阻止候选通过。Prepare 在 Windows CLI 的 `same-version` 任务中调用上述入口，使用 `always()` 单独保留 `repoctopus-workflow-diagnostics-<run>-<attempt>` 诊断工件。候选工件中的 CLI 摘要需与多仓通过收据一致，才会封存上传。
 
 ## 发布前验证旧版 Run
 
@@ -90,7 +90,7 @@ npm.cmd run test:release-upgrade -- "./repoctopus-$version.tgz"
 
 两轮各用独立的临时三仓，均模拟规格 PR 成功后响应丢失，检查恢复和终态不重复发布。每轮流程执行上限 15 分钟。汇总回执默认写入系统临时目录，可用 `RELEASE_UPGRADE_EVIDENCE` 指定一个未占用的 JSON 路径。单轮回执保留在同目录。退出后清理临时安装和原始日志。
 
-Release Prepare 保留同版多仓验收，另运行上述两轮。三轮都使用同一 CLI 文件。缺少历史包、摘要不符、结果不完整或执行失败均阻止封装。草稿及发布时重新校验候选收据中的两轮升级结果，旧版收据需要重新 Prepare。
+Release Prepare 只打包一次 CLI。包安装与 npx、同版三仓、Build 升级和 Design 升级在独立的 Windows 任务中并行运行，各自下载并核对同一份 CLI 包的 SHA-256。桌面安装器从同一提交独立构建和验收。全部任务通过后，Seal 按场景收集回执并复核产物。发布时只使用 Seal 输出的 **Candidate artifact ID**，内部传输包和诊断工件均不能用于发布。缺少历史包、摘要不符、结果不完整或执行失败均阻止封装。草稿及发布时重新校验候选收据中的两轮升级结果，旧版收据需要重新 Prepare。
 
 ### 维护历史样本
 

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { build } from 'esbuild';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { bootProjectComposition } from '../app/boot/bootstrap.js';
 import { compositionIdentity } from '../app/boot/composition.js';
@@ -55,49 +55,18 @@ const policy: DeliveryPolicy = {
   },
 };
 
-describe('managed Change execution production composition', () => {
-  it.each([
-    {
-      label: 'autonomous mode with one business repository',
-      executionMode: 'autonomous' as const,
-      multiRepository: false,
-    },
-    {
-      label: 'autonomous mode with two business repositories',
-      executionMode: 'autonomous' as const,
-      multiRepository: true,
-    },
-    {
-      label: 'subagent-driven-development mode with two business repositories',
-      executionMode: 'subagent-driven-development' as const,
-      multiRepository: true,
-    },
-    {
-      label: 'deferred Verify configuration with two business repositories',
-      executionMode: 'autonomous' as const,
-      multiRepository: true,
-      deferredVerify: true,
-    },
-    {
-      label: 'derived output drift blocks direct Archive Close',
-      executionMode: 'autonomous' as const,
-      multiRepository: true,
-      derivedCloseDrift: true,
-    },
-    {
-      label: 'protected writable repositories fail closed before Execute',
-      executionMode: 'autonomous' as const,
-      multiRepository: true,
-      protectedWriteRepositories: true,
-    },
-    {
-      label: 'matching protected branch reconciliation poison recovers in the same Run',
-      executionMode: 'autonomous' as const,
-      multiRepository: true,
-      protectedWriteRepositories: true,
-      prepoisonedProtectedRecovery: true,
-    },
-  ])(
+interface ManagedScenario {
+  label: string;
+  executionMode: 'autonomous' | 'subagent-driven-development';
+  multiRepository: boolean;
+  protectedWriteRepositories?: boolean;
+  prepoisonedProtectedRecovery?: boolean;
+  derivedCloseDrift?: boolean;
+  deferredVerify?: boolean;
+}
+
+export function testManagedChanges(scenarios: ManagedScenario[]) {
+  it.each(scenarios)(
     'executes fresh Open -> Design -> Build -> Verify -> Archive in $label',
     async ({
       executionMode,
@@ -2724,7 +2693,9 @@ describe('managed Change execution production composition', () => {
     // the single-repository case exceeded 360s on Linux CI.
     600_000,
   );
+}
 
+export function testWorkspaceRecovery() {
   it('recovers one persisted Run from current to worktree across process restarts', async () => {
     const root = await temporaryDirectory('repoctopus-workspace-intent-recovery-');
     cleanup.push(root);
@@ -3102,4 +3073,4 @@ describe('managed Change execution production composition', () => {
       }
     }
   }, 120_000);
-});
+}

@@ -24,6 +24,12 @@ Repoctopus MUST 在 pull request、默认分支 push 和人工触发时，从干
 - **WHEN** 维护者从代码托管平台人工触发验证 workflow
 - **THEN** workflow 对所选提交执行与 pull request 相同的验证契约
 
+#### Scenario: 并行验证完整提交
+
+- **WHEN** CI 把耗时较长的托管执行测试分配给独立任务
+- **THEN** 所有分组从同一提交构建，测试文件清单的并集等于本地完整清单且没有重复，新增测试默认进入仓库验证组
+- **AND** 只有仓库验证和全部托管执行分组都成功，稳定的 `verify` 检查才能通过，发布依然依赖主线精确提交的成功结果
+
 ### Requirement: 本地与 CI 共享验证命令权威
 
 Repoctopus MUST 让 CI 调用仓库声明的标准完整验证命令，而不是在 workflow 中复制一套逐渐漂移的构建、测试和规格校验步骤。
@@ -238,7 +244,7 @@ Repoctopus 发布包 MUST 用固定的官方 npm 版本安装 Cordis Core 和 Lo
 
 ### Requirement: Windows 候选包通过多仓生命周期验收
 
-维护者 MUST 能在 Windows 上独立使用指定的 Repoctopus CLI 安装包运行多仓端到端验收。Release Prepare MUST 对当前发布候选使用同一验收入口，并在验收通过后才封存和上传资产。
+维护者 MUST 能在 Windows 上独立使用指定的 Repoctopus CLI 安装包运行多仓端到端验收。Release Prepare MUST 对当前发布候选使用同一验收入口，并在验收通过后才封存和上传发布资产。分组之间可以传输只用于本次验收的内部工件，发布入口 MUST 拒绝使用内部工件。
 
 #### Scenario: 独立验收指定安装包
 - **WHEN** 维护者在 Windows 上提供一个候选 `.tgz` 并启动多仓验收
@@ -258,3 +264,9 @@ Repoctopus 发布包 MUST 用固定的官方 npm 版本安装 Cordis Core 和 Lo
 - **WHEN** Release Prepare 生成待发布的 CLI 候选包
 - **THEN** Windows 多仓验收 MUST 使用该候选的实际文件，且封存的 CLI 文件摘要 MUST 与通过验收的摘要一致
 - **AND** 在验收失败或证据缺失时，Release Prepare MUST 停止准备并保留可定位的阶段与诊断
+
+#### Scenario: 并行验收与失败重试
+
+- **WHEN** 不同 Windows 任务并行验收，或维护者只重跑失败任务
+- **THEN** 同一轮构建只产生一个 CLI 包，所有 CLI 验收使用该工件及其摘要，回执按工件身份与场景收集，桌面安装器绑定同一提交与其自己的验收摘要
+- **AND** 只有全部任务成功且封存检查通过后才能生成发布候选，不能用旧包的回执、其他场景或任务完成顺序替代所需的证据
