@@ -2,7 +2,7 @@
   {
     "kind": "WindowsMultirepoPackageE2E",
     "status": "passed",
-    "startedAt": "2026-12-15T18:09:21.161Z",
+    "startedAt": "2026-12-15T19:37:55.763Z",
     "checks": [
       {
         "id": "init-to-archive",
@@ -27,8 +27,8 @@
     ],
     "candidate": {
       "name": "repoctopus-1.1.0.tgz",
-      "size": 1610007,
-      "digest": "sha256:3bda402a10d5d4c661435f55e253fea7b7c5bbdff584d4fa1c84c2907ea91d60"
+      "size": 1610715,
+      "digest": "sha256:2c1015ee314ab49017e7124fdb16a95a95a6d61de14aa4d39d7bc188511742e3"
     },
     "releases": [
       {
@@ -39,12 +39,12 @@
     ],
     "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
     "finalStatus": "completed",
-    "durationMs": 385038
+    "durationMs": 496995
   },
   {
     "kind": "WindowsMultirepoPackageE2E",
     "status": "passed",
-    "startedAt": "2026-12-15T18:09:06.390Z",
+    "startedAt": "2026-12-15T19:37:55.775Z",
     "checks": [
       {
         "id": "init-to-archive",
@@ -69,8 +69,8 @@
     ],
     "candidate": {
       "name": "repoctopus-1.1.0.tgz",
-      "size": 1610007,
-      "digest": "sha256:3bda402a10d5d4c661435f55e253fea7b7c5bbdff584d4fa1c84c2907ea91d60"
+      "size": 1610715,
+      "digest": "sha256:2c1015ee314ab49017e7124fdb16a95a95a6d61de14aa4d39d7bc188511742e3"
     },
     "releases": [
       {
@@ -86,6 +86,6 @@
     ],
     "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
     "finalStatus": "completed",
-    "durationMs": 530294
+    "durationMs": 799525
   }
 ]

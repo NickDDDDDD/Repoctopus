@@ -1,8 +1,8 @@
 {
   "candidate": {
     "name": "repoctopus-1.1.0.tgz",
-    "size": 1610007,
-    "digest": "sha256:3bda402a10d5d4c661435f55e253fea7b7c5bbdff584d4fa1c84c2907ea91d60"
+    "size": 1610715,
+    "digest": "sha256:2c1015ee314ab49017e7124fdb16a95a95a6d61de14aa4d39d7bc188511742e3"
   },
   "automatic": [
     {
@@ -49,48 +49,48 @@
   "modes": [
     {
       "isolation": "worktree",
-      "receipt": "sha256:563752aba8d222f29e0c978c53d2f8deb2a72070e350615946874d9de68514e6",
+      "receipt": "sha256:873892021d1a4280aa51aa71b7a39f7185ab1ea60c2bf24caa65c8989cb84282",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
       "terminalHashes": {
-        "run.json": "sha256:52cc8bfd95d32a5587c0691de158869c930fb5cbfdff0874c373643f5d1e9c42",
-        "checkpoint.json": "sha256:42c612358c4f52833bc8894e1d5864af6d39e3682525d98b40577b525f44c282",
-        "trajectory.jsonl": "sha256:f13904eaeab4c6a79b29e67d0cbf489d24f5b6cea2dbff49a85737fa05c29d8d"
+        "run.json": "sha256:01d0327f72d8638e2a884abea1199e5d6714f8924f09d60e5a7fed6b9312a334",
+        "checkpoint.json": "sha256:874817f264d527d06b7bfa8773bdbd3dabb644c5bd3d5dc3c2dbf7fddc0b6279",
+        "trajectory.jsonl": "sha256:42b2ed20628d50393254ef28f2ee4637cbed13113809da07048aaab8a715f703"
       },
       "prCount": 3,
       "writeCount": 19
     },
     {
       "isolation": "branch",
-      "receipt": "sha256:c7c06dfb40281d4b54ca987549390f0cb72b8c90724e2cd708138d6a9b6bc1fc",
+      "receipt": "sha256:99d7cf5a596df4de9bf6106e1775a745892d17d51d00a2bbced5764e13059eef",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
       "terminalHashes": {
-        "run.json": "sha256:3ee97495a9e462b4e37ce5cb0239ac71002fc26e282b4da50821a391906d92f9",
-        "checkpoint.json": "sha256:d144f15e879b4c6c834489569eed8ab8fdbdb7fda281fc701c92a5234295f895",
-        "trajectory.jsonl": "sha256:94b3a034dffc65df1aa3d1845120d19d16208f3e1488215b7d7e6a42cecb9a53"
+        "run.json": "sha256:7408330ba14e6c03cb39a7f7b13d53aca4a5ce741113bcc2722b4a7d35c13bc5",
+        "checkpoint.json": "sha256:fc47bdf142ba666d0b3016b21834f36ad04aa31954125a60dbdc074ce7fba6a2",
+        "trajectory.jsonl": "sha256:21312017964f43e8e89efc505829bcf749fd9cf344adf34c964f7d785b696b27"
       },
       "prCount": 3,
       "writeCount": 19
     },
     {
       "isolation": "branch",
-      "receipt": "sha256:6ee2d02af16c939c57d57734be9ca361da9a77e19882639b9450cde51889438e",
+      "receipt": "sha256:634dae74623d92829c6fa5b42216b9d6dbdf62ae005ab281c2e98786d2943ce5",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
       "terminalHashes": {
-        "run.json": "sha256:a21760352c35cfb3b8fbe857bb16b6918b9ac7a83f544e45d3086c5165f7e404",
-        "checkpoint.json": "sha256:cc84e615196a508a81f829a460f55549dc42f35c3d14d1ef3311db76c6ed2ee7",
-        "trajectory.jsonl": "sha256:492ceccce30b836c0c873371b6bedcbe2c3402604ef4e138e25d8af273acf29f"
+        "run.json": "sha256:a26cd1d189aa602b01eeaf53ec926b05aad9a0adb3dff208948e561e856d0878",
+        "checkpoint.json": "sha256:324da7f28af43021d17dfea4de1718b5dc8862d9de7968634111503d18c2fa60",
+        "trajectory.jsonl": "sha256:80d7a4f2c5b12555d2651dae24641e62fb3deda30e5b0004838c416e0db505ab"
       },
       "prCount": 3,
       "writeCount": 19
     },
     {
       "isolation": "current",
-      "receipt": "sha256:33d87f530f1278afd970f5de0eddde6fbe8dfcb98907416d6a8e52279e565bf9",
+      "receipt": "sha256:9b2b9a0d3f376f419eca504d48cbc4ffa8decc3ee56862ab6b4c79297b8c69e2",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
       "terminalHashes": {
-        "run.json": "sha256:7aec51dc718787380fb50f5604b2386cd1eed45400f758448149b5fd4fb66c84",
-        "checkpoint.json": "sha256:403ad45d7dca81f6e91b27e73e87364d2305c810d9745fed7817223c859e9f5f",
-        "trajectory.jsonl": "sha256:1e7a22f60b5c123afdbe5b3958ccaea78a4ed2b829e2e2c4ac062c59673712a6"
+        "run.json": "sha256:43a8a359a0a7d9ce0e2e732bce82a69fd583155746a1f222513e28c3edf57498",
+        "checkpoint.json": "sha256:5c2806bc402c8e56599cbe1be5dc7b96ae087055a31176731cdf296726a51cf4",
+        "trajectory.jsonl": "sha256:9f1544b7cad74d16d7f91109cf628c9ae787e20bd7c7899b68d52e2979e4eb9d"
       },
       "prCount": 3,
       "writeCount": 24
