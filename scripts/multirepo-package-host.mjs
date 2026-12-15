@@ -325,11 +325,12 @@ function initialize() {
   write('operator', state);
 }
 
-function claimCurrent() {
+function claimCurrent(attempt = 1) {
   const view = status();
   const l = lifecycle(view);
   assert(l.currentWork, 'No current Work');
-  const key = 'claim-' + l.checkEpoch + '-' + l.currentWork.kind;
+  const key =
+    'claim-' + l.checkEpoch + '-' + l.currentWork.kind + (attempt === 1 ? '' : '-' + attempt);
   let claim;
   if (exists(key)) claim = read(key).result;
   else {
@@ -343,7 +344,7 @@ function claimCurrent() {
       '--adapter',
       'manual',
       '--attempt',
-      '1',
+      String(attempt),
       '--host-capabilities',
       [
         ...new Set([
@@ -1490,9 +1491,10 @@ for (let step = 0; step < 40; step++) {
         selectPackage(dir) {
           entry = path.join(dir, 'bin', 'repoctopus.js');
         },
-        executeDesign(interrupt = false) {
+        claimCurrent,
+        executeDesign(interrupt = false, attempt = 1) {
           interruptSubmission = interrupt;
-          const claim = claimCurrent();
+          const claim = claimCurrent(attempt);
           inspectPacket(claim);
           build(claim);
         },

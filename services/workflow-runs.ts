@@ -4393,8 +4393,16 @@ export class WorkflowRuns extends Service {
           }
           if (work && submission?.outcome.status === 'failed') {
             const intent = await this.ctx.workExecutionAuthority.loadIntent(runId);
+            // Bind failure to the original submission even when the previous process
+            // stopped between recording the Host result and accepting the Action.
             await this.ctx.workDispatcher.acceptOutcome(
-              this.ctx.workDispatcher.outcome(intent, 'failed', submission.outcome.summary),
+              this.ctx.workDispatcher.outcome(
+                intent,
+                'failed',
+                submission.outcome.summary,
+                submission.payloadDigest,
+              ),
+              submission,
             );
             return {
               value: await this.coordinator.status(runId),

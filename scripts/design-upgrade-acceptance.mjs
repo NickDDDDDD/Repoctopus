@@ -18,6 +18,7 @@ export function recoverDesignRevision({
   pull,
   status,
   snapshot,
+  claimCurrent,
   executeDesign,
   write,
   recordsAtTrajectory,
@@ -53,7 +54,47 @@ export function recoverDesignRevision({
   }
   // Stop after the legacy Host submission, before the validator consumes it.
   const pendingDesign = process.env.REPOCTOPUS_UPGRADE_PENDING_DESIGN === '1';
-  if (pendingDesign) {
+  const failedDesign = Boolean(fixture.failureRoot);
+  if (failedDesign) {
+    const claim = claimCurrent();
+    const { invocation, packet } = claim;
+    const layers = packet.context.layers.filter((x) =>
+      ['action-skill', 'augmentation-skill'].includes(x.kind),
+    );
+    const abandon = [
+      'run',
+      'work-outcome',
+      '--run',
+      runId,
+      '--submission-id',
+      'design-rev-abandon',
+      '--invocation-id',
+      invocation.invocationId,
+      '--host-id',
+      invocation.host.id,
+      '--packet-digest',
+      packet.identity.packetDigest,
+      '--status',
+      'failed',
+      '--summary',
+      'Stop this Design attempt before upgrade',
+      '--consumed-layers',
+      layers.map((x) => x.digest).join(','),
+    ];
+    selectPackage(fixture.bridgeRoot);
+    const originalClaim = status().state.workExecution;
+    const blocked = cli('rejected-before-submission', abandon, false);
+    assert.match(JSON.stringify(blocked.diagnostics), /migration_required/u);
+    assert.deepEqual(status().state.workExecution, originalClaim);
+    selectPackage(fixture.failureRoot);
+    const refusal = cli('legacy-failed-outcome', abandon, false);
+    assert.match(JSON.stringify(refusal.diagnostics), /migration_required/u);
+    const execution = status().state.workExecution;
+    assert.equal(execution.status, 'submitted');
+    assert.equal(execution.pendingSubmission.outcome.status, 'failed');
+    assert.equal(execution.workId, stalled.workId);
+    assert.equal(execution.checkEpoch, stalled.checkEpoch);
+  } else if (pendingDesign) {
     executeDesign(true);
     const execution = status().state.workExecution;
     assert.equal(execution.status, 'submitted');
@@ -92,7 +133,7 @@ export function recoverDesignRevision({
   assert.equal(result.adopted, true);
   assert.deepEqual(cli('retry-upgrade', upgrade).result, { ...result, adopted: false });
   assert.equal(recordsAtTrajectory().filter((e) => e.data.upgrade).length, 1);
-  if (pendingDesign) {
+  if (pendingDesign || failedDesign) {
     assert.deepEqual(status().state.workExecution, before.workExecution);
   }
   const resumed = pull('resume');
@@ -110,7 +151,29 @@ export function recoverDesignRevision({
   assert.equal(current.runId, stalled.runId);
   assert.deepEqual(current.completions, retained);
   assert.deepEqual(stalled.completions, original.completions);
-  if (!pendingDesign) executeDesign();
+  if (failedDesign) {
+    const failed = pull('next').result.state.workExecution;
+    assert.equal(failed.actionOutcome.status, 'failed');
+    assert.equal(
+      failed.acceptedSubmission.payloadDigest,
+      before.workExecution.pendingSubmission.payloadDigest,
+    );
+    assert(failed.receiptId);
+    assert.equal(failed.attempt, 1);
+    const recovered = pull('resume').result;
+    assert.equal(recovered.state.workExecution.receiptId, failed.receiptId);
+    assert.equal(recovered.state.changeLifecycle.currentWork.workId, stalled.workId);
+    executeDesign(false, 2);
+    const retry = status().state.workExecution;
+    assert.equal(retry.attempt, 2);
+    assert.equal(retry.attemptHistory[0].receiptId, failed.receiptId);
+    write('failed-handoff', {
+      runId,
+      failedAttempt: failed.attempt,
+      retryAttempt: retry.attempt,
+      receiptRetained: true,
+    });
+  } else if (!pendingDesign) executeDesign();
   for (let n = 0; n < 2; n++) {
     const deferred = pull('next');
     assert(

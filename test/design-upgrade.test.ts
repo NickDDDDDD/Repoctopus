@@ -106,62 +106,79 @@ function superseded() {
   return { state, history };
 }
 
-it('permits only the handoff-bound Action receipt and denies replays against a different target or submission', () => {
-  const { state, history } = pendingDesign();
-  const next = designUpgradeCommit(
-    state,
-    { ...state.composition, compositionDigest: 'sha256:new' },
-    history.length + 1,
-    '2026-12-15T01:10:00Z',
-    'new-config',
-    [],
-    'sha256:skills',
-    assertDesignRevision(state, history),
-  );
-  const execution = state.workExecution!;
-  const pending = execution.pendingSubmission!;
-  const intent = {
-    runId: state.runId,
-    workId: execution.workId,
-    attempt: execution.attempt,
-    checkEpoch: execution.checkEpoch,
-    intentId: execution.intentId,
-    composition: state.composition,
-    compositionDigest: state.composition.compositionDigest,
-  } as Parameters<typeof matchesPreservedDesign>[2];
-  const outcome = {
-    status: 'succeeded',
-    summary: pending.outcome.summary,
-    outcomeId: pending.payloadDigest,
-  } as Parameters<typeof matchesPreservedDesign>[3];
-  const events = [...history, next.event];
-  const check = () => matchesPreservedDesign(next.state, events, intent, outcome, 'sha256:new');
-  expect(check()).toBe(true);
-  expect(matchesPreservedDesign(next.state, history, intent, outcome, 'sha256:new')).toBe(false);
-  expect(matchesPreservedDesign(next.state, events, intent, outcome, 'other')).toBe(false);
-  expect(
-    matchesPreservedDesign(
-      next.state,
-      events,
-      intent,
-      { ...outcome, outcomeId: 'another' },
-      'sha256:new',
-    ),
-  ).toBe(false);
-  expect(
-    matchesPreservedDesign(
-      next.state,
-      events,
-      { ...intent, runId: 'another' },
-      outcome,
-      'sha256:new',
-    ),
-  ).toBe(false);
-  events.push({ ...next.event, data: {} });
-  expect(check()).toBe(false);
+it.each(['succeeded', 'failed'] as const)(
+  'permits only the exact %s handoff result and denies status changes or other targets',
+  (status) => {
+    const { state, history } = pendingDesign(status);
+    const next = designUpgradeCommit(
+      state,
+      { ...state.composition, compositionDigest: 'sha256:new' },
+      history.length + 1,
+      '2026-12-15T01:10:00Z',
+      'new-config',
+      [],
+      'sha256:skills',
+      assertDesignRevision(state, history),
+    );
+    const execution = state.workExecution!;
+    const pending = execution.pendingSubmission!;
+    const intent = {
+      runId: state.runId,
+      workId: execution.workId,
+      attempt: execution.attempt,
+      checkEpoch: execution.checkEpoch,
+      intentId: execution.intentId,
+      composition: state.composition,
+      compositionDigest: state.composition.compositionDigest,
+    } as Parameters<typeof matchesPreservedDesign>[2];
+    const outcome = {
+      status,
+      summary: pending.outcome.summary,
+      outcomeId: pending.payloadDigest,
+    } as Parameters<typeof matchesPreservedDesign>[3];
+    const events = [...history, next.event];
+    const check = () => matchesPreservedDesign(next.state, events, intent, outcome, 'sha256:new');
+    expect(check()).toBe(true);
+    expect(
+      matchesPreservedDesign(
+        next.state,
+        events,
+        intent,
+        { ...outcome, status: status === 'failed' ? 'succeeded' : 'failed' },
+        'sha256:new',
+      ),
+    ).toBe(false);
+    expect(matchesPreservedDesign(next.state, history, intent, outcome, 'sha256:new')).toBe(false);
+    expect(matchesPreservedDesign(next.state, events, intent, outcome, 'other')).toBe(false);
+    expect(
+      matchesPreservedDesign(
+        next.state,
+        events,
+        intent,
+        { ...outcome, outcomeId: 'another' },
+        'sha256:new',
+      ),
+    ).toBe(false);
+    expect(
+      matchesPreservedDesign(
+        next.state,
+        events,
+        { ...intent, runId: 'another' },
+        outcome,
+        'sha256:new',
+      ),
+    ).toBe(false);
+    events.push({ ...next.event, data: {} });
+    expect(check()).toBe(false);
+  },
+);
+
+it('never adopts an unknown outcome even when the stored digest and completion event agree', () => {
+  const { state, history } = pendingDesign('unknown');
+  expect(() => assertDesignRevision(state, history)).toThrow(/migration_required/);
 });
 
-function pendingDesign() {
+function pendingDesign(status: 'failed' | 'succeeded' | 'unknown' = 'succeeded') {
   const { state, history } = superseded();
   const claim = history.splice(-2, 1)[0]!;
   const packetDigest = ('sha256:' + 'd'.repeat(64)) as `sha256:${string}`;
@@ -169,8 +186,8 @@ function pendingDesign() {
     schemaVersion: 1,
     invocationId: 'host-action',
     hostId: 'host',
-    status: 'succeeded',
-    summary: 'Design ready',
+    status,
+    summary: status === 'failed' ? 'Abandon Design attempt' : 'Design ready',
     consumedLayerDigests: [],
     completedAt: '2026-12-15T01:00:00.000Z',
     packetDigest,

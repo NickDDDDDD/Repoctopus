@@ -12,7 +12,7 @@ import { canonicalJson } from '../workflow-contract/canonical.js';
 // Pin the legacy source and the reviewed target containing pending Design recovery.
 // Workspace-specific config is checked independently, including each plugin's config.
 const SOURCE = '40fadadf2eabf5e7ea519f10d294ccea77f1b49d5f5162bc853ad29951a8784a';
-const TARGET = '1ea185db1000bbc4096c6abb55b9e81749aaa1a5195677ef8103a3e6b1c3ec40';
+const TARGET = '57784612c5bbe47609b663bd36b97708ab9212819ca9d9907f6948c2d9048942';
 export const UPGRADE = 'design-revision/v0.1.10-to-pending-design-v1';
 
 function implementation(identity: CompositionIdentitySnapshot) {
@@ -102,7 +102,7 @@ function preserveDesignSubmission(
     pending.schemaVersion !== 1 ||
     pending.rawPayload !== undefined ||
     !pending.outcome ||
-    pending.outcome.status !== 'succeeded' ||
+    (pending.outcome.status !== 'succeeded' && pending.outcome.status !== 'failed') ||
     execution.acceptedSubmission ||
     execution.actionOutcome ||
     execution.hostOutcome ||
@@ -315,7 +315,7 @@ export function matchesPreservedDesign(
     execution.checkEpoch !== work.checkEpoch ||
     !pending ||
     !event.data.preservedSubmission ||
-    outcome.status !== 'succeeded' ||
+    outcome.status !== pending.outcome.status ||
     outcome.outcomeId !== pending.payloadDigest ||
     outcome.summary !== pending.outcome.summary
   )

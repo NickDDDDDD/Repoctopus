@@ -197,6 +197,12 @@ export class ActionDispatcher extends Service {
     return this.ctx.actionStore.saveReceipt(receipt);
   }
 
+  // A new Host submission cannot consume an adoption receipt. Only complete()
+  // may finish a result that was explicitly preserved during the handoff.
+  assertSubmissionCompatible(intent: ActionIntent): Promise<void> {
+    return this.assertCompatibleComposition(intent.composition);
+  }
+
   private async assertCompatibleComposition(
     expected: CompositionIdentitySnapshot,
     completion?: { intent: ActionIntent; outcome: ClaimedActionOutcome },

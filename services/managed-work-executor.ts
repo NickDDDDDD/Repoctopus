@@ -429,6 +429,7 @@ export type ExternalWorkClaimResult = WorkClaimResult &
 
 export class ManagedWorkExecutor extends Service {
   static inject = [
+    'actionDispatcher',
     'workDispatcher',
     'workExecutionAuthority',
     'workExecutionHosts',
@@ -778,6 +779,7 @@ export class ManagedWorkExecutor extends Service {
   ): Promise<ManagedWorkExecutionResult> {
     const rawInput: unknown = input;
     const intent = await this.ctx.workExecutionAuthority.loadIntent(input.runId);
+    await this.ctx.actionDispatcher.assertSubmissionCompatible(intent);
     const state = await this.ctx.runStore.loadRun(input.runId);
     const invocation = state.workExecution?.hostInvocation;
     if (

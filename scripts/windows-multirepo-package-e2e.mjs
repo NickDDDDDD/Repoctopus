@@ -110,6 +110,7 @@ try {
   const bridgeRoot = await installPackage('installation', archive);
   let packageRoot = bridgeRoot;
   let releaseRoot;
+  let failureRoot;
   if (upgrade) {
     const releases = await Promise.all(
       process.argv.slice(4).map((file) => describeFile(path.dirname(file), path.basename(file))),
@@ -122,6 +123,17 @@ try {
       ],
       'Pass the public v0.1.10 and v1.0.0 tgz files in order',
     );
+    const previous = process.env.REPOCTOPUS_UPGRADE_FAILED_DESIGN;
+    if (previous) {
+      const stock = await describeFile(path.dirname(previous), path.basename(previous));
+      assert.equal(
+        stock.digest,
+        'sha256:a351185decec0ef300384d25b32de39a23e1b58c0cc396f46e319125ac00181c',
+        'Expected the public v1.0.2 CLI',
+      );
+      failureRoot = await installPackage('previous', previous);
+      releases.push(stock);
+    }
     receipt.releases = releases;
     packageRoot = await installPackage('legacy', path.resolve(process.argv[4]));
     releaseRoot = await installPackage('release', path.resolve(process.argv[5]));
@@ -172,7 +184,7 @@ try {
       root,
       evidence: path.join(root, 'evidence'),
       packageRoot,
-      ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
+      ...(upgrade ? { bridgeRoot, releaseRoot, failureRoot } : {}),
       hotfix,
       hotfixUpgrade,
       gitPublication,
