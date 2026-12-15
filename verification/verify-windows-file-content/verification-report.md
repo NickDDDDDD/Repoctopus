@@ -1,12 +1,26 @@
 # Windows 文件内容一致性验证
 
-Tested implementation commit: `0b9d7a77a28743dbb0540ef34c2abcf0e3c4dc54`
+Tested implementation commit: `25ba265bbb82c6f79a3bde75391ee2a857be3788`
 
-Package content SHA-256: `f1773334e11761837b836d4cf927c9e62656b4976ccd2e06606b8f2d53c6ab9e`
+Package content SHA-256: `ebe4546e47ac5bbf9b3778653d91f151e9d2971efd661adeda6b88c7922a811f`
 
-Package files: `509`
+Package files: `512`
 
-Package content bytes: `7244251`
+Package content bytes: `7285249`
+
+## 交付候选的复验
+
+在合入四项工作流改进、补齐并发证据读回后，重新构建候选。Windows 实包三仓完成 Init 到 Archive、同一 Run 首包冷恢复、发布响应丢失去重和终态恢复。耗时 277 秒，最终状态 completed，详见[本次回执](release-candidate-receipt.json)。[候选的自动化测试](https://github.com/NickDDDDDD/Repoctopus/actions/runs/49437126594) 1453 项通过、14 项跳过，末尾旧报告校验失败后补录本次复验。
+
+## 初次验证的独立包
+
+初次实现提交 `0b9d7a77a28743dbb0540ef34c2abcf0e3c4dc54`
+
+初次内容摘要 `f1773334e11761837b836d4cf927c9e62656b4976ccd2e06606b8f2d53c6ab9e`
+
+初次文件数 `509`
+
+初次字节数 `7244251`
 
 ## 实现与来源
 
@@ -20,11 +34,11 @@ Windows 运行 Node.js 24。新增的并发回归在旧实现上出现 10 个失
 ## 实包
 
 - 同一份本地 tgz 的 npx 版本、帮助、探测及 package-e2e 通过。直接启动 Vitest 缺少 npm_execpath，改用项目 npm 脚本运行通过。
-- Windows 三仓使用实包完成初始化到归档、首包后冷恢复、发布响应丢失后去重和终态恢复。共用同一个 Run，终态 completed，耗时约 296 秒。[脱敏回执](windows-receipt.json) 记录的是压缩包摘要，页首为解包内容摘要。
+- Windows 三仓使用实包完成初始化到归档、首包后冷恢复、发布响应丢失后去重和终态恢复。共用同一个 Run，终态 completed，耗时约 296 秒。[脱敏回执](windows-receipt.json) 记录的是压缩包摘要，本节顶部为初次解包内容摘要。
 - 测试使用隔离仓和本地发布模拟服务。未公开发布版本，未测试旧组合跨版本续跑。工作流简化的调研与约束见本次 Change 的 design.md。
 
 ## 合入最新 main 后的追加回归
 
 首轮 CI 在服务与浏览器验收中把预期的需求冲突报告成失败。本地重复执行发现桌面截图节点先失败，后续视觉审查被阻断。原 CI 没有保留具体文件系统异常。通过真实硬链接删除实验，单独复现了相同截图并发入库期间的元数据变化。此前读操作抛出 RaceSafeReadError，原因是 changed。
 
-仅在按内容寻址的证据对象读取中丢弃这次结果并允许一次完整重读。连续变化、内容冲突、摘要或长度不符仍会拒绝。平台的通用一致性检查保持不变。新增回归覆盖临时链接清理、持续变化和重读后内容不匹配。Windows 本地 7 个相关测试文件合计 59 项通过、1 项跳过，类型与架构检查通过。上文的包摘要仅指最初的实包，不作为最终发布凭据。
+仅在按内容寻址的证据对象读取中丢弃这次结果并允许一次完整重读。连续变化、内容冲突、摘要或长度不符仍会拒绝。平台的通用一致性检查保持不变。新增回归覆盖临时链接清理、持续变化和重读后内容不匹配。Windows 本地 7 个相关测试文件合计 59 项通过、1 项跳过，类型与架构检查通过。最终交付候选的包摘要和新回执见页首。
