@@ -1036,7 +1036,15 @@ function recoverPublication() {
   });
   assert.deepEqual(pulls(), created);
   assert.deepEqual(writes(), afterCreate);
-  assert.deepEqual(accepted.receipt.evidenceBundleIds, snapshot(unknown).bundleIds);
+  // The Run keeps the entire history. Only the current gate authorizes publication.
+  const authorized = lifecycle(unknown).archiveDeliveryInput.evidenceBundleId;
+  assert.deepEqual(accepted.receipt.evidenceBundleIds, [authorized]);
+  assert(snapshot(unknown).bundleIds.includes(authorized));
+  if (upgrade) {
+    const prior = read('upgrade-result').original.bundleIds;
+    assert(!prior.includes(authorized));
+    assert.deepEqual(snapshot(unknown).bundleIds, [...prior, authorized]);
+  }
   const spec = accepted.receipt.items.find((item) => item.role === 'specification');
   assert.equal(spec.provenance, 'recovered');
   write('published-receipt', accepted.receipt);
