@@ -40,14 +40,7 @@ repoctopus.cmd evidence plan --workspace . --profile verify --json
 
 逐项看工作目录、参数和需要先启动的服务。预览只能说明准备执行什么。真实任务结束后，回到 Verify 查看本次运行的记录。
 
-**想一想**　测试命令返回成功，摘要却写着运行了 0 条用例，可以放心交付吗？
-
-<details>
-<summary>核对答案</summary>
-
-先核对测试筛选条件和目录。团队需要阻止空跑时，可以在命令节点设置 `zeroTests: blocking`。识别到运行数为零时，结果会标为未完成。没有可识别的摘要时，工具不会猜测测试数。[支持的测试摘要](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/evidence.md#零测试)
-
-</details>
+**测试数为零时**　即使命令返回成功，也应先核对测试筛选条件和目录。团队需要阻止空跑时，可以在命令节点设置 `zeroTests: blocking`。识别到运行数为零时，结果会标为未完成。没有可识别的摘要时，工具不会猜测测试数。[支持的测试摘要](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/evidence.md#零测试)
 
 ## 继续等候中的 Run
 

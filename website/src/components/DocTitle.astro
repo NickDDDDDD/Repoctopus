@@ -7,6 +7,8 @@ const slug = Astro.url.pathname.slice(base.length).split('/').filter(Boolean).jo
 <div class="doc-title">
   <PageTitle />
   {import.meta.env.PROD && slug !== '404' && (
+    <div class="doc-actions">
+    <a href={`${base}/workshop.html#${slug}`}>演示</a>
     <details>
       <summary>下载 Markdown</summary>
       <nav aria-label="下载 Markdown">
@@ -14,10 +16,14 @@ const slug = Astro.url.pathname.slice(base.length).split('/').filter(Boolean).jo
         <a href={`${base}/markdown/repoctopus.md`} download="repoctopus.md">完整手册</a>
       </nav>
     </details>
+    </div>
   )}
 </div>
 <style>
   .doc-title { display:flex; align-items:baseline; gap:.6rem 1rem; flex-wrap:wrap; justify-content:space-between; }
+  .doc-actions { display:flex; align-items:center; gap:1rem; font-size:.9rem; }
+  .doc-actions > a { color:var(--sl-color-accent); text-decoration:none; }
+  .doc-actions > a:hover { text-decoration:underline; }
   details { position:relative; font-size:.9rem; }
   summary { cursor:pointer; color:var(--sl-color-accent); padding:.3rem 0; }
   nav { position:absolute; inset-inline-end:0; z-index:3; width:max-content; min-width:100%; border:1px solid var(--docs-line); background:var(--docs-surface); padding:.35rem; box-shadow:0 .5rem 1.5rem #0002; border-radius:.5rem; }

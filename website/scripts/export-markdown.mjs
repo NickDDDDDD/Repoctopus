@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 
+import { presentation } from './presentation.mjs';
 import config from '../astro.config.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -12,7 +13,7 @@ const output = join(dist, 'markdown');
 const load = (slug) => parse(readFileSync(join(dist, slug, 'index.html'), 'utf8'));
 const md = new NodeHtmlMarkdown({ bulletMarker: '-', blockElements: ['summary', 'details'] });
 
-// Export rendered content so CLI versions, exercises and all installation tabs
+// Export rendered content so the CLI version and all installation options
 // match the published pages without shipping MDX components or site navigation.
 function chapter(slug) {
   const page = load(slug);
@@ -44,19 +45,11 @@ function chapter(slug) {
   for (const a of root.querySelectorAll('a[href]')) {
     a.setAttribute('href', new URL(a.getAttribute('href'), url).href);
   }
-  for (const item of root.querySelectorAll('.practice-map a')) {
-    const heading = item.querySelector('strong').text.replace(/^\d+/, '').trim();
-    const description = item.querySelector('small').rawText;
-    item.replaceWith(
-      '<p><a href="' + item.getAttribute('href') + '">' + heading + '</a>　' + description + '</p>',
-    );
-  }
   const body = md.translate(root.innerHTML).trim();
   if (examples.some((example) => !body.includes(example)))
     throw new Error('Code changed during Markdown export: ' + url);
-  if (!body || /<Practice |^import .*from /mu.test(body))
-    throw new Error('Invalid export for ' + url);
-  return '# ' + title + '\n\n' + body + '\n';
+  if (!body || /^import .*from /mu.test(body)) throw new Error('Invalid export for ' + url);
+  return { title, slug, root, text: '# ' + title + '\n\n' + body + '\n' };
 }
 
 const slugs = new Set();
@@ -65,13 +58,14 @@ for (const anchor of load('').querySelectorAll('#starlight__sidebar a[href]')) {
   if (pathname.startsWith(base.pathname))
     slugs.add(pathname.slice(base.pathname.length).replace(/\/$/, ''));
 }
-if (!slugs.has('') || !slugs.has('training')) throw new Error('Missing documentation navigation');
+if (!slugs.has('')) throw new Error('Missing documentation navigation');
 mkdirSync(output, { recursive: true });
 const chapters = [];
 for (const slug of slugs) {
-  const text = chapter(slug);
-  writeFileSync(join(output, (slug.replaceAll('/', '-') || 'index') + '.md'), text);
-  chapters.push(text);
+  const page = chapter(slug);
+  writeFileSync(join(output, (slug.replaceAll('/', '-') || 'index') + '.md'), page.text);
+  chapters.push(page);
 }
-writeFileSync(join(output, 'repoctopus.md'), chapters.join('\n---\n\n'));
+writeFileSync(join(output, 'repoctopus.md'), chapters.map((page) => page.text).join('\n---\n\n'));
+writeFileSync(join(dist, 'workshop.html'), presentation(chapters));
 console.log('Exported ' + chapters.length + ' Markdown pages and a complete handbook');

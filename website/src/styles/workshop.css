@@ -20,7 +20,7 @@ body {
   color: var(--paper);
   background: radial-gradient(ellipse at 94% 17%, #143138, transparent 45%), var(--ink);
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
 header,
@@ -54,9 +54,7 @@ button {
   cursor: pointer;
   background: var(--panel);
 }
-button:hover:not(:disabled),
-button[aria-pressed='true'],
-button[aria-expanded='true'] {
+button:hover:not(:disabled) {
   border-color: var(--mint);
   background: #183a3c;
 }
@@ -79,98 +77,96 @@ main {
   min-width: 0;
 }
 section {
-  width: min(86%, 94rem);
+  width: min(86%, 95rem);
   margin: auto;
-  padding: 3vh 0;
+  font-size: clamp(1.1rem, min(2.1vw, 3.65vh), 2.25rem);
+  padding: 2vh 0;
+  overflow-wrap: anywhere;
 }
 .topic,
 output {
   font-variant-numeric: tabular-nums;
   color: var(--mint);
-  letter-spacing: 0.07em;
   font-weight: 600;
-  font-size: clamp(1rem, 1.35vw, 1.6rem);
+  font-size: clamp(0.95rem, 1.35vw, 1.6rem);
 }
 h1 {
-  font-size: clamp(2rem, min(4.25vw, 7.5vh), 5.25rem);
-  line-height: 1.24;
-  margin: 0.38em 0;
+  font-size: 1.84em;
+  line-height: 1.22;
+  margin: 0.3em 0 0.55em;
   text-wrap: balance;
   outline: none;
 }
-p {
-  margin: 0;
-}
-.lead {
-  font-size: clamp(1.2rem, min(2.1vw, 3.6vh), 2.45rem);
+.content {
   color: var(--quiet);
-  max-width: 48em;
 }
-h2,
-dt {
-  font-weight: 600;
-  font-size: clamp(1.1rem, 1.9vw, 2.15rem);
+.content > :first-child {
+  margin-top: 0;
 }
-h2,
-dl,
-pre {
-  margin: clamp(1.4rem, 4vh, 3rem) 0 1rem;
+.content > :last-child {
+  margin-bottom: 0;
 }
-dl,
-.choices {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5vw;
+a {
+  color: var(--mint);
+  text-underline-offset: 0.18em;
 }
-dl > div {
-  border-top: 2px solid var(--mint);
-  padding-top: 0.85em;
+#doc {
+  text-decoration: none;
+  margin-right: 0.75em;
 }
-dt {
+p,
+ul,
+ol,
+blockquote,
+pre,
+table {
+  margin: 0.6em 0;
+}
+li + li {
+  margin-top: 0.33em;
+}
+li::marker {
   color: var(--mint);
 }
-dd,
-.feedback {
-  margin: 0.4em 0 0;
-  font-size: clamp(1rem, 1.65vw, 1.9rem);
-  color: var(--quiet);
+strong {
+  color: var(--paper);
 }
-.choices {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.answer {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  font-size: clamp(1rem, 1.62vw, 2rem);
-  width: 100%;
-  text-align: left;
-  padding: 1.1em;
-}
-.answer b {
-  color: var(--mint);
-  font-family: monospace;
-}
-.feedback {
-  padding: 0.4em 0.7em;
-}
-aside {
-  margin-top: 1em;
-  border-left: 3px solid var(--mint);
-  padding-left: 1em;
-  font-size: clamp(1rem, 1.3vw, 1.6rem);
-  color: var(--quiet);
-}
-pre {
+code {
   font:
-    clamp(0.9rem, 2vw, 2.5rem)/1.9 Consolas,
+    0.92em/1.5 Consolas,
     monospace;
-  background: var(--panel);
-  padding: 1em 1.2em;
-  border-radius: 0.5em;
   color: var(--mint);
+}
+pre,
+blockquote {
+  background: var(--panel);
+  border-radius: 0.5em;
+  padding: 0.8em 1em;
+}
+pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+blockquote {
+  border-inline-start: 0.2em solid var(--mint);
+}
+blockquote p {
+  margin: 0;
+}
+table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+  width: 100%;
+}
+td,
+th {
+  text-align: left;
+  padding: 0.45em 0.6em;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+th {
+  color: var(--mint);
 }
 footer {
   border-top: 1px solid var(--rule);
@@ -187,7 +183,7 @@ progress {
   font-weight: 700;
 }
 dialog {
-  width: min(90vw, 30em);
+  width: min(90vw, 34em);
   background: var(--ink);
   border: 1px solid var(--rule);
   border-radius: 1em;
@@ -202,82 +198,22 @@ dialog button {
   margin: 0.4em 0;
 }
 @media (max-width: 740px) {
-  dl,
-  .choices {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
   header,
   footer {
-    gap: 0.5em;
+    gap: 0.4em;
     font-size: 0.86rem;
   }
   header button {
-    padding: 0.6em;
+    padding: 0.55em;
     margin-left: 0;
+  }
+  #doc {
+    margin-right: 0.2em;
   }
   section {
     width: 90%;
   }
-}
-@page {
-  size: 13.333in 7.5in;
-  margin: 0;
-}
-@media print {
-  body {
-    display: block;
-    height: auto;
-    color: var(--ink);
-    background: white;
-    --paper: #101722;
-    --mint: #096355;
-    --quiet: #293b50;
-    --panel: #eef4f6;
-    color-scheme: light;
-  }
-  header,
-  footer,
-  dialog {
-    display: none;
-  }
-  main {
-    display: block;
-    overflow: visible;
-  }
-  section,
-  section[hidden] {
-    display: block;
-    width: 100%;
-    padding: 5% 6%;
-    break-after: page;
-  }
-  section:last-child {
-    break-after: auto;
-  }
-  aside[hidden],
-  .feedback[hidden] {
-    display: block;
-  }
-  .answer {
-    background: white !important;
-    border-color: var(--rule) !important;
-  }
   h1 {
-    font-size: 34pt;
-  }
-  .lead,
-  h2,
-  dt {
-    font-size: 18pt;
-  }
-  aside,
-  dd,
-  .feedback,
-  .answer {
-    font-size: 14pt;
-  }
-  .feedback {
-    padding: 0;
+    font-size: 1.5em;
   }
 }

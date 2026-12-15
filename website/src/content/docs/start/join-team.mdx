@@ -5,7 +5,6 @@ description: 拿到团队给的仓库地址后，在本机找对规格和开发�
 
 import { Code } from '@astrojs/starlight/components';
 import { openSpecPackage } from '../../../lib/release';
-import Practice from '../../../components/Practice.astro';
 
 同事已经接入了项目。你要让自己的电脑找到**同一套规格和仓库**。先向同事拿到 Workspace 地址和使用的版本，[装好命令行工具](../install/)。保留现有团队配置，跳过首次初始化。
 
@@ -15,10 +14,7 @@ import Practice from '../../../components/Practice.astro';
 
 先检出 Workspace，找到 `repoctopus.yaml` 和 `docs/repoctopus/workspace-guide.md`。打开指南，按里面的清单检出业务仓。例如，指南里写的是 `../web`，就把 `web` 和 Workspace 放在同一层。
 
-<Practice id="location" question="你的前端仓叫 web-local，团队配置写的是 ../web。怎样保留自己的目录名？" answers={[
-  ['在本机按仓库 ID 覆盖路径', '对。在 .repoctopus/local.yaml 设置本机路径，其他成员继续使用团队的布局。'],
-  ['改共享配置并提交新的路径', '这样会改变同事的查找路径。只有整个团队要更换布局时才修改共享配置。']
-]} />
+如果你的前端目录名是 web-local，团队配置写的却是 ../web，在本机按仓库 ID 覆盖路径。只有整个团队都在更换布局时，才修改共享配置。
 
 例如，配置中的仓库 ID 是 `backend`，电脑上的实际目录却在 D 盘。把路径写入 Workspace 的 `.repoctopus/local.yaml`，保留已有的其他设置。
 
@@ -64,4 +60,4 @@ repoctopus.cmd skill preview --workspace .
 
 如果预览成功但会话里找不到它，检查团队是否提交了你所用工具的入口，再决定是否[补装](../../team/skills/#更新已有-workspace-的宿主-skill)。
 
-到这里本机就准备好了。你可以[试着审阅示例](../../lessons/review/)，或拿一个手上的[真实需求开始开发](../../workflow/change/)。
+到这里本机就准备好了。可以拿一个手上的[真实需求开始开发](../../workflow/change/)。

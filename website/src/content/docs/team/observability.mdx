@@ -4,7 +4,6 @@ description: 接通数据、导入看板并用一组具体数据读懂四项指�
 ---
 
 import { version } from '../../../lib/release';
-import Practice from '../../../components/Practice.astro';
 
 想知道**现在该谁处理**，看[本机桌面](../dashboard/)。想知道**一周内大家常在哪一步返工**，用 SigNoz。下面假设团队已有可用的 SigNoz 服务。
 
@@ -44,10 +43,7 @@ Join-Path (npm.cmd root --global) 'repoctopus/deploy/signoz/workflow-health.json
 | 未结束占比 | 1 / 4 | 看窗口内启动的任务，按最后观测到的阶段、状态和原因找出等待 |
 | 平均回退次数 | 3 / 3 = 1 | 每次完成平均退到 Build 约 0.67 次，退到 Design 约 0.33 次，同阶段重试不计 |
 
-<Practice id="sample" question="第四次任务一直在等审批。只看终态失败率，能发现它吗？" answers={[
-  ['可以，等得太久就会算失败', '等待没有进入统计终态。先看未结束占比，再按阶段和停留时间找到它。'],
-  ['不能，要看未结束任务分布', '对。失败率很低也可能有大量任务在等待，两个面板需要一起看。']
-]} />
+第四个任务还在等审批，没有进入统计终态。只看失败率会漏掉它，需要同时查看未结束任务的阶段和停留时间。
 
 ## 查看已归档 Change 的交付数据
 
@@ -57,4 +53,4 @@ Join-Path (npm.cmd root --global) 'repoctopus/deploy/signoz/workflow-health.json
 - `archive_code_lines_changed` 是业务代码新增和删除行数之和，排除文档、规格和二进制文件。
 - `archive_tokens_total` 依赖助手提供完整用量。缺值不能当成零。
 
-[完整字段与统计口径](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#归档成功后的-change-指标) · [练习判断工作流是否有效](../../lessons/operate/)
+[完整字段与统计口径](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#归档成功后的-change-指标)
