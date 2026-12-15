@@ -9,6 +9,7 @@ const BOOLEAN_FLAGS = new Set([
   'json',
   'progress',
   'version',
+  'apply',
   'preview',
   'parallel',
   'isolation-requested',

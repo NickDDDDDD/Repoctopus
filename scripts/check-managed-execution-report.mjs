@@ -14,6 +14,7 @@ if (!npmCli) throw new Error('npm_execpath is required to reproduce the package 
 const evidenceOnly = (file) =>
   file.startsWith('.comet/') ||
   file.startsWith('docs/superpowers/') ||
+  file.startsWith('docs/comet/') ||
   file.startsWith('openspec/') ||
   file.startsWith('verification/');
 const verificationRoot = path.join(root, 'verification');

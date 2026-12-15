@@ -1,3 +1,4 @@
+import { withManagedWorkspace } from './worktree.js';
 import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
@@ -135,6 +136,7 @@ const USAGE = [
   '  skill     Find, preview, and install workflow skills.',
   '  evidence  Plan and run checks, then inspect their results.',
   '  delivery  Prepare, publish, and recover delivery for a Change.',
+  '  worktree  Prepare managed checkouts or preview and retry cleanup.',
   '  change    Check for drift in a Change.',
   '  approval  Review a pending delivery approval.',
   '  browser   Set up or diagnose browser checks.',
@@ -148,6 +150,8 @@ const USAGE = [
   'Run repoctopus <command> --help to list commands in a group.',
 ].join('\n');
 const COMMANDS = new Set([
+  'worktree prepare',
+  'worktree cleanup',
   'project init',
   'project detect',
   'project decision',
@@ -212,6 +216,10 @@ function renderCliHelp(command: string): string {
     (candidate) => candidate === command || candidate.startsWith(`${command} `),
   );
   if (commands.length === 0) return USAGE;
+  if (command === 'worktree prepare')
+    return 'Usage: repoctopus worktree prepare --change <id> [--branch <new-branch>] [--workspace <primary>] [--json]';
+  if (command === 'worktree cleanup')
+    return 'Usage: repoctopus worktree cleanup [--run <id> [--repository-id <id>] [--apply]] [--workspace <primary>] [--json]\nPreview by default. Apply requires a Run ID and the primary Workspace.';
   if (command === 'run diagnose')
     return 'Usage: repoctopus run diagnose [--run <run-id> | --preview] [--workspace <directory>] [--json]';
   if (COMMANDS.has(command)) return `Usage: repoctopus ${command} [options]`;
@@ -297,6 +305,7 @@ const CLI_FLAGS = new Set([
   'skip-pointer',
   'entry-hosts',
   'reviewed-heads',
+  'apply',
   'preview',
   'layout',
   'repositories',
@@ -2506,6 +2515,13 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
       ),
     );
   } else if (envelope.result) lines.push(JSON.stringify(envelope.result, null, 2));
+  if (
+    projection &&
+    envelope.result &&
+    typeof envelope.result === 'object' &&
+    'worktreeCleanup' in envelope.result
+  )
+    lines.push(JSON.stringify(envelope.result.worktreeCleanup, null, 2));
   if (envelope.nextActions.length > 0) {
     lines.push('Next actions:', ...envelope.nextActions.map((action) => `- ${action}`));
   }
@@ -2559,7 +2575,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           process.stderr.write(`Repoctopus ${command} is still running (${seconds}s).\n`);
         }, 15_000).unref()
       : undefined;
-    const envelope = await dispatch(parsed).finally(() => clearInterval(progress));
+    const envelope = await withManagedWorkspace(parsed, () => dispatch(parsed)).finally(() =>
+      clearInterval(progress),
+    );
     const output = envelope.ok ? process.stdout : process.stderr;
     output.write(`${asJson ? JSON.stringify(envelope) : renderHuman(envelope)}\n`);
     return envelope.ok ? 0 : 1;

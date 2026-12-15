@@ -120,6 +120,7 @@
         "platform/process/execute.ts",
         "platform/runtime/paths.ts",
         "platform/runtime/locate-change.ts",
+        "platform/runtime/worktree-record.ts",
         "platform/runtime/run-report.ts",
         "platform/workflow/**"
       ],
@@ -198,6 +199,7 @@
       "targets": [
         "domains/project/**",
         "platform/git/execution-workspace.ts",
+        "platform/git/managed-worktree.ts",
         "platform/git/probe.ts",
         "platform/git/remote-identity.ts"
       ],

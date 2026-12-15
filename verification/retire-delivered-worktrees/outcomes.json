@@ -1,0 +1,99 @@
+{
+  "candidate": {
+    "name": "repoctopus-1.1.0.tgz",
+    "size": 1621176,
+    "digest": "sha256:21b0da9553fb8cb0da1bbf1523ef25f814a590a18cbc50161bce698fea35c4d3"
+  },
+  "automatic": [
+    {
+      "id": "backend",
+      "status": "retained",
+      "reason": "locked-or-unregistered"
+    },
+    {
+      "id": "web-front",
+      "status": "removed",
+      "reason": "removed"
+    },
+    {
+      "id": "workspace",
+      "status": "retained",
+      "reason": "current-directory"
+    }
+  ],
+  "scoped": [
+    {
+      "id": "backend",
+      "status": "removed",
+      "reason": "removed"
+    }
+  ],
+  "retry": [
+    {
+      "id": "backend",
+      "status": "removed",
+      "reason": "already-removed"
+    },
+    {
+      "id": "web-front",
+      "status": "removed",
+      "reason": "already-removed"
+    },
+    {
+      "id": "workspace",
+      "status": "removed",
+      "reason": "removed"
+    }
+  ],
+  "status": "completed",
+  "modes": [
+    {
+      "isolation": "worktree",
+      "receipt": "sha256:36dedfc2c92cd688d61a8e2cbcda686e0511b3061d9985f14b260b8ad637fc82",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "terminalHashes": {
+        "run.json": "sha256:9f4169b732748bed5a77c3a52a52562146c267c1006e6354600245ebb5905857",
+        "checkpoint.json": "sha256:694090dffea6d2cf5df0abc9e5fa3b54685b9538b347d1efaed187bff8314d3d",
+        "trajectory.jsonl": "sha256:9b553c4dc0241c82148d14a7741fa0788ebbaa471fc5317f48a257bf9f205341"
+      },
+      "prCount": 3,
+      "writeCount": 19
+    },
+    {
+      "isolation": "branch",
+      "receipt": "sha256:98b41dcd8f80f77ae5b22dd45f2ee45cb514f76052cc19429fc747fee4aedd79",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "terminalHashes": {
+        "run.json": "sha256:4c3630d60c4f925c46a9d7b6a9bc358c3fc60cf9d39faa8ee4108e7a80f7e80e",
+        "checkpoint.json": "sha256:e995e3ab6356f1cf4366b76fd1869c5696782e9bc6788d7b7e7dfcf0e537db65",
+        "trajectory.jsonl": "sha256:f5f0265a40acce2adc3b62724198184c9a156365d8cae6db5caf1da7c5486e30"
+      },
+      "prCount": 3,
+      "writeCount": 19
+    },
+    {
+      "isolation": "branch",
+      "receipt": "sha256:190d8b753abfead4b0bb5d66f1478c028ba17fe350ba9a1d2093e770f46d4647",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "terminalHashes": {
+        "run.json": "sha256:4ed0e05ddb3c2e4156dd371eefb0647e6b095ed3563ebed6819c35e4978bfb53",
+        "checkpoint.json": "sha256:d688d24d6a6f840d5d3349d3e858f767552ef290f3956c8c633b80e53bc62393",
+        "trajectory.jsonl": "sha256:e647558a0fac31d084d3a20a9ad4e1c9bf1ae49feebb6411c500a263e3df1537"
+      },
+      "prCount": 3,
+      "writeCount": 19
+    },
+    {
+      "isolation": "current",
+      "receipt": "sha256:432d49ca64a61ac89c54d7572a516e5907643f22b53ef04a3ee19bc977b63a12",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "terminalHashes": {
+        "run.json": "sha256:6bee04e2874be2460839a840deaf1299af3d9fa6ed08cf0fc0b7c707d832846f",
+        "checkpoint.json": "sha256:337e7e13ab9b676297ce0df3ef5010b80762a14bf543e0db612a7b5d8ec26c63",
+        "trajectory.jsonl": "sha256:602228148519e7ecf26e568fad3705b5802aa2b75469e7f2042fe79a43b46c5d"
+      },
+      "prCount": 3,
+      "writeCount": 24
+    }
+  ]
+}

@@ -27,6 +27,29 @@ description: 从第一句话到各仓交付，学会在正确的时候提出修�
 
 核对助手列出的实际路径。已有其他改动时先辨明归属，别把无关提交一起带入。后续恢复沿用这次选择。[启动前只读预览](../../reference/cli/#启动前)
 
+### 交付后回收工作树
+
+单仓或同级目录的多仓项目可以从主工作区准备受管目录。各仓先提交本次需要的配置，仓库路径使用相对路径，目标分支和远端按原流程核对。
+
+```powershell
+repoctopus.cmd worktree prepare --change my-change --json
+```
+
+这会为各仓新建 `change/my-change` 分支和工作树。也可以用 `--branch` 指定新分支。记住返回的 `workspace` 和 `runId`，在返回的目录按原流程推送分支并选择 `worktree` 启动。命令不会自动推送，也不会接管手工创建的目录。非同级布局和本机路径覆盖仍可手动准备，需自行保留和管理。
+
+交付完成且回执已保存后，CLI 先检查业务仓，最后检查 Workspace。只移除本次创建、已核对推送且没有本地工作的目录。主检出、分支以及 `current`、`branch` 模式保持原状。所在目录、其他运行正在使用的目录、有私有文件或无法核实远端的目录都会保留。
+
+在主工作区执行以下命令。第一条只预览。确认原因已解决后再显式重试，可以加 `--repository-id` 限定一个仓库。
+
+```powershell
+$runId = Read-Host '准备时返回的 Run ID'
+repoctopus.cmd worktree cleanup --run $runId --json
+repoctopus.cmd worktree cleanup --run $runId --apply --json
+repoctopus.cmd run status --run $runId --json
+```
+
+重试只回收目录。它不会重复归档、推送或创建 PR。Workspace 回收前会把运行记录和证据复制到本机用户目录下的 `.repoctopus/managed-worktrees` 并校验内容。最后一条命令能从主工作区读取原终态和回执，`archive` 字段给出保留位置。请将这份数据与原运行目录一样保护好。
+
 ## 在关键节点审阅
 
 ### Open · 确认要交付什么

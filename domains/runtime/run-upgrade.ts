@@ -29,9 +29,13 @@ export function compositionDependencyClosure(state: RunState): {
 }
 
 // The scoped-skills release shipped alongside the older direct predecessor.
-// Recognize only that reviewed pair of full catalogs. Never broaden a plugin's
+// Recognize only reviewed full catalogs. Never broaden a plugin's
 // predecessor declaration or waive a configuration or authority change.
-const SCOPED_SKILLS = '22ada36b9fc1a6b51fbd2c68897b9d37f6cddb141a30d3d36fd660b067a601d7';
+const REVIEWED_COORDINATORS = new Set([
+  'ee8f4ddf153eb5dbcb48d646f4a7e0a5496494b5f69a85d7d09ee64540ed46d5', // main with Dignos support
+  '22ada36b9fc1a6b51fbd2c68897b9d37f6cddb141a30d3d36fd660b067a601d7', // v1.1.0
+  '5271f1ce1327a1d4c5ad9ec7fe3c986d40059eb599bd26149c9699174c1bb082', // before the post-publication cleanup signal
+]);
 
 export function compareRunCompositions(state: RunState, target: CompositionIdentitySnapshot) {
   const source = state.composition;
@@ -42,9 +46,11 @@ export function compareRunCompositions(state: RunState, target: CompositionIdent
     source.kind !== 'project' ||
     target.id !== source.id ||
     target.kind !== source.kind ||
-    result.changedPluginIds.length !== 1 ||
-    result.changedPluginIds[0] !== 'workflow-runs' ||
-    catalogFingerprint(source) !== SCOPED_SKILLS ||
+    !result.changedPluginIds.includes('workflow-runs') ||
+    result.changedPluginIds.some(
+      (id) => id !== 'workflow-runs' && id !== 'skill-provider-lifecycle',
+    ) ||
+    !REVIEWED_COORDINATORS.has(catalogFingerprint(source)) ||
     catalogFingerprint(target) !== DESIGN_TARGET ||
     source.plugins.some((plugin, i) => plugin.configDigest !== target.plugins[i]?.configDigest)
   )

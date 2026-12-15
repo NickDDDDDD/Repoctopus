@@ -298,6 +298,8 @@ export interface ExecuteArchiveDeliveryInput {
 }
 
 export interface ExecuteArchiveDeliveryResult {
+  /** The host checks creation proof after the Runtime closes and releases its leases. */
+  worktreeCleanupRunId?: string;
   stage:
     | 'specification-closed'
     | 'reverify-required'
@@ -8980,6 +8982,10 @@ export class WorkflowRuns extends Service {
         return {
           value: {
             stage: 'published',
+            ...(advanced.value.state.status === 'completed' &&
+            advanced.value.state.changeLifecycle?.workspaceIntent?.isolation === 'worktree'
+              ? { worktreeCleanupRunId: input.runId }
+              : {}),
             publication,
             receipt,
             run: advanced.value,

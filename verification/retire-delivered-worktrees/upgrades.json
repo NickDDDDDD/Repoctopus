@@ -1,0 +1,91 @@
+[
+  {
+    "kind": "WindowsMultirepoPackageE2E",
+    "status": "passed",
+    "startedAt": "2026-12-15T19:57:09.421Z",
+    "checks": [
+      {
+        "id": "init-to-archive",
+        "status": "passed"
+      },
+      {
+        "id": "build-cold-recovery",
+        "status": "passed"
+      },
+      {
+        "id": "publication-response-loss",
+        "status": "passed"
+      },
+      {
+        "id": "terminal-recovery",
+        "status": "passed"
+      },
+      {
+        "id": "build-upgrade",
+        "status": "passed"
+      }
+    ],
+    "candidate": {
+      "name": "repoctopus-1.1.0.tgz",
+      "size": 1621176,
+      "digest": "sha256:21b0da9553fb8cb0da1bbf1523ef25f814a590a18cbc50161bce698fea35c4d3"
+    },
+    "releases": [
+      {
+        "name": "repoctopus-1.0.1.tgz",
+        "size": 1579022,
+        "digest": "sha256:79d6f0fb422c18b5da9b5c1ebf54e3ad55d0b27183d9ec83ff3c970c4ce4d244"
+      }
+    ],
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "finalStatus": "completed",
+    "durationMs": 396533
+  },
+  {
+    "kind": "WindowsMultirepoPackageE2E",
+    "status": "passed",
+    "startedAt": "2026-12-15T19:57:09.422Z",
+    "checks": [
+      {
+        "id": "init-to-archive",
+        "status": "passed"
+      },
+      {
+        "id": "build-cold-recovery",
+        "status": "passed"
+      },
+      {
+        "id": "publication-response-loss",
+        "status": "passed"
+      },
+      {
+        "id": "terminal-recovery",
+        "status": "passed"
+      },
+      {
+        "id": "design-upgrade",
+        "status": "passed"
+      }
+    ],
+    "candidate": {
+      "name": "repoctopus-1.1.0.tgz",
+      "size": 1621176,
+      "digest": "sha256:21b0da9553fb8cb0da1bbf1523ef25f814a590a18cbc50161bce698fea35c4d3"
+    },
+    "releases": [
+      {
+        "name": "repoctopus-0.1.10.tgz",
+        "size": 1537293,
+        "digest": "sha256:270bef2c327dbc1737e75407854454ee143a66422b94ce3313326b8823389b69"
+      },
+      {
+        "name": "repoctopus-1.0.0.tgz",
+        "size": 1567496,
+        "digest": "sha256:145462a94f60270182d715088040fcad9340ef9cc9e4814d7405e54c48589667"
+      }
+    ],
+    "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+    "finalStatus": "completed",
+    "durationMs": 538311
+  }
+]
