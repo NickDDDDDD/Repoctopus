@@ -49,7 +49,7 @@ export abstract class ActionStore extends Service implements ActionStorePort {
 }
 
 export class ActionDispatcher extends Service {
-  static inject = ['actionStore', 'compositionIdentity'];
+  static inject = ['actionStore', 'compositionIdentity', 'runStore'];
 
   private readonly adapters = new Map<string, ActionAdapter>();
 
