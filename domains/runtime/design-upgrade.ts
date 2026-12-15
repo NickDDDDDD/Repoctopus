@@ -1,3 +1,4 @@
+import { classifyWorkContinuation } from '../change-lifecycle/continuation.js';
 import { hashProjectConfig } from '../project-configuration/config.js';
 import type { EffectiveProjectConfig } from '../project-configuration/types.js';
 import { createHash } from 'node:crypto';
@@ -95,7 +96,6 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
     state.status !== 'running' ||
     state.pendingActionId !== null ||
     state.reconciliationRequired !== false ||
-    state.workExecution ||
     l?.schemaVersion !== 2 ||
     l.identity.runId !== state.runId ||
     l.definition.digest !==
@@ -120,7 +120,7 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
     !state.acceptedEvidenceBundleIds.length
   ) {
     throw new Error(
-      'migration_required: expected an unclaimed Design revision after Verify with no pending action or publication. Inspect run status in the original version.',
+      'migration_required: expected a Design revision after Verify with no pending action or publication. Inspect run status in the original version.',
     );
   }
   const transitions = history.flatMap((e) =>
@@ -141,6 +141,59 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
       'migration_required: Design repair history does not match this checkpoint. Preserve the original Run.',
     );
   }
+
+  const execution = state.workExecution;
+  if (!execution) return;
+  // The regular pull cannot reconcile before composition adoption. Classify
+  // without writing, then require this Run's original claim before the repair.
+  const recovery = classifyWorkContinuation({ runStatus: state.status, lifecycle: l, execution });
+  const claim = history.findLast((e) => e.type === 'work.claimed');
+  if (
+    recovery.reason !== 'checkpoint-superseded' ||
+    execution.schemaVersion !== 3 ||
+    !['claimed', 'context-delivered', 'not-executed', 'outcome', 'validated'].includes(
+      execution.status,
+    ) ||
+    execution.pendingSubmission ||
+    execution.unknownKind ||
+    (['claimed', 'context-delivered'].includes(execution.status) && execution.hostInvocation) ||
+    !execution.workId ||
+    execution.workId === work.workId ||
+    !Number.isSafeInteger(execution.checkEpoch) ||
+    execution.checkEpoch < 0 ||
+    execution.checkEpoch > l.checkEpoch ||
+    !execution.intentId ||
+    !execution.packet?.packetDigest ||
+    !Number.isSafeInteger(execution.attempt) ||
+    execution.attempt < 1 ||
+    !claim ||
+    claim.runId !== state.runId ||
+    claim.data.phase !== 'design' ||
+    claim.data.workKind !== 'specification.plan' ||
+    claim.data.workId !== execution.workId ||
+    claim.data.checkEpoch !== execution.checkEpoch ||
+    claim.data.attempt !== execution.attempt ||
+    claim.data.intentId !== execution.intentId ||
+    claim.data.packetDigest !== execution.packet.packetDigest ||
+    history.indexOf(claim) >=
+      history.findLastIndex((e) => e.data.changeLifecycleTransition === last)
+  ) {
+    throw new Error(
+      'migration_required: cannot retire Design execution (' +
+        recovery.reason +
+        ', status=' +
+        execution.status +
+        '). Preserve the original Run and reconcile any pending Host result.',
+    );
+  }
+  return {
+    reason: 'checkpoint-superseded' as const,
+    retiredWorkId: execution.workId,
+    retiredCheckEpoch: execution.checkEpoch,
+    attempt: execution.attempt,
+    nextWorkId: work.workId,
+    nextCheckEpoch: l.checkEpoch,
+  };
 }
 
 export function assertSkillUpgrade(
@@ -171,6 +224,7 @@ export function designUpgradeCommit(
   projectConfigDigest: string,
   skills: NonNullable<RunState['skillUsageSnapshots']>,
   skillCompositionDigest: `sha256:${string}`,
+  retirement: ReturnType<typeof assertDesignRevision>,
 ) {
   if (
     !previous.trigger ||
@@ -188,6 +242,7 @@ export function designUpgradeCommit(
     updatedAt: timestamp,
     stateVersion: previous.stateVersion + 1,
   };
+  if (retirement) delete state.workExecution;
   const previousCompositionDigest = previous.composition.compositionDigest;
   const compositionDigest = target.compositionDigest;
   const event: TrajectoryEvent = {
@@ -207,6 +262,7 @@ export function designUpgradeCommit(
     compositionDigest,
     data: {
       upgrade: UPGRADE,
+      ...(retirement ? { executionRetirement: retirement } : {}),
       previousSkills: previous.skillUsageSnapshots,
       previousSkillCompositionDigest: previous.changeLifecycle.skillCompositionDigest,
       skillCompositionDigest,

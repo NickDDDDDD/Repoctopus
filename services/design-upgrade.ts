@@ -59,7 +59,7 @@ export async function recoverDesign(
         return { value: { adopted: false, runId, stateVersion: state.stateVersion } };
       }
 
-      assertDesignRevision(state, trajectory);
+      const retirement = assertDesignRevision(state, trajectory);
       const config = await loadProjectConfig(workspaceRoot);
       assertUpgradePair(
         state.composition,
@@ -131,6 +131,7 @@ export async function recoverDesign(
         'sha256:' + config.effectiveDigest,
         skills,
         effective.digest,
+        retirement,
       );
       if (revision) {
         updated.state.changeLifecycle!.buildProtocol = revision.protocol;
