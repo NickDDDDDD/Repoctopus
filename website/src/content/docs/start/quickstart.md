@@ -28,8 +28,6 @@ shop/            ← 在这里打开助手和终端
 └── server/
 ```
 
-[拿不准怎么选？用三个场景练习](../../lessons/choose/)
-
 ## 2. 安装个人 Init Skill
 
 Skill 是助手可以调用的一组操作说明。项目本身还没有入口，所以先让你电脑上的助手学会「接入项目」。例如使用 Codex，在 PowerShell 运行以下命令。
@@ -83,4 +81,4 @@ repoctopus.cmd skill preview --workspace .
 
 逐仓查看 `git status`。把共享配置、规格、引导文档、已批准的入口文件和管理记录提交到 Workspace。各业务仓生成的 `openspec/config.yaml` 分别提交到对应仓。`.repoctopus/` 中的个人状态留在本机。
 
-等这些提交合入团队分支，把 Workspace 地址和[加入指南](../join-team/)发给同事。可以先[练习审阅需求](../../lessons/review/)，有真实任务时再[开始开发](../../workflow/change/)。
+等这些提交合入团队分支，把 Workspace 地址和[加入指南](../join-team/)发给同事。有真实任务时再[开始开发](../../workflow/change/)。

@@ -1,10 +1,23 @@
 const one = (selector) => document.querySelector(selector);
-const slides = [...document.querySelectorAll('section')];
+const slides = [...document.querySelectorAll('main > section')];
 const dialog = one('dialog');
 let current = 0;
 
+function fit() {
+  const main = one('main');
+  const slide = slides[current];
+  slide.style.fontSize = '';
+  // Retain a readable minimum. Long code and smaller windows can scroll.
+  let size = parseFloat(getComputedStyle(slide).fontSize);
+  while (size > 17 && main.scrollHeight > main.clientHeight + 1) {
+    size -= 1;
+    slide.style.fontSize = size + 'px';
+  }
+}
+
 function show(index) {
   current = Math.max(0, Math.min(slides.length - 1, index));
+  const slide = slides[current];
   slides.forEach((s, i) => {
     s.hidden = i !== current;
   });
@@ -12,8 +25,11 @@ function show(index) {
   one('output').textContent = String(current + 1).padStart(2, '0') + ' / ' + slides.length;
   one('#back').disabled = current === 0;
   one('#next').textContent = current === slides.length - 1 ? '回到开头' : '下一页 →';
+  one('#doc').href = slide.dataset.doc;
+  history.replaceState(null, '', '#' + slide.id);
+  fit();
   one('main').scrollTop = 0;
-  slides[current].querySelector('h1').focus({ preventScroll: true });
+  slide.querySelector('h1').focus({ preventScroll: true });
 }
 
 one('#back').onclick = () => show(current - 1);
@@ -26,16 +42,6 @@ for (const link of dialog.querySelectorAll('[data-go]')) {
     show(Number(link.dataset.go));
   };
 }
-
-one('#notes').onclick = () => {
-  const showNotes = one('#notes').getAttribute('aria-pressed') !== 'true';
-  one('#notes').setAttribute('aria-pressed', String(showNotes));
-  document.querySelectorAll('aside').forEach((n) => {
-    n.hidden = !showNotes;
-  });
-  if (showNotes) slides[current].querySelector('aside').scrollIntoView({ block: 'nearest' });
-};
-
 if (!document.fullscreenEnabled) one('#full').hidden = true;
 one('#full').onclick = () =>
   document.fullscreenElement
@@ -45,25 +51,19 @@ document.onfullscreenchange = () => {
   one('#full').textContent = document.fullscreenElement ? '退出全屏' : '全屏';
 };
 
-for (const button of document.querySelectorAll('.answer')) {
-  button.onclick = () => {
-    const open = button.getAttribute('aria-expanded') === 'false';
-    for (const other of slides[current].querySelectorAll('.answer')) {
-      const expanded = other === button && open;
-      other.setAttribute('aria-expanded', String(expanded));
-      document.getElementById(other.getAttribute('aria-controls')).hidden = !expanded;
-    }
-    if (open) button.parentElement.scrollIntoView({ block: 'nearest' });
-  };
-}
-document.addEventListener('keydown', (e) => {
-  if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
-  const key = e.key.toLowerCase();
+document.addEventListener('keydown', (event) => {
+  if (dialog.open || event.altKey || event.metaKey || event.ctrlKey) return;
+  const key = event.key.toLowerCase();
+  if (key === ' ' && !event.target.closest('a,button')) {
+    event.preventDefault();
+    show(current + 1);
+    return;
+  }
   if (['arrowright', 'pagedown'].includes(key)) show(current + 1);
   else if (['arrowleft', 'pageup'].includes(key)) show(current - 1);
-  else if (key === 'n') one('#notes').click();
   else if (key === 'f' && document.fullscreenEnabled) one('#full').click();
   else return;
-  e.preventDefault();
+  event.preventDefault();
 });
-show(0);
+window.addEventListener('resize', fit);
+show(slides.findIndex((slide) => slide.id === location.hash.slice(1)));

@@ -44,11 +44,13 @@ for (const [file, html] of pages) {
     }
   }
 }
-const workshop = pages.get('workshop.html');
-if (!workshop || !workshop.includes('<section') || !workshop.includes('aria-controls="answer-')) {
-  errors.push('Expected workshop.html with interactive practice');
-} else if (/<(?:script|link|img|iframe)\b[^>]*\s(?:src|href)=|@import\s|url\(/iu.test(workshop)) {
-  errors.push('Keep the training session usable offline without external assets');
+const presentation = pages.get('workshop.html');
+for (const [file, html] of pages) {
+  if (!file.endsWith('index.html')) continue;
+  const target = html.match(/workshop\.html#([a-z0-9-]+)/u)?.[1];
+  if (!target || !presentation?.includes(`<section id="${target}"`)) {
+    errors.push(`${file}: missing presentation section`);
+  }
 }
 if (errors.length) throw new Error(errors.join('\n'));
 console.log(`Verified links, anchors and documentation sidebars under ${base.pathname}`);

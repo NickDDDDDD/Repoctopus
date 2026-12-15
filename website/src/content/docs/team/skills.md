@@ -74,6 +74,6 @@ repoctopus.cmd project review --request $prepared.result.file
 
 ## 用 Teach 学习一个主题
 
-想独立练习时，主动选择 `teach`，例如「教我怎样判断一个接口修改会不会破坏旧客户端」。Codex 用 `$teach`，OpenCode 用 `@teach`，CodeArts 码道重启后可在智能体模式用 `/teach`。
+需要个人学习时，主动选择 `teach`，例如「教我怎样判断一个接口修改会不会破坏旧客户端」。Codex 用 `$teach`，OpenCode 用 `@teach`，CodeArts 码道重启后可在智能体模式用 `/teach`。
 
 工作流不会自动调用 Teach。课程、笔记和学习记录留在本机的 `.repoctopus/learning/<topic>/`。

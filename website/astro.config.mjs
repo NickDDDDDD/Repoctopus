@@ -32,7 +32,6 @@ export default defineConfig({
       ],
       sidebar: [
         { label: '从这里开始', slug: 'index' },
-        { label: '团队培训 · 30 分钟', slug: 'training' },
         {
           label: '准备开发环境',
           items: [
@@ -57,15 +56,6 @@ export default defineConfig({
             { label: '添加审查规则', slug: 'team/skills' },
             { label: '看桌面与诊断', slug: 'team/dashboard' },
             { label: '在 SigNoz 看趋势', slug: 'team/observability' },
-          ],
-        },
-        {
-          label: '情境练习',
-          items: [
-            { label: '找对项目入口', slug: 'lessons/choose' },
-            { label: '选择开发方式', slug: 'lessons/decide' },
-            { label: '审一次跨仓交付', slug: 'lessons/review' },
-            { label: '检查团队工作流', slug: 'lessons/operate' },
           ],
         },
         {
