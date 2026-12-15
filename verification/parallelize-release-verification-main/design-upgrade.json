@@ -1,0 +1,47 @@
+{
+  "kind": "WindowsMultirepoPackageE2E",
+  "status": "passed",
+  "startedAt": "2026-12-15T22:34:35.750Z",
+  "checks": [
+    {
+      "id": "init-to-archive",
+      "status": "passed"
+    },
+    {
+      "id": "build-cold-recovery",
+      "status": "passed"
+    },
+    {
+      "id": "publication-response-loss",
+      "status": "passed"
+    },
+    {
+      "id": "terminal-recovery",
+      "status": "passed"
+    },
+    {
+      "id": "design-upgrade",
+      "status": "passed"
+    }
+  ],
+  "candidate": {
+    "name": "repoctopus-1.1.0.tgz",
+    "size": 1621321,
+    "digest": "sha256:7efa17e949435ebe22b9c87505a79fddc3584cf0ac8e8fa88d43da8352155bce"
+  },
+  "releases": [
+    {
+      "name": "repoctopus-0.1.10.tgz",
+      "size": 1537293,
+      "digest": "sha256:270bef2c327dbc1737e75407854454ee143a66422b94ce3313326b8823389b69"
+    },
+    {
+      "name": "repoctopus-1.0.0.tgz",
+      "size": 1567496,
+      "digest": "sha256:145462a94f60270182d715088040fcad9340ef9cc9e4814d7405e54c48589667"
+    }
+  ],
+  "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+  "finalStatus": "completed",
+  "durationMs": 518450
+}
