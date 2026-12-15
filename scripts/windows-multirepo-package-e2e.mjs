@@ -72,10 +72,11 @@ try {
   const hotfixUpgrade = process.argv[3] === '--hotfix-upgrade';
   const hotfix = process.argv[3] === '--hotfix' || hotfixUpgrade;
   const gitPublication = process.argv[3] === '--git-publication';
+  const upgrade = process.argv[3] === '--design-upgrade';
   const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -84,25 +85,47 @@ try {
   assert(npm, 'Start this test through npm run');
   root = await mkdtemp(path.join(os.tmpdir(), 'rpwm-'));
   await mkdir(path.join(root, 'evidence'));
-  const installation = path.join(root, 'installation');
-  stage = 'install-candidate';
-  await execute(
-    process.execPath,
-    [
-      npm,
-      'install',
-      '--ignore-scripts',
-      '--omit=dev',
-      '--no-audit',
-      '--no-fund',
-      '--prefix',
-      installation,
-      archive,
-    ],
-    { cwd: root, timeout: 180_000 },
-  );
-  const packageRoot = path.join(installation, 'node_modules', 'repoctopus');
-  await access(path.join(packageRoot, 'bin', 'repoctopus.js'));
+  async function installPackage(directory, archive) {
+    const installation = path.join(root, directory);
+    stage = 'install-candidate';
+    await execute(
+      process.execPath,
+      [
+        npm,
+        'install',
+        '--ignore-scripts',
+        '--omit=dev',
+        '--no-audit',
+        '--no-fund',
+        '--prefix',
+        installation,
+        archive,
+      ],
+      { cwd: root, timeout: 180_000 },
+    );
+    const packageRoot = path.join(installation, 'node_modules', 'repoctopus');
+    await access(path.join(packageRoot, 'bin', 'repoctopus.js'));
+    return packageRoot;
+  }
+  const bridgeRoot = await installPackage('installation', archive);
+  let packageRoot = bridgeRoot;
+  let releaseRoot;
+  if (upgrade) {
+    const releases = await Promise.all(
+      process.argv.slice(4).map((file) => describeFile(path.dirname(file), path.basename(file))),
+    );
+    assert.deepEqual(
+      releases.map((r) => r.digest),
+      [
+        'sha256:270bef2c327dbc1737e75407854454ee143a66422b94ce3313326b8823389b69',
+        'sha256:145462a94f60270182d715088040fcad9340ef9cc9e4814d7405e54c48589667',
+      ],
+      'Pass the public v0.1.10 and v1.0.0 tgz files in order',
+    );
+    receipt.releases = releases;
+    packageRoot = await installPackage('legacy', path.resolve(process.argv[4]));
+    releaseRoot = await installPackage('release', path.resolve(process.argv[5]));
+  }
   stage = 'start-fixture';
   await execute(await openssl(), [
     'req',
@@ -149,6 +172,7 @@ try {
       root,
       evidence: path.join(root, 'evidence'),
       packageRoot,
+      ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
       hotfix,
       hotfixUpgrade,
       gitPublication,
@@ -212,7 +236,8 @@ try {
         'Candidate changed during acceptance',
       );
       receipt.status = 'passed';
-      if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
+      if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
+      else if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
     }
   }
 } catch (error) {

@@ -1,3 +1,4 @@
+import { recoverDesignRevision } from './design-upgrade-acceptance.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,8 @@ const { root, evidence, packageRoot, gitPort, apiPort } = fixture;
 const hotfix = fixture.hotfix === true;
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
-const entry = path.join(packageRoot, 'bin', 'repoctopus.js');
+const upgrade = Boolean(fixture.releaseRoot);
+let entry = path.join(packageRoot, 'bin', 'repoctopus.js');
 const supervisor = path.join(import.meta.dirname, 'package-e2e-command.mjs');
 const project = path.join(root, 'project');
 const workspaceId = 'workspace';
@@ -714,18 +716,19 @@ function build(claim) {
       };
     } else {
       cli('verify-spec-validation-' + l.checkEpoch, ['spec', 'validate', '--change', changeId]);
-      result = {
-        schemaVersion: 1,
-        kind: 'verification-review',
-        inputDigest: input.inputDigest,
-        entries: input.tasks.flatMap((t) =>
-          t.acceptanceCriteria.map(({ acceptanceId }) => ({
-            acceptanceId,
-            status: 'passed',
-            evidenceRef: 'review-' + l.checkEpoch + '#' + acceptanceId,
-          })),
-        ),
-      };
+      if (!upgrade || exists('upgrade-result'))
+        result = {
+          schemaVersion: 1,
+          kind: 'verification-review',
+          inputDigest: input.inputDigest,
+          entries: input.tasks.flatMap((t) =>
+            t.acceptanceCriteria.map(({ acceptanceId }) => ({
+              acceptanceId,
+              status: 'passed',
+              evidenceRef: 'review-' + l.checkEpoch + '#' + acceptanceId,
+            })),
+          ),
+        };
     }
     message =
       'Reviewed actual Git diffs, exact scopes, clean heads, and current task/completion identities. ' +
@@ -780,7 +783,14 @@ function checkPlanningReview(decision) {
     );
     assert.equal(
       document.changeSinceOpen,
-      open ? null : path.basename(document.absolutePath) === 'design.md' ? 'changed' : 'unchanged',
+      open
+        ? null
+        : path.basename(document.absolutePath) === 'design.md' ||
+            (upgrade &&
+              exists('upgrade-result') &&
+              path.basename(document.absolutePath) === 'tasks.md')
+          ? 'changed'
+          : 'unchanged',
     );
   }
   if (open) {
@@ -829,6 +839,12 @@ const pulls = () => JSON.parse(fs.readFileSync(path.join(evidence, 'pulls.json')
 function prepareArchive() {
   const accepted = snapshot(status());
   assert.equal(accepted.gate, 'satisfied');
+  if (upgrade && exists('upgrade-result')) {
+    const previous = read('upgrade-result').original;
+    assert.equal(accepted.runId, previous.runId);
+    assert(accepted.attempt && accepted.attempt !== previous.attempt);
+    assert.notDeepEqual(accepted.bundleIds, previous.bundleIds);
+  }
   write('accepted-verify', accepted);
   const task = 'openspec/changes/' + changeId + '/tasks.md';
   if (git(workspaceId, 'diff', '--name-only') === task) {
@@ -1058,6 +1074,17 @@ function verifyTerminal() {
         : []),
       'build.check',
       'evidence.verify',
+      ...(upgrade
+        ? [
+            'specification.plan',
+            'specification.plan',
+            'specification.plan',
+            'build.plan',
+            'build.execute',
+            'build.check',
+            'evidence.verify',
+          ]
+        : []),
       'specification.close',
       'delivery.publish',
     ],
@@ -1065,7 +1092,7 @@ function verifyTerminal() {
   );
   assert.deepEqual(
     records('decisions.jsonl').map((item) => item.kind),
-    expectedDecisions,
+    upgrade ? [...expectedDecisions, 'specification-design'] : expectedDecisions,
   );
   if (driftScenario === 'active-read-input') {
     const stale = read('stale-execute');
@@ -1158,9 +1185,13 @@ function verifyTerminal() {
   for (const name of business) {
     assert.equal(
       records('package-executions.jsonl').filter((item) => item.repository === name).length,
-      1,
+      upgrade && name === 'web-front' ? 2 : 1,
     );
     if (fixture.hostReview) assert(!fs.existsSync(path.join(evidence, 'verify-commands.jsonl')));
+    else if (upgrade)
+      assert(
+        records('verify-commands.jsonl').filter((item) => item.repository === name).length >= 1,
+      );
     else
       assert.equal(
         records('verify-commands.jsonl').filter((item) => item.repository === name).length,
@@ -1241,10 +1272,12 @@ if (mode === 'first') {
 } else {
   assert.equal(mode, 'finish');
   const before = read('cold-before');
-  const location = cli('locate-cold', ['run', 'locate', '--change', changeId]).result;
-  assert.equal(location.kind, 'resume');
-  assert.equal(location.candidates[0].runId, state.runId);
-  assert(location.argv.includes(workspace));
+  if (!upgrade) {
+    const location = cli('locate-cold', ['run', 'locate', '--change', changeId]).result;
+    assert.equal(location.kind, 'resume');
+    assert.equal(location.candidates[0].runId, state.runId);
+    assert(location.argv.includes(workspace));
+  }
   if (driftScenario === 'read-input') {
     git(observer, 'switch', '-c', 'unapproved-build-input');
     const denied = pull('resume').result;
@@ -1342,7 +1375,11 @@ for (let step = 0; step < 40; step++) {
       'Unexpected human decision: ' + decision.decisionKind,
     );
     assert(
-      !records('decisions.jsonl').some((item) => item.kind === decision.decisionKind),
+      !records('decisions.jsonl').some((item) =>
+        upgrade && exists('upgrade-result')
+          ? item.requestId === decision.requestId
+          : item.kind === decision.decisionKind,
+      ),
       'Repeated human decision: ' + decision.decisionKind,
     );
     if (['specification-open', 'specification-design'].includes(decision.decisionKind))
@@ -1406,6 +1443,33 @@ for (let step = 0; step < 40; step++) {
     break;
   }
   if (current.phase === 'archive' && !current.currentWork) {
+    if (upgrade && !exists('upgrade-result')) {
+      recoverDesignRevision({
+        fixture,
+        workspace,
+        changeId,
+        repository,
+        markerPath,
+        runId: state.runId,
+        commit,
+        git,
+        cli,
+        pull,
+        status,
+        snapshot,
+        write,
+        recordsAtTrajectory,
+        selectPackage(dir) {
+          entry = path.join(dir, 'bin', 'repoctopus.js');
+        },
+        executeDesign() {
+          const claim = claimCurrent();
+          inspectPacket(claim);
+          build(claim);
+        },
+      });
+      continue;
+    }
     if (fixture.revisedDesign && !exists('design-revision-start')) {
       const name = business[0];
       fs.appendFileSync(
