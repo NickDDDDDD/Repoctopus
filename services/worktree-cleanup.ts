@@ -146,6 +146,7 @@ async function inspect(r: WorktreeRecord, c: ManagedCheckout) {
   const owner = r.checkouts.find((o) => o.root === ws)!;
   const source = owner.stage === 'removed' ? dataRoot(r) : ws;
   await assertIdle(r, c);
+  if (c.id === r.workspaceRepositoryId) await assertRetentionTarget(r);
   if (
     r.checkouts.some(
       (other) => other !== c && (inside(c.root, other.root) || inside(other.root, c.root)),
@@ -204,6 +205,7 @@ export async function cleanup(r: WorktreeRecord, apply: boolean, repositoryId?: 
               (await runtimeDigest(c.root, r.runId)) !== snapshot)
           )
             throw new Error('checkout-changed');
+          if (c.id === r.workspaceRepositoryId) await assertRetentionTarget(r);
           await removeCheckout(c);
           reason = 'removed';
         }
@@ -261,20 +263,23 @@ export async function inventory(primary: string, runId?: string, repo?: string, 
   return { managed, unmanaged };
 }
 
+async function assertRetentionTarget(r: WorktreeRecord) {
+  if (await exists(runPaths(r.primary, r.runId).root)) throw new Error('ambiguous-run');
+  const owner = r.checkouts.find((c) => c.id === r.workspaceRepositoryId)!;
+  if (
+    (await directoryId(path.join(r.primary, '.git'))) !== owner.commonDirectoryId ||
+    (await loadProjectConfig(r.primary)).shared.workspace.id !== r.workspaceId
+  )
+    throw new Error('primary-workspace-changed');
+}
+
 export async function retainedRun(r: WorktreeRecord) {
   if (
     !r.snapshot ||
     !r.checkouts.some((c) => c.id === r.workspaceRepositoryId && c.stage === 'removed')
   )
     return;
-  if (await exists(runPaths(r.primary, r.runId).root))
-    throw new Error('Ambiguous local and retained Run');
-  const owner = r.checkouts.find((c) => c.id === r.workspaceRepositoryId)!;
-  if (
-    (await directoryId(path.join(r.primary, '.git'))) !== owner.commonDirectoryId ||
-    (await loadProjectConfig(r.primary)).shared.workspace.id !== r.workspaceId
-  )
-    throw new Error('Retained Run belongs to another Workspace');
+  await assertRetentionTarget(r);
   const archive = dataRoot(r);
   if ((await runtimeDigest(archive, r.runId)) !== r.snapshot)
     throw new Error('Retained Run integrity check failed');

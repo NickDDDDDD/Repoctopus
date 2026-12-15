@@ -91,7 +91,21 @@ export async function withManagedWorkspace(
           });
       }
     }
-    return primary ? exclusive(primary, dispatch) : dispatch();
+    const start = async () => {
+      if (
+        command === 'run start' &&
+        (await managedRecords(false)).some(
+          (r) =>
+            samePath(root, r.primary) &&
+            (r.changeId === stringFlag(parsed, 'change') || r.runId === runId),
+        )
+      )
+        throw new Error(
+          'This Change already has a managed Run. Use its original Workspace or retained status.',
+        );
+      return dispatch();
+    };
+    return primary ? exclusive(primary, start) : start();
   }
   return exclusive(owner.primary, async () => {
     const record = await managedOwner(root);

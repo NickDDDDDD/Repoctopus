@@ -19,16 +19,33 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   );
   const source = structuredClone(target);
   source.compositionDigest = ('sha256:' + '1'.repeat(64)) as `sha256:${string}`;
+  // The optional Dignos command added support files to these two catalogs.
+  Object.assign(source.plugins.find((p) => p.id === 'project-onboarding')!, {
+    codeDigest: 'sha256:844ff521970bae6816853923f2636c6b7eb1f233777e070c0919471858d3a6f2',
+    descriptorDigest: 'sha256:6283beca3c3e1b582ecd5720f6fa411640c43ed7ece85b22b81d3ab925db281d',
+  });
+  Object.assign(source.plugins.find((p) => p.id === 'skill-provider-lifecycle')!, {
+    codeDigest: 'sha256:6382400c99978aff4bd0773e3810c70bd57cea238b4cc2bad0eed67f3d3cf85a',
+    descriptorDigest: 'sha256:d2bac159224234d111121526b4882f4e7bfde116f012e0e6e4ebc419cfb98d37',
+  });
   const previous = structuredClone(source);
   Object.assign(previous.plugins.find((p) => p.id === 'workflow-runs')!, {
     codeDigest: 'sha256:b39fc9b509cc01e266ff380fa3fb4cc25716166a80c7bfa2694d163cf4576a3f',
     descriptorDigest: 'sha256:99973557b9d3653d0688532686503a4ce9a7450fa81c2ca813509517a9e0dc76',
   });
+  const main = structuredClone(target);
+  Object.assign(
+    main.plugins.find((p) => p.id === 'workflow-runs')!,
+    previous.plugins.find((p) => p.id === 'workflow-runs'),
+  );
+  main.compositionDigest = source.compositionDigest;
+  expect(planRunUpgrade({ status: 'running', composition: main } as RunState, target).kind).toBe(
+    'compatible',
+  );
   expect(
     planRunUpgrade({ status: 'running', composition: previous } as RunState, target).kind,
   ).toBe('compatible');
-  // v1.1.0 changed the Skill and MCP services. Its coordinator is the only
-  // implementation replaced by this upgrade.
+  // Public v1.1.0 used the original coordinator and its declared predecessor.
   const coordinator = source.plugins.find((p) => p.id === 'workflow-runs')!;
   Object.assign(coordinator, {
     codeDigest: 'sha256:7e145c099aa69f79ec41092f78e1379fcb284c6418ae8380b73c0ebcfc662274',

@@ -321,3 +321,23 @@ it('serializes primary and manual Run commands with cleanup for the same Git wor
   await Promise.all(attempts);
   expect(seen).toHaveLength(6);
 }, 30000);
+
+it('keeps a readable original when the primary has a same-name Run or a different identity', async () => {
+  const { r, workspace } = await setup();
+  const args = parseArguments(['run', 'start', '--change', r.changeId, '--workspace', primary]);
+  await expect(
+    withManagedWorkspace(args, () =>
+      Promise.resolve(successEnvelope({ command: 'start', result: {} })),
+    ),
+  ).rejects.toThrow('managed Run');
+  const config = path.join(primary, 'repoctopus.yaml');
+  const old = await readFile(config, 'utf8');
+  await writeFile(config, old.replace('single', 'other'));
+  expect((await apply(r)).reason).toBe('primary-workspace-changed');
+  await writeFile(config, old);
+  const other = runPaths(primary, r.runId);
+  await mkdir(other.root, { recursive: true });
+  await writeFile(other.run, JSON.stringify({ status: 'completed' }));
+  expect((await apply(r)).reason).toBe('ambiguous-run');
+  await access(workspace);
+}, 30000);
