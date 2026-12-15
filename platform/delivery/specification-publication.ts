@@ -1,3 +1,4 @@
+import { isCodeHubRemote } from '../../domains/delivery/publication-journal.js';
 import type { PublicationReceiptItem } from '../../domains/delivery/publication-receipt.js';
 import {
   createSpecificationPublicationJournal,
@@ -148,7 +149,8 @@ export class SpecificationPublicationAdapter {
     if (observedRemote !== journal.publishedOid) {
       throw new Error('Completed Specification publication remote OID drifted');
     }
-    if (journal.intent.branchOnly && result.mergeRequest === null) return structuredClone(result);
+    if ((journal.intent.branchOnly || journal.manualHandoff) && result.mergeRequest === null)
+      return structuredClone(result);
     if (!result.mergeRequest)
       throw new Error('Completed Specification publication has no merge request identity');
     const exact = await this.exactMergeRequests(mergeRequestInput(request), journal.publishedOid);
@@ -256,6 +258,14 @@ export class SpecificationPublicationAdapter {
     const stores: SpecificationPublicationJournalStore =
       new FileSpecificationPublicationJournalStore(request.workspaceRoot);
     let journal = await stores.load(request.runId);
+    // An earlier CLI may have pushed this exact branch before rejecting the host at MR lookup.
+    const manualResume =
+      request.codehubManualMr &&
+      request.branchOnly &&
+      isCodeHubRemote(request.changeBranch.remoteIdentity) &&
+      journal &&
+      !journal.intent.branchOnly &&
+      (journal.state === 'pushed' || journal.manualHandoff === 'codehub');
     if (!journal) {
       journal = createSpecificationPublicationJournal({
         changeId: request.changeId,
@@ -290,7 +300,8 @@ export class SpecificationPublicationAdapter {
       });
       if (
         expected.journalId !== journal.journalId ||
-        journal.intent.branchOnly !== request.branchOnly
+        (!manualResume &&
+          (journal.manualHandoff || journal.intent.branchOnly !== request.branchOnly))
       ) {
         throw new Error('Specification publication request drifted from its Journal');
       }
@@ -454,10 +465,21 @@ export class SpecificationPublicationAdapter {
       publishedOid: journal!.publishedOid!,
     });
 
-    if (journal.state === 'pushed' && journal.intent.branchOnly) {
+    if (journal.state === 'pushed' && (journal.intent.branchOnly || manualResume)) {
+      if (
+        manualResume &&
+        (await this.publicationGit.observeRemoteOid(
+          request.workspaceRoot,
+          journal.intent.remote,
+          journal.intent.sourceBranch,
+        )) !== journal.publishedOid
+      ) {
+        throw new Error('Specification manual handoff remote OID drifted');
+      }
       const completed = recordSpecificationPublicationCompletion(
         journal,
         this.publicationItem(journal, null),
+        manualResume ? 'codehub' : undefined,
       );
       await stores.compareAndSet(completed, journal.digest);
       journal = completed;

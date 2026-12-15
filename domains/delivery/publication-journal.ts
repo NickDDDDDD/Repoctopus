@@ -31,7 +31,9 @@ export interface PublicationJournalItemIntent {
 
 // Match the normalized Git identity, never a URL substring or a GitHub API failure.
 export function isCodeHubRemote(identity: string): boolean {
-  return /^(?:[a-z0-9-]+\.)*codehub\.huawei\.com\/(?:[^/\s]+\/)+[^/\s]+$/iu.test(identity);
+  return /^(?:(?:[a-z0-9-]+\.)*codehub|codehub-[a-z0-9]+(?:-[a-z0-9]+)*)\.huawei\.com\/(?:[^/\s]+\/)+[^/\s]+$/iu.test(
+    identity,
+  );
 }
 
 export interface PublicationJournalItem {

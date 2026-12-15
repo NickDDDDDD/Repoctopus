@@ -9012,10 +9012,11 @@ export class WorkflowRuns extends Service {
                   changeBranch: archive.changeBranch,
                   closure,
                   remote: input.policy.publication.remote,
-                  ...(input.policy.publication.provider === 'git' ||
-                  (input.codehubManualMr && isCodeHubRemote(archive.changeBranch.remoteIdentity))
+                  ...(input.policy.publication.provider === 'git'
                     ? { branchOnly: true }
-                    : {}),
+                    : input.codehubManualMr && isCodeHubRemote(archive.changeBranch.remoteIdentity)
+                      ? { branchOnly: true, codehubManualMr: true }
+                      : {}),
                   ...(input.policy.publication.archiveBranchPrefix
                     ? { archiveBranchPrefix: input.policy.publication.archiveBranchPrefix }
                     : {}),

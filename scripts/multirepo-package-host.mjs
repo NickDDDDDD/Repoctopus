@@ -63,6 +63,9 @@ const changeId = 'verify-package-workflow';
 const branch = (gitPublication ? 'TempBranch_' : 'change/') + changeId;
 const target = 'main';
 const codehubCandidate = process.env.REPOCTOPUS_CODEHUB_HANDOFF_TGZ;
+const regionalCandidate = process.env.REPOCTOPUS_CODEHUB_REGIONAL_TGZ;
+const hostFor = (name) =>
+  regionalCandidate && name === workspaceId ? 'codehub-dg-y.huawei.com' : remoteHost;
 // Git's curloptResolve below pins every remote to the local fixture.
 const remoteHost = codehubCandidate ? 'fixture.codehub.huawei.com' : 'github-fixture.localhost';
 const markerPath = 'docs/acceptance.txt';
@@ -215,7 +218,7 @@ function initialize() {
     run('git', ['init', '--initial-branch=main'], repository(name));
     git(name, 'config', 'user.name', 'Repoctopus Package Fixture');
     git(name, 'config', 'user.email', 'fixture@example.invalid');
-    git(name, 'config', 'http.curloptResolve', remoteHost + ':' + gitPort + ':127.0.0.1');
+    git(name, 'config', 'http.curloptResolve', hostFor(name) + ':' + gitPort + ':127.0.0.1');
     git(name, 'config', 'http.proxy', '');
     git(name, 'config', 'commit.gpgsign', 'false');
     fs.writeFileSync(path.join(repository(name), 'README.md'), '# ' + name + '\n');
@@ -230,7 +233,7 @@ function initialize() {
       'remote',
       'add',
       'origin',
-      'http://' + remoteHost + ':' + gitPort + '/acceptance/' + name + '.git',
+      'http://' + hostFor(name) + ':' + gitPort + '/acceptance/' + name + '.git',
     );
     git(name, 'push', '-u', 'origin', target);
   }
@@ -975,7 +978,7 @@ function prepareArchive() {
     changeId,
     changeBranch: {
       repositoryId: workspaceId,
-      remoteIdentity: remoteHost + '/acceptance/' + workspaceId,
+      remoteIdentity: hostFor(workspaceId) + '/acceptance/' + workspaceId,
       sourceBranch: branch,
       targetBranch: target,
       remoteOid: oid,
@@ -1072,28 +1075,58 @@ function recoverPublication() {
     const original = status();
     assert.equal(original.hostStep.kind, 'archive-publish');
     const before = writes();
-    const installation = path.join(root, 'codehub-handoff');
-    run(
-      process.execPath,
-      [
-        process.env.npm_execpath,
-        'install',
-        '--ignore-scripts',
-        '--omit=dev',
-        '--no-audit',
-        '--no-fund',
-        '--prefix',
-        installation,
-        codehubCandidate,
-      ],
-      root,
-    );
-    entry = path.join(installation, 'node_modules', 'repoctopus', 'bin', 'repoctopus.js');
+    function installHandoff(candidate, directory) {
+      const installation = path.join(root, directory);
+      run(
+        process.execPath,
+        [
+          process.env.npm_execpath,
+          'install',
+          '--ignore-scripts',
+          '--omit=dev',
+          '--no-audit',
+          '--no-fund',
+          '--prefix',
+          installation,
+          candidate,
+        ],
+        root,
+      );
+      entry = path.join(installation, 'node_modules', 'repoctopus', 'bin', 'repoctopus.js');
+    }
+    installHandoff(codehubCandidate, 'codehub-handoff');
+    let afterWorkspacePush;
+    if (regionalCandidate) {
+      const regionalFailure = cli(
+        'codehub-regional-before',
+        [...argv, '--codehub-manual-mr'],
+        false,
+      );
+      assert.match(
+        regionalFailure.diagnostics[0].message,
+        /Unsupported GitHub remote identity: codehub-dg-y\.huawei\.com\/acceptance\/workspace/u,
+      );
+      afterWorkspacePush = writes();
+      assert.deepEqual(
+        afterWorkspacePush.slice(before.length).map((r) => r.repository),
+        [workspaceId],
+      );
+      assert.equal(status().hostStep.kind, 'archive-publish');
+      installHandoff(regionalCandidate, 'codehub-regional');
+    }
     const accepted = cli('codehub-result', [...argv, '--codehub-manual-mr']).result.value;
     assert.equal(accepted.run.state.runId, state.runId);
     assert.equal(accepted.run.state.status, 'completed');
     assert(accepted.receipt.items.every((item) => item.mergeRequest === null));
     assert.equal(accepted.manualMergeRequests.length, accepted.receipt.items.length);
+    assert(
+      accepted.manualMergeRequests.some(
+        (item) =>
+          item.role === 'specification' &&
+          item.remoteIdentity === hostFor(workspaceId) + '/acceptance/' + workspaceId,
+      ),
+    );
+    if (afterWorkspacePush) assert.deepEqual(writes(), afterWorkspacePush);
     assert.deepEqual(pulls(), []);
     assert.deepEqual(
       writes()
@@ -1105,7 +1138,8 @@ function recoverPublication() {
     write('publication-recovery', {
       runId: state.runId,
       mode: 'codehub',
-      digest: hash(fs.readFileSync(codehubCandidate)),
+      digest: hash(fs.readFileSync(regionalCandidate ?? codehubCandidate)),
+      afterWorkspacePush,
       before,
       after: writes(),
     });

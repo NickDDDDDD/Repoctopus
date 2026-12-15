@@ -18,6 +18,7 @@ import {
   type SpecificationPublicationGitPort,
   type SpecificationPublicationFaultPoint,
 } from '../platform/delivery/specification-publication.js';
+import { FileSpecificationPublicationJournalStore } from '../platform/delivery/file-specification-publication-journal-store.js';
 import { GitSpecificationCheckoutManager } from '../platform/git/specification-checkout.js';
 import {
   createGitRepository,
@@ -302,6 +303,57 @@ describe('Specification publication adapter', () => {
       new SpecificationPublicationAdapter(setup.mergeRequests).publish(setup.request),
     ).resolves.toEqual(result);
     expect(setup.createdMergeRequests()).toBe(1);
+  });
+
+  it('hands off the exact pushed regional CodeHub specification branch after a failed lookup', async () => {
+    const setup = await fixture();
+    const request = {
+      ...setup.request,
+      changeBranch: {
+        ...setup.request.changeBranch,
+        remoteIdentity: 'codehub-dg-y.huawei.com/team/workspace',
+      },
+    };
+    const lookup = vi
+      .spyOn(setup.mergeRequests, 'findAll')
+      .mockRejectedValue(new Error('Unsupported GitHub remote identity'));
+    const adapter = new SpecificationPublicationAdapter(setup.mergeRequests);
+    await expect(adapter.publish(request)).rejects.toThrow('Unsupported GitHub remote identity');
+    const store = new FileSpecificationPublicationJournalStore(request.workspaceRoot);
+    const before = (await store.load(request.runId))!;
+    expect(before.state).toBe('pushed');
+    const manual = { ...request, branchOnly: true as const, codehubManualMr: true as const };
+    await expect(adapter.publish({ ...request, branchOnly: true })).rejects.toThrow(/drifted/);
+    await expect(adapter.publish({ ...manual, archiveBranchPrefix: 'other/' })).rejects.toThrow(
+      /drifted/,
+    );
+    const gitPort = { observeRemoteOid: vi.fn().mockResolvedValue('b'.repeat(40)), push: vi.fn() };
+    await expect(
+      new SpecificationPublicationAdapter(
+        setup.mergeRequests,
+        undefined,
+        undefined,
+        gitPort,
+      ).publish(manual),
+    ).rejects.toThrow(/OID drifted/);
+    expect(await store.load(request.runId)).toEqual(before);
+    const recovered = await adapter.publish(manual);
+    expect(recovered.item).toMatchObject({
+      sourceBranch: before.intent.sourceBranch,
+      publishedOid: before.publishedOid,
+      mergeRequest: null,
+    });
+    expect(await store.load(request.runId)).toMatchObject({
+      journalId: before.journalId,
+      intent: before.intent,
+      state: 'completed',
+      manualHandoff: 'codehub',
+    });
+    expect((await adapter.publish(manual)).item).toEqual(recovered.item);
+    await expect(adapter.publish(request)).rejects.toThrow(/drifted/);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(gitPort.push).not.toHaveBeenCalled();
+    expect(setup.createdMergeRequests()).toBe(0);
   });
 
   it('recovers a Git-only handoff on the approved archive branch without making an MR', async () => {

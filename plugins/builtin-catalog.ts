@@ -1215,9 +1215,9 @@ const definitions: readonly BuiltinDefinition[] = [
       stateSchemas: { delivery: '2|3' },
       compatibleImplementations: [
         {
-          codeDigest: 'sha256:0e235714785fa0fd01ad97d8e929c662fe699991e228269f929f4bcf4249e54b',
+          codeDigest: 'sha256:5d737fa1eeb7e96d9c254ee5fd27b89cae9dd1bd5f88f5d6c9a4490132959d64',
           descriptorDigest:
-            'sha256:8ec6cbc48a67ce1ca3d2011b333b7f29dfdda03ce119e9295b2702b0b2981e56',
+            'sha256:2aa30979cda1f6a088637558e48f00eeaeb46dd0e2bdd4b19a44134fe1b5827e',
         },
       ],
     },
@@ -1275,9 +1275,9 @@ const definitions: readonly BuiltinDefinition[] = [
       stateSchemas: { run: '1' },
       compatibleImplementations: [
         {
-          codeDigest: 'sha256:d6fd7c977ec82569f17e9e46a5392a4fbe2969c8fba4bac6d2111b68a9b8264d',
+          codeDigest: 'sha256:f9385de767ad92ba5396353ee07315d196ba9343cad515f1fdf186eaa477e1d4',
           descriptorDigest:
-            'sha256:f429dd36169780777e15e6646e4b758d460719d95f78484d2305ff6f2812e3fe',
+            'sha256:84b6c69e13d3365230647f542ed8273028a8d6db43da3cb0ff7b181a9c10af84',
         },
       ],
     },

@@ -9,6 +9,7 @@ export interface SpecificationPublicationRequest {
   closure: SpecificationClosureResult;
   remote: string;
   branchOnly?: true;
+  codehubManualMr?: true;
   archiveBranchPrefix?: string;
   title: string;
   body: string;

@@ -135,20 +135,24 @@ describe('resumable multi-repository publication', () => {
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['github.com/org/app', 'codehub.huawei.com.fake/org/app', 'other.example/org/app'])(
-    'retains MR checks for %s',
-    async (remoteIdentity) => {
-      const item = { ...intent('app', 'app', 'business'), remoteIdentity };
-      const port = adapter({ remoteOids: new Map(), mergeRequests: new Map() });
-      const result = await new ResumablePublicationExecutor(new MemoryStore(), port).publish({
-        runId: 'run',
-        changeId: 'change',
-        items: [item],
-        codehubManualMr: true,
-      });
-      expect(result.items[0]?.result?.mergeRequest).toBeTruthy();
-    },
-  );
+  it.each([
+    'github.com/org/app',
+    'codehub.huawei.com.fake/org/app',
+    'codehub-dg-y.huawei.com.fake/org/app',
+    'codehub-dg-y.huawei.com@evil.example/org/app',
+    'codehub-.huawei.com/org/app',
+    'other.example/org/app',
+  ])('retains MR checks for %s', async (remoteIdentity) => {
+    const item = { ...intent('app', 'app', 'business'), remoteIdentity };
+    const port = adapter({ remoteOids: new Map(), mergeRequests: new Map() });
+    const result = await new ResumablePublicationExecutor(new MemoryStore(), port).publish({
+      runId: 'run',
+      changeId: 'change',
+      items: [item],
+      codehubManualMr: true,
+    });
+    expect(result.items[0]?.result?.mergeRequest).toBeTruthy();
+  });
 
   it('never converts an unknown create result into a manual handoff', async () => {
     const item = {
