@@ -1,0 +1,15 @@
+{
+  "change": "separate-host-checks-from-required-verify",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "39b9e567d186418ef2d6afe8fc48a99ad286b7e7cc9c218b7f0bcb1a09d374dd",
+  "files": [
+    { "path": "openspec/changes/separate-host-checks-from-required-verify/proposal.md", "sha256": "b64819f0aa9a10599f0cefa30404e318bbcb3cb03586f66cdfaaf9d90c31d1e6" },
+    { "path": "openspec/changes/separate-host-checks-from-required-verify/design.md", "sha256": "397b09664c5dab0eeefc7b934169ba50dbc5750d15aea951f1ef422d862e899c" },
+    { "path": "openspec/changes/separate-host-checks-from-required-verify/tasks.md", "sha256": "e093e8a3cf48a712f45cffd849eee3f09fe3229675e12dbca98b0fe68571ecd3" },
+    { "path": "openspec/changes/separate-host-checks-from-required-verify/specs/change-lifecycle/spec.md", "sha256": "e22c1eb124a8da3505547dde26798a5cdb187e460c4dda75ca71cad93f4e0069" }
+  ]
+}

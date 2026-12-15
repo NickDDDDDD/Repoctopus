@@ -214,9 +214,18 @@ export function createVerifyProfileDecision(input: {
   const base = input.current.shared;
   const candidateConfig = parseSharedProjectConfig({
     ...base,
-    profiles: [...base.profiles.filter(({ id }) => id !== profileId), input.profile],
+    profiles: [
+      ...base.profiles.filter(
+        ({ id, nodes }) => id !== profileId && !nodes.some((node) => node.type === 'host-review'),
+      ),
+      input.profile,
+    ],
   });
   assertVerifyProfileReady(candidateConfig, profileId);
+  if (candidateConfig.profiles.some((p) => p.nodes.some((node) => node.type === 'host-review')))
+    throw new Error(
+      'Configure Verify requires machine checks and cannot replace them with host-review',
+    );
   const plan = compileEvidenceProfile({ ...input.current, shared: candidateConfig }, profileId);
   if (input.run) resolveAcceptanceCoverage(input.run.tasks, plan);
   const requestId = randomUUID();

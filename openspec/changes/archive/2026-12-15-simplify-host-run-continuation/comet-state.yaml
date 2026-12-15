@@ -1,0 +1,3302 @@
+# comet-execution: managed-run
+change_id: d7f6329b-380f-44b7-99e3-c8cff0640c33
+workflow: full
+language: zh-CN
+phase: archive
+context_compression: off
+build_mode: autonomous
+build_pause: null
+subagent_dispatch: null
+tdd_mode: tdd
+review_mode: thorough
+isolation: current
+verify_mode: null
+auto_transition: true
+base_ref: 0e4521c354926470beccb49c6603cbfa5019ec61
+design_doc: openspec/changes/archive/2026-12-15-simplify-host-run-continuation/design.md
+plan: docs/superpowers/plans/simplify-host-run-continuation.md
+verify_result: pass
+verify_failures: 0
+verification_report: docs/superpowers/reports/simplify-host-run-continuation.md
+branch_status: pending
+created_at: 2026-12-14
+verified_at: 2026-12-14
+archive_confirmation: confirmed
+archived: true
+bound_branch: codex/workflow-reliability
+direct_override: false
+handoff_context: openspec/changes/archive/2026-12-15-simplify-host-run-continuation/.comet/handoff/design-context.json
+handoff_hash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+classic_profile: null
+classic_migration: null
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v2
+  hash: af82e56ae5d29835cc9939ddb1b34963101e6e71cb22a35ea9569226ccdcc007
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: simplify-host-run-continuation
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "1"
+      hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+    definitionHashes:
+      '["comet-classic-full","1"]': 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+    initialStateHash: 1fee95c5b1f485ed4c0664695d53c05e2785f35f303ff26d62dc003527e70910
+    input:
+      change: simplify-host-run-continuation
+      changeDir: openspec/changes/simplify-host-run-continuation
+      workspaceBaseline:
+        ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+    state:
+      archiveConfirmation: confirmed
+      archived: true
+      autoTransition: true
+      baseRef: 0e4521c354926470beccb49c6603cbfa5019ec61
+      boundBranch: codex/workflow-reliability
+      branchStatus: pending
+      buildMode: autonomous
+      buildPause: null
+      checkEpoch: 7
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-12-14
+      designDoc: openspec/changes/archive/2026-12-15-simplify-host-run-continuation/design.md
+      directOverride: false
+      handoffContext: openspec/changes/archive/2026-12-15-simplify-host-run-continuation/.comet/handoff/design-context.json
+      handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+      isolation: current
+      language: zh-CN
+      phase: archive
+      plan: docs/superpowers/plans/simplify-host-run-continuation.md
+      reviewMode: thorough
+      subagentDispatch: null
+      tddMode: tdd
+      verificationReport: docs/superpowers/reports/simplify-host-run-continuation.md
+      verifiedAt: 2026-12-14
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pass
+      workflow: full
+    status: running
+    sequence: 32
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-131581acbce6cd64808a1c8ff404771932fc516f33dded53819c9ad2c3953924
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:1
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 9ac9e12f709cb6a7459bde589cc888fa37efddbff07a1e170abbd36265a776c1
+        outcome:
+          actionId: simplify-host-run-continuation:1
+          attempt: 1
+          claimToken: portable-131581acbce6cd64808a1c8ff404771932fc516f33dded53819c9ad2c3953924
+          inputHash: 9ac9e12f709cb6a7459bde589cc888fa37efddbff07a1e170abbd36265a776c1
+          outcomeId: 64c53bb5-e0e4-4f37-be4e-30ccf0e13fc5
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f9e1ac20cd5e55c286bf01982b7c72f07381fa175beedb2d221344d5fedca024
+            outcomeId: 64c53bb5-e0e4-4f37-be4e-30ccf0e13fc5
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-f2351e5863f60eef57db682831809a8e3a7ec7a3d906f56c3e6bb32b708c91af
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:4
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 5e9acfb24ee42b51d0120e5427cd49a9fd387806e842601008093e7478027bc1
+        outcome:
+          actionId: simplify-host-run-continuation:4
+          attempt: 1
+          claimToken: portable-f2351e5863f60eef57db682831809a8e3a7ec7a3d906f56c3e6bb32b708c91af
+          inputHash: 5e9acfb24ee42b51d0120e5427cd49a9fd387806e842601008093e7478027bc1
+          outcomeId: simplify-host-run-continuation:4:1:executor-result
+          output:
+            contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: af8d10d99ec60a586f3a69883fb57647226566d844fcf8119367ecad0673abc8
+            outcomeId: simplify-host-run-continuation:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-c87d779268511a6f1b74b8a3039654b3439c1e9edba1ff8fda86c9f29577f158
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:5
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: b47d4a04ded15ad822017a8257017f26b08853dcd6ab64f417d869446776c1d5
+        outcome:
+          actionId: simplify-host-run-continuation:5
+          attempt: 1
+          claimToken: portable-c87d779268511a6f1b74b8a3039654b3439c1e9edba1ff8fda86c9f29577f158
+          inputHash: b47d4a04ded15ad822017a8257017f26b08853dcd6ab64f417d869446776c1d5
+          outcomeId: 98141176-0155-4693-8e5a-51c4e4c29424
+          output:
+            handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+            handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+            proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+              和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+            requirementsEvidence:
+              contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+              ref: openspec/changes/simplify-host-run-continuation
+            sourceEvidence:
+              contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+              ref: openspec/changes/simplify-host-run-continuation
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: d1d372ead64e7d207c5c438d2070819085ba93da42f7f02529528cf3b1a53c79
+            outcomeId: 98141176-0155-4693-8e5a-51c4e4c29424
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-2f617e07c3589cd59284ece68cb4317143bf31221826b7808c5354617da1c1bd
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:7
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: d5d94c4c6000c95dd20dcdd9a31a62b8e1762ef8b97c6fb6b69d4702d4587658
+        outcome:
+          actionId: simplify-host-run-continuation:7
+          attempt: 1
+          claimToken: portable-2f617e07c3589cd59284ece68cb4317143bf31221826b7808c5354617da1c1bd
+          inputHash: d5d94c4c6000c95dd20dcdd9a31a62b8e1762ef8b97c6fb6b69d4702d4587658
+          outcomeId: 005fe9ba-db95-4140-a5f0-47055e5be270
+          output:
+            designDoc: openspec/changes/simplify-host-run-continuation/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: ab16085f19e05b03cfbfe0440ee1d65cde04bec85445dcf2787eb79184918551
+            outcomeId: 005fe9ba-db95-4140-a5f0-47055e5be270
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-b80b326f150cb1c6e2cdcd1b09abec36ecc240809be064b733e450c1b656882c
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:9
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: fc053b12f98e7dfd785e9a2bb8c1b30433ff63acae858f601f26aba3d9a9004a
+        outcome:
+          actionId: simplify-host-run-continuation:9
+          attempt: 1
+          claimToken: portable-b80b326f150cb1c6e2cdcd1b09abec36ecc240809be064b733e450c1b656882c
+          inputHash: fc053b12f98e7dfd785e9a2bb8c1b30433ff63acae858f601f26aba3d9a9004a
+          outcomeId: a22f0c3f-5dd1-4f7f-9e3d-66bf6c5128b9
+          output:
+            boundBranch: codex/workflow-reliability
+            buildMode: autonomous
+            directOverride: false
+            isolation: current
+            reviewMode: thorough
+            subagentDispatch: null
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5f107a9943066352d8df9fc84dfcf9b4a307ec123d6d7b9c556a8081f1614056
+            outcomeId: a22f0c3f-5dd1-4f7f-9e3d-66bf6c5128b9
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-215b5e57907496dff1e08abf37c07d2f6a2e5d1917c10b8ae275f4b3d5ffbacd
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:11
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 122d96c034ed7112f2fc977fd2b5194afd8ac9ab147dea473ef47bcbb8ee47b1
+        outcome:
+          actionId: simplify-host-run-continuation:11
+          attempt: 1
+          claimToken: portable-215b5e57907496dff1e08abf37c07d2f6a2e5d1917c10b8ae275f4b3d5ffbacd
+          inputHash: 122d96c034ed7112f2fc977fd2b5194afd8ac9ab147dea473ef47bcbb8ee47b1
+          outcomeId: b53c114d-1486-41ec-8bad-dc46e1b26299
+          output:
+            designEvidence:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+            plan: docs/superpowers/plans/simplify-host-run-continuation.md
+            planEvidence:
+              contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+            taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 476cc0b447090f86d9230a0facce86d42ce06f9de53cadfca2d763d019a850bf
+            outcomeId: b53c114d-1486-41ec-8bad-dc46e1b26299
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/simplify-host-run-continuation:13/1
+          token: portable-73c2106936c02ee3345abfe3811fa81fba5b16e25eef195896f6d67936fccc73
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:13
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 0774219a7887543805f28778c12a6bc28ae72655df020cae9855309e58693588
+        outcome:
+          actionId: simplify-host-run-continuation:13
+          attempt: 1
+          claimToken: portable-73c2106936c02ee3345abfe3811fa81fba5b16e25eef195896f6d67936fccc73
+          inputHash: 0774219a7887543805f28778c12a6bc28ae72655df020cae9855309e58693588
+          outcomeId: 93885e5d-ddc1-452b-917b-73e72aba514c
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 70e75ff9c308b1bed3b392b610a06c098e1be4c89ef780ed0c7770ba294ed97c
+            outcomeId: 93885e5d-ddc1-452b-917b-73e72aba514c
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-c1103ff5b9446be5d9c249c076d455f5184356190d2bfbde7fefc98fa0af48d3
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:14
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: d675814a62cacd2fbb819be5f05b0e8a76ccd9876389578880d652c0be36ec19
+        outcome:
+          actionId: simplify-host-run-continuation:14
+          attempt: 1
+          claimToken: portable-c1103ff5b9446be5d9c249c076d455f5184356190d2bfbde7fefc98fa0af48d3
+          inputHash: d675814a62cacd2fbb819be5f05b0e8a76ccd9876389578880d652c0be36ec19
+          outcomeId: af867466-5d63-48b6-a4f7-377ccf301047
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/host-step.test.ts
+              - test/locate-change.test.ts
+              - test/runtime-recovery.test.ts
+              - test/work-execution-recovery.test.ts
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: 4ebc60e9b7cc48fd2f9db7174bb2ab458f51f09a2b9f9f7982e6173b8744f53a
+            cwd: .
+            environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+            exitCode: 1
+            inputAfter: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+            inputBefore: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+            manifestHash: d7954d489f31da8424c5e01f7966b9445139af36facb7d6f9cae7e8ec93f70d1
+            manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/64659436-76e8-486d-8094-c3e6ab4624a1.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/802bb6fa-2ff7-48c8-aded-3376301d93da.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: failed
+        protocolVersion: 1
+        receipts:
+          - hash: b8343383ffd395f4e2be69c624160b2d9f7a811cdb3f2acd25fe231a9a8e63b2
+            outcomeId: af867466-5d63-48b6-a4f7-377ccf301047
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: failed
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/simplify-host-run-continuation:15/1
+          token: portable-c3ed00f77fef177fd007f87e6fdef5d97c98baf172d7d38d68c66a7c3f1276e2
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:15
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+        outcome:
+          actionId: simplify-host-run-continuation:15
+          attempt: 1
+          claimToken: portable-c3ed00f77fef177fd007f87e6fdef5d97c98baf172d7d38d68c66a7c3f1276e2
+          inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+          outcomeId: 34d2bd54-56c4-403a-8e0c-1f953189fb6a
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f5d95381cd4dd4647ffd121ab818c655a1a6f78eb389d2270b8ba121ee495ed0
+            outcomeId: 34d2bd54-56c4-403a-8e0c-1f953189fb6a
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-6b62424854b24354490196b0d2d17e21cbb9c0ad443790b53a97b405cb583ba9
+        executionOrigin:
+          workflow:
+            hash: ee198afdb53add0c23f98202aae8cdbe4079b9f4ebf7a62ed4ab8411ed591db5
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:16
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+        outcome:
+          actionId: simplify-host-run-continuation:16
+          attempt: 1
+          claimToken: portable-6b62424854b24354490196b0d2d17e21cbb9c0ad443790b53a97b405cb583ba9
+          inputHash: a78913662a0ea1ab99fb918f5029cd78c50ea662894a3caac0dea272a8297b34
+          outcomeId: 71a4ca2a-072c-40f4-a107-566e51988b4d
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/host-step.test.ts
+              - test/locate-change.test.ts
+              - test/runtime-recovery.test.ts
+              - test/work-execution-recovery.test.ts
+            changedDuringExecution: []
+            checkEpoch: 2
+            contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+            cwd: .
+            environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+            exitCode: 0
+            inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+            inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+            manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+            manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 1f84de429944aa63c4e413198aa682e55c4064ab90d717d96d0f2adbdb64862a
+            outcomeId: 71a4ca2a-072c-40f4-a107-566e51988b4d
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        id: simplify-host-run-continuation:18
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 94494f70299a91a400fd775eafd39944f6b5edb75d314e0b172c2cbe2af1cb5a
+        protocolVersion: 1
+        reason: 命令 revise-plan 已取代待执行 Action
+        receipts: []
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: cancelled
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-23be5b1bf61932b211dc5cf4f1ed379254364f40cebc7908f29365b552e033bd
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:19
+        input:
+          activation:
+            expectedRevision: 28
+            fromPhase: verify
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: b1b5552777f0845325230fe65a2a53e2765a73560410d977445e55510c306ccb
+        outcome:
+          actionId: simplify-host-run-continuation:19
+          attempt: 1
+          claimToken: portable-23be5b1bf61932b211dc5cf4f1ed379254364f40cebc7908f29365b552e033bd
+          inputHash: b1b5552777f0845325230fe65a2a53e2765a73560410d977445e55510c306ccb
+          outcomeId: 8aa0ce47-0377-412b-9dc1-a69447124039
+          output:
+            designEvidence:
+              contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+              ref: openspec/changes/simplify-host-run-continuation/design.md
+            plan: docs/superpowers/plans/simplify-host-run-continuation.md
+            planEvidence:
+              contentHash: 06db2b32e266380f872f56a0e8a383b776d29f672538ffb252c4ce722e2045cb
+              ref: docs/superpowers/plans/simplify-host-run-continuation.md
+            taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: c7a501ff573dea275c9ad133dca15e844b850fcffb16663353849ad2f0395ab1
+            outcomeId: 8aa0ce47-0377-412b-9dc1-a69447124039
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/simplify-host-run-continuation:21/1
+          token: portable-5baefb2528de0d847a4fc1a940074555cf042041656363ed1235de506a7eefe3
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:21
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: ec1b02117fedaa80ce7c53c1f209979966cbee8e5171c2fc14bbab93550e2e2b
+        outcome:
+          actionId: simplify-host-run-continuation:21
+          attempt: 1
+          claimToken: portable-5baefb2528de0d847a4fc1a940074555cf042041656363ed1235de506a7eefe3
+          inputHash: ec1b02117fedaa80ce7c53c1f209979966cbee8e5171c2fc14bbab93550e2e2b
+          outcomeId: b4aa98f7-c847-440f-9331-a65d14350e35
+          output:
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 175d5ac6b7c7cb7e602c1b2629a547662bd6037462b173bfb71e8bfab83bbac0
+            outcomeId: b4aa98f7-c847-440f-9331-a65d14350e35
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-9cdc87eba463fe4724c518000c845896dbbb32eaed8734534c6e62b4d32474e0
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:22
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 483ef2961fbb45ebb451b3436fe87d0df576f6884b1f80483a8d33b8e1019cbe
+        outcome:
+          actionId: simplify-host-run-continuation:22
+          attempt: 1
+          claimToken: portable-9cdc87eba463fe4724c518000c845896dbbb32eaed8734534c6e62b4d32474e0
+          inputHash: 483ef2961fbb45ebb451b3436fe87d0df576f6884b1f80483a8d33b8e1019cbe
+          outcomeId: a88118c7-2b4a-41c0-8bb0-c57e95ac0e58
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/host-step.test.ts
+              - test/locate-change.test.ts
+              - test/runtime-recovery.test.ts
+              - test/work-execution-recovery.test.ts
+            changedDuringExecution: []
+            checkEpoch: 3
+            contentHash: 2400a9f6e1456ec818b1c1944f7bca5b6593e309d715da76cbf148eba794e04d
+            cwd: .
+            environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+            exitCode: 0
+            inputAfter: 7ad3993b6d421b702a7396db776f8c14588130204aaa753a1fd6a17f5435543e
+            inputBefore: 7ad3993b6d421b702a7396db776f8c14588130204aaa753a1fd6a17f5435543e
+            manifestHash: 4f8cb7a3a630af38adf2883e4875db388880708bdf420cb1613d29952e05ea3e
+            manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/70785f03-0a6e-4c87-818b-882d3fd79eea.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9bd3976a-b473-4ca0-afd0-ceceb5e74d13.log
+            reusable: false
+            reused: false
+            scope: build
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 997a0bf3a75354b0e7e4ee8972799a3442dd716fa8933f8d464ef4923a5c75fd
+            outcomeId: a88118c7-2b4a-41c0-8bb0-c57e95ac0e58
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.build.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-31e304cbd38a3708c39973686bb3fcc5ae9581917943465a6a25db7017fee687
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:24
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 5a09e079f97901836eac71dfd37a14791f63152f0bae1b01c7f4740ed90d9b77
+        outcome:
+          actionId: simplify-host-run-continuation:24
+          attempt: 1
+          claimToken: portable-31e304cbd38a3708c39973686bb3fcc5ae9581917943465a6a25db7017fee687
+          inputHash: 5a09e079f97901836eac71dfd37a14791f63152f0bae1b01c7f4740ed90d9b77
+          outcomeId: a2eceb77-c8ea-46a8-bcaf-179290c214f0
+          output:
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/simplify-host-run-continuation.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: a50e42f746df881eec06a9a42068f499128498f78e32ba870bdb662f93fac428
+            outcomeId: a2eceb77-c8ea-46a8-bcaf-179290c214f0
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-check
+          token: portable-c05a3c6ff84e25580b9dfdfff1a2844612cb480aa759700958bf1cc46578bff8
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:26
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: c961da3ce29d0a7b626fdf6d62512231ef7fafc8b5633d6ff7b05689d5da1291
+        outcome:
+          actionId: simplify-host-run-continuation:26
+          attempt: 1
+          claimToken: portable-c05a3c6ff84e25580b9dfdfff1a2844612cb480aa759700958bf1cc46578bff8
+          inputHash: c961da3ce29d0a7b626fdf6d62512231ef7fafc8b5633d6ff7b05689d5da1291
+          outcomeId: 088ba19b-5b63-477a-a56e-c9ded6732c77
+          output:
+            argv:
+              - node
+              - node_modules/vitest/vitest.mjs
+              - run
+              - test/locate-change.test.ts
+              - test/host-step.test.ts
+              - test/work-execution-recovery.test.ts
+              - test/runtime-recovery.test.ts
+              - test/lifecycle-human-decisions.test.ts
+              - test/managed-work-executor.test.ts
+            changedDuringExecution: []
+            checkEpoch: 4
+            contentHash: abe111b25f56140c02c3d90016a0a9a580a8b1ca498136dedf6a8015dd87d7f8
+            cwd: .
+            deliveryInputs: {}
+            environment: da2236682714240d387b3314a5ffa27d35801a2f59bb7f48d6738f1677c0ed46
+            exitCode: 0
+            inputAfter: 3834db36928a94f5daaa315fecc644caa8b4b8ed247e1a342ae82285d5d5d4d9
+            inputBefore: 3834db36928a94f5daaa315fecc644caa8b4b8ed247e1a342ae82285d5d5d4d9
+            manifestHash: de0f6892bb19cc57da005cabfe56f6af15b425a84a5bdf75e47115137c100db1
+            manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/4f08fcd8-59db-4a1d-8783-e0735472f490.manifest
+            receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/417a6f5c-767c-45ca-afdd-80163b101fe6.log
+            reusable: false
+            reused: false
+            scope: verify
+            tier: full
+            timeoutMs: 2700000
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: b621f9b65b676b27d907f25a3af8b4060587af8d9a27721d475387458d14988a
+            outcomeId: 088ba19b-5b63-477a-a56e-c9ded6732c77
+        reconciliations: []
+        ref: classic-check
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.verify.check
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-55fec5d20813550bc6f9c659e6d749f42fffc00267771763dabdb7c2b2099e7b
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:28
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 39482291ffaea78cda900f0b28442d4a1ef393665fe797e3d1e382d772759b30
+        outcome:
+          actionId: simplify-host-run-continuation:28
+          attempt: 1
+          claimToken: portable-55fec5d20813550bc6f9c659e6d749f42fffc00267771763dabdb7c2b2099e7b
+          inputHash: 39482291ffaea78cda900f0b28442d4a1ef393665fe797e3d1e382d772759b30
+          outcomeId: a46c2dea-8e72-4e74-9e56-ef38c635242b
+          output:
+            remote: origin
+            summary: 将「宿主只读定位与续跑指引」并入 change-lifecycle 并归档
+              simplify-host-run-continuation，仅提交并推送至
+              origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+            targetBranch: codex/workflow-reliability
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f37e6bdb131a421ada902e3f42fd58389e4ab0629acad882f79cdf714512932c
+            outcomeId: a46c2dea-8e72-4e74-9e56-ef38c635242b
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-f1146cfcdeafd0e8233f2bb32a071542d7d05b9bed8127d616c0d37c752c6ea1
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:30
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: d4e7c34c63ae1e13213559ca42bdf0f0357725d2adae184af32795136744530e
+        outcome:
+          actionId: simplify-host-run-continuation:30
+          attempt: 1
+          claimToken: portable-f1146cfcdeafd0e8233f2bb32a071542d7d05b9bed8127d616c0d37c752c6ea1
+          inputHash: d4e7c34c63ae1e13213559ca42bdf0f0357725d2adae184af32795136744530e
+          outcomeId: f2c393a0-7aad-43ad-89fb-3350c27f0785
+          output:
+            baseCommit: 79920e3c1c810f08f208ba9e6ddc74aaf17830da
+            deliveryAction: push
+            remote: origin
+            remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+            targetBranch: codex/workflow-reliability
+            verifiedBranch: codex/workflow-reliability
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: b2f281f2a7a06fcdf66f021617f57f0bbd7e592c0ba2db4691b019f82a0f0825
+            outcomeId: f2c393a0-7aad-43ad-89fb-3350c27f0785
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-329f353a7273423a4bbdbe7c34209e76f452e29b23af8a0c3348a14589db2a61
+        executionOrigin:
+          workflow:
+            hash: 22f3d34c5ee18da3a0c2d11271ad799bd0ae40e37607cbf90baec05a5e003ee7
+            id: comet-classic-full
+            version: "1"
+        id: simplify-host-run-continuation:31
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 289e538850f05b54182e0e2c2dc109e6644fee55137c7d25845c4d3347969b7c
+        outcome:
+          actionId: simplify-host-run-continuation:31
+          artifacts:
+            - sha256: ee5a4697bac31264e7723dcfefa72be875d115baaf8cd260c24c23a911e76228
+              uri: openspec/changes/archive/2026-12-15-simplify-host-run-continuation/.comet/archive-manifest.json
+          attempt: 1
+          claimToken: portable-329f353a7273423a4bbdbe7c34209e76f452e29b23af8a0c3348a14589db2a61
+          inputHash: 289e538850f05b54182e0e2c2dc109e6644fee55137c7d25845c4d3347969b7c
+          outcomeId: 57068eb3-531e-4bd1-a5ee-b4339a7feef0
+          output:
+            archiveDirectory: openspec/changes/archive/2026-12-15-simplify-host-run-continuation
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5ed0c1bb507f43c10165c106ccbeb1c1804430a128fe3a7426a50ecdbca99ed4
+            outcomeId: 57068eb3-531e-4bd1-a5ee-b4339a7feef0
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: simplify-host-run-continuation:32
+        input:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs: {}
+        inputHash: 783176c605b7b734fd79f12a71fc35e831fc732c612e6705933d11d001b90635
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: simplify-host-run-continuation
+        status: pending
+        stepId: full.archive.deliver
+        type: invoke_skill
+    commands:
+      - id: db4c0594ce2d3d05df86b3a62340bcb9d071c566218a8337a16fd26d0cd4dfb3
+        name: revise-plan
+        inputHash: 994fe3a0d66c75d0d7ec80d5787abbfb9edf889d255f758b8de934f626390b08
+        actionId: simplify-host-run-continuation:19
+    actionContexts:
+      simplify-host-run-continuation:1:
+        results: {}
+        sequence: 1
+      simplify-host-run-continuation:11:
+        results: {}
+        sequence: 11
+      simplify-host-run-continuation:13:
+        results: {}
+        sequence: 13
+      simplify-host-run-continuation:14:
+        results: {}
+        sequence: 14
+      simplify-host-run-continuation:15:
+        results: {}
+        sequence: 15
+      simplify-host-run-continuation:16:
+        results: {}
+        sequence: 16
+      simplify-host-run-continuation:18:
+        results: {}
+        sequence: 18
+      simplify-host-run-continuation:19:
+        results: {}
+        sequence: 19
+      simplify-host-run-continuation:21:
+        results: {}
+        sequence: 21
+      simplify-host-run-continuation:22:
+        results: {}
+        sequence: 22
+      simplify-host-run-continuation:24:
+        results: {}
+        sequence: 24
+      simplify-host-run-continuation:26:
+        results: {}
+        sequence: 26
+      simplify-host-run-continuation:28:
+        results: {}
+        sequence: 28
+      simplify-host-run-continuation:30:
+        results: {}
+        sequence: 30
+      simplify-host-run-continuation:31:
+        results: {}
+        sequence: 31
+      simplify-host-run-continuation:32:
+        results: {}
+        sequence: 32
+      simplify-host-run-continuation:4:
+        results: {}
+        sequence: 4
+      simplify-host-run-continuation:5:
+        results: {}
+        sequence: 5
+      simplify-host-run-continuation:7:
+        results: {}
+        sequence: 7
+      simplify-host-run-continuation:9:
+        results: {}
+        sequence: 9
+    waits:
+      - id: simplify-host-run-continuation:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+        proposalHash: c338fe86d8d0d77d81a91d5b729d2f36dc1ddec4126e570f4e29b6decaaf33e7
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-open-df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+          choice: approved
+          proposalHash: c338fe86d8d0d77d81a91d5b729d2f36dc1ddec4126e570f4e29b6decaaf33e7
+      - id: simplify-host-run-continuation:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+        proposalHash: a344c05a268607feed5c97515225253dd097ae629e8ffc4c368048a7f85d1be5
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-a344c05a268607feed5c97515225253dd097ae629e8ffc4c368048a7f85d1be5-approved
+          choice: approved
+          proposalHash: a344c05a268607feed5c97515225253dd097ae629e8ffc4c368048a7f85d1be5
+      - id: simplify-host-run-continuation:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+        proposalHash: ffa70da5c5abac4a33aa643227df0838b026d7eb3ecc32bdc8f927d81dc8d645
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: 3ddaac8a-2bc5-4e0b-8af3-a0b45ac9feaa
+          choice: approved
+          proposalHash: ffa70da5c5abac4a33aa643227df0838b026d7eb3ecc32bdc8f927d81dc8d645
+      - id: simplify-host-run-continuation:29
+        stepId: full.archive.confirm
+        sequence: 29
+        status: resolved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.archive.prepare:
+              remote: origin
+              summary: 将「宿主只读定位与续跑指引」并入 change-lifecycle 并归档
+                simplify-host-run-continuation，仅提交并推送至
+                origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+              targetBranch: codex/workflow-reliability
+        proposalHash: 554d55326536ab1a9490c03436d4e3f4d5b83a84153bf9c1c60f6ab2c7d25eab
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-554d55326536ab1a9490c03436d4e3f4d5b83a84153bf9c1c60f6ab2c7d25eab-push
+          choice: push
+          proposalHash: 554d55326536ab1a9490c03436d4e3f4d5b83a84153bf9c1c60f6ab2c7d25eab
+    evidenceWaits:
+      - id: simplify-host-run-continuation:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/simplify-host-run-continuation
+          contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+          submissionId: 4fcd2869-9114-408f-a3f4-6abcff12c256
+      - id: simplify-host-run-continuation:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: openspec/changes/simplify-host-run-continuation/design.md
+          contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+          submissionId: d43f002d-ca36-4ddb-8a3e-837bfd8bb0d7
+      - id: simplify-host-run-continuation:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+          submissionId: e336b86a-f007-419b-9f3c-5d1aa80e9173
+      - id: simplify-host-run-continuation:17
+        stepId: full.build.check.evidence
+        sequence: 17
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+          contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+          submissionId: 2f7db93b-fbd8-41e1-8484-ff313c7f5ca3
+      - id: simplify-host-run-continuation:20
+        stepId: full.build.plan.evidence
+        sequence: 20
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          contentHash: 06db2b32e266380f872f56a0e8a383b776d29f672538ffb252c4ce722e2045cb
+          submissionId: 5cfecb71-e811-410e-a56f-a18cd70a8e42
+      - id: simplify-host-run-continuation:23
+        stepId: full.build.check.evidence
+        sequence: 23
+        kind: classic-build-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9bd3976a-b473-4ca0-afd0-ceceb5e74d13.log
+          contentHash: 2400a9f6e1456ec818b1c1944f7bca5b6593e309d715da76cbf148eba794e04d
+          submissionId: 9df434d2-4d4a-4eea-9e7f-494a5db1b60b
+      - id: simplify-host-run-continuation:25
+        stepId: full.verify.report.evidence
+        sequence: 25
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/simplify-host-run-continuation.md
+          contentHash: 27a3c25cedbe19f9a1811a018da647d57f12891207613a47f17c9b6a247943fd
+          submissionId: edc2a880-d525-4f17-911d-fcbbda7abcc1
+      - id: simplify-host-run-continuation:27
+        stepId: full.verify.check.evidence
+        sequence: 27
+        kind: classic-verify-check
+        status: resolved
+        results: {}
+        receipt:
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/417a6f5c-767c-45ca-afdd-80163b101fe6.log
+          contentHash: abe111b25f56140c02c3d90016a0a9a580a8b1ca498136dedf6a8015dd87d7f8
+          submissionId: 899f31b1-a45f-4118-8017-6c66c67e2edc
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 50
+  sourceHash: 472bcfbc77b875a95f694cb1c2c74c38b0a06b849db729dd10d8dbb45d37daf8
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+              ref: openspec/changes/simplify-host-run-continuation
+      - contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+        ref: openspec/changes/simplify-host-run-continuation
+      - contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+      - choice: approved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.design.handoff:
+              handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+              handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+              proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+              requirementsEvidence:
+                contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                ref: openspec/changes/simplify-host-run-continuation
+              sourceEvidence:
+                contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                ref: openspec/changes/simplify-host-run-continuation
+      - handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+        handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+        proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+          和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+        requirementsEvidence:
+          contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+          ref: openspec/changes/simplify-host-run-continuation
+        sourceEvidence:
+          contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+          ref: openspec/changes/simplify-host-run-continuation
+      - designDoc: openspec/changes/simplify-host-run-continuation/design.md
+      - contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+        ref: openspec/changes/simplify-host-run-continuation/design.md
+      - boundBranch: codex/workflow-reliability
+        buildMode: autonomous
+        directOverride: false
+        isolation: current
+        reviewMode: thorough
+        subagentDispatch: null
+        tddMode: tdd
+      - choice: approved
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.build.configure:
+              boundBranch: codex/workflow-reliability
+              buildMode: autonomous
+              directOverride: false
+              isolation: current
+              reviewMode: thorough
+              subagentDispatch: null
+              tddMode: tdd
+      - designEvidence:
+          contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+          ref: openspec/changes/simplify-host-run-continuation/design.md
+        plan: docs/superpowers/plans/simplify-host-run-continuation.md
+        planEvidence:
+          contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+          ref: docs/superpowers/plans/simplify-host-run-continuation.md
+        taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+      - contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+        ref: docs/superpowers/plans/simplify-host-run-continuation.md
+      - event: build-complete
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/host-step.test.ts
+          - test/locate-change.test.ts
+          - test/runtime-recovery.test.ts
+          - test/work-execution-recovery.test.ts
+        changedDuringExecution: []
+        checkEpoch: 2
+        contentHash: 4ebc60e9b7cc48fd2f9db7174bb2ab458f51f09a2b9f9f7982e6173b8744f53a
+        cwd: .
+        environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+        exitCode: 1
+        inputAfter: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+        inputBefore: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+        manifestHash: d7954d489f31da8424c5e01f7966b9445139af36facb7d6f9cae7e8ec93f70d1
+        manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/64659436-76e8-486d-8094-c3e6ab4624a1.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/802bb6fa-2ff7-48c8-aded-3376301d93da.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/host-step.test.ts
+          - test/locate-change.test.ts
+          - test/runtime-recovery.test.ts
+          - test/work-execution-recovery.test.ts
+        changedDuringExecution: []
+        checkEpoch: 2
+        contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+        cwd: .
+        environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+        exitCode: 0
+        inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+        inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+        manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+        manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+        ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+      - designEvidence:
+          contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+          ref: openspec/changes/simplify-host-run-continuation/design.md
+        plan: docs/superpowers/plans/simplify-host-run-continuation.md
+        planEvidence:
+          contentHash: 06db2b32e266380f872f56a0e8a383b776d29f672538ffb252c4ce722e2045cb
+          ref: docs/superpowers/plans/simplify-host-run-continuation.md
+        taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+      - contentHash: 06db2b32e266380f872f56a0e8a383b776d29f672538ffb252c4ce722e2045cb
+        ref: docs/superpowers/plans/simplify-host-run-continuation.md
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/host-step.test.ts
+          - test/locate-change.test.ts
+          - test/runtime-recovery.test.ts
+          - test/work-execution-recovery.test.ts
+        changedDuringExecution: []
+        checkEpoch: 3
+        contentHash: 2400a9f6e1456ec818b1c1944f7bca5b6593e309d715da76cbf148eba794e04d
+        cwd: .
+        environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+        exitCode: 0
+        inputAfter: 7ad3993b6d421b702a7396db776f8c14588130204aaa753a1fd6a17f5435543e
+        inputBefore: 7ad3993b6d421b702a7396db776f8c14588130204aaa753a1fd6a17f5435543e
+        manifestHash: 4f8cb7a3a630af38adf2883e4875db388880708bdf420cb1613d29952e05ea3e
+        manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/70785f03-0a6e-4c87-818b-882d3fd79eea.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9bd3976a-b473-4ca0-afd0-ceceb5e74d13.log
+        reusable: false
+        reused: false
+        scope: build
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: 2400a9f6e1456ec818b1c1944f7bca5b6593e309d715da76cbf148eba794e04d
+        ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9bd3976a-b473-4ca0-afd0-ceceb5e74d13.log
+      - contentHash: 27a3c25cedbe19f9a1811a018da647d57f12891207613a47f17c9b6a247943fd
+        ref: docs/superpowers/reports/simplify-host-run-continuation.md
+      - event: verification-ready
+        verificationReport: docs/superpowers/reports/simplify-host-run-continuation.md
+      - argv:
+          - node
+          - node_modules/vitest/vitest.mjs
+          - run
+          - test/locate-change.test.ts
+          - test/host-step.test.ts
+          - test/work-execution-recovery.test.ts
+          - test/runtime-recovery.test.ts
+          - test/lifecycle-human-decisions.test.ts
+          - test/managed-work-executor.test.ts
+        changedDuringExecution: []
+        checkEpoch: 4
+        contentHash: abe111b25f56140c02c3d90016a0a9a580a8b1ca498136dedf6a8015dd87d7f8
+        cwd: .
+        deliveryInputs: {}
+        environment: da2236682714240d387b3314a5ffa27d35801a2f59bb7f48d6738f1677c0ed46
+        exitCode: 0
+        inputAfter: 3834db36928a94f5daaa315fecc644caa8b4b8ed247e1a342ae82285d5d5d4d9
+        inputBefore: 3834db36928a94f5daaa315fecc644caa8b4b8ed247e1a342ae82285d5d5d4d9
+        manifestHash: de0f6892bb19cc57da005cabfe56f6af15b425a84a5bdf75e47115137c100db1
+        manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/4f08fcd8-59db-4a1d-8783-e0735472f490.manifest
+        receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/417a6f5c-767c-45ca-afdd-80163b101fe6.log
+        reusable: false
+        reused: false
+        scope: verify
+        tier: full
+        timeoutMs: 2700000
+      - contentHash: abe111b25f56140c02c3d90016a0a9a580a8b1ca498136dedf6a8015dd87d7f8
+        ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/417a6f5c-767c-45ca-afdd-80163b101fe6.log
+      - choice: push
+        proposal:
+          input:
+            change: simplify-host-run-continuation
+            changeDir: openspec/changes/simplify-host-run-continuation
+            workspaceBaseline:
+              ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+          outputs:
+            full.archive.prepare:
+              remote: origin
+              summary: 将「宿主只读定位与续跑指引」并入 change-lifecycle 并归档
+                simplify-host-run-continuation，仅提交并推送至
+                origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+              targetBranch: codex/workflow-reliability
+      - remote: origin
+        summary: 将「宿主只读定位与续跑指引」并入 change-lifecycle 并归档
+          simplify-host-run-continuation，仅提交并推送至
+          origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+        targetBranch: codex/workflow-reliability
+      - baseCommit: 79920e3c1c810f08f208ba9e6ddc74aaf17830da
+        deliveryAction: push
+        remote: origin
+        remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+        targetBranch: codex/workflow-reliability
+        verifiedBranch: codex/workflow-reliability
+      - archiveDirectory: openspec/changes/archive/2026-12-15-simplify-host-run-continuation
+      - sequence: 9
+        value:
+          boundBranch: codex/workflow-reliability
+          buildMode: autonomous
+          directOverride: false
+          isolation: current
+          reviewMode: thorough
+          subagentDispatch: null
+          tddMode: tdd
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: simplify-host-run-continuation
+              changeDir: openspec/changes/simplify-host-run-continuation
+              workspaceBaseline:
+                ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+            outputs:
+              full.build.configure:
+                boundBranch: codex/workflow-reliability
+                buildMode: autonomous
+                directOverride: false
+                isolation: current
+                reviewMode: thorough
+                subagentDispatch: null
+                tddMode: tdd
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: simplify-host-run-continuation
+              changeDir: openspec/changes/simplify-host-run-continuation
+              workspaceBaseline:
+                ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+            outputs:
+              full.design.handoff:
+                handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+                handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+                proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+                  和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+                requirementsEvidence:
+                  contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+                  ref: openspec/changes/simplify-host-run-continuation
+                sourceEvidence:
+                  contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+                  ref: openspec/changes/simplify-host-run-continuation
+      - sequence: 7
+        value:
+          designDoc: openspec/changes/simplify-host-run-continuation/design.md
+      - sequence: 8
+        value:
+          contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+          ref: openspec/changes/simplify-host-run-continuation/design.md
+      - sequence: 5
+        value:
+          handoffContext: openspec/changes/simplify-host-run-continuation/.comet/handoff/design-context.json
+          handoffHash: 4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1
+          proposal: 从当前工作区与用户指定变更查找原运行，歧义时只读澄清。沿用 Runtime 当前 Work
+            和恢复决定，返回已绑定参数的下一步，区分宿主补充信息、人工等待与终态。
+          requirementsEvidence:
+            contentHash: 1b47bd1a6075cce31de8a99a991aedf65d82c84f0820e4094487d7c1d2ad3cb4
+            ref: openspec/changes/simplify-host-run-continuation
+          sourceEvidence:
+            contentHash: 4dac4dab1fbcaec520ed3ffd0df3db63fa5b3774cdcc35d6e1871846e6db89c3
+            ref: openspec/changes/simplify-host-run-continuation
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: simplify-host-run-continuation
+              changeDir: openspec/changes/simplify-host-run-continuation
+              workspaceBaseline:
+                ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+                ref: openspec/changes/simplify-host-run-continuation
+      - sequence: 2
+        value:
+          contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+          ref: openspec/changes/simplify-host-run-continuation
+      - sequence: 4
+        value:
+          contentHash: df75836d8f9b18979c75b21b74813306b063ef1169357e7981e3631e5c1d2090
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+            ref: openspec/changes/simplify-host-run-continuation/design.md
+          plan: docs/superpowers/plans/simplify-host-run-continuation.md
+          planEvidence:
+            contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+            ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+      - sequence: 12
+        value:
+          contentHash: 43bd254e8905d0eced0ddaa0d0662e5f3c22471bfa589f7df532b6e8e0db549c
+          ref: docs/superpowers/plans/simplify-host-run-continuation.md
+      - sequence: 13
+        value:
+          event: build-complete
+      - sequence: 14
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/host-step.test.ts
+            - test/locate-change.test.ts
+            - test/runtime-recovery.test.ts
+            - test/work-execution-recovery.test.ts
+          changedDuringExecution: []
+          checkEpoch: 2
+          contentHash: 4ebc60e9b7cc48fd2f9db7174bb2ab458f51f09a2b9f9f7982e6173b8744f53a
+          cwd: .
+          environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+          exitCode: 1
+          inputAfter: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+          inputBefore: 0cfcf38d0aeaead0f413e4b27ad3a1c13e10fc91f73e0dc487336ec7a1a4f31d
+          manifestHash: d7954d489f31da8424c5e01f7966b9445139af36facb7d6f9cae7e8ec93f70d1
+          manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/64659436-76e8-486d-8094-c3e6ab4624a1.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/802bb6fa-2ff7-48c8-aded-3376301d93da.log
+          reusable: false
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 15
+        value:
+          event: build-complete
+      - sequence: 16
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/host-step.test.ts
+            - test/locate-change.test.ts
+            - test/runtime-recovery.test.ts
+            - test/work-execution-recovery.test.ts
+          changedDuringExecution: []
+          checkEpoch: 2
+          contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+          cwd: .
+          environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+          exitCode: 0
+          inputAfter: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+          inputBefore: 51973b225ca3a2a50223a6685db2479c1b2cd50684dbb07f1d9e3e02586d4f77
+          manifestHash: c98de27844689663a5ad91df94cae7039171f1ff9e2476b63d466a1982f26557
+          manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9b93b2d4-7ab0-4dc8-8e60-668ac65064e3.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+          reusable: false
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 17
+        value:
+          contentHash: 8356a61a39637ee812a2655b4025c0320be4de2ffec7e3073662fe72658088f8
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/1f1bab69-ed2e-4157-a3ad-2e2fb30e18a2.log
+      - sequence: 19
+        value:
+          designEvidence:
+            contentHash: c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66
+            ref: openspec/changes/simplify-host-run-continuation/design.md
+          plan: docs/superpowers/plans/simplify-host-run-continuation.md
+          planEvidence:
+            contentHash: 06db2b32e266380f872f56a0e8a383b776d29f672538ffb252c4ce722e2045cb
+            ref: docs/superpowers/plans/simplify-host-run-continuation.md
+          taskRevision: c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f
+      - sequence: 20
+        value:
+          contentHash: 06db2b32e266380f872f56a0e8a383b776d29f672538ffb252c4ce722e2045cb
+          ref: docs/superpowers/plans/simplify-host-run-continuation.md
+      - sequence: 21
+        value:
+          event: build-complete
+      - sequence: 22
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/host-step.test.ts
+            - test/locate-change.test.ts
+            - test/runtime-recovery.test.ts
+            - test/work-execution-recovery.test.ts
+          changedDuringExecution: []
+          checkEpoch: 3
+          contentHash: 2400a9f6e1456ec818b1c1944f7bca5b6593e309d715da76cbf148eba794e04d
+          cwd: .
+          environment: 451859ff646df86a3530b622ffb348e9fd8583450be42e964905ca61ddbfc2a0
+          exitCode: 0
+          inputAfter: 7ad3993b6d421b702a7396db776f8c14588130204aaa753a1fd6a17f5435543e
+          inputBefore: 7ad3993b6d421b702a7396db776f8c14588130204aaa753a1fd6a17f5435543e
+          manifestHash: 4f8cb7a3a630af38adf2883e4875db388880708bdf420cb1613d29952e05ea3e
+          manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/70785f03-0a6e-4c87-818b-882d3fd79eea.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9bd3976a-b473-4ca0-afd0-ceceb5e74d13.log
+          reusable: false
+          reused: false
+          scope: build
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 23
+        value:
+          contentHash: 2400a9f6e1456ec818b1c1944f7bca5b6593e309d715da76cbf148eba794e04d
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/9bd3976a-b473-4ca0-afd0-ceceb5e74d13.log
+      - sequence: 25
+        value:
+          contentHash: 27a3c25cedbe19f9a1811a018da647d57f12891207613a47f17c9b6a247943fd
+          ref: docs/superpowers/reports/simplify-host-run-continuation.md
+      - sequence: 24
+        value:
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/simplify-host-run-continuation.md
+      - sequence: 26
+        value:
+          argv:
+            - node
+            - node_modules/vitest/vitest.mjs
+            - run
+            - test/locate-change.test.ts
+            - test/host-step.test.ts
+            - test/work-execution-recovery.test.ts
+            - test/runtime-recovery.test.ts
+            - test/lifecycle-human-decisions.test.ts
+            - test/managed-work-executor.test.ts
+          changedDuringExecution: []
+          checkEpoch: 4
+          contentHash: abe111b25f56140c02c3d90016a0a9a580a8b1ca498136dedf6a8015dd87d7f8
+          cwd: .
+          deliveryInputs: {}
+          environment: da2236682714240d387b3314a5ffa27d35801a2f59bb7f48d6738f1677c0ed46
+          exitCode: 0
+          inputAfter: 3834db36928a94f5daaa315fecc644caa8b4b8ed247e1a342ae82285d5d5d4d9
+          inputBefore: 3834db36928a94f5daaa315fecc644caa8b4b8ed247e1a342ae82285d5d5d4d9
+          manifestHash: de0f6892bb19cc57da005cabfe56f6af15b425a84a5bdf75e47115137c100db1
+          manifestRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/4f08fcd8-59db-4a1d-8783-e0735472f490.manifest
+          receiptRef: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/417a6f5c-767c-45ca-afdd-80163b101fe6.log
+          reusable: false
+          reused: false
+          scope: verify
+          tier: full
+          timeoutMs: 2700000
+      - sequence: 27
+        value:
+          contentHash: abe111b25f56140c02c3d90016a0a9a580a8b1ca498136dedf6a8015dd87d7f8
+          ref: .comet/runtime/classic-sdk-checks/03256eb3dde3d95224aa5a121290ffda86a97ba68e94bcab54293795e46864d9/417a6f5c-767c-45ca-afdd-80163b101fe6.log
+      - sequence: 29
+        value:
+          choice: push
+          proposal:
+            input:
+              change: simplify-host-run-continuation
+              changeDir: openspec/changes/simplify-host-run-continuation
+              workspaceBaseline:
+                ref: eccf51cb-5394-46cd-8160-60deaf7a901b
+            outputs:
+              full.archive.prepare:
+                remote: origin
+                summary: 将「宿主只读定位与续跑指引」并入 change-lifecycle 并归档
+                  simplify-host-run-continuation，仅提交并推送至
+                  origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+                targetBranch: codex/workflow-reliability
+      - sequence: 28
+        value:
+          remote: origin
+          summary: 将「宿主只读定位与续跑指引」并入 change-lifecycle 并归档
+            simplify-host-run-continuation，仅提交并推送至
+            origin/codex/workflow-reliability。保留独立验收报告，不合入 main、不发布。
+          targetBranch: codex/workflow-reliability
+      - sequence: 30
+        value:
+          baseCommit: 79920e3c1c810f08f208ba9e6ddc74aaf17830da
+          deliveryAction: push
+          remote: origin
+          remoteIdentity: 2322744292a9245041896bd3ee7b34d264113a5a35af96915f1f7a195fa7706e
+          targetBranch: codex/workflow-reliability
+          verifiedBranch: codex/workflow-reliability
+      - sequence: 31
+        value:
+          archiveDirectory: openspec/changes/archive/2026-12-15-simplify-host-run-continuation
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.build.check
+        value: 13
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: 32
+        right: null
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 33
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 34
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 35
+        right: 25
+        height: 5
+      - key: full.build.check
+        value: 14
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 15
+        left: 37
+        right: 38
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 39
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 40
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 41
+        right: 25
+        height: 5
+      - key: full.build.plan.evidence
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 16
+        left: null
+        right: 43
+        height: 2
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 16
+        left: 45
+        right: 43
+        height: 2
+      - key: full.build.check
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 19
+        left: 47
+        right: 48
+        height: 2
+      - key: full.build.plan
+        value: 16
+        left: 49
+        right: 43
+        height: 3
+      - key: full.build.plan.evidence
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 20
+        left: 51
+        right: 52
+        height: 2
+      - key: full.build.plan
+        value: 16
+        left: 49
+        right: 53
+        height: 3
+      - key: full.build.plan.evidence
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check.evidence
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 22
+        left: 55
+        right: 56
+        height: 2
+      - key: full.verify.report.evidence
+        value: 20
+        left: 57
+        right: 52
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 49
+        right: 58
+        height: 4
+      - key: full.archive.confirm
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 18
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 25
+        left: 60
+        right: 61
+        height: 2
+      - key: full.build.check.evidence
+        value: 19
+        left: 62
+        right: 48
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 63
+        right: 58
+        height: 4
+      - key: full.archive.preflight
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 24
+        left: null
+        right: 65
+        height: 2
+      - key: full.build.check.evidence
+        value: 19
+        left: 61
+        right: 48
+        height: 2
+      - key: full.archive.prepare
+        value: 25
+        left: 66
+        right: 67
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 68
+        right: 58
+        height: 4
+      - key: full.archive.confirm
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 27
+        left: 70
+        right: 71
+        height: 2
+      - key: full.archive.prepare
+        value: 25
+        left: 72
+        right: 67
+        height: 3
+      - key: full.build.plan
+        value: 16
+        left: 73
+        right: 58
+        height: 4
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 75
+        right: 76
+        height: 2
+      - key: full.design.evidence
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: 78
+        right: 79
+        height: 2
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: 81
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: 80
+        right: 82
+        height: 3
+      - key: full.design.document
+        value: 31
+        left: 77
+        right: 83
+        height: 4
+      - key: full.build.plan
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 39
+        left: 85
+        right: 86
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 75
+        right: 87
+        height: 3
+      - key: full.design.document
+        value: 31
+        left: 88
+        right: 83
+        height: 4
+      - key: full.build.execute
+        value: 40
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 75
+        right: 90
+        height: 2
+      - key: full.build.plan.evidence
+        value: 39
+        left: null
+        right: 86
+        height: 2
+      - key: full.build.plan
+        value: 38
+        left: 91
+        right: 92
+        height: 3
+      - key: full.design.document
+        value: 31
+        left: 93
+        right: 83
+        height: 4
+      - key: full.build.check
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: 95
+        right: null
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 96
+        right: 90
+        height: 3
+      - key: full.build.plan
+        value: 38
+        left: 97
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 98
+        right: 83
+        height: 5
+      - key: full.build.execute
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 96
+        right: 100
+        height: 3
+      - key: full.build.plan
+        value: 38
+        left: 101
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 102
+        right: 83
+        height: 5
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 44
+        left: 104
+        right: 105
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 106
+        right: 100
+        height: 3
+      - key: full.build.plan
+        value: 38
+        left: 107
+        right: 92
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 108
+        right: 83
+        height: 5
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: 110
+        height: 2
+      - key: full.build.execute
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 45
+        left: 112
+        right: 110
+        height: 2
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.execute
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 49
+        left: 114
+        right: 115
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: 116
+        right: 110
+        height: 3
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: 118
+        right: 119
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: 116
+        right: 120
+        height: 3
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check.evidence
+        value: 53
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 52
+        left: 122
+        right: 123
+        height: 2
+      - key: full.verify.report.evidence
+        value: 50
+        left: 124
+        right: 119
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 116
+        right: 125
+        height: 4
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 55
+        left: 127
+        right: 128
+        height: 2
+      - key: full.build.check.evidence
+        value: 49
+        left: 129
+        right: 115
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 130
+        right: 125
+        height: 4
+      - key: full.archive.preflight
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: 132
+        height: 2
+      - key: full.build.check.evidence
+        value: 49
+        left: 128
+        right: 115
+        height: 2
+      - key: full.archive.prepare
+        value: 55
+        left: 133
+        right: 134
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 135
+        right: 125
+        height: 4
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 57
+        left: 137
+        right: 138
+        height: 2
+      - key: full.archive.prepare
+        value: 55
+        left: 139
+        right: 134
+        height: 3
+      - key: full.build.plan
+        value: 45
+        left: 140
+        right: 125
+        height: 4
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 35
+        left: 142
+        right: 143
+        height: 2
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: 145
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: 142
+        right: 146
+        height: 3
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: 148
+        right: 149
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: 150
+        right: 146
+        height: 3
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 32
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 31
+        left: 152
+        right: 153
+        height: 2
+      - key: full.design.handoff
+        value: 33
+        left: 154
+        right: 149
+        height: 3
+      - key: full.open.confirm
+        value: 35
+        left: 155
+        right: 146
+        height: 4
+      - key: full.archive.confirm
+        value: 54
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 56
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 57
+        left: 157
+        right: 158
+        height: 2
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 49
+        left: 160
+        right: 161
+        height: 2
+      - key: full.archive.prepare
+        value: 55
+        left: 159
+        right: 162
+        height: 3
+      - key: full.build.execute
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: 165
+        right: null
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: 164
+        right: 166
+        height: 3
+      - key: full.build.confirm
+        value: 29
+        left: 163
+        right: 167
+        height: 4
+      - key: full.design.handoff
+        value: 33
+        left: 153
+        right: 149
+        height: 2
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 37
+        left: 170
+        right: 171
+        height: 2
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: null
+        right: 173
+        height: 2
+      - key: full.verify.check.evidence
+        value: 53
+        left: 172
+        right: 174
+        height: 3
+      - key: full.open.confirm
+        value: 35
+        left: 169
+        right: 175
+        height: 4
+      - key: full.design.document
+        value: 31
+        left: 168
+        right: 176
+        height: 5
+      - key: full.open.evidence
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 34
+        left: null
+        right: 178
+        height: 2
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: 181
+        right: 182
+        height: 2
+      - key: full.open
+        value: 34
+        left: 180
+        right: 183
+        height: 3
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 32
+        left: 186
+        right: 187
+        height: 2
+      - key: full.design.confirm
+        value: 30
+        left: 185
+        right: 188
+        height: 3
+      - key: full.open
+        value: 34
+        left: 189
+        right: 183
+        height: 4
+      - key: full.archive.prepare
+        value: 55
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: 191
+        right: 192
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.check
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: 194
+        right: 195
+        height: 2
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: null
+        right: 197
+        height: 2
+      - key: full.verify.check.evidence
+        value: 53
+        left: 196
+        right: 198
+        height: 3
+      - key: full.build.execute
+        value: 47
+        left: 193
+        right: 199
+        height: 4
+      - key: full.open
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 31
+        left: 202
+        right: 203
+        height: 2
+      - key: full.open.confirm
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 36
+        left: 205
+        right: 206
+        height: 2
+      - key: full.open
+        value: 34
+        left: 204
+        right: 207
+        height: 3
+      - key: full.build.configure
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 38
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 29
+        left: 209
+        right: 210
+        height: 2
+      - key: full.design.document
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 32
+        left: 212
+        right: 213
+        height: 2
+      - key: full.design.confirm
+        value: 30
+        left: 211
+        right: 214
+        height: 3
+      - key: full.open
+        value: 34
+        left: 215
+        right: 207
+        height: 4
+      - key: full.build.check
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 28
+        left: 217
+        right: null
+        height: 2
+      - key: full.build.execute
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 38
+        left: 219
+        right: 220
+        height: 2
+      - key: full.build.confirm
+        value: 29
+        left: 218
+        right: 221
+        height: 3
+      - key: full.open
+        value: 34
+        left: 214
+        right: 207
+        height: 3
+      - key: full.design.confirm
+        value: 30
+        left: 222
+        right: 223
+        height: 4
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: 227
+        height: 2
+      - key: full.build.execute
+        value: 47
+        left: 226
+        right: 228
+        height: 3
+      - key: full.build.check.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.build.check
+        value: 48
+        left: null
+        right: 230
+        height: 2
+      - key: full.build.plan
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 46
+        left: 232
+        right: 233
+        height: 2
+      - key: full.build.execute
+        value: 47
+        left: 231
+        right: 234
+        height: 3
+      - key: full.verify.check
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 50
+        left: 236
+        right: 237
+        height: 2
+      - key: full.build.plan.evidence
+        value: 46
+        left: 232
+        right: 238
+        height: 3
+      - key: full.build.execute
+        value: 47
+        left: 231
+        right: 239
+        height: 4
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 36
+      - 42
+      - 44
+      - 46
+      - 50
+      - 54
+      - 59
+      - 64
+      - 69
+      - 74
+      - 84
+      - 89
+      - 94
+      - 99
+      - 103
+      - 109
+      - 111
+      - 113
+      - 117
+      - 121
+      - 126
+      - 131
+      - 136
+      - 141
+      - 144
+      - 147
+      - 151
+      - 156
+      - 177
+      - 179
+      - 184
+      - 190
+      - 200
+      - 201
+      - 208
+      - 216
+      - 224
+      - 225
+      - 229
+      - 235
+      - 240
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "12"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "13"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actions
+          - "14"
+          - input
+          - outputs
+        map: 12
+      - path:
+          - actions
+          - "15"
+          - input
+          - outputs
+        map: 13
+      - path:
+          - actions
+          - "16"
+          - input
+          - outputs
+        map: 14
+      - path:
+          - actions
+          - "17"
+          - input
+          - outputs
+        map: 15
+      - path:
+          - actions
+          - "18"
+          - input
+          - outputs
+        map: 16
+      - path:
+          - actions
+          - "19"
+          - input
+          - outputs
+        map: 17
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:11
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:13
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:14
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:15
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:16
+          - results
+        map: 22
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:18
+          - results
+        map: 23
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:19
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:21
+          - results
+        map: 24
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:22
+          - results
+        map: 25
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:24
+          - results
+        map: 26
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:26
+          - results
+        map: 27
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:28
+          - results
+        map: 28
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:30
+          - results
+        map: 29
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:31
+          - results
+        map: 30
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:32
+          - results
+        map: 31
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:4
+          - results
+        map: 32
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:5
+          - results
+        map: 33
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:7
+          - results
+        map: 34
+      - path:
+          - actionContexts
+          - simplify-host-run-continuation:9
+          - results
+        map: 35
+      - path:
+          - outputs
+        map: 36
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 37
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 38
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 39
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 40
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 41
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 42
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 43
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 44
+      - path:
+          - evidenceWaits
+          - "4"
+          - results
+        map: 45
+      - path:
+          - evidenceWaits
+          - "5"
+          - results
+        map: 46
+      - path:
+          - evidenceWaits
+          - "6"
+          - results
+        map: 47
+      - path:
+          - evidenceWaits
+          - "7"
+          - results
+        map: 48
+  storageHash: 42a84c3ac2203137607ee9c14ec22af9ef2aafa22804812d21501286ed28b6da
+check_epoch: 7

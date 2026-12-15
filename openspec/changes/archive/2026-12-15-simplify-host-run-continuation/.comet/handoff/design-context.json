@@ -1,0 +1,15 @@
+{
+  "change": "simplify-host-run-continuation",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "task_hash_policy": "task-content-v1",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "4a0db948b50ec74a36f4fbcd9f7f70f877959a26e400020166411b26a5ec74b1",
+  "files": [
+    { "path": "openspec/changes/simplify-host-run-continuation/proposal.md", "sha256": "762c009c1c9a6c7263fa7e9fdff679c67a8cad6c9cc4c951b5e9aa72db7277b4" },
+    { "path": "openspec/changes/simplify-host-run-continuation/design.md", "sha256": "c488b2f09b3fa807af22655efc6eb0fa2989712ab3528ff19c93e47029b37e66" },
+    { "path": "openspec/changes/simplify-host-run-continuation/tasks.md", "sha256": "c59ea0c27589df59d2bf91e534a7a924c01cacc9bcfd5f466af5838d58c2224f" },
+    { "path": "openspec/changes/simplify-host-run-continuation/specs/change-lifecycle/spec.md", "sha256": "280b0d3da4fb57befeee55f13c27de5088e29139eb798314e0675a7e116672ea" }
+  ]
+}

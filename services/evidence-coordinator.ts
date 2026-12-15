@@ -1,3 +1,7 @@
+import {
+  assertVerificationReview,
+  assertAttributableFailure,
+} from '../domains/change-lifecycle/verification-review.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -435,6 +439,17 @@ export class EvidenceCoordinator extends Service {
       const state = await this.ctx.runStore.loadRun(workflowRunId);
       const lifecycle = state.changeLifecycle;
       if (lifecycle) {
+        if (
+          executionPlan.nodes.some((n) => n.type === 'host-review') &&
+          (state.trigger?.facts.projectConfigDigest !== 'sha256:' + config.effectiveDigest ||
+            (lifecycle.verificationInput &&
+              lifecycle.verificationInput.projectConfigDigest !==
+                'sha256:' + config.effectiveDigest))
+        ) {
+          throw new VerifyEvidenceCheckpointError(
+            'host-review cannot replace the Verify policy bound to this Run. Restore the approved configuration',
+          );
+        }
         const specification = this.ctx.get('specification');
         if (!specification) throw new Error('Evidence requires the bound Specification Provider');
         projection = await specification.evidenceProjection(lifecycle.identity.changeId);
@@ -684,6 +699,29 @@ export class EvidenceCoordinator extends Service {
   ): Promise<
     EvidenceRunResult & { gate: EvidenceGateProjection; telemetry: EvidenceTelemetryStatus }
   > {
+    let hostReviewReceiptId: string | undefined;
+    if (context.plan.nodes.some((node) => node.type === 'host-review')) {
+      const binding = context.workflowBinding;
+      if (!binding?.acceptanceContext || !binding.reviewReceiptId)
+        throw new VerifyEvidenceCheckpointError(
+          'host-review cannot run outside a managed Verify Work',
+        );
+      const state = await this.ctx.runStore.loadRun(binding.workflowRunId);
+      const verification = state.changeLifecycle?.verificationInput;
+      if (!verification || verification.digest !== binding.workflowInputDigest)
+        throw new VerifyEvidenceCheckpointError('host-review requires the current candidate');
+      hostReviewReceiptId = this.assertVerifyCheckpoint(state, {
+        workId: binding.workflowActionId,
+        checkEpoch: state.changeLifecycle!.checkEpoch,
+        inputDigest: verification.digest,
+        reviewReceiptId: binding.reviewReceiptId,
+      });
+      assertVerificationReview(
+        state.workExecution?.hostOutcome?.result,
+        verification.digest,
+        verification.acceptanceCriteria.map((c) => c.acceptanceId),
+      );
+    }
     const artifacts = new FileArtifactStore(this.workspace);
     const adapters = this.ctx.evidenceAdapters.create(config, artifacts);
     const specification = this.ctx.get('specification');
@@ -737,6 +775,7 @@ export class EvidenceCoordinator extends Service {
       attemptId: context.attemptId,
       nodeInputs: context.fingerprint.manifest.nodeInputs,
       inputProofs,
+      ...(hostReviewReceiptId ? { hostReviewReceiptId } : {}),
       reusableReceipts,
       ...(signal ? { signal } : {}),
       ...(config.local?.resources?.maxParallel
@@ -801,6 +840,13 @@ export class EvidenceCoordinator extends Service {
                 ),
               ]);
               const { config, plan, fingerprint } = planned;
+              if (
+                plan.nodes.some((n) => n.type === 'host-review') &&
+                (!binding?.reviewReceiptId || !binding.acceptanceContext)
+              )
+                throw new VerifyEvidenceCheckpointError(
+                  'host-review requires a current managed Verify Work. Resume the Change instead of invoking standalone evidence run',
+                );
               const boundAttempt = await this.boundVerifyAttempt(binding);
               if (boundAttempt) throw new VerifyAttemptAlreadyBound(boundAttempt);
               if (
@@ -885,6 +931,10 @@ export class EvidenceCoordinator extends Service {
         );
         if (
           !snapshot ||
+          (context.plan.nodes.some((n) => n.id === receipt.nodeId && n.type === 'host-review') &&
+            (!receipt.hostReviewReceiptId ||
+              receipt.adapter !== 'host-review' ||
+              receipt.hostReviewReceiptId !== context.workflowBinding?.reviewReceiptId)) ||
           !evidenceReceiptInputCurrent(receipt, snapshot, receipts) ||
           receipt.attemptId !== context.attemptId
         )
@@ -1299,6 +1349,11 @@ export class EvidenceCoordinator extends Service {
       );
     const receipts = await Promise.all(
       status.bundle.receiptIds.map((id) => this.store.loadReceipt(id)),
+    );
+    assertAttributableFailure(
+      protocol.plan.packages.length,
+      status.bundle.checks,
+      status.context.plan.nodes,
     );
     const facts = deriveVerifyRepairScope({
       bundle: status.bundle,

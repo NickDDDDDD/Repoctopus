@@ -2726,7 +2726,11 @@ function applyReviseImplementationRecovery(input: {
   assertVerifyRepair(repair);
   const approval = materialization.verifyRepairApproval;
   const wait = current.waitCondition;
-  if (current.status === 'waiting' || approval) {
+  const completions = current.buildProtocol?.packageCompletions ?? [];
+  const resetsAll =
+    completions.length > 1 &&
+    completions.every(({ packageId }) => repair.scope.affectedPackageIds.includes(packageId));
+  if (current.status === 'waiting' || approval || resetsAll) {
     if (
       wait?.kind !== 'human-decision' ||
       !wait.verifyRepair ||
@@ -2736,6 +2740,10 @@ function applyReviseImplementationRecovery(input: {
       approval.proposalDigest !== wait.proposalDigest ||
       wait.verifyRepair.attemptId !== repair.source.attemptId ||
       wait.verifyRepair.bundleId !== repair.source.bundleId ||
+      canonicalJson(wait.verifyRepair.failedNodeIds) !==
+        canonicalJson(repair.scope.failedNodeIds) ||
+      canonicalJson(wait.verifyRepair.failedAcceptanceIds) !==
+        canonicalJson(repair.scope.failedAcceptanceIds) ||
       canonicalJson(wait.verifyRepair.affectedPackageIds) !==
         canonicalJson(repair.scope.affectedPackageIds)
     )
@@ -2751,6 +2759,8 @@ function applyReviseImplementationRecovery(input: {
     repair.source.checkEpoch !== current.checkEpoch ||
     repair.source.planDigest !== current.buildProtocol.plan.digest ||
     repair.scope.invalidationDigest !== materialization.invalidation.digest ||
+    canonicalJson(repair.scope.affectedPackageIds) !==
+      canonicalJson(materialization.invalidation.affectedPackageIds) ||
     !materialization.evidenceIds.includes(repair.source.attemptId) ||
     !materialization.evidenceIds.includes(repair.source.bundleId) ||
     materialization.work.kind !== 'build.plan' ||

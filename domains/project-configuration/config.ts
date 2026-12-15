@@ -500,6 +500,10 @@ function parseSpecificationNode(value: unknown, field: string): SpecificationNod
 
 function parseEvidenceNode(value: unknown, field: string): EvidenceNodeConfig {
   const node = object(value, field);
+  if (node.type === 'host-review') {
+    exactKeys(node, ['id', 'type', 'repository', 'dependsOn', 'required', 'covers'], field);
+    return { ...nodeBase(node, field), type: 'host-review' };
+  }
   if (node.type === 'command') return parseCommandNode(node, field);
   if (node.type === 'service') return parseServiceNode(node, field);
   if (node.type === 'browser') return parseBrowserNode(node, field);
@@ -627,6 +631,22 @@ export function parseSharedProjectConfig(value: unknown): SharedProjectConfig {
   }
   for (const profile of profiles) {
     for (const node of profile.nodes) {
+      if (
+        node.type === 'host-review' &&
+        (profile.id !== 'verify' ||
+          profile.nodes.length !== 1 ||
+          profiles.length !== 1 ||
+          node.repository !== workspaceRepositoryId ||
+          !node.required ||
+          node.dependsOn.length ||
+          node.covers?.length !== 1 ||
+          node.covers[0] !== '*')
+      ) {
+        throw new ProjectConfigError(
+          'host-review requires a standalone default verify profile covering all behavior in the Workspace',
+          'profiles',
+        );
+      }
       if (node.type !== 'command') continue;
       for (const input of node.inputs?.repositories ?? []) {
         if (!repositories.some((repository) => repository.id === input.repository)) {

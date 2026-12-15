@@ -75,7 +75,7 @@ try {
   const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -153,6 +153,7 @@ try {
       hotfixUpgrade,
       gitPublication,
       revisedDesign,
+      hostReview: process.argv[3] === '--host-review',
       ...ready,
     }),
   );

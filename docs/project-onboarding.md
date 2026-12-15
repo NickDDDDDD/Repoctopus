@@ -93,7 +93,9 @@ repoctopus.cmd skill preview --workspace .
 
 在已接入的 Workspace 中调用 `repoctopus-configure-verify`。Agent 读取选定仓实际构建和测试命令，并为 required 节点声明适用的 Acceptance coverage。只在批准后把 Profile 更新写入 `repoctopus.yaml`。
 
-无 Profile 的新 Workspace 可完成 Open、Design 和 Build。Build Check 通过后，Runtime 会提示配置 Verify。把获批变更按团队流程提交后，用原 Run ID 恢复。有效 Verify Evidence 是归档前置条件。
+新 Workspace 默认使用 `host-review`。宿主在 Verify 对每条验收标准提供当前候选的检查结果和依据。Runtime 核对完整性与来源，不会替宿主运行项目命令。团队通过 `repoctopus-configure-verify` 换成必检命令后，仍需逐项审查，且每条必检都要有真实的机器证据。原配置缺失或损坏时不会自动降级。
+
+已有 Workspace 缺少 Profile 时，Build Check 后会等待配置。将批准的配置提交后恢复原 Run。
 
 用终端准备候选时，将示例 `profiles` 中的一个 Profile 对象另存为本机文件，顶层包含 `id` 和 `nodes`。执行 `repoctopus.cmd project configure-verify --candidate <file> --run <run-id> --json`，再对返回的请求运行 `project review`。与已有 Run 绑定时，候选须沿用当前请求指定的 Profile ID。
 
@@ -181,7 +183,7 @@ repoctopus.cmd project review --workspace . --request $request
 
 ## 验证已配置的 Profile
 
-已经配置 `verify` Profile 时，可以先预览，再按需手动运行一次。以下命令实际执行项目检查并生成 Evidence。等待工作流正式 Verify 时，使用该 Run 的当前步骤。
+已经配置团队机器检查 Profile 时，可以先预览，再按需手动运行一次。以下命令实际执行项目检查并生成 Evidence。等待工作流正式 Verify 时，使用该 Run 的当前步骤。
 
 ```powershell
 repoctopus.cmd evidence plan --workspace . --profile verify --json
@@ -244,6 +246,8 @@ repoctopus.cmd project review --workspace . --request $prepared.result.file
 团队自己的说明和 Agent 规则写在受管区块外。残缺或重复标记、目录占位、符号链接以及文件并发变化会返回明确冲突，不会直接覆盖。接入中断时重试原未完成请求，可以补齐剩余文件；已完成请求只返回原结果，升级后要更新引导则重新准备并批准一个请求。
 
 ## 启动和恢复 Change
+
+找不到原 Run ID 时，在原 Workspace 执行 `repoctopus.cmd run locate --json`。已知变更名可加 `--change 变更名`。先确认目标，再按返回的 `argv` 继续；多个候选需要选定变更。查找不会领取任务或提交审批。
 
 手头有要实施的需求时，在 Workspace 根同步已包含接入文件的团队目标分支，再为这项需求创建并推送 Change 分支。Change ID 使用英文短横线分隔，例如由实际需求命名的 `add-invoice-export`。
 

@@ -1,3 +1,4 @@
+import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
@@ -238,7 +239,7 @@ function assertBoundedExecutionResult(outcome: WorkExecutionHostOutcome): void {
       throw new Error('Delegation receipt does not match the parent Host invocation');
     }
   }
-  if (!outcome.result) return;
+  if (!outcome.result || outcome.result.kind === 'verification-review') return;
   if (outcome.result.kind === 'open-clarification') {
     parseOpenClarification(outcome.result);
     return;
@@ -471,6 +472,18 @@ export class ManagedWorkExecutor extends Service {
           parseBuildStrategyCandidate(hostOutcome.result);
         } else if (hostOutcome.result?.kind === 'build-strategy-candidate') {
           throw new Error('Build strategy candidate is only accepted for Design Work');
+        }
+        if (packet.work.kind === 'evidence.verify' && hostOutcome.status === 'succeeded') {
+          const inputs = JSON.parse(
+            packet.context.layers.find((l) => l.kind === 'change-inputs')?.content ?? '{}',
+          ) as { tasks?: { acceptanceCriteria: { acceptanceId: string }[] }[] };
+          assertVerificationReview(
+            hostOutcome.result,
+            packet.work.inputDigest,
+            inputs.tasks?.flatMap((t) => t.acceptanceCriteria.map((c) => c.acceptanceId)) ?? [],
+          );
+        } else if (hostOutcome.result?.kind === 'verification-review') {
+          throw new Error('Verification review requires a successful Verify Work');
         }
         assertManagedDelegation(packet, invocation.host, hostOutcome);
         skillFailure = validateConsumedExecutionSkills(packet, hostOutcome);

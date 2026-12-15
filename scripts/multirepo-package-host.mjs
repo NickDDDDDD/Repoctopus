@@ -242,18 +242,20 @@ function initialize() {
       },
     })),
   };
-  projectApprove(
-    'configure-verify',
-    cli('configure-verify', [
-      'project',
+  if (!fixture.hostReview)
+    projectApprove(
       'configure-verify',
-      '--candidate',
-      write('profile', profile),
-    ]),
-  );
+      cli('configure-verify', [
+        'project',
+        'configure-verify',
+        '--candidate',
+        write('profile', profile),
+      ]),
+    );
   const configFile = path.join(workspace, 'repoctopus.yaml');
   const config = yaml.parse(fs.readFileSync(configFile, 'utf8'));
   assert.equal(config.repositories.length, names.length);
+  if (fixture.hostReview) assert.equal(config.profiles[0].nodes[0].type, 'host-review');
   config.delivery = {
     checkpoint: {
       automatic: false,
@@ -710,8 +712,21 @@ function build(claim) {
         implementationDigest: hash(JSON.stringify(inspected)),
         reviewerExecutionId: claim.invocation.invocationId,
       };
-    } else
+    } else {
       cli('verify-spec-validation-' + l.checkEpoch, ['spec', 'validate', '--change', changeId]);
+      result = {
+        schemaVersion: 1,
+        kind: 'verification-review',
+        inputDigest: input.inputDigest,
+        entries: input.tasks.flatMap((t) =>
+          t.acceptanceCriteria.map(({ acceptanceId }) => ({
+            acceptanceId,
+            status: 'passed',
+            evidenceRef: 'review-' + l.checkEpoch + '#' + acceptanceId,
+          })),
+        ),
+      };
+    }
     message =
       'Reviewed actual Git diffs, exact scopes, clean heads, and current task/completion identities. ' +
       'Machine evidence remains the authority for acceptance.';
@@ -966,6 +981,8 @@ function recoverPublication() {
   write('lost-response', { exit: lost.status, stdout: lost.stdout, stderr: lost.stderr });
   const unknown = status();
   assert.equal(unknown.state.workExecution.continuation, 'reconcile');
+  assert.equal(unknown.hostStep.kind, 'archive-publish');
+  assert(unknown.hostStep.argv.includes(state.runId));
   assert.equal(pulls().length, 3);
   assert(records('requests.jsonl').some((item) => item.service === 'fault'));
   const afterCreate = writes();
@@ -1133,6 +1150,7 @@ function verifyTerminal() {
     const response = pull(action);
     assert.deepEqual(response.result.state, before.state);
     assert.equal(response.result.continuation.continuation, 'done');
+    assert.equal(response.result.hostStep.kind, 'done');
     assert.deepEqual(response.nextActions, []);
     assert.deepEqual(durable(), hashes);
     assert.deepEqual(writes(), effects);
@@ -1142,10 +1160,12 @@ function verifyTerminal() {
       records('package-executions.jsonl').filter((item) => item.repository === name).length,
       1,
     );
-    assert.equal(
-      records('verify-commands.jsonl').filter((item) => item.repository === name).length,
-      1,
-    );
+    if (fixture.hostReview) assert(!fs.existsSync(path.join(evidence, 'verify-commands.jsonl')));
+    else
+      assert.equal(
+        records('verify-commands.jsonl').filter((item) => item.repository === name).length,
+        1,
+      );
   }
   const spec = receipt.items.find((item) => item.role === 'specification');
   const tree = git(workspaceId, 'ls-tree', '-r', '--name-only', spec.publishedOid).split(/\r?\n/u);
@@ -1221,6 +1241,10 @@ if (mode === 'first') {
 } else {
   assert.equal(mode, 'finish');
   const before = read('cold-before');
+  const location = cli('locate-cold', ['run', 'locate', '--change', changeId]).result;
+  assert.equal(location.kind, 'resume');
+  assert.equal(location.candidates[0].runId, state.runId);
+  assert(location.argv.includes(workspace));
   if (driftScenario === 'read-input') {
     git(observer, 'switch', '-c', 'unapproved-build-input');
     const denied = pull('resume').result;
@@ -1499,6 +1523,7 @@ for (let step = 0; step < 40; step++) {
     }
   }
   if (current.currentWork.kind === 'specification.close') {
+    assert.equal(status().hostStep.kind, 'archive-publish');
     assert.equal(publish().stage, 'specification-closed');
   }
   if (current.currentWork.kind === 'delivery.publish') recoverPublication();

@@ -3,7 +3,9 @@ title: 恢复 Run 与排查
 description: 跨会话续跑，查看待审批事项，并提取可分享的诊断摘要。
 ---
 
-换会话、重启或遇到阻塞时，先用原 Run ID 找到上次停的位置。回到运行它的 Workspace，在 Agent 中说「查看这个 Run 现在需要我做什么」，也可以在终端只读查询。
+换会话、重启或遇到阻塞时，在原 Workspace 运行 `repoctopus.cmd run locate --json` 查找活动 Run。知道变更名时，加上 `--change 变更名`，也能查看其终态。查找只读，不会推进流程。存在多个候选时先选定变更，找不到时先检查工作目录，不要重复启动。
+
+已知原 Run ID 时，可以直接查看上次停的位置。回到运行它的 Workspace，在 Agent 中说「查看这个 Run 现在需要我做什么」，也可以在终端只读查询。
 
 ```powershell
 $runId = Read-Host '原 Run ID'

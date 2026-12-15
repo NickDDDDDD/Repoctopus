@@ -78,6 +78,9 @@
                   "$ref": "#/$defs/visualNode"
                 },
                 {
+                  "$ref": "#/$defs/hostReviewNode"
+                },
+                {
                   "$ref": "#/$defs/specificationNode"
                 }
               ]
@@ -798,6 +801,19 @@
         "journey": {
           "$ref": "#/$defs/browserJourney"
         }
+      }
+    },
+    "hostReviewNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "repository", "covers"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "const": "host-review" },
+        "repository": { "type": "string", "minLength": 1 },
+        "required": { "const": true },
+        "dependsOn": { "const": [] },
+        "covers": { "const": ["*"] }
       }
     },
     "specificationNode": {
