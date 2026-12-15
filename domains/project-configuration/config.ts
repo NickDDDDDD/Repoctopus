@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+
+import { BUILTIN_CHANGE_LIFECYCLE_DEFINITION } from '../change-lifecycle/definition.js';
 import { parseEvidenceInputPolicy } from '../evidence/input-policy.js';
 
 import { canonicalJson, canonicalValue } from '../workflow-contract/canonical.js';
@@ -17,6 +19,7 @@ import {
   type CapabilityProviderReference,
   type CommandNodeConfig,
   type EvidenceNodeConfig,
+  type LifecycleScope,
   type LocalProjectConfig,
   type ServiceNodeConfig,
   type SharedProjectConfig,
@@ -184,6 +187,51 @@ function parseTeamSkillBindings(value: unknown): TeamSkillBindingsConfig {
     throw new ProjectConfigError('binding ids must be unique', `${field}.bindings`);
   }
   return { schemaVersion: 1, bindings };
+}
+
+function uniqueNames(value: unknown, field: string, parse: typeof identifier): string[] {
+  const names = stringArray(value, field).map((name, index) => parse(name, `${field}[${index}]`));
+  if (!names.length || new Set(names).size !== names.length) {
+    throw new ProjectConfigError('expected a non-empty list of unique names', field);
+  }
+  return names;
+}
+
+function parseScope(value: unknown, field: string): LifecycleScope {
+  const scope = object(value, field);
+  exactKeys(scope, ['skills', 'mcp'], field);
+  const result: LifecycleScope = {};
+  if (scope.skills !== undefined) {
+    result.skills = uniqueNames(scope.skills, `${field}.skills`, skillName);
+  }
+  if (scope.mcp !== undefined) {
+    if (!Array.isArray(scope.mcp) || !scope.mcp.length) {
+      throw new ProjectConfigError('expected a non-empty array', `${field}.mcp`);
+    }
+    const servers = new Set<string>();
+    result.mcp = scope.mcp.map((entry, index) => {
+      const key = `${field}.mcp[${index}]`;
+      const binding = typeof entry === 'string' ? { server: entry } : object(entry, key);
+      exactKeys(binding, ['server', 'tools'], key);
+      const server = identifier(binding.server, `${key}.server`);
+      if (servers.has(server)) throw new ProjectConfigError('duplicate MCP server', key);
+      servers.add(server);
+      return typeof entry === 'string'
+        ? server
+        : { server, tools: uniqueNames(binding.tools, `${key}.tools`, identifier).sort() };
+    });
+  }
+  if (!Object.keys(result).length) throw new ProjectConfigError('empty scope', field);
+  return result;
+}
+
+function parseScopes(value: unknown, field: string, targets: string[]) {
+  const entries = object(value, field);
+  exactKeys(entries, targets, field);
+  if (!Object.keys(entries).length) throw new ProjectConfigError('empty scope map', field);
+  return Object.fromEntries(
+    Object.entries(entries).map(([key, scope]) => [key, parseScope(scope, `${field}.${key}`)]),
+  );
 }
 
 function nodeBase(node: Record<string, unknown>, field: string) {
@@ -759,11 +807,25 @@ export function parseSharedProjectConfig(value: unknown): SharedProjectConfig {
   let lifecycle: SharedProjectConfig['lifecycle'];
   if (root.lifecycle !== undefined) {
     const value = object(root.lifecycle, 'lifecycle');
-    exactKeys(value, ['skillBindings'], 'lifecycle');
-    if (value.skillBindings === undefined) {
-      throw new ProjectConfigError('skillBindings is required', 'lifecycle.skillBindings');
-    }
-    lifecycle = { skillBindings: parseTeamSkillBindings(value.skillBindings) };
+    exactKeys(value, ['skillBindings', 'global', 'phases', 'works'], 'lifecycle');
+    if (!Object.keys(value).length) throw new ProjectConfigError('empty lifecycle', 'lifecycle');
+    const definition = BUILTIN_CHANGE_LIFECYCLE_DEFINITION;
+    lifecycle = {};
+    if (value.skillBindings !== undefined)
+      lifecycle.skillBindings = parseTeamSkillBindings(value.skillBindings);
+    if (value.global !== undefined) lifecycle.global = parseScope(value.global, 'lifecycle.global');
+    if (value.phases !== undefined)
+      lifecycle.phases = parseScopes(
+        value.phases,
+        'lifecycle.phases',
+        definition.phases.map((p) => p.phase),
+      );
+    if (value.works !== undefined)
+      lifecycle.works = parseScopes(
+        value.works,
+        'lifecycle.works',
+        definition.works.map((w) => w.kind),
+      );
   }
 
   let telemetry: SharedProjectConfig['telemetry'];

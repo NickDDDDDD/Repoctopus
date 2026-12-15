@@ -249,8 +249,41 @@
     "lifecycle": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["skillBindings"],
+      "minProperties": 1,
       "properties": {
+        "global": {
+          "$ref": "#/$defs/lifecycleScope"
+        },
+        "phases": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": ["open", "design", "build", "verify", "archive"]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/lifecycleScope"
+          }
+        },
+        "works": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "change.intake",
+              "specification.plan",
+              "build.configure",
+              "build.plan",
+              "build.execute",
+              "build.check",
+              "evidence.verify",
+              "specification.close",
+              "delivery.publish"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/lifecycleScope"
+          }
+        },
         "skillBindings": {
           "$ref": "#/$defs/teamSkillBindings"
         }
@@ -310,6 +343,52 @@
         }
       }
     },
+    "lifecycleScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "skills": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        },
+        "mcp": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/stableIdentifier"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["server", "tools"],
+                "properties": {
+                  "server": {
+                    "$ref": "#/$defs/stableIdentifier"
+                  },
+                  "tools": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/stableIdentifier"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
     "teamSkillBindings": {
       "type": "object",
       "additionalProperties": false,
@@ -358,12 +437,12 @@
       }
     },
     "teamSkillGuidanceBinding": {
+      "unevaluatedProperties": false,
       "allOf": [
         {
           "$ref": "#/$defs/teamSkillBindingBase"
         },
         {
-          "unevaluatedProperties": false,
           "properties": {
             "role": {
               "const": "guidance"
@@ -373,12 +452,12 @@
       ]
     },
     "teamSkillReplacementBinding": {
+      "unevaluatedProperties": false,
       "allOf": [
         {
           "$ref": "#/$defs/teamSkillBindingBase"
         },
         {
-          "unevaluatedProperties": false,
           "required": ["slot"],
           "properties": {
             "role": {

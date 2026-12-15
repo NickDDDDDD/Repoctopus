@@ -27,6 +27,38 @@ describe('project configuration', () => {
     });
   });
 
+  it('parses scoped lifecycle configuration without legacy bindings', async () => {
+    const lifecycle = {
+      global: { skills: ['team-guide'], mcp: ['docs'] },
+      phases: { build: { skills: ['team-build'] } },
+      works: { 'build.execute': { mcp: [{ server: 'docs', tools: ['search', 'get_doc'] }] } },
+    };
+    const parsed = parseSharedProjectConfig({ ...(await fixture()), lifecycle }).lifecycle;
+    expect(parsed?.global).toEqual(lifecycle.global);
+    expect(parsed?.phases).toEqual(lifecycle.phases);
+    expect(parsed?.works?.['build.execute']?.mcp).toEqual([
+      { server: 'docs', tools: ['get_doc', 'search'] },
+    ]);
+  });
+
+  it.each([
+    {},
+    { global: {} },
+    { phases: { unknown: { skills: ['guide'] } } },
+    { works: { 'build.plan-evidence': { skills: ['guide'] } } },
+    { global: { skills: ['guide', 'guide'] } },
+    { global: { skills: ['../local'] } },
+    { global: { mcp: ['https://host'] } },
+    { global: { mcp: [{ server: 'docs', tools: [] }] } },
+    { global: { mcp: ['docs', { server: 'docs', tools: ['read'] }] } },
+    { global: { mcp: [{ server: 'docs', tools: ['read'], token: 'private' }] } },
+    { global: { mcp: [{ server: 'docs', tools: ['read:all'] }] } },
+    { global: { mcp: [{ server: 'docs', tools: ['read', 'read'] }] } },
+  ])('rejects invalid or ambiguous scope %#', async (lifecycle) => {
+    const shared = await fixture();
+    expect(() => parseSharedProjectConfig({ ...shared, lifecycle })).toThrow(/lifecycle/u);
+  });
+
   it.each([
     ' ',
     '/collector',
