@@ -19,6 +19,14 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   );
   const source = structuredClone(target);
   source.compositionDigest = ('sha256:' + '1'.repeat(64)) as `sha256:${string}`;
+  const previous = structuredClone(source);
+  Object.assign(previous.plugins.find((p) => p.id === 'workflow-runs')!, {
+    codeDigest: 'sha256:b39fc9b509cc01e266ff380fa3fb4cc25716166a80c7bfa2694d163cf4576a3f',
+    descriptorDigest: 'sha256:99973557b9d3653d0688532686503a4ce9a7450fa81c2ca813509517a9e0dc76',
+  });
+  expect(
+    planRunUpgrade({ status: 'running', composition: previous } as RunState, target).kind,
+  ).toBe('compatible');
   // v1.1.0 changed the Skill and MCP services. Its coordinator is the only
   // implementation replaced by this upgrade.
   const coordinator = source.plugins.find((p) => p.id === 'workflow-runs')!;

@@ -1,3 +1,4 @@
+import { OpenSpecProcess } from '../../platform/specification/openspec-process.js';
 import { projectExecutionConfigDigests } from '../../platform/project-configuration/file-config.js';
 import type {
   EffectiveProjectConfig,
@@ -95,6 +96,7 @@ function projectSelections(
   productRoot: string,
   workspaceRoot: string,
   config: EffectiveProjectConfig,
+  specDataHome?: string,
 ): CompositionPluginSelection[] {
   const teamPlugins = new Map(
     (config.shared.composition?.plugins ?? []).map((plugin) => [plugin.id, plugin] as const),
@@ -120,9 +122,18 @@ function projectSelections(
     storeId: specificationProvider.store.id,
     repositoryId: specificationProvider.store.repositoryId,
   };
+  // Composition normalizes configuration into plain objects. Keep the process
+  // method as an own property and the local registry out of portable identity.
+  const specProcess = specDataHome
+    ? new OpenSpecProcess(undefined, undefined, undefined, { XDG_DATA_HOME: specDataHome })
+    : null;
   const builtinConfig: Readonly<Record<string, BuiltinRuntimeConfig>> = {
     'specification-openspec': {
-      config: { workspaceRoot: specificationRepository.resolvedPath, specificationRoot },
+      config: {
+        workspaceRoot: specificationRepository.resolvedPath,
+        specificationRoot,
+        ...(specProcess ? { process: { execute: specProcess.execute.bind(specProcess) } } : {}),
+      },
       identityConfig: { workspaceRoot: WORKSPACE_ROOT_IDENTITY, specificationRoot },
     },
   };
@@ -346,10 +357,11 @@ export function compileProjectComposition(
   workspaceRoot: string,
   config: EffectiveProjectConfig,
   catalog: ReadonlyMap<string, BuiltinPluginRegistration>,
+  specDataHome?: string,
 ): CompiledComposition {
   return compile(
     'repoctopus-project',
-    projectSelections(productRoot, workspaceRoot, config),
+    projectSelections(productRoot, workspaceRoot, config, specDataHome),
     BASE_REQUIRED_SERVICES,
     config,
     catalog,

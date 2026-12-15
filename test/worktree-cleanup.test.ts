@@ -1,0 +1,276 @@
+import type * as os from 'node:os';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdir, symlink, writeFile, readFile, rename, unlink, access } from 'node:fs/promises';
+import {
+  temporaryDirectory,
+  createGitRepository,
+  commitGitRepository,
+  removeTemporaryDirectory,
+} from './helpers/fixtures.js';
+import { prepareWorktrees, inventory, retainedRun } from '../services/worktree-cleanup.js';
+import {
+  linkedRoot,
+  managedRecords,
+  saveRecord,
+  exclusive,
+} from '../platform/runtime/worktree-record.js';
+import { normalizeRemoteIdentity } from '../platform/git/remote-identity.js';
+import { createPublicationReceipt } from '../domains/delivery/publication-receipt.js';
+import { runPaths } from '../platform/runtime/paths.js';
+import type { WorktreeRecord } from '../domains/runtime/worktree-cleanup.js';
+
+let parent: string, primary: string, remote: string;
+vi.mock('node:os', async (actual) => ({
+  ...(await actual<typeof os>()),
+  homedir: () => parent,
+}));
+const git = async (cwd: string, ...args: string[]) =>
+  (await promisify(execFile)('git', args, { cwd })).stdout.trim();
+const branch = 'change/safe';
+beforeEach(async () => {
+  parent = await temporaryDirectory('managed-worktree-');
+  remote = path.join(parent, 'origin.git');
+  await git(parent, 'init', '--bare', remote);
+  primary = await createGitRepository(parent, 'primary', '../origin.git');
+  await writeFile(path.join(primary, '.gitignore'), '.repoctopus/\n.private\n');
+  await writeFile(
+    path.join(primary, 'repoctopus.yaml'),
+    JSON.stringify({
+      apiVersion: 'repoctopus/v1alpha1',
+      kind: 'RepoctopusWorkspace',
+      workspace: { id: 'single', repositoryId: 'app' },
+      repositories: [{ id: 'app', path: '.' }],
+      profiles: [],
+    }),
+  );
+  await commitGitRepository(primary, 'workspace');
+  await git(primary, 'push', 'origin', 'main');
+});
+afterEach(async () => {
+  await removeTemporaryDirectory(parent);
+});
+
+async function setup() {
+  const { runId, workspace } = await prepareWorktrees(primary, 'safe', branch);
+  const r = (await managedRecords())[0]!;
+  await symlink(remote, path.join(path.dirname(workspace), 'origin.git'), 'junction');
+  const paths = runPaths(workspace, runId);
+  const head = await git(workspace, 'rev-parse', 'HEAD');
+  await git(primary, 'push', 'origin', branch);
+  const hash = ('sha256:' + '1'.repeat(64)) as `sha256:${string}`;
+  const shared = {
+    repositoryId: 'app',
+    remoteIdentity: normalizeRemoteIdentity('../origin.git'),
+    remote: 'origin',
+    sourceBranch: branch,
+    targetBranch: 'main',
+    publishedOid: head,
+    mergeRequest: null,
+    provenance: 'runtime-created' as const,
+    verifiedAt: new Date().toISOString(),
+  };
+  const publicationReceipt = createPublicationReceipt({
+    apiVersion: 'repoctopus.delivery/v1alpha1',
+    kind: 'PublicationReceipt',
+    schemaVersion: 2,
+    changeId: 'safe',
+    runId,
+    deliverySnapshotDigest: hash,
+    verificationInputDigest: hash,
+    evidenceBundleIds: ['verified'],
+    specificationClosure: { closureId: hash, planDigest: hash },
+    items: [
+      { ...shared, publicationId: 'app', deliveryId: 'app', role: 'business' },
+      { ...shared, publicationId: 'spec', role: 'specification' },
+    ],
+  });
+  const state = {
+    runId,
+    status: 'completed',
+    reconciliationRequired: false,
+    pendingActionId: null,
+    changeLifecycle: {
+      identity: { runId, workspaceId: 'single', changeId: 'safe' },
+      workspaceIntent: { isolation: 'worktree' },
+      publicationReceipt,
+      buildProtocol: {
+        binding: {
+          repositories: [
+            {
+              repositoryId: 'app',
+              branchRef: branch,
+              isolation: 'worktree',
+              worktreeId: r.checkouts[0]!.registration,
+            },
+          ],
+        },
+      },
+    },
+  };
+  await mkdir(paths.root, { recursive: true });
+  await writeFile(paths.run, JSON.stringify(state));
+  await writeFile(paths.trajectory, 'retained');
+  await writeFile(paths.checkpoint, JSON.stringify({ ...state, runStatus: state.status }));
+  await writeFile(paths.workflow, '{}');
+  await writeFile(paths.projectSnapshot, JSON.stringify({ repositories: [{ path: workspace }] }));
+  return { r, paths, workspace, state };
+}
+
+async function apply(r: WorktreeRecord) {
+  const result = await inventory(r.primary, r.runId, undefined, true);
+  if (!('results' in result)) throw Error('expected an explicit action');
+  return result.results[0]!;
+}
+it('reclaims a shared business and specification checkout once, preserving the Run and both refs', async () => {
+  const { r, workspace, state } = await setup();
+  expect(await inventory(primary, r.runId)).toMatchObject({
+    managed: [{ results: [{ status: 'eligible' }] }],
+  });
+  await access(workspace);
+  expect(await apply(r)).toMatchObject({ status: 'removed' });
+  await expect(access(workspace)).rejects.toMatchObject({ code: 'ENOENT' });
+  const saved = await retainedRun((await managedRecords())[0]!);
+  expect(saved?.state).toEqual(state);
+  expect(await readFile(runPaths(saved!.archive, r.runId).trajectory, 'utf8')).toBe('retained');
+  expect(await git(primary, 'branch', '--show-current')).toBe('main');
+  expect(await git(primary, 'rev-parse', branch)).toBe(await git(remote, 'rev-parse', branch));
+  expect(await apply(r)).toMatchObject({ reason: 'already-removed' });
+  await writeFile(runPaths(saved!.archive, r.runId).trajectory, 'tampered');
+  await expect(retainedRun((await managedRecords())[0]!)).rejects.toThrow('integrity');
+}, 60000);
+it('never adopts a user checkout or accepts a path or unscoped apply', async () => {
+  const user = path.join(parent, 'user');
+  await git(primary, 'worktree', 'add', '-b', branch, user);
+  await expect(prepareWorktrees(primary, 'safe', branch)).rejects.toThrow('branch-already-exists');
+  expect(await inventory(primary)).toMatchObject({
+    unmanaged: [{ root: user, reason: 'no-creation-proof' }],
+  });
+  await expect(inventory(primary, undefined, undefined, true)).rejects.toThrow('Select --run');
+  await expect(inventory(primary, user, undefined, true)).rejects.toThrow('creation record');
+  expect(await managedRecords()).toEqual([]);
+  await access(user);
+});
+it('rechecks after preview, retains private files, locks, local commits and ambiguous publication', async () => {
+  const { r, workspace, paths, state } = await setup();
+  await expect(prepareWorktrees(primary, 'safe', branch)).rejects.toThrow('already exists');
+  await expect(inventory(primary, r.runId, workspace, true)).rejects.toThrow('Unknown repository');
+  await inventory(primary, r.runId);
+  const file = path.join(workspace, '.private');
+  await writeFile(file, 'keep');
+  expect((await apply(r)).reason).toBe('ignored-files');
+  await unlink(file);
+  await git(primary, 'worktree', 'lock', workspace);
+  expect((await apply(r)).reason).toBe('locked-or-unregistered');
+  await git(primary, 'worktree', 'unlock', workspace);
+  await writeFile(paths.transitionJournal, 'pending');
+  expect((await apply(r)).reason).toBe('active-transaction-or-lease');
+  await unlink(paths.transitionJournal);
+  await writeFile(paths.run, JSON.stringify({ ...state, status: 'running' }));
+  expect((await apply(r)).reason).toBe('delivery-not-confirmed');
+  await writeFile(paths.run, JSON.stringify(state));
+  await writeFile(path.join(workspace, 'README.md'), 'changed');
+  expect((await apply(r)).reason).toBe('local-changes');
+  await git(workspace, 'update-index', '--assume-unchanged', 'README.md');
+  expect((await apply(r)).reason).toBe('hidden-index-changes');
+  await git(workspace, 'update-index', '--no-assume-unchanged', 'README.md');
+  await commitGitRepository(workspace, 'keep local');
+  expect((await apply(r)).reason).toBe('unpublished-head');
+  await git(primary, 'push', 'origin', branch);
+  expect((await apply(r)).reason).toBe('publication-mismatch');
+  await access(workspace);
+}, 60000);
+it('keeps substituted paths and Git registrations', async () => {
+  const { r, workspace } = await setup();
+  await rename(workspace, workspace + '-original');
+  await mkdir(workspace);
+  await writeFile(path.join(workspace, 'private'), 'keep');
+  expect((await apply(r)).status).not.toBe('removed');
+  await access(path.join(workspace, 'private'));
+}, 30000);
+it('retains other Run references and never deletes an unverifiable Workspace', async () => {
+  const { r, workspace } = await setup();
+  const other = runPaths(workspace, 'another-run');
+  await mkdir(other.root, { recursive: true });
+  expect((await apply(r)).reason).toBe('other-run');
+  await access(workspace);
+}, 30000);
+it('reconciles an interrupted removal by registration and path, never a reused folder', async () => {
+  const { r } = await setup();
+  await apply(r);
+  const active = (await managedRecords())[0]!;
+  active.checkouts[0]!.stage = 'removing';
+  await saveRecord(active);
+  expect((await apply(r)).reason).toBe('removal-recovered');
+  const reused = linkedRoot(r);
+  await mkdir(reused);
+  expect((await apply(r)).reason).toBe('already-removed');
+  await access(reused);
+}, 30000);
+it('serializes an active workspace lease and removal', async () => {
+  const { r, workspace } = await setup();
+  let cleanup: ReturnType<typeof apply> | undefined;
+  await exclusive(primary, async () => {
+    cleanup = apply(r);
+    await writeFile(path.join(workspace, 'late'), 'keep');
+  });
+  expect((await cleanup!).reason).toBe('local-changes');
+}, 30000);
+
+it('requires complete Run files, an idle lease directory and a matching common Git directory', async () => {
+  const { r, paths, workspace } = await setup();
+  await unlink(paths.trajectory);
+  expect((await apply(r)).reason).toBe('incomplete-run-data');
+  await writeFile(paths.trajectory, 'retained');
+  const dir = path.join(workspace, '.repoctopus', 'runtime', 'leases');
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'active.json'), '{}');
+  expect((await apply(r)).reason).toBe('active-transaction-or-lease');
+  await unlink(path.join(dir, 'active.json'));
+  r.checkouts[0]!.commonDirectoryId = 'replaced';
+  await saveRecord(r);
+  expect((await apply(r)).reason).toBe('primary-checkout-replaced');
+  await access(workspace);
+}, 30000);
+it('protects a checkout referenced by an active primary Run', async () => {
+  const { r, workspace } = await setup();
+  const other = runPaths(primary, 'another-run');
+  await mkdir(other.root, { recursive: true });
+  await writeFile(other.run, JSON.stringify({ status: 'running' }));
+  await writeFile(other.projectSnapshot, JSON.stringify({ repositories: [{ path: workspace }] }));
+  expect((await apply(r)).reason).toBe('other-run');
+  await access(workspace);
+}, 30000);
+
+it('retains the Workspace on receipt drift, checkpoint mismatch, or a changed remote', async () => {
+  const { r, workspace, paths, state } = await setup();
+  const original = await readFile(paths.checkpoint);
+  await writeFile(paths.checkpoint, '{}');
+  expect((await apply(r)).reason).toBe('inconsistent-run-checkpoint');
+  await writeFile(paths.checkpoint, original);
+  await writeFile(
+    paths.run,
+    JSON.stringify({
+      ...state,
+      changeLifecycle: { ...state.changeLifecycle, publicationReceipt: null },
+    }),
+  );
+  expect((await apply(r)).reason).toBe('delivery-not-confirmed');
+  await writeFile(paths.run, JSON.stringify(state));
+  await git(primary, 'remote', 'set-url', 'origin', 'https://changed.invalid/repo.git');
+  expect((await apply(r)).reason).toBe('remote-changed');
+  await access(workspace);
+}, 30000);
+it('rejects an invalid retained snapshot before Git removal', async () => {
+  const { r, workspace } = await setup();
+  const { runtimeDigest, dataRoot } = await import('../platform/runtime/worktree-record.js');
+  r.snapshot = await runtimeDigest(workspace, r.runId);
+  const archive = runPaths(dataRoot(r), r.runId);
+  await mkdir(archive.root, { recursive: true });
+  await writeFile(archive.run, '{}');
+  expect((await apply(r)).reason).toBe('incomplete-run-data');
+  await access(workspace);
+  expect(await readFile(archive.run, 'utf8')).toBe('{}');
+}, 30000);

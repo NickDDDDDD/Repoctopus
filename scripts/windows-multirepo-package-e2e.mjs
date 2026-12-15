@@ -78,7 +78,7 @@ try {
   const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--worktree|--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -174,6 +174,7 @@ try {
       packageRoot,
       ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
       ...(buildUpgrade ? { resumeRoot: bridgeRoot } : {}),
+      worktree: process.argv[3] === '--worktree',
       hotfix,
       hotfixUpgrade,
       gitPublication,
@@ -237,7 +238,10 @@ try {
         'Candidate changed during acceptance',
       );
       receipt.status = 'passed';
-      if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
+      if (process.argv[3] === '--worktree') {
+        await access(path.join(root, 'evidence', 'worktree-recovery.json'));
+        receipt.checks.push({ id: 'worktree-recovery', status: 'passed' });
+      } else if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
       else if (buildUpgrade) receipt.checks.push({ id: 'build-upgrade', status: 'passed' });
       else if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
     }

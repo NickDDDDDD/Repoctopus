@@ -16,13 +16,17 @@ const hotfix = fixture.hotfix === true;
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const upgrade = Boolean(fixture.releaseRoot);
-const isolation =
-  upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current' ? 'current' : 'branch';
+const isolation = fixture.worktree
+  ? 'worktree'
+  : upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current'
+    ? 'current'
+    : 'branch';
 let entry = path.join(packageRoot, 'bin', 'repoctopus.js');
 const supervisor = path.join(import.meta.dirname, 'package-e2e-command.mjs');
-const project = path.join(root, 'project');
+const primary = path.join(root, 'project');
+let project = primary;
 const workspaceId = 'workspace';
-const workspace = path.join(project, workspaceId);
+let workspace = path.join(project, workspaceId);
 const driftScenario = process.env.REPOCTOPUS_WORKFLOW_E2E_DRIFT;
 assert(
   [
@@ -88,6 +92,10 @@ const write = (name, value) => {
 };
 const hash = (value) => 'sha256:' + createHash('sha256').update(value).digest('hex');
 const state = exists('operator') ? read('operator') : {};
+if (fixture.worktree && mode === 'finish') {
+  workspace = state.workspace;
+  project = path.dirname(workspace);
+}
 const log = (name, value) =>
   fs.appendFileSync(path.join(evidence, name), JSON.stringify(value) + '\n');
 const repository = (name) => path.join(project, name);
@@ -117,7 +125,14 @@ function run(command, argv, cwd, expected = [0]) {
   return result;
 }
 
-const git = (name, ...argv) => run('git', argv, repository(name)).stdout.trim();
+const git = (name, ...argv) =>
+  run(
+    'git',
+    argv,
+    fixture.worktree && !fs.existsSync(repository(name))
+      ? path.join(primary, name)
+      : repository(name),
+  ).stdout.trim();
 function cli(label, argv, expectOk = true) {
   const result = run(
     process.execPath,
@@ -288,7 +303,22 @@ function initialize() {
   for (const name of names) {
     if (git(name, 'status', '--porcelain'))
       commit(name, 'test: configure package acceptance', ['.']);
-    git(name, 'switch', '-c', branch);
+  }
+  if (fixture.worktree) {
+    const prepared = cli('managed-prepare', [
+      'worktree',
+      'prepare',
+      '--change',
+      changeId,
+      '--branch',
+      branch,
+    ]).result;
+    state.workspace = workspace = prepared.workspace;
+    project = path.dirname(workspace);
+    assert.equal(prepared.checkouts.length, names.length);
+  }
+  for (const name of names) {
+    if (!fixture.worktree) git(name, 'switch', '-c', branch);
     git(name, 'push', '-u', 'origin', branch);
   }
   const started = cli('run-start', [
@@ -298,6 +328,7 @@ function initialize() {
     changeId,
     '--target',
     target,
+    ...(fixture.worktree ? ['--isolation', 'worktree'] : []),
     ...(hotfix
       ? ['--mode', 'hotfix', '--isolation', 'branch']
       : ['--execution-mode', 'autonomous', '--tdd-mode', 'tdd']),
@@ -1025,7 +1056,10 @@ function recoverPublication() {
   run(process.execPath, argv, workspace, [0, 1, 2]);
   assert.deepEqual(writes(), afterCreate);
   fs.writeFileSync(path.join(root, 'reveal-pr'), 'visible\n');
+  if (fixture.worktree)
+    run('git', ['worktree', 'lock', repository('backend')], path.join(primary, 'backend'));
   const accepted = publish();
+  if (fixture.worktree) write('automatic-cleanup', accepted.worktreeCleanup ?? null);
   assert.equal(accepted.run.state.status, 'completed');
   const completed = recordsAtTrajectory().filter(
     (event) => event.data.changeLifecycleTransition?.transitionId === 'archive.completed',
@@ -1373,6 +1407,7 @@ for (let step = 0; step < 40; step++) {
   );
   if (view.state.status === 'completed') {
     verifyTerminal();
+    if (fixture.worktree) verifyWorktrees();
     reachedBoundary = true;
     break;
   }
@@ -1621,3 +1656,62 @@ for (let step = 0; step < 40; step++) {
   if (current.currentWork.kind === 'delivery.publish') recoverPublication();
 }
 assert(reachedBoundary, 'Workflow exceeded the bounded action budget');
+
+function verifyWorktrees() {
+  const before = writes();
+  const front = repository('web-front'),
+    back = repository('backend'),
+    linked = workspace;
+  workspace = path.join(primary, workspaceId);
+  const select = ['worktree', 'cleanup', '--run', state.runId];
+  const preview = cli('preview-cleanup', select).result;
+  assert(!fs.existsSync(front), JSON.stringify({ preview, automatic: read('automatic-cleanup') }));
+  const automatic = read('automatic-cleanup');
+  assert.deepEqual(
+    automatic.results.map((c) => [c.id, c.reason]),
+    [
+      ['backend', 'locked-or-unregistered'],
+      ['web-front', 'removed'],
+      ['workspace', 'current-directory'],
+    ],
+  );
+  assert(fs.existsSync(back) && fs.existsSync(linked));
+  run('git', ['worktree', 'unlock', back], path.join(primary, 'backend'));
+  const scoped = cli('scoped-cleanup', [...select, '--repository-id', 'backend', '--apply']).result;
+  assert.deepEqual(
+    scoped.results.map((c) => [c.id, c.reason]),
+    [['backend', 'removed']],
+  );
+  assert(!fs.existsSync(back) && fs.existsSync(linked));
+  const result = cli('retry-cleanup', [...select, '--apply']).result;
+  assert(!fs.existsSync(back) && !fs.existsSync(linked), JSON.stringify(result));
+  for (const name of names) {
+    const cwd = path.join(primary, name);
+    assert.equal(run('git', ['branch', '--show-current'], cwd).stdout.trim(), target);
+    run('git', ['show-ref', '--verify', 'refs/heads/' + branch], cwd);
+    assert(!run('git', ['worktree', 'list', '--porcelain'], cwd).stdout.includes(project));
+  }
+  const located = cli('retained-locate', ['run', 'locate', '--change', changeId]).result;
+  assert.equal(located.kind, 'done');
+  assert.equal(located.candidates[0].runId, state.runId);
+  const saved = pull('status').result;
+  assert.equal(saved.state.runId, state.runId);
+  assert.equal(saved.state.status, 'completed');
+  assert.deepEqual(saved.state.changeLifecycle.publicationReceipt, read('published-receipt'));
+  assert(
+    fs.existsSync(path.join(saved.archive, '.repoctopus', 'runs', state.runId, 'trajectory.jsonl')),
+  );
+  for (const action of ['resume', 'next']) assert.deepEqual(pull(action).nextActions, []);
+  assert(
+    cli('repeat-cleanup', [...select, '--apply']).result.results.every(
+      (c) => c.reason === 'already-removed',
+    ),
+  );
+  assert.deepEqual(writes(), before);
+  write('worktree-recovery', {
+    automatic: read('automatic-cleanup'),
+    scoped,
+    retry: result,
+    status: saved.state.status,
+  });
+}

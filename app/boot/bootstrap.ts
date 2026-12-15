@@ -1,3 +1,4 @@
+import { managedOwner, specData } from '../../platform/runtime/worktree-record.js';
 import { bootApp, type RunningApp } from './boot.js';
 import { compileComposition } from './composition.js';
 import { createRepoctopusBuiltinCatalog } from '../../plugins/builtin-catalog.js';
@@ -77,6 +78,13 @@ export async function bootProjectComposition(
   const builtinCatalog = await createRepoctopusBuiltinCatalog(productRoot);
   const admitted = await admitTeamPlugins(workspaceRoot, config.shared.composition?.plugins ?? []);
   const catalog = mergePluginCatalogs(builtinCatalog, await importTeamPlugins(admitted));
-  const composition = compileProjectComposition(productRoot, workspaceRoot, config, catalog);
+  const owner = await managedOwner(workspaceRoot);
+  const composition = compileProjectComposition(
+    productRoot,
+    workspaceRoot,
+    config,
+    catalog,
+    owner ? specData(owner) : undefined,
+  );
   return bootApp({ composition, catalog });
 }

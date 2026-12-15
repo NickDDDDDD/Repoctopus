@@ -1,0 +1,138 @@
+import path from 'node:path';
+import { realpath } from 'node:fs/promises';
+import {
+  cleanup,
+  inventory,
+  prepareWorktrees,
+  retainedRun,
+} from '../../services/worktree-cleanup.js';
+import { exclusive, managedOwner, managedRecords } from '../../platform/runtime/worktree-record.js';
+import { samePath } from '../../platform/git/managed-worktree.js';
+import { stringFlag, booleanFlag, type ParsedArguments } from './arguments.js';
+import { successEnvelope, type CliEnvelope } from './envelope.js';
+
+export async function withManagedWorkspace(
+  parsed: ParsedArguments,
+  dispatch: () => Promise<CliEnvelope<unknown>>,
+) {
+  const command = parsed.command.join(' ');
+  if (!command.startsWith('worktree ') && !command.startsWith('run ')) return dispatch();
+  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+  const runId = stringFlag(parsed, 'run');
+  if (command.startsWith('worktree ')) {
+    const prepare = command === 'worktree prepare';
+    const allowed = new Set([
+      'workspace',
+      'json',
+      ...(prepare ? ['change', 'branch'] : ['run', 'apply', 'repository-id']),
+    ]);
+    for (const flag of parsed.flags.keys())
+      if (!allowed.has(flag)) throw new Error('Unexpected worktree option --' + flag);
+    for (const flag of ['workspace', 'branch', 'run', 'repository-id']) {
+      if (parsed.flags.has(flag)) stringFlag(parsed, flag, { required: true });
+    }
+    if (parsed.checkoutPaths.length) throw new Error('Unexpected checkout path');
+    if (prepare) {
+      const change = stringFlag(parsed, 'change', { required: true })!;
+      const result = await prepareWorktrees(
+        workspace,
+        change,
+        stringFlag(parsed, 'branch') ?? 'change/' + change,
+      );
+      return successEnvelope({ command, result, runId: result.runId });
+    }
+    const result = await inventory(
+      workspace,
+      runId,
+      stringFlag(parsed, 'repository-id'),
+      booleanFlag(parsed, 'apply'),
+    );
+    return successEnvelope({ command, result });
+  }
+  const root = await realpath(workspace);
+  const owner = await managedOwner(root);
+  if (!owner) {
+    if (['run status', 'run resume', 'run next', 'run locate'].includes(command)) {
+      if (command === 'run locate' && parsed.flags.has('run')) return dispatch();
+      const record = (await managedRecords(false)).find(
+        (r) =>
+          samePath(root, r.primary) &&
+          (command === 'run locate'
+            ? r.changeId === stringFlag(parsed, 'change')
+            : r.runId === runId),
+      );
+      if (record) {
+        const saved = await retainedRun(record);
+        if (saved)
+          return successEnvelope({
+            command,
+            runId: record.runId,
+            result:
+              command === 'run locate'
+                ? {
+                    kind: 'done',
+                    candidates: [
+                      {
+                        runId: record.runId,
+                        changeId: record.changeId,
+                        phase: saved.state.changeLifecycle?.phase,
+                        pendingTransition: false,
+                        decision: false,
+                        status: 'completed',
+                        done: true,
+                      },
+                    ],
+                    argv: null,
+                  }
+                : saved,
+          });
+      }
+    }
+    return dispatch();
+  }
+  return exclusive(owner.primary, async () => {
+    const record = await managedOwner(root);
+    if (!record || record.runId !== owner.runId || !samePath(owner.primary, record.primary))
+      throw new Error('Worktree retired. Use run status from the primary Workspace.');
+    if (
+      (runId && runId !== record.runId) ||
+      (command === 'run start' && stringFlag(parsed, 'change') !== record.changeId)
+    )
+      throw new Error('Use the Run and Change selected during worktree preparation.');
+    const result = await dispatch();
+    if (
+      result.ok &&
+      record.runId === runId &&
+      ['run archive-publish', 'run next', 'run resume'].includes(command)
+    ) {
+      const output = result.result;
+      const value = (
+        command === 'run archive-publish' &&
+        output &&
+        typeof output === 'object' &&
+        'value' in output
+          ? output.value
+          : output
+      ) as {
+        worktreeCleanupRunId?: string;
+        state?: { status?: string };
+        worktreeCleanup?: unknown;
+      } | null;
+      const ready =
+        command === 'run archive-publish'
+          ? value?.worktreeCleanupRunId === record.runId
+          : value?.state?.status === 'completed';
+      if (value && ready) {
+        try {
+          value.worktreeCleanup = await cleanup(record, true);
+        } catch {
+          value.worktreeCleanup = {
+            status: 'failed',
+            next: 'Retry worktree cleanup from the primary Workspace.',
+          };
+        }
+      }
+    }
+    return result;
+  });
+}
