@@ -273,6 +273,13 @@ export interface BuildWorkspaceCheckpointRepository {
   branchRef: string;
   headRevision: string;
   externalInputHead?: string;
+  // Applies only to this exact source HEAD. Never infer an MR identity from Git ancestry.
+  integratedTarget?: {
+    remote: string;
+    remoteIdentity: string;
+    targetBranch: string;
+    remoteOid: string;
+  };
 }
 
 /**
@@ -339,18 +346,24 @@ export function adoptReviewedDesignCheckpoint(
   input: WorkspaceAdvance,
   targets: ReadonlyMap<string, string>,
 ): BuildWorkspaceCheckpoint {
-  return advanceCheckpoint(input, targets);
+  return advanceCheckpoint(input, targets, true);
 }
 
 function advanceCheckpoint(
   input: WorkspaceAdvance,
   targets: ReadonlyMap<string, string>,
+  designReview = false,
 ): BuildWorkspaceCheckpoint {
   const observed = [...input.observed]
     .map((repository) => {
       const original = input.current.repositories.find(
         ({ repositoryId }) => repositoryId === repository.repositoryId,
       );
+      const integratedTarget = designReview
+        ? repository.integratedTarget
+        : original?.headRevision === repository.headRevision
+          ? original.integratedTarget
+          : undefined;
       const externalInputHead =
         targets.get(repository.repositoryId) ??
         input.externalInputHeads?.get(repository.repositoryId) ??
@@ -359,6 +372,7 @@ function advanceCheckpoint(
         repositoryId: text(repository.repositoryId, 'Repository identity'),
         branchRef: text(repository.branchRef, 'Repository branch'),
         headRevision: text(repository.headRevision, 'Repository head'),
+        ...(integratedTarget ? { integratedTarget: { ...integratedTarget } } : {}),
         ...(externalInputHead
           ? { externalInputHead: text(externalInputHead, 'External input head') }
           : {}),

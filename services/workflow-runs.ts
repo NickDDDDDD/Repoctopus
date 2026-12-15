@@ -182,6 +182,7 @@ import {
   createDeliveryPublishWork,
   createSpecificationCloseWork,
 } from '../domains/change-lifecycle/archive-input.js';
+import { remainingArchiveIntent, verifyIntegratedTargets } from './integrated-delivery.js';
 import type { DeliveryIntentV3, DeliveryPolicy } from '../domains/delivery/types.js';
 import {
   FileResourceLeaseManager,
@@ -8131,6 +8132,15 @@ export class WorkflowRuns extends Service {
     );
   }
 
+  private verifyIntegratedTargets(state: RunState) {
+    return verifyIntegratedTargets(
+      state.changeLifecycle?.buildProtocol?.workspaceCheckpoint,
+      () => this.ctx.project.snapshot(this.projectInput!),
+      this.ctx.project,
+      this.ctx.executionWorkspace,
+    );
+  }
+
   prepareArchiveDelivery(
     input: PrepareArchiveDeliveryInput,
     signal?: AbortSignal,
@@ -8218,16 +8228,22 @@ export class WorkflowRuns extends Service {
         this.archiveExecutionContext(state),
         signal,
       );
+      await this.verifyIntegratedTargets(state);
+      const intent = remainingArchiveIntent(
+        input.intent,
+        lifecycle.buildProtocol?.workspaceCheckpoint,
+        input.policy.publication.remote,
+      );
       const publicationCheckpoint = createArchivePublicationCheckpoint(
         await this.ctx.project.snapshot(this.projectInput!),
-        input.intent,
+        intent,
       );
       const businessHeads = new Map(
         publicationCheckpoint.repositories.map(({ repositoryId, head }) => [repositoryId, head]),
       );
       await this.inspectBusinessPublicationScopes(
         state,
-        input.intent.businessDeliveries,
+        intent.businessDeliveries,
         businessHeads,
         input.policy,
       );
@@ -8238,7 +8254,7 @@ export class WorkflowRuns extends Service {
         acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
         evidenceBundleId: evidence.bundle.bundleId,
         verificationReport: evidence.bundle.verificationReport,
-        intent: input.intent,
+        intent,
         policy: input.policy,
         planningCompositionDigest: state.composition.compositionDigest,
         evidenceCompositionDigest: lifecycle.verificationInput
@@ -8284,15 +8300,16 @@ export class WorkflowRuns extends Service {
               'same'
             )
               throw new Error('Archive Evidence changed before preflight commit');
+            await this.verifyIntegratedTargets(latest);
             const checkpoint = createArchivePublicationCheckpoint(
               await this.ctx.project.snapshot(this.projectInput!),
-              input.intent,
+              intent,
             );
             if (checkpoint.digest !== archiveInput.publicationCheckpoint.digest)
               throw new Error('Archive publication coordinates changed during preflight');
             await this.inspectBusinessPublicationScopes(
               latest,
-              input.intent.businessDeliveries,
+              intent.businessDeliveries,
               businessHeads,
               input.policy,
             );
@@ -8341,6 +8358,7 @@ export class WorkflowRuns extends Service {
     signal?: AbortSignal,
   ): Promise<T> {
     return this.coordinator.withArchiveEffectAuthority(state, async (latest) => {
+      await this.verifyIntegratedTargets(latest);
       await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, false);
       if (
         latest.changeLifecycle!.currentWork?.kind === 'specification.close' &&

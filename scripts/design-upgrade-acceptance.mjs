@@ -124,6 +124,31 @@ export function recoverDesignRevision({
     git('web-front', 'fetch', 'origin', source);
     head = git('web-front', 'rev-parse', 'HEAD');
   }
+  const integrated = process.env.REPOCTOPUS_UPGRADE_INTEGRATED === '1';
+  let backendHead, backendTarget;
+  if (integrated) {
+    assert(rebase);
+    const source = git('backend', 'branch', '--show-current');
+    fs.writeFileSync(path.join(repository('backend'), 'reviewed.txt'), 'already delivered\n');
+    backendHead = commit('backend', 'test: accepted backend review follow-up', ['reviewed.txt']);
+    git('backend', 'switch', 'main');
+    git(
+      'backend',
+      'merge',
+      '--no-ff',
+      '--no-gpg-sign',
+      '-m',
+      'test: integrate backend before handoff',
+      source,
+    );
+    backendTarget = git('backend', 'rev-parse', 'HEAD');
+    git('backend', 'push', 'origin', 'main');
+    git('backend', 'switch', source);
+    const bare = path.join(fixture.root, 'remotes', 'acceptance', 'backend.git');
+    assert(fs.existsSync(path.join(bare, 'HEAD')));
+    git('backend', '--git-dir=' + bare, 'update-ref', '-d', 'refs/heads/' + source, backendHead);
+    write('integrated-backend', { source, backendHead, backendTarget });
+  }
   selectPackage(fixture.releaseRoot);
   const denied = cli('stock-resume', ['run', 'resume', '--run', runId], false);
   assert.match(JSON.stringify(denied.diagnostics), /migration_required/u);
@@ -141,7 +166,7 @@ export function recoverDesignRevision({
       [...upgrade, '--reviewed-heads', 'web-front=' + head],
       false,
     );
-    assert.match(JSON.stringify(blocked.diagnostics), /divergent|outside approved/u);
+    assert.match(JSON.stringify(blocked.diagnostics), /divergent|outside approved|review every/u);
     const stale = cli(
       'wrong-target',
       [...upgrade, '--reviewed-targets', 'web-front=main@' + head],
@@ -149,12 +174,18 @@ export function recoverDesignRevision({
     );
     assert.match(JSON.stringify(stale.diagnostics), /published branch/u);
     assert.deepEqual(status().state, before);
-    upgrade.push('--reviewed-targets', 'web-front=main@' + target);
+    upgrade.push(
+      '--reviewed-targets',
+      'web-front=main@' + target + (integrated ? ',backend=main@' + backendTarget : ''),
+    );
   }
   const unreviewed = cli('unreviewed', upgrade, false);
   assert.match(JSON.stringify(unreviewed.diagnostics), /review every commit/u);
   assert.deepEqual(status().state, before);
-  upgrade.push('--reviewed-heads', 'web-front=' + head);
+  upgrade.push(
+    '--reviewed-heads',
+    'web-front=' + head + (integrated ? ',backend=' + backendHead : ''),
+  );
   const staleChecks = cli('stale-claims', upgrade, false);
   assert.match(
     JSON.stringify(staleChecks.diagnostics),
@@ -176,14 +207,16 @@ export function recoverDesignRevision({
   }
   const resumed = pull('resume');
   assert(!resumed.diagnostics.some((d) => d.level === 'error'));
-  const retained = stalled.completions.filter(
-    (c) =>
-      c.packageId ===
-      before.changeLifecycle.buildProtocol.plan.packages.find((p) =>
-        p.repositoryIds.includes('backend'),
-      ).packageId,
-  );
-  assert.equal(retained.length, 1);
+  const retained = integrated
+    ? []
+    : stalled.completions.filter(
+        (c) =>
+          c.packageId ===
+          before.changeLifecycle.buildProtocol.plan.packages.find((p) =>
+            p.repositoryIds.includes('backend'),
+          ).packageId,
+      );
+  assert.equal(retained.length, integrated ? 0 : 1);
   const current = snapshot(resumed.result);
   assert.equal(current.workId, stalled.workId);
   assert.equal(current.runId, stalled.runId);
@@ -222,7 +255,10 @@ export function recoverDesignRevision({
     assert.equal(snapshot(deferred.result).workId, stalled.workId);
   }
   assert(pending.includes('[x] 1.2 Add'));
-  publish(pending, 'docs: restore backend identity and its original completion receipt');
+  publish(
+    integrated ? pending.replace('[x] 1.2 Add', '[ ] 1.2 Add') : pending,
+    'docs: restore backend task identity and reconcile completion',
+  );
   const approval = next();
   assert.equal(approval.status, 'waiting');
   assert.equal(approval.runId, original.runId);

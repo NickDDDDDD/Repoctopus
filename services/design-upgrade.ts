@@ -149,7 +149,7 @@ export async function recoverDesign(
       if (revision) {
         updated.state.changeLifecycle!.buildProtocol = revision.protocol;
         updated.event.data.reviewedRevisions = revision.reviewed;
-        updated.event.data.invalidatedPackages = revision.invalidation.affectedPackageIds;
+        updated.event.data.invalidatedPackages = revision.invalidation?.affectedPackageIds ?? [];
         updated.event.data.previousCheckEvidenceId = protocol.checkEvidence?.evidenceId;
       }
       return {
@@ -160,7 +160,12 @@ export async function recoverDesign(
   );
 }
 
-type ReviewedTarget = { targetBranch: string; remoteOid: string };
+type ReviewedTarget = {
+  remote: string;
+  remoteIdentity: string;
+  targetBranch: string;
+  remoteOid: string;
+};
 
 export async function confirmDesignTargets(
   provider: Pick<Context['project'], 'targetBranch'>,
@@ -205,7 +210,12 @@ export async function confirmDesignTargets(
         'migration_required: reviewed target does not match the published branch in ' + repo.id,
       );
     }
-    targets.set(repo.id, { targetBranch: branch, remoteOid: target.remoteOid });
+    targets.set(repo.id, {
+      remote,
+      remoteIdentity: target.remoteIdentity,
+      targetBranch: branch,
+      remoteOid: target.remoteOid,
+    });
   }
   return targets;
 }
@@ -230,14 +240,17 @@ export async function reviewRevision(
     head: string;
     targetBranch?: string;
     targetHead?: string;
+    integrated?: true;
   }[] = [];
   const targetHeads = new Map<string, string>();
+  const integrated = new Map<string, ReviewedTarget>();
   const rewritten = new Set<string>();
   for (const baseline of checkpoint.repositories) {
     const repo = project.repositories.find((r) => r.id === baseline.repositoryId);
     if (!repo || repo.branch !== baseline.branchRef)
       throw new Error('migration_required: checkout changed');
-    if (repo.head === baseline.headRevision || repo.id === workspaceId) continue;
+    if (repo.id === workspaceId || (repo.head === baseline.headRevision && !targets.has(repo.id)))
+      continue;
     const scopes = plan.packages
       .flatMap((p) => p.writeScopes)
       .filter((s) => s.repositoryId === repo.id);
@@ -270,8 +283,12 @@ export async function reviewRevision(
       target?.remoteOid ?? baseline.headRevision,
       repo.head,
     );
-    if (
+    // A zero-path range alone is ambiguous (e.g. an empty source commit).
+    if (!files.length && target && (await git.isAncestor(repo.path, repo.head, target.remoteOid))) {
+      integrated.set(repo.id, target);
+    } else if (
       !files.length ||
+      repo.head === baseline.headRevision ||
       files.some(
         (file) =>
           !scopes.some((s) => s.paths.some((pattern) => runtimeWritePathMatches(pattern, file))),
@@ -284,6 +301,7 @@ export async function reviewRevision(
       from: baseline.headRevision,
       head: repo.head,
       ...(target ? { targetBranch: target.targetBranch, targetHead: target.remoteOid } : {}),
+      ...(integrated.has(repo.id) ? { integrated: true as const } : {}),
     });
   }
   if (targetHeads.size !== targets.size)
@@ -305,24 +323,32 @@ export async function reviewRevision(
     );
   }
   if (!reviewed.length) return;
-  const heads = new Map(reviewed.map((r) => [r.repositoryId, r.head]));
-  const invalidation = createBuildInvalidation({
-    source: 'workspace-input',
-    classification: 'implementation',
-    plan,
-    packageCompletions: protocol.packageCompletions,
-    affectedPackageIds: plan.packages
-      .filter((p) => p.repositoryIds.some((id) => heads.has(id)))
-      .map((p) => p.packageId),
-    reason: 'Reviewed business revisions before resuming Design',
-  });
+  const heads = new Map(
+    reviewed.filter((r) => r.from !== r.head).map((r) => [r.repositoryId, r.head]),
+  );
+  const invalidation = heads.size
+    ? createBuildInvalidation({
+        source: 'workspace-input',
+        classification: 'implementation',
+        plan,
+        packageCompletions: protocol.packageCompletions,
+        affectedPackageIds: plan.packages
+          .filter((p) => p.repositoryIds.some((id) => heads.has(id)))
+          .map((p) => p.packageId),
+        reason: 'Reviewed business revisions before resuming Design',
+      })
+    : null;
   const workspaceCheckpoint = adoptReviewedDesignCheckpoint(
     {
       current: checkpoint,
-      observed: checkpoint.repositories.map((r) => ({
-        ...r,
-        headRevision: heads.get(r.repositoryId) ?? r.headRevision,
-      })),
+      observed: checkpoint.repositories.map((r) => {
+        const proof = integrated.get(r.repositoryId);
+        return {
+          ...r,
+          headRevision: heads.get(r.repositoryId) ?? r.headRevision,
+          ...(proof ? { integratedTarget: proof } : {}),
+        };
+      }),
       writableRepositoryIds: [...heads.keys()],
       relations: Object.fromEntries(
         checkpoint.repositories.map((r) => [
@@ -343,11 +369,15 @@ export async function reviewRevision(
     protocol: {
       ...protocol,
       workspaceCheckpoint,
-      checkEvidence: null,
-      packageCompletions: protocol.packageCompletions.filter((c) =>
-        invalidation.retainedCompletionIds.includes(c.completionId),
-      ),
-      invalidations: [...protocol.invalidations, invalidation],
+      ...(invalidation
+        ? {
+            checkEvidence: null,
+            packageCompletions: protocol.packageCompletions.filter((c) =>
+              invalidation.retainedCompletionIds.includes(c.completionId),
+            ),
+            invalidations: [...protocol.invalidations, invalidation],
+          }
+        : {}),
       revision: protocol.revision + 1,
     },
   };

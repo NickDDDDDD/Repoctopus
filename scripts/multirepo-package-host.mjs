@@ -47,6 +47,8 @@ const observer =
       ? 'backend'
       : null;
 const business = ['web-front', observer === 'backend' ? 'framework' : 'backend'];
+const integratedBackend = upgrade && process.env.REPOCTOPUS_UPGRADE_INTEGRATED === '1';
+const pendingBusiness = business.filter((id) => !integratedBackend || id !== 'backend');
 const participants = observer ? [...business, observer] : business;
 const expectedDecisions = [
   'specification-open',
@@ -668,13 +670,26 @@ function build(claim) {
         'Revalidated the affected package with fresh GREEN and regression on the new read input.',
       );
     }
-    const red = check(name, 1);
+    const alreadyIntegrated =
+      integratedBackend && name === 'backend' && exists('integrated-backend');
+    const original = alreadyIntegrated
+      ? records('package-executions.jsonl').find((r) => r.repository === name)
+      : undefined;
+    if (alreadyIntegrated) {
+      assert.equal(before, read('integrated-backend').backendHead);
+      assert.equal(git(name, 'diff', original.after, before, '--', markerPath), '');
+    }
+    const red = alreadyIntegrated
+      ? { pid: original.red.pid, status: original.red.code }
+      : check(name, 1);
     const absolute = path.join(repository(name), markerPath);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    fs.writeFileSync(absolute, markers[name] + '\n');
+    if (!alreadyIntegrated) fs.writeFileSync(absolute, markers[name] + '\n');
     const green = check(name, 0);
     const regression = check(name, 0);
-    const after = commit(name, 'docs: add isolated acceptance marker', [markerPath]);
+    const after = alreadyIntegrated
+      ? before
+      : commit(name, 'docs: add isolated acceptance marker', [markerPath]);
     const invocation = claim.invocation.invocationId;
     const recorded = {
       repository: name,
@@ -696,16 +711,17 @@ function build(claim) {
         ? {}
         : {
             tddEvidence: {
-              redEvidenceId: invocation + '-red',
+              redEvidenceId: (original?.invocation ?? invocation) + '-red',
               greenEvidenceId: invocation + '-green',
               regressionEvidenceId: invocation + '-regression',
             },
           }),
       implementationDigest: hash(fs.readFileSync(absolute)),
     };
-    message =
-      'Executed the assigned package only. Real RED=1, GREEN=0 and regression=0, then pushed the checked commit. ' +
-      'Checks used the precise approved marker.';
+    message = alreadyIntegrated
+      ? 'Rechecked the already integrated backend against its original RED and freshly ran GREEN and regression. No Git mutation.'
+      : 'Executed the assigned package only. Real RED=1, GREEN=0 and regression=0, then pushed the checked commit. ' +
+        'Checks used the precise approved marker.';
   } else if (kind === 'build.check' || kind === 'evidence.verify') {
     assert.equal(input.build.packageCompletions.length, 2);
     const records = fs
@@ -716,7 +732,19 @@ function build(claim) {
     const inspected = business.map((name) => {
       const entry = records.findLast((record) => record.repository === name);
       assert.equal(git(name, 'rev-parse', 'HEAD'), entry.after);
-      assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
+      if (entry.before === entry.after) {
+        assert.equal(entry.after, read('integrated-backend').backendHead);
+        assert.equal(
+          git(
+            name,
+            'merge-base',
+            '--is-ancestor',
+            entry.after,
+            read('integrated-backend').backendTarget,
+          ),
+          '',
+        );
+      } else assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
       assert.equal(git(name, 'diff', '--check', entry.before, entry.after), '');
       assert.equal(git(name, 'status', '--porcelain'), '');
       const content = fs.readFileSync(path.join(repository(name), markerPath), 'utf8');
@@ -764,7 +792,7 @@ function build(claim) {
     assert.equal(archive.changeBranch.targetBranch, target);
     assert.deepEqual(
       archive.businessDeliveries.map((delivery) => delivery.repositoryId).sort(),
-      [...business].sort(),
+      [...pendingBusiness].sort(),
     );
     assert(
       archive.businessDeliveries.every(
@@ -1024,13 +1052,13 @@ function recoverPublication() {
   assert.equal(unknown.state.workExecution.continuation, 'reconcile');
   assert.equal(unknown.hostStep.kind, 'archive-publish');
   assert(unknown.hostStep.argv.includes(state.runId));
-  assert.equal(pulls().length, 3);
+  assert.equal(pulls().length, pendingBusiness.length + 1);
   assert(records('requests.jsonl').some((item) => item.service === 'fault'));
   const afterCreate = writes();
   const created = pulls();
   assert.equal(
     afterCreate.slice(baseline.length).filter((item) => item.service === 'api').length,
-    3,
+    pendingBusiness.length + 1,
   );
   for (const mode of ['resume', 'next']) {
     const view = pull(mode).result;
@@ -1114,6 +1142,7 @@ function verifyTerminal() {
             'specification.plan',
             'build.plan',
             'build.execute',
+            ...(integratedBackend ? ['build.execute'] : []),
             'build.check',
             'evidence.verify',
           ]
@@ -1149,7 +1178,12 @@ function verifyTerminal() {
     );
   }
   const receipt = read('published-receipt');
-  assert.equal(receipt.items.length, 3);
+  assert.equal(receipt.items.length, pendingBusiness.length + 1);
+  if (integratedBackend) {
+    assert(!pulls().some((pr) => pr.repository === 'backend'));
+    assert(!receipt.items.some((item) => item.repositoryId === 'backend'));
+    assert.equal(git('backend', 'ls-remote', '--heads', 'origin', 'refs/heads/' + branch), '');
+  }
   for (const item of receipt.items) {
     const matches = pulls().filter(
       (pr) =>
@@ -1218,7 +1252,7 @@ function verifyTerminal() {
   for (const name of business) {
     assert.equal(
       records('package-executions.jsonl').filter((item) => item.repository === name).length,
-      upgrade && name === 'web-front' ? 2 : 1,
+      upgrade && (name === 'web-front' || integratedBackend) ? 2 : 1,
     );
     if (fixture.hostReview) assert(!fs.existsSync(path.join(evidence, 'verify-commands.jsonl')));
     else

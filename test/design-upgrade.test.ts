@@ -519,7 +519,7 @@ it('keeps the original checkpoint for unchanged heads and rejects stale review a
 it('requires new execution of reviewed changes and dependents while retaining unrelated completions', async () => {
   const { git, project, protocol } = external();
   const result = await reviewRevision(git, protocol, project, 'workspace', 'web=after');
-  expect(result?.invalidation.affectedPackageIds).toEqual(['p1', 'p2']);
+  expect(result?.invalidation?.affectedPackageIds).toEqual(['p1', 'p2']);
   expect(result?.protocol.packageCompletions).toEqual([protocol.packageCompletions[2]]);
   expect(result?.protocol.workspaceCheckpoint?.repositories[0]?.headRevision).toBe('after');
   expect(protocol.packageCompletions).toHaveLength(3);
@@ -528,7 +528,9 @@ it('requires new execution of reviewed changes and dependents while retaining un
 it('reviews rebased changes against the confirmed target and retains the target for Archive', async () => {
   const { git, project, protocol } = external();
   const oid = 'a'.repeat(40);
-  const reviewed = new Map([['web', { targetBranch: 'main', remoteOid: oid }]]);
+  const reviewed = new Map([
+    ['web', { remote: 'origin', remoteIdentity: 'local', targetBranch: 'main', remoteOid: oid }],
+  ]);
 
   const history = {
     ...git,
@@ -547,7 +549,7 @@ it('reviews rebased changes against the confirmed target and retains the target 
     headRevision: 'after',
     externalInputHead: oid,
   });
-  expect(result?.invalidation.affectedPackageIds).toEqual(['p1', 'p2']);
+  expect(result?.invalidation?.affectedPackageIds).toEqual(['p1', 'p2']);
   expect(result?.reviewed[0]).toMatchObject({
     from: 'before',
     head: 'after',
@@ -563,7 +565,12 @@ it('reviews rebased changes against the confirmed target and retains the target 
 it('checks the entire PR even when the old checkpoint is still an ancestor', async () => {
   const { git, project, protocol } = external();
 
-  const targets = new Map([['web', { targetBranch: 'main', remoteOid: 'target' }]]);
+  const targets = new Map([
+    [
+      'web',
+      { remote: 'origin', remoteIdentity: 'local', targetBranch: 'main', remoteOid: 'target' },
+    ],
+  ]);
   const history = {
     ...git,
     commitPaths: (_path: string, from: string) =>
@@ -575,7 +582,12 @@ it('checks the entire PR even when the old checkpoint is still an ancestor', asy
   await expect(
     reviewRevision(history, protocol, project, 'workspace', 'web=old', targets),
   ).rejects.toThrow(/review every/);
-  targets.set('extra', { targetBranch: 'main', remoteOid: 'other' });
+  targets.set('extra', {
+    remote: 'origin',
+    remoteIdentity: 'local',
+    targetBranch: 'main',
+    remoteOid: 'other',
+  });
   await expect(
     reviewRevision(history, protocol, project, 'workspace', 'web=after', targets),
   ).rejects.toThrow(/target/);
@@ -641,7 +653,12 @@ it('filters target-only changes after a real rebase, never reverted source commi
     run('switch', 'main');
     const later = await commit('next.ts', 'next');
     run('switch', 'fix');
-    targets.set('web', { targetBranch: 'main', remoteOid: later });
+    targets.set('web', {
+      remote: 'origin',
+      remoteIdentity: 'local',
+      targetBranch: 'main',
+      remoteOid: later,
+    });
     await expect(review()).resolves.toBeDefined();
     await commit('outside.ts', 'not allowed');
     run('revert', '--no-edit', 'HEAD');
@@ -650,4 +667,46 @@ it('filters target-only changes after a real rebase, never reverted source commi
   } finally {
     await removeTemporaryDirectory(root);
   }
+});
+it('accepts an empty PR range only with a pinned target containing the reviewed HEAD (#146)', async () => {
+  const { git, project, protocol } = external();
+  const targets = new Map([
+    [
+      'web',
+      {
+        targetBranch: 'main',
+        remoteOid: 'target',
+        remote: 'origin',
+        remoteIdentity: 'example/web',
+      },
+    ],
+  ]);
+  const history = {
+    ...git,
+    commitPaths: () => Promise.resolve([] as string[]),
+    isAncestor: (_path: string, from: string, to: string) =>
+      Promise.resolve(from === 'base' || (from === 'after' && to === 'target')),
+  };
+  const recover = () =>
+    reviewRevision(history, protocol, project, 'workspace', 'web=after', targets);
+  const result = await recover();
+  expect(result?.protocol.workspaceCheckpoint?.repositories[0]?.integratedTarget).toMatchObject({
+    targetBranch: 'main',
+    remoteOid: 'target',
+  });
+  expect(result?.invalidation?.affectedPackageIds).toEqual(['p1', 'p2']);
+  await expect(
+    reviewRevision(history, protocol, project, 'workspace', undefined, targets),
+  ).rejects.toThrow(/review every/);
+  history.isAncestor = (_path, from) => Promise.resolve(from === 'base');
+  await expect(recover()).rejects.toThrow(/outside approved/);
+  await expect(
+    reviewRevision(
+      { ...git, commitPaths: history.commitPaths },
+      protocol,
+      project,
+      'workspace',
+      'web=after',
+    ),
+  ).rejects.toThrow(/outside approved/);
 });
