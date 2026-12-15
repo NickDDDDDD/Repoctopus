@@ -1275,9 +1275,9 @@ const definitions: readonly BuiltinDefinition[] = [
       stateSchemas: { run: '1' },
       compatibleImplementations: [
         {
-          codeDigest: 'sha256:5cec3c3022b3f17125739492a4b823b4d22c87d0601f96effe554d99a6274455',
+          codeDigest: 'sha256:6ca87e61d262043101fa9fa4807ffe918cbf1dda5a9a1d915216302e33f6faa4',
           descriptorDigest:
-            'sha256:b688e2f1af6be41b4eb522eb2c0e63bd7c411d4ec12d2bd93bf64a41d9395818',
+            'sha256:4f508201b321c0d1aa21b102cf02424d78d855176cb3ad11e0d2007fb90b19ee',
         },
       ],
     },
@@ -1286,6 +1286,10 @@ const definitions: readonly BuiltinDefinition[] = [
       'services/build-work-outcome-acceptance.ts',
       'services/lifecycle-human-decisions.ts',
       'services/workflow-runs.ts',
+      'services/design-upgrade.ts',
+      'services/run-upgrade.ts',
+      'domains/runtime/run-upgrade.ts',
+      'domains/runtime/design-upgrade.ts',
       'domains/work-execution/acceptance.ts',
       'services/operation-ownership.ts',
       'domains/runtime/workflow-runs.ts',

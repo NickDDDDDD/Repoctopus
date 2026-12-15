@@ -15,17 +15,26 @@ import {
   assertSkillUpgrade,
   assertUpgradePair,
   designUpgradeCommit,
-  UPGRADE,
 } from '../domains/runtime/design-upgrade.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 
-// One-shot bridge. The target composition is the unmodified release's own identity.
-// No work, planning, evidence or remote delivery operation is performed here.
-export async function recoverDesign(
+import type { RunState } from '../domains/engine/types.js';
+import type { TrajectoryEvent } from '../domains/trajectory/types.js';
+import type { WorkflowPackage } from '../domains/workflow-contract/types.js';
+
+export interface UpgradeCheckpoint {
+  state: RunState;
+  trajectory: TrajectoryEvent[];
+  workflow: WorkflowPackage;
+}
+
+// Compute a candidate only. The caller owns the guarded write and concurrency checks.
+export async function prepareDesignUpgrade(
   ctx: Context,
   workspaceRoot: string,
   runId: string,
+  { state, trajectory, workflow }: UpgradeCheckpoint,
   reviewedHeads?: string,
 ) {
   const target = ctx.compositionIdentity.current();
@@ -36,114 +45,90 @@ export async function recoverDesign(
     ...ctx.lifecycleExtensions.snapshot().contributors,
   ]);
   const previous = await ctx.runStore.loadProjectSnapshot(runId);
-  return ctx.runStore.commitGuarded<{ adopted: boolean; runId: string; stateVersion: number }>(
-    runId,
-    async ({ state, trajectory, workflow }) => {
-      if (
-        state.runId !== runId ||
-        workflow.digest !== state.workflowDigest ||
-        previous.digest !== state.projectSnapshotDigest ||
-        canonicalJson(state.lifecycleContributorSnapshot) !== canonicalJson(contributors)
-      ) {
-        throw new Error(
-          'migration_required: original workflow, project or lifecycle contributors could not be verified.',
-        );
-      }
-      const already = trajectory.some(
-        (e) =>
-          e.type === 'composition.changed' &&
-          e.data.upgrade === UPGRADE &&
-          e.compositionDigest === target.compositionDigest,
-      );
-      if (already && state.composition.compositionDigest === target.compositionDigest) {
-        return { value: { adopted: false, runId, stateVersion: state.stateVersion } };
-      }
-
-      assertDesignRevision(state, trajectory);
-      const config = await loadProjectConfig(workspaceRoot);
-      assertUpgradePair(
-        state.composition,
-        target,
-        config,
-        state.trigger?.facts.projectConfigDigest,
-      );
-      const project = await ctx.project.snapshot({
-        workspaceRoot,
-        workspaceId: config.shared.workspace.id,
-        workspaceRepositoryId: config.shared.workspace.repositoryId,
-        repositories: config.repositories.map((repo) => ({ id: repo.id, path: repo.resolvedPath })),
-      });
-      const binding = state.changeLifecycle?.buildProtocol?.binding;
-      if (
-        !binding ||
-        project.diagnostics.length ||
-        reconcileProjectSnapshots(previous, project).changeClass === 'identity' ||
-        binding.repositories.some(
-          (bound) =>
-            !project.repositories.some(
-              (repo) => repo.id === bound.repositoryId && repo.branch === bound.branchRef,
-            ),
-        ) ||
-        project.repositories.some((repo) => repo.worktree.dirty)
-      ) {
-        throw new Error(
-          'migration_required: restore the original configuration, clean checkouts, remotes and bound branches before recovery.',
-        );
-      }
-      const effective = await ctx.teamSkillComposition.compile(BUILTIN_CHANGE_LIFECYCLE_DEFINITION);
-      const skills = await Promise.all(
-        (state.skillUsageSnapshots ?? []).map(async (used) => {
-          const definition = await ctx.skills.get(used.name, { cwd: workspaceRoot });
-          if (!definition)
-            throw new Error('migration_required: restore missing Skill ' + used.name);
-          return snapshotSkillDefinition(definition);
-        }),
-      );
-      assertSkillUpgrade(state, skills, effective.digest);
-      const protocol = state.changeLifecycle!.buildProtocol!;
-      const revision = await reviewRevision(
-        ctx.executionWorkspace,
-        protocol,
-        project,
-        config.shared.workspace.repositoryId,
-        reviewedHeads,
-      );
-      const changeId = state.changeLifecycle!.identity.changeId;
-      if (await ctx.specification.closureExecutionStarted(changeId)) {
-        throw new Error('migration_required: a closure journal already exists for this Change.');
-      }
-      const { tasks } = await ctx.specification.tasks(changeId);
-      const stale = tasks
-        .filter((task) => task.status === 'completed' && task.completion?.source !== 'runtime-work')
-        .map((task) => task.taskId);
-      if (stale.length) {
-        throw new Error(
-          'migration_required: checked tasks without matching Runtime receipts: ' +
-            stale.join(', ') +
-            '. Restore mistaken task IDs or reopen revised tasks in tasks.md ([ ]), commit, then retry. Keep valid completions.',
-        );
-      }
-      const updated = designUpgradeCommit(
-        state,
-        target,
-        trajectory.length + 1,
-        new Date().toISOString(),
-        'sha256:' + config.effectiveDigest,
-        skills,
-        effective.digest,
-      );
-      if (revision) {
-        updated.state.changeLifecycle!.buildProtocol = revision.protocol;
-        updated.event.data.reviewedRevisions = revision.reviewed;
-        updated.event.data.invalidatedPackages = revision.invalidation.affectedPackageIds;
-        updated.event.data.previousCheckEvidenceId = protocol.checkEvidence?.evidenceId;
-      }
-      return {
-        ...updated,
-        value: { adopted: true, runId, stateVersion: updated.state.stateVersion },
-      };
-    },
+  if (
+    state.runId !== runId ||
+    workflow.digest !== state.workflowDigest ||
+    previous.digest !== state.projectSnapshotDigest ||
+    canonicalJson(state.lifecycleContributorSnapshot) !== canonicalJson(contributors)
+  ) {
+    throw new Error(
+      'migration_required: original workflow, project or lifecycle contributors could not be verified.',
+    );
+  }
+  assertDesignRevision(state, trajectory);
+  const config = await loadProjectConfig(workspaceRoot);
+  assertUpgradePair(state.composition, target, config, state.trigger?.facts.projectConfigDigest);
+  const project = await ctx.project.snapshot({
+    workspaceRoot,
+    workspaceId: config.shared.workspace.id,
+    workspaceRepositoryId: config.shared.workspace.repositoryId,
+    repositories: config.repositories.map((repo) => ({ id: repo.id, path: repo.resolvedPath })),
+  });
+  const binding = state.changeLifecycle?.buildProtocol?.binding;
+  if (
+    !binding ||
+    project.diagnostics.length ||
+    reconcileProjectSnapshots(previous, project).changeClass === 'identity' ||
+    binding.repositories.some(
+      (bound) =>
+        !project.repositories.some(
+          (repo) => repo.id === bound.repositoryId && repo.branch === bound.branchRef,
+        ),
+    ) ||
+    project.repositories.some((repo) => repo.worktree.dirty)
+  ) {
+    throw new Error(
+      'migration_required: restore the original configuration, clean checkouts, remotes and bound branches before recovery.',
+    );
+  }
+  const effective = await ctx.teamSkillComposition.compile(BUILTIN_CHANGE_LIFECYCLE_DEFINITION);
+  const skills = await Promise.all(
+    (state.skillUsageSnapshots ?? []).map(async (used) => {
+      const definition = await ctx.skills.get(used.name, { cwd: workspaceRoot });
+      if (!definition) throw new Error('migration_required: restore missing Skill ' + used.name);
+      return snapshotSkillDefinition(definition);
+    }),
   );
+  assertSkillUpgrade(state, skills, effective.digest);
+  const protocol = state.changeLifecycle!.buildProtocol!;
+  const revision = await reviewRevision(
+    ctx.executionWorkspace,
+    protocol,
+    project,
+    config.shared.workspace.repositoryId,
+    reviewedHeads,
+  );
+  const changeId = state.changeLifecycle!.identity.changeId;
+  if (await ctx.specification.closureExecutionStarted(changeId)) {
+    throw new Error('migration_required: a closure journal already exists for this Change.');
+  }
+  const { tasks } = await ctx.specification.tasks(changeId);
+  const stale = tasks
+    .filter((task) => task.status === 'completed' && task.completion?.source !== 'runtime-work')
+    .map((task) => task.taskId);
+  if (stale.length) {
+    throw new Error(
+      'migration_required: checked tasks without matching Runtime receipts: ' +
+        stale.join(', ') +
+        '. Restore mistaken task IDs or reopen revised tasks in tasks.md ([ ]), commit, then retry. Keep valid completions.',
+    );
+  }
+  const updated = designUpgradeCommit(
+    state,
+    target,
+    trajectory.length + 1,
+    new Date().toISOString(),
+    'sha256:' + config.effectiveDigest,
+    skills,
+    effective.digest,
+  );
+  if (revision) {
+    updated.state.changeLifecycle!.buildProtocol = revision.protocol;
+    updated.event.data.reviewedRevisions = revision.reviewed;
+    updated.event.data.invalidatedPackages = revision.invalidation.affectedPackageIds;
+    updated.event.data.previousCheckEvidenceId = protocol.checkEvidence?.evidenceId;
+  }
+  return updated;
 }
 
 // A change to a managed business checkout needs a separate, explicit Git

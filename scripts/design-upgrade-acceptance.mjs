@@ -54,14 +54,18 @@ export function recoverDesignRevision({
   const denied = cli('stock-resume', ['run', 'resume', '--run', runId], false);
   assert.match(JSON.stringify(denied.diagnostics), /migration_required/u);
   selectPackage(fixture.bridgeRoot);
-  const upgrade = ['run', 'recover-design', '--run', runId];
+  const upgrade = ['run', 'resume', '--run', runId];
+  const inspect = ['run', 'upgrade-check', '--run', runId];
   const before = status().state;
   git('backend', 'switch', '-c', 'unapproved');
   const mismatch = cli('wrong-checkout', upgrade, false);
   assert.match(JSON.stringify(mismatch.diagnostics), /migration_required/u);
   git('backend', 'switch', 'change/' + changeId);
   assert.deepEqual(status().state, before);
-  const unreviewed = cli('unreviewed', upgrade, false);
+  const blocked = cli('inspect-blocked', inspect).result;
+  assert.equal(blocked.kind, 'blocked');
+  assert.match(blocked.reason, /review every commit/u);
+  const unreviewed = cli('unreviewed', ['run', 'next', '--run', runId], false);
   assert.match(JSON.stringify(unreviewed.diagnostics), /review every commit/u);
   assert.deepEqual(status().state, before);
   upgrade.push('--reviewed-heads', 'web-front=' + head);
@@ -77,13 +81,22 @@ export function recoverDesignRevision({
     pending.replace('[x] 1.2 Add', '[ ] 1.3 Add'),
     'docs: reopen unproven claims before adoption',
   );
-  const result = cli('upgrade', upgrade).result;
-  assert.equal(result.adopted, true);
-  assert.deepEqual(cli('retry-upgrade', upgrade).result, { ...result, adopted: false });
-  assert.equal(recordsAtTrajectory().filter((e) => e.data.upgrade).length, 1);
-  selectPackage(fixture.releaseRoot);
-  const resumed = pull('resume');
+  const pendingState = status().state;
+  const preview = cli('inspect-ready', [...inspect, ...upgrade.slice(4)]).result;
+  assert.equal(preview.kind, 'convert');
+  assert.deepEqual(status().state, pendingState);
+  const resumed = cli('upgrade', upgrade);
   assert(!resumed.diagnostics.some((d) => d.level === 'error'));
+  const retry = cli('retry-upgrade', ['run', 'recover-design', '--run', runId]).result;
+  assert.equal(retry.adopted, false);
+  assert.equal(retry.runId, runId);
+  const changes = recordsAtTrajectory().filter((e) => e.data.upgrade);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].data.executionOrigin.workId, stalled.workId);
+  assert.equal(
+    changes[0].data.executionOrigin.compositionDigest,
+    before.composition.compositionDigest,
+  );
   const retained = stalled.completions.filter(
     (c) =>
       c.packageId ===

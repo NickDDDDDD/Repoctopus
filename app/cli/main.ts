@@ -1,4 +1,4 @@
-import { recoverDesign } from '../../services/design-upgrade.js';
+import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
@@ -190,6 +190,7 @@ const COMMANDS = new Set([
   'run record',
   'run resume',
   'run recover-design',
+  'run upgrade-check',
   'change reconcile',
   'delivery checkpoint',
   'delivery prepare',
@@ -306,6 +307,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec approval review', ['change']],
   ['run status', ['run']],
   ['run recover-design', ['run']],
+  ['run upgrade-check', ['run']],
   ['run next', ['run']],
   ['run verify', ['run']],
   ['run decision', ['run']],
@@ -2197,9 +2199,9 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const result = await app.context.commandRouter.execute<
-      { runId: string },
+      { runId: string; reviewedHeads: string | undefined },
       RuntimeResult<ResumeView>
-    >('run.resume', { runId });
+    >('run.resume', { runId, reviewedHeads: stringFlag(parsed, 'reviewed-heads') });
     return successEnvelope({
       command: 'run resume',
       runId,
@@ -2367,17 +2369,25 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
-  if (command === 'run recover-design') {
+  if (command === 'run recover-design' || command === 'run upgrade-check') {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
     const runId = stringFlag(parsed, 'run', { required: true })!;
     const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
     try {
-      const result = await recoverDesign(
-        app.context,
-        workspace,
-        runId,
-        stringFlag(parsed, 'reviewed-heads'),
-      );
+      const reviewedHeads = stringFlag(parsed, 'reviewed-heads');
+      if (command === 'run upgrade-check') {
+        const result = await inspectRunUpgrade(app.context, workspace, runId, reviewedHeads);
+        return successEnvelope({
+          command,
+          runId,
+          result,
+          nextActions:
+            result.kind === 'blocked' || result.kind === 'terminal'
+              ? []
+              : ['repoctopus run resume --run ' + runId + ' --json'],
+        });
+      }
+      const result = await prepareRunUpgrade(app.context, workspace, runId, reviewedHeads, true);
       return successEnvelope({
         command,
         runId,
