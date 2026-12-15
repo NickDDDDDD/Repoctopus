@@ -1,3 +1,4 @@
+import { checkCometFiles } from '../platform/provenance/check.ts';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,28 +13,9 @@ const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const packageLock = JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8'));
 findings.push(...validateCometProvenance(manifest, packageJson, packageLock));
-for (const entry of manifest.files ?? []) {
-  if (
-    typeof entry.source !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(entry.sourceSha256) ||
-    typeof entry.target !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(entry.sha256) ||
-    !['copied', 'modified'].includes(entry.adoption)
-  ) {
-    findings.push(`Invalid provenance entry: ${entry.target ?? '(missing target)'}`);
-    continue;
-  }
-  const target = await readFile(path.join(root, entry.target));
-  if (createHash('sha256').update(target).digest('hex') !== entry.sha256) {
-    findings.push(`Target digest mismatch: ${entry.target}`);
-  }
-  if (process.env.COMET_UPSTREAM_ROOT) {
-    const source = await readFile(path.join(process.env.COMET_UPSTREAM_ROOT, entry.source));
-    if (createHash('sha256').update(source).digest('hex') !== entry.sourceSha256) {
-      findings.push(`Source digest mismatch: ${entry.source}`);
-    }
-  }
-}
+findings.push(
+  ...(await checkCometFiles(root, manifest.files ?? [], process.env.COMET_UPSTREAM_ROOT)),
+);
 for (const reference of manifest.references ?? []) {
   if (process.env.COMET_UPSTREAM_ROOT) {
     const source = await readFile(path.join(process.env.COMET_UPSTREAM_ROOT, reference.source));
