@@ -139,6 +139,9 @@ describe('external Build Host Work-scoped capabilities', () => {
               ],
             },
           ],
+          lifecycle: {
+            works: { 'build.execute': { mcp: [{ server: 'docs', tools: ['lookup'] }] } },
+          },
           specificationProvider: {
             id: 'specification-openspec',
             store: { id: 'external-capability', repositoryId: 'workspace' },
@@ -278,6 +281,9 @@ describe('external Build Host Work-scoped capabilities', () => {
           status: 'succeeded',
           summary: `External Host completed ${claimed.packet.work.kind}`,
           consumedLayerDigests: consumedLayers(claimed.packet),
+          ...(claimed.packet.work.kind === 'build.execute'
+            ? { mcpCalls: ['mcp:docs:lookup'] }
+            : {}),
           ...(result ? { result } : {}),
         });
 
@@ -387,6 +393,7 @@ describe('external Build Host Work-scoped capabilities', () => {
 
         const executeCapabilities = [
           'build.autonomous',
+          'mcp:docs:lookup',
           'process.execute',
           'repository.read',
           'repository.write',
@@ -399,11 +406,17 @@ describe('external Build Host Work-scoped capabilities', () => {
           if (!blockedOnce) {
             blockedOnce = true;
             await expect(
+              claim(executeCapabilities.filter((c) => !c.startsWith('mcp:'))),
+            ).rejects.toThrow(/missing mcp:docs:lookup/u);
+            expect((await status()).state.workExecution).toBeUndefined();
+            await expect(
               claim(executeCapabilities.filter((capability) => capability !== 'repository.write')),
             ).rejects.toThrow(/missing repository\.write/u);
             expect((await status()).state.workExecution).toBeUndefined();
           }
           const execution = await claim(executeCapabilities);
+          expect(execution.packet.hostRequirement.capabilities).toEqual(executeCapabilities);
+          expect(execution.packet.context.layers[0]?.content).toContain('mcp:docs:lookup');
           const inputs = changeInputs(execution.packet);
           const currentPackage = inputs.build.currentPackage!;
           const repositoryId = currentPackage.repositoryIds[0]!;

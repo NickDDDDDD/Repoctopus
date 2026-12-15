@@ -55,7 +55,7 @@ export async function prepareDesignUpgrade(
       'migration_required: original workflow, project or lifecycle contributors could not be verified.',
     );
   }
-  assertDesignRevision(state, trajectory);
+  const retirement = assertDesignRevision(state, trajectory);
   const config = await loadProjectConfig(workspaceRoot);
   assertUpgradePair(state.composition, target, config, state.trigger?.facts.projectConfigDigest);
   const project = await ctx.project.snapshot({
@@ -121,6 +121,7 @@ export async function prepareDesignUpgrade(
     'sha256:' + config.effectiveDigest,
     skills,
     effective.digest,
+    retirement,
   );
   if (revision) {
     updated.state.changeLifecycle!.buildProtocol = revision.protocol;

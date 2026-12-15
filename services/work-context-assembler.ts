@@ -83,9 +83,12 @@ export class WorkContextAssembler extends Service {
       if (!artifact) throw new Error(`Work context is missing OpenSpec ${kind} instructions`);
       return artifact;
     });
+    const mcp = input.work.skillComposition?.mcpCapabilities;
     const context = assembleWorkExecutionContext({
       work: input.work,
-      runtimeContract: RUNTIME_CONTRACT,
+      runtimeContract: mcp?.length
+        ? `${RUNTIME_CONTRACT}\nAllowed MCP capabilities: ${mcp.join(', ')}. Respect Work write scopes and side effects. Report mcpCalls as mcp:server:tool identities only, or [] when unused.`
+        : RUNTIME_CONTRACT,
       ...(input.work.actionSkill
         ? { actionSkill: await this.resolveSkill(input.work.actionSkill.name, input.signal) }
         : {}),

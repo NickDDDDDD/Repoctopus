@@ -49,7 +49,7 @@ function chapter(slug) {
   if (examples.some((example) => !body.includes(example)))
     throw new Error('Code changed during Markdown export: ' + url);
   if (!body || /^import .*from /mu.test(body)) throw new Error('Invalid export for ' + url);
-  return { title, slug, root, text: '# ' + title + '\n\n' + body + '\n' };
+  return { title, slug, text: '# ' + title + '\n\n' + body + '\n' };
 }
 
 const slugs = new Set();
@@ -67,5 +67,5 @@ for (const slug of slugs) {
   chapters.push(page);
 }
 writeFileSync(join(output, 'repoctopus.md'), chapters.map((page) => page.text).join('\n---\n\n'));
-writeFileSync(join(dist, 'workshop.html'), presentation(chapters));
+writeFileSync(join(dist, 'workshop.html'), presentation(chapters, base));
 console.log('Exported ' + chapters.length + ' Markdown pages and a complete handbook');

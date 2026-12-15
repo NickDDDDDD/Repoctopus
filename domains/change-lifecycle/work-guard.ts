@@ -4,6 +4,7 @@ import type { ActionIntent } from '../action/types.js';
 import type { RunState } from '../engine/types.js';
 import type { SpecificationArtifactKind } from '../specification/types.js';
 import type { WorkDescriptor } from './transition.js';
+import { allowsMcpCall } from '../work-execution/mcp.js';
 import type { WorkExecutionSessionIdentity } from '../work-execution/types.js';
 
 export type RuntimeWorkSessionReference = WorkExecutionSessionIdentity;
@@ -21,6 +22,7 @@ export type RuntimeWorkOperation =
       path: string;
       operation: 'create' | 'update' | 'delete';
     })
+  | (RuntimeWorkOperationBase & { kind: 'mcp'; call: string })
   | (RuntimeWorkOperationBase & { kind: 'command' })
   | (RuntimeWorkOperationBase & { kind: 'git-publish'; repositoryId: string })
   | (RuntimeWorkOperationBase & { kind: 'merge-request'; repositoryId: string })
@@ -60,14 +62,15 @@ export class RuntimeWorkAuthorizationError extends Error {
   }
 }
 
-const requiredCapabilities: Readonly<Record<RuntimeWorkOperation['kind'], string>> = {
-  'repository-file': 'repository.write',
-  command: 'process.execute',
-  'git-publish': 'git.publish',
-  'merge-request': 'platform.mutate',
-  'tracker-publish': 'platform.mutate',
-  'specification-write': 'specification.write',
-};
+const requiredCapabilities: Readonly<Record<Exclude<RuntimeWorkOperation['kind'], 'mcp'>, string>> =
+  {
+    'repository-file': 'repository.write',
+    command: 'process.execute',
+    'git-publish': 'git.publish',
+    'merge-request': 'platform.mutate',
+    'tracker-publish': 'platform.mutate',
+    'specification-write': 'specification.write',
+  };
 
 function reject(message: string): never {
   throw new RuntimeWorkAuthorizationError(message);
@@ -157,9 +160,15 @@ export function authorizeRuntimeWorkOperation(input: {
   if (!work || work.workId !== session.workId || work.inputDigest !== input.intent.inputDigest) {
     reject('Runtime Work session is not attached to the active Work input');
   }
-  const capability = requiredCapabilities[input.operation.kind];
-  if (!work.capabilities.includes(capability)) {
-    reject(`Runtime Work ${work.workId} lacks capability ${capability}`);
+  if (input.operation.kind === 'mcp') {
+    if (!allowsMcpCall(work.capabilities, input.operation.call)) {
+      reject('MCP tool is outside the current Work scope');
+    }
+  } else {
+    const capability = requiredCapabilities[input.operation.kind];
+    if (!work.capabilities.includes(capability)) {
+      reject(`Runtime Work ${work.workId} lacks capability ${capability}`);
+    }
   }
 
   if (

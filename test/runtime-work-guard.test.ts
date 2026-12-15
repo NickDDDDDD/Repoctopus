@@ -190,6 +190,20 @@ function specificationWrite(
 }
 
 describe('Runtime Work Guard', () => {
+  it('checks the current MCP allowlist before dispatching a tool', () => {
+    const state = run(designWork({ capabilities: ['mcp:docs:read', 'mcp:search'] }));
+    const authorize = (call: string) =>
+      authorizeRuntimeWorkOperation({
+        state,
+        intent: intent(),
+        operation: { kind: 'mcp', call, hostId: 'agent-host', operationId: 'tool-1', session },
+      });
+    expect(authorize('mcp:docs:read').operation).toBe('mcp');
+    expect(authorize('mcp:search:lookup').operation).toBe('mcp');
+    expect(() => authorize('mcp:docs:write')).toThrow(/scope/u);
+    expect(() => authorize('mcp:search:tool:other')).toThrow(/scope/u);
+  });
+
   it('authorizes an exact active claim, Provider artifact, capability, and write scope', () => {
     expect(
       authorizeRuntimeWorkOperation({

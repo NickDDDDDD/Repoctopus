@@ -22,6 +22,7 @@ import type {
   WorkClaimResult,
   WorkExecutionPacket,
 } from '../domains/work-execution/types.js';
+import { assertMcpCalls } from '../domains/work-execution/mcp.js';
 import { assertManagedDelegation } from '../domains/work-execution/delegation.js';
 import { assertBoundedWorkExecutionFindings } from '../domains/work-execution/findings.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
@@ -82,6 +83,7 @@ function parseHostOutcomeEnvelope(
     'findings',
     'result',
     'delegationReceipts',
+    'mcpCalls',
     'completedAt',
   ]);
   const consumedLayerDigests = raw.consumedLayerDigests;
@@ -150,6 +152,7 @@ function parseExternalHostOutcomeEnvelope(
     consumedLayerDigests: raw.consumedLayerDigests,
     ...(raw.findings === undefined ? {} : { findings: raw.findings }),
     ...(raw.result === undefined ? {} : { result: raw.result }),
+    ...(raw.mcpCalls === undefined ? {} : { mcpCalls: raw.mcpCalls }),
     ...(raw.delegationReceipts === undefined ? {} : { delegationReceipts: raw.delegationReceipts }),
     completedAt: new Date().toISOString(),
   };
@@ -167,6 +170,7 @@ function parseExternalHostOutcomeEnvelope(
     'findings',
     'result',
     'delegationReceipts',
+    'mcpCalls',
   ]);
   const externalDiagnostic =
     raw.schemaVersion !== 3
@@ -485,6 +489,11 @@ export class ManagedWorkExecutor extends Service {
         } else if (hostOutcome.result?.kind === 'verification-review') {
           throw new Error('Verification review requires a successful Verify Work');
         }
+        assertMcpCalls(
+          packet.hostRequirement.capabilities,
+          hostOutcome.mcpCalls,
+          hostOutcome.status === 'succeeded',
+        );
         assertManagedDelegation(packet, invocation.host, hostOutcome);
         skillFailure = validateConsumedExecutionSkills(packet, hostOutcome);
         if (
@@ -521,6 +530,18 @@ export class ManagedWorkExecutor extends Service {
       }
     }
 
+    // Keep retry identity without persisting arbitrary parameters in malformed MCP receipts.
+    if (rejection) {
+      const raw = rejection.rawPayload ?? hostOutcome;
+      if (isRecord(raw) && raw.mcpCalls !== undefined) {
+        const { mcpCalls, ...rest } = raw;
+        rejection.rawPayload = {
+          ...rest,
+          mcpCallsDigest: createHash('sha256').update(canonicalJson(mcpCalls)).digest('hex'),
+        };
+        delete hostOutcome.mcpCalls;
+      }
+    }
     const submission =
       (!rejection && existing) ||
       (await this.ctx.workExecutionAuthority.markHostCompleted(

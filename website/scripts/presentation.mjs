@@ -1,55 +1,82 @@
 import { readFileSync } from 'node:fs';
+import { talk } from '../src/lib/talk.mjs';
 
 const source = (file) => readFileSync(new URL('../src/' + file, import.meta.url), 'utf8');
 const escape = (value) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-// Group the actual guide by section. Consecutive headings without any content
-// (e.g. an H2 introducing three H3s) do not become blank slides.
-export function presentation(chapters) {
-  const slides = [];
-  const links = [];
-  for (const { title, slug, root } of chapters) {
-    const key = slug.replaceAll('/', '-') || 'index';
-    links.push(`<button data-go="${slides.length}">${escape(title)}</button>`);
-    for (const node of root.querySelectorAll('starlight-tabs, .sl-heading-wrapper, details')) {
-      node.replaceWith(node.innerHTML);
-    }
-    for (const node of root.querySelectorAll('[id]')) node.removeAttribute('id');
-    let heading = title;
-    let blocks = [];
-    let number = 0;
-    function flush() {
-      if (!blocks.length) return;
-      const id = number === 0 ? key : key + '-' + number;
-      slides.push(`<section id="${id}" data-doc="${slug ? slug + '/' : './'}" ${slides.length ? 'hidden' : ''}>
-        <div class="topic">${escape(title === heading ? 'Repoctopus' : title)}</div>
-        <h1 tabindex="-1">${escape(heading)}</h1>
-        <div class="content">${blocks.join('\n')}</div>
-      </section>`);
-      blocks = [];
-      number++;
-    }
-    for (const node of root.childNodes) {
-      if (!node.text.trim()) continue;
-      if (['H2', 'H3', 'SUMMARY'].includes(node.tagName)) {
-        flush();
-        heading = node.text.trim();
-      } else blocks.push(node.toString());
-    }
-    flush();
-    if (!number) throw new Error('Empty presentation chapter: ' + title);
+function exhibit({ kind, command, rows }) {
+  if (command) return '<pre><code>' + escape(command) + '</code></pre>';
+  if (!rows) return '';
+  if (kind === 'architecture') {
+    return (
+      '<ol class="run-path" aria-label="一次任务的双向调用关系">' +
+      rows
+        .map(
+          ([name, role]) => `<li><strong>${escape(name)}</strong><span>${escape(role)}</span></li>`,
+        )
+        .join('') +
+      '</ol>'
+    );
   }
+  if (kind === 'case' || kind === 'evidence') {
+    return `<table><thead><tr><th>接口响应</th><th>设置页显示</th></tr></thead>
+      <tbody>${rows.map(([input, output]) => `<tr><td>${escape(input)}</td><td>${escape(output)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  return `<dl>${rows
+    .map(
+      ([label, value, detail]) => `<div>
+    <dt>${escape(label)}</dt><dd>${escape(value)}${detail ? '<small>' + escape(detail) + '</small>' : ''}</dd>
+  </div>`,
+    )
+    .join('')}</dl>`;
+}
+
+// Use chapter metadata only. The handbook and slides serve different reading speeds.
+export function presentation(chapters, base) {
+  const titles = new Map(chapters.map(({ slug, title }) => [slug, title]));
+  const counts = new Map();
+  const links = [];
+  let minutes = 0;
+  const slides = talk.map((slide, index) => {
+    const { doc, title, lead, notes, takeaway, kind = 'rows' } = slide;
+    if (!titles.has(doc) || !notes?.length || !Number.isInteger(slide.minutes) || slide.minutes < 1)
+      throw new Error('Invalid presentation topic: ' + title);
+    const key = doc.replaceAll('/', '-') || 'index';
+    const n = counts.get(key) ?? 0;
+    counts.set(key, n + 1);
+    const id = n ? key + '-' + n : key;
+    const start = minutes;
+    minutes += slide.minutes;
+    links.push(
+      `<button data-go="${index}"><span>${String(index + 1).padStart(2, '0')}</span>${escape(title)}<span>${slide.minutes} 分钟</span></button>`,
+    );
+    return `<section id="${id}" class="${kind}" data-start="${start}" data-end="${minutes}" ${index ? 'hidden' : ''}>
+      ${kind === 'cover' ? '<p class="intro">团队开发工作流</p>' : ''}
+      <h1 tabindex="-1">${escape(title)}</h1>
+      ${lead ? '<p class="lead">' + escape(lead) + '</p>' : ''}
+      ${exhibit(slide)}
+      ${takeaway ? '<p class="takeaway">' + escape(takeaway) + '</p>' : ''}
+      <a href="${doc ? doc + '/' : './'}" target="_blank" rel="noopener">产品文档　${escape(titles.get(doc))} ↗</a>
+      <template><ul>${notes.map((note) => '<li>' + escape(note) + '</li>').join('')}</ul></template>
+    </section>`;
+  });
+  if (minutes !== 30) throw new Error('Check the presentation schedule: ' + minutes + ' minutes');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Repoctopus · 产品文档演示</title><style>${source('styles/workshop.css')}</style></head>
+<title>Repoctopus 跨仓开发演示</title><style>${source('styles/workshop.css')}\n${source('styles/architecture.css')}</style></head>
 <body>
-<header><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M1 2h22v5H1zm0 8h14v5H1zm0 8h22v5H1z"/></svg> Repoctopus</strong>
-<div><a id="doc" href="./">返回文档</a><button id="menu">目录</button><button id="full" title="快捷键 F">全屏</button></div></header>
-<dialog aria-label="文档目录">${links.join('')}<button id="close">返回演示</button></dialog>
-<main>${slides.join('')}</main>
+<header><strong><img width="34" height="34" src="favicon.ico" alt=""> Repoctopus</strong>
+<nav aria-label="演示工具"><button id="menu">目录</button><button id="speaker" title="在独立窗口打开讲者备注 (S)">讲者备注 ↗</button><button id="full" title="快捷键 F">全屏</button></nav></header>
+<dialog aria-label="演示目录"><div><strong>演示目录　约 ${minutes} 分钟</strong><button id="close">关闭</button></div>${links.join('')}</dialog>
+<main data-site="${base.href}">${slides.join('')}</main>
 <footer><output aria-live="polite"></output>
 <progress aria-label="演示进度" max="${slides.length}" value="1"></progress>
 <button id="back" aria-label="上一页">←</button><button id="next">下一页 →</button></footer>
+<template id="notes">
+  <header><strong>讲者备注</strong><span id="schedule"></span></header>
+  <main><h2></h2><article></article><p id="upcoming"></p></main>
+  <footer><button id="previous">上一页</button><button id="forward">下一页</button></footer>
+</template>
 <script>${source('lib/present.js')}</script></body></html>`;
 }
