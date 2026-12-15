@@ -144,7 +144,7 @@ describe('published package', () => {
     expect(packagedPaths).toContain('docs/examples/repoctopus.gitignore');
     expect(packagedPaths).toContain('docs/telemetry-reference.md');
     expect(packagedPaths).not.toEqual(
-      expect.arrayContaining([expect.stringMatching(/^docs\/superpowers\//u)]),
+      expect.arrayContaining([expect.stringMatching(/^docs\/(?:comet|superpowers)\//u)]),
     );
     expect(packagedPaths).not.toEqual(
       expect.arrayContaining([

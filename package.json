@@ -18,6 +18,8 @@
     "app",
     "docs",
     "deploy/signoz/workflow-health.json",
+    "!docs/comet",
+    "!docs/comet/**",
     "!docs/superpowers",
     "!docs/superpowers/**",
     "domains",
