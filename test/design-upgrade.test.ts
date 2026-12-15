@@ -68,6 +68,8 @@ it.each([
   { reconciliationRequired: true },
   { status: 'completed' },
   { workflowDigest: 'different' },
+  { workflowVersion: '4.11.0' },
+  { acceptedEvidenceBundleIds: [] },
 ])('prevents upgrade with %o', (patch) => {
   const { state, history } = checkpoint();
   Object.assign(state, patch);
@@ -99,6 +101,19 @@ it('never authorizes unknown releases by their label or a matching configuration
   ).toThrow(/migration_required/);
 });
 
+it('stops when the suspended Build or its accepted check cannot be established', () => {
+  for (const delta of [
+    { status: 'running' },
+    { schemaVersion: 2 },
+    { checkEvidence: null },
+    { packageCompletions: [] },
+  ]) {
+    const { state, history } = checkpoint();
+    Object.assign(state.changeLifecycle!.buildProtocol!, delta);
+    expect(() => assertDesignRevision(state, history)).toThrow(/migration_required/);
+  }
+});
+
 function external() {
   const project = {
     repositories: [{ id: 'web', branch: 'fix', path: '/web', head: 'after' }],
@@ -125,7 +140,10 @@ function external() {
     },
     packageCompletions: [1, 2, 3].map((i) => ({ packageId: 'p' + i, completionId: 'c' + i })),
   } as unknown as BuildProtocolState;
-  const git = { isAncestor: async () => true, commitPaths: async () => ['a.ts'] };
+  const git = {
+    isAncestor: () => Promise.resolve(true),
+    commitPaths: () => Promise.resolve(['a.ts']),
+  };
   return { git, project, protocol };
 }
 it('pins every reviewed head and rejects out-of-scope files even if later reverted', async () => {
@@ -135,15 +153,24 @@ it('pins every reviewed head and rejects out-of-scope files even if later revert
       /migration_required/,
     );
   }
-  git.commitPaths = async () => ['a.ts', 'other.ts'];
+  git.commitPaths = () => Promise.resolve(['a.ts', 'other.ts']);
   await expect(reviewRevision(git, protocol, project, 'workspace', 'web=after')).rejects.toThrow(
     /outside approved/,
   );
-  git.isAncestor = async () => false;
+  git.isAncestor = () => Promise.resolve(false);
   await expect(reviewRevision(git, protocol, project, 'workspace', 'web=after')).rejects.toThrow(
     /divergent/,
   );
 });
+it('keeps the original checkpoint for unchanged heads and rejects stale review arguments', async () => {
+  const { git, project, protocol } = external();
+  project.repositories[0]!.head = 'before';
+  await expect(reviewRevision(git, protocol, project, 'workspace')).resolves.toBeUndefined();
+  await expect(reviewRevision(git, protocol, project, 'workspace', 'web=after')).rejects.toThrow(
+    /Remove stale/,
+  );
+});
+
 it('requires new execution of reviewed changes and dependents while retaining unrelated completions', async () => {
   const { git, project, protocol } = external();
   const result = await reviewRevision(git, protocol, project, 'workspace', 'web=after');
