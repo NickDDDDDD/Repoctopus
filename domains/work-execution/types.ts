@@ -177,6 +177,7 @@ export interface WorkExecutionHostOutcome {
   findings?: readonly WorkExecutionFinding[];
   result?: WorkExecutionResult;
   delegationReceipts?: readonly DelegationReceipt[];
+  mcpCalls?: readonly string[];
   completedAt: string;
 }
 
@@ -310,6 +311,7 @@ export interface ExternalWorkExecutionOutcome {
   findings?: readonly WorkExecutionFinding[];
   result?: WorkExecutionResult;
   delegationReceipts?: readonly DelegationReceipt[];
+  mcpCalls?: readonly string[];
 }
 
 export interface WorkExecutionAttemptSnapshot {

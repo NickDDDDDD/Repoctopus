@@ -134,6 +134,19 @@ export interface TeamSkillBindingsConfig {
   bindings: TeamSkillBindingConfig[];
 }
 
+export type McpBinding = string | { server: string; tools: string[] };
+
+export interface LifecycleScope {
+  skills?: string[];
+  mcp?: McpBinding[];
+}
+
+export interface LifecycleScopes {
+  global?: LifecycleScope;
+  phases?: Record<string, LifecycleScope>;
+  works?: Record<string, LifecycleScope>;
+}
+
 export interface SharedProjectConfig {
   apiVersion: typeof PROJECT_CONFIG_API_VERSION;
   kind: 'RepoctopusWorkspace';
@@ -150,7 +163,7 @@ export interface SharedProjectConfig {
   delivery?: Omit<DeliveryPolicy, 'apiVersion' | 'kind'>;
   skillProviders?: CapabilityProviderReference[];
   specificationProvider?: SpecificationProviderReference;
-  lifecycle?: { skillBindings: TeamSkillBindingsConfig };
+  lifecycle?: LifecycleScopes & { skillBindings?: TeamSkillBindingsConfig };
   telemetry?: { endpoint: string };
 }
 
