@@ -11,6 +11,137 @@ import {
   removeTemporaryDirectory,
 } from './helpers/fixtures.js';
 
+import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
+import { deliveryPolicyDigest } from '../domains/delivery/snapshot.js';
+import { parseDeliveryPolicy } from '../platform/delivery/config.js';
+
+const withPolicy = (source: string) =>
+  JSON.stringify({
+    ...JSON.parse(source),
+    delivery: {
+      checkpoint: {
+        automatic: false,
+        protectedBranches: ['main'],
+        commitMessagePattern: '.+',
+        quickChecks: {},
+      },
+      publication: { provider: 'git', remote: 'origin', archiveBranchPrefix: 'archive/' },
+    },
+  });
+const configWith = (enabled: boolean) =>
+  JSON.stringify({
+    apiVersion: 'repoctopus/v1alpha1',
+    kind: 'RepoctopusWorkspace',
+    workspace: { id: 'workspace', repositoryId: 'workspace' },
+    repositories: [{ id: 'workspace', path: '.' }],
+    profiles: enabled
+      ? [
+          {
+            id: 'verify',
+            nodes: [
+              {
+                id: 'check',
+                type: 'command',
+                repository: 'workspace',
+                executable: 'node',
+                args: ['--version'],
+                cwd: '.',
+                required: true,
+                dependsOn: [],
+                timeoutMs: 30000,
+              },
+            ],
+          },
+        ]
+      : [],
+    specificationProvider: {
+      id: 'specification-openspec',
+      store: { id: 'package-workflow', repositoryId: 'workspace' },
+    },
+  });
+describe('archive commit and configuration restoration are distinct', () => {
+  it.each([
+    'pushed',
+    'local',
+    'unchanged',
+    'extra-file',
+    'unrelated-config',
+    'two-commits',
+    'dirty',
+    'wrong-proof',
+    'approved-policy',
+    'wrong-policy',
+    'profile-in-archive',
+  ])(
+    'requires positive proof for %s',
+    async (mode) => {
+      const root = await temporaryDirectory('archive-route-');
+      cleanup.push(root);
+      const remote = path.join(root, 'remote.git');
+      await run('git', ['init', '--bare', remote]);
+      const workspace = await createGitRepository(root, 'workspace', remote);
+      const git = async (...args: string[]) =>
+        (await run('git', args, { cwd: workspace })).stdout.trim();
+      await git('switch', '-c', 'feature');
+      await writeFile(path.join(workspace, '.gitignore'), '.repoctopus/\n');
+      await mkdir(path.join(workspace, active), { recursive: true });
+      await writeFile(path.join(workspace, active, 'design.md'), 'approved\n');
+      const config = path.join(workspace, 'repoctopus.yaml');
+      await writeFile(config, configWith(false));
+      await commitGitRepository(workspace, 'startup');
+      const startupDigest = 'sha256:' + (await loadProjectConfig(workspace)).effectiveDigest;
+      await writeFile(config, configWith(true));
+      const verificationDigest = 'sha256:' + (await loadProjectConfig(workspace)).effectiveDigest;
+      if (mode !== 'profile-in-archive') await commitGitRepository(workspace, 'configure Verify');
+      const base = await git('rev-parse', 'HEAD');
+      await close(workspace, '2026-12-16', 'approved\n');
+      if (mode.endsWith('-policy')) await writeFile(config, withPolicy(configWith(true)));
+      await commitGitRepository(workspace, 'archive');
+      await git('push', 'origin', 'feature');
+      const head = await git('rev-parse', 'HEAD');
+      if (mode !== 'unchanged') {
+        await writeFile(
+          config,
+          mode === 'unrelated-config'
+            ? configWith(false).replace('package-workflow', 'different-store')
+            : configWith(false),
+        );
+        if (mode === 'extra-file')
+          await writeFile(path.join(workspace, 'extra.ts'), 'export {};\n');
+        await commitGitRepository(workspace, 'restore startup');
+        if (mode === 'two-commits') await git('commit', '--allow-empty', '-m', 'unrelated');
+        if (mode !== 'local') await git('push', 'origin', 'feature');
+        if (mode === 'dirty') await writeFile(config, configWith(true));
+      }
+      const tip = await git('rev-parse', 'HEAD');
+      const promise = provePublishedArchive(
+        workspace,
+        change,
+        base,
+        head,
+        'origin',
+        'feature',
+        (cwd) => close(cwd, '2026-12-17', 'approved\n'),
+        {
+          startupDigest,
+          verificationDigest: mode === 'wrong-proof' ? startupDigest : verificationDigest,
+          policyDigest:
+            mode === 'approved-policy'
+              ? deliveryPolicyDigest(parseDeliveryPolicy(withPolicy(configWith(true))))
+              : 'unused',
+        },
+      );
+      if (['local', 'pushed', 'unchanged', 'profile-in-archive', 'approved-policy'].includes(mode))
+        await expect(promise).resolves.toMatchObject({
+          checkoutHead: tip,
+          sourceHead: mode === 'local' ? head : tip,
+        });
+      else await expect(promise).rejects.toThrow();
+      expect(await git('rev-parse', 'HEAD')).toBe(tip);
+    },
+    30000,
+  );
+});
 const cleanup: string[] = [];
 afterEach(async () => Promise.all(cleanup.splice(0).map(removeTemporaryDirectory)));
 const run = promisify(execFile);

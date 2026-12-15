@@ -46,6 +46,8 @@ export async function recoverArchive(
       const { archive, verification, build, lifecycle } = acceptedClosureWork(state, trajectory);
       const config = await loadProjectConfig(workspaceRoot);
       const source = state.composition;
+      const startupDigest = state.trigger?.facts.projectConfigDigest;
+      const currentDigest = 'sha256:' + config.effectiveDigest;
       if (
         state.runId !== runId ||
         state.workflowDigest !== workflow.digest ||
@@ -56,7 +58,8 @@ export async function recoverArchive(
         source.kind !== target.kind ||
         canonicalJson(source.configuration) !== canonicalJson(target.configuration) ||
         source.plugins.some((p, i) => p.configDigest !== target.plugins[i]?.configDigest) ||
-        state.trigger?.facts.projectConfigDigest !== 'sha256:' + config.effectiveDigest ||
+        typeof startupDigest !== 'string' ||
+        (startupDigest !== currentDigest && verification.projectConfigDigest !== currentDigest) ||
         !archive.planningCompositionDigest ||
         !archive.evidenceCompositionDigest
       )
@@ -91,7 +94,7 @@ export async function recoverArchive(
           ? { businessSplitReason: structuredClone(archive.businessSplitReason) }
           : {}),
       };
-      const observe = async () => {
+      const observe = async (expectedCheckout?: string) => {
         const project = await ctx.project.snapshot({
           workspaceRoot,
           workspaceId: config.shared.workspace.id,
@@ -99,6 +102,11 @@ export async function recoverArchive(
           repositories: config.repositories.map((r) => ({ id: r.id, path: r.resolvedPath })),
         });
         const checkpoint = createArchivePublicationCheckpoint(project, intent);
+        const localHead = checkpoint.repositories.find(
+          (r) => r.repositoryId === changeBranch.repositoryId,
+        )?.head;
+        if (!localHead || (expectedCheckout && localHead !== expectedCheckout))
+          throw new Error('Archive checkout changed during proof');
         if (
           project.diagnostics.length ||
           reconcileProjectSnapshots(previous, project).changeClass === 'identity' ||
@@ -107,7 +115,7 @@ export async function recoverArchive(
             canonicalJson(
               archive.publicationCheckpoint.repositories.map((r) =>
                 r.repositoryId === changeBranch.repositoryId && r.head === base
-                  ? { ...r, head }
+                  ? { ...r, head: localHead }
                   : r,
               ),
             ) ||
@@ -121,14 +129,20 @@ export async function recoverArchive(
       await observe();
       if (!ctx.specification.provePublishedArchive)
         throw new Error('Provider cannot verify a published archive');
-      const proof = await ctx.specification.provePublishedArchive(
+      const { checkoutHead, sourceHead, ...proof } = await ctx.specification.provePublishedArchive(
         changeId,
         base,
         head,
         policy.publication.remote,
         changeBranch.sourceBranch,
+        {
+          startupDigest,
+          verificationDigest: verification.projectConfigDigest,
+          policyDigest: archive.publicationPolicyDigest,
+        },
       );
-      const { project, checkpoint } = await observe();
+      intent.changeBranch.remoteOid = sourceHead;
+      const { project, checkpoint } = await observe(checkoutHead);
       const refreshed = createArchiveDeliveryInput({
         ...archive,
         acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds ?? [],
@@ -140,7 +154,13 @@ export async function recoverArchive(
       });
       if (refreshed.publicationPolicyDigest !== archive.publicationPolicyDigest)
         throw new Error('Archive publication policy changed');
-      const planDigest = archiveDigest({ preflight: archive.digest, head, provider });
+      const planDigest = archiveDigest({
+        preflight: archive.digest,
+        head,
+        provider,
+        checkoutHead,
+        sourceHead,
+      });
       const closureId = archiveDigest({ planDigest, ...proof });
       const closure: SpecificationClosureResult = {
         apiVersion: SPECIFICATION_API_VERSION,
@@ -152,7 +172,8 @@ export async function recoverArchive(
         status: 'closed',
         ...proof,
         candidate: {
-          baseOid: head,
+          baseOid: sourceHead,
+          ...(sourceHead === head ? {} : { adoptedArchiveOid: head }),
           adoptedFrom: base,
           checkoutId: 'verified-' + closureId.slice(7, 23),
         },
@@ -219,6 +240,8 @@ export async function recoverArchive(
           data: {
             upgrade: archiveRepair,
             archiveCommit: head,
+            checkoutHead,
+            sourceHead,
             previousCompositionDigest: source.compositionDigest,
             compositionDigest: target.compositionDigest,
             previousPhase: lifecycle.phase,

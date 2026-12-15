@@ -305,8 +305,31 @@ export class SpecificationPublicationAdapter {
     }
 
     const adopted = request.closure.candidate.adoptedFrom;
+    const archiveOid = request.closure.candidate.adoptedArchiveOid ?? journal.intent.baseOid;
+    if (
+      archiveOid !== journal.intent.baseOid &&
+      (!adopted ||
+        (await git(request.workspaceRoot, [
+          'rev-list',
+          '--parents',
+          '-n',
+          '1',
+          journal.intent.baseOid,
+        ])) !==
+          journal.intent.baseOid + ' ' + archiveOid ||
+        (await git(request.workspaceRoot, [
+          'diff',
+          '--no-renames',
+          '--name-only',
+          archiveOid,
+          journal.intent.baseOid,
+        ])) !== 'repoctopus.yaml')
+    )
+      throw new Error(
+        'Recovered archive no longer matches the approved configuration-only successor',
+      );
     const checkout = adopted
-      ? await checkouts.create(journal.intent.checkoutId, journal.intent.baseOid)
+      ? await checkouts.create(journal.intent.checkoutId, archiveOid)
       : await checkouts.find(journal.intent.checkoutId);
     if (!checkout) throw new Error('Specification publication candidate checkout is missing');
     const currentHead = await git(checkout.root, ['rev-parse', 'HEAD']);
@@ -317,7 +340,7 @@ export class SpecificationPublicationAdapter {
     if (journal.state === 'prepared') {
       if (
         adopted &&
-        (currentHead !== journal.intent.baseOid ||
+        (currentHead !== archiveOid ||
           (await git(checkout.root, ['rev-list', '--parents', '-n', '1', 'HEAD'])) !==
             currentHead + ' ' + adopted ||
           (await changedPaths(checkout.root)).length)

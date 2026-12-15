@@ -1,3 +1,5 @@
+import type { ArchiveConfigEvidence } from '../../domains/specification/types.js';
+import { verifyArchiveConfig } from '../project-configuration/archive-config.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, rename } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,6 +14,7 @@ export async function provePublishedArchive(
   remote: string,
   branch: string,
   replay: (cwd: string) => Promise<unknown>,
+  evidence?: ArchiveConfigEvidence,
 ) {
   const git = async (cwd: string, ...args: string[]) =>
     (await executeArchiveGit(cwd, args)).stdout.trim();
@@ -23,19 +26,37 @@ export async function provePublishedArchive(
     remote.startsWith('-')
   )
     throw new Error('Expected a full archive OID and the approved Change and remote');
+  const checkoutHead = await git(workspace, 'rev-parse', 'HEAD');
+  const remoteRef = 'refs/heads/' + branch;
+  const sourceHead = (await git(workspace, 'ls-remote', '--heads', remote, remoteRef)).split(
+    '\t',
+  )[0]!;
+  if (
+    checkoutHead !== head &&
+    (!evidence ||
+      (await git(workspace, 'rev-list', '--parents', '-n', '1', checkoutHead)) !==
+        checkoutHead + ' ' + head ||
+      (await git(workspace, 'diff', '--no-renames', '--name-only', head, checkoutHead)) !==
+        'repoctopus.yaml')
+  )
+    throw new Error('Expected one clean, config-only restoration immediately after the archive');
+  if (sourceHead !== head && sourceHead !== checkoutHead)
+    throw new Error('Expected one clean, published archive or its configuration restoration');
   const verify = async () => {
     if (
-      (await git(workspace, 'rev-list', '--parents', '-n', '1', 'HEAD')) !== head + ' ' + base ||
+      (await git(workspace, 'rev-parse', 'HEAD')) !== checkoutHead ||
+      (await git(workspace, 'rev-list', '--parents', '-n', '1', head)) !== head + ' ' + base ||
       (await git(workspace, 'symbolic-ref', '--short', 'HEAD')) !== branch ||
       (await git(workspace, 'status', '--porcelain')) ||
       (await git(workspace, 'ls-remote', '--heads', remote, 'refs/heads/' + branch)) !==
-        head + '\trefs/heads/' + branch
+        sourceHead + '\trefs/heads/' + branch
     )
       throw new Error(
         'Expected exactly one clean, pushed archive commit on the approved source branch',
       );
   };
   await verify();
+  if (evidence) await verifyArchiveConfig(workspace, base, head, checkoutHead, evidence);
   const changedFiles = (
     await git(workspace, 'diff', '--no-renames', '--name-only', base, head)
   ).split('\n');
@@ -55,6 +76,7 @@ export async function provePublishedArchive(
     archiveId.slice(11) !== changeId ||
     changedFiles.some(
       (file) =>
+        !(evidence && file === 'repoctopus.yaml') &&
         !file.startsWith(prefix + archiveId + '/') &&
         !file.startsWith('openspec/changes/' + changeId + '/') &&
         !file.startsWith('openspec/specs/'),
@@ -80,6 +102,8 @@ export async function provePublishedArchive(
     if (created[0] !== archiveId)
       await rename(path.join(dir, created[0]), path.join(dir, archiveId));
     await git(checkout.root, 'add', '-A', '--', 'openspec');
+    if (evidence && changedFiles.includes('repoctopus.yaml'))
+      await git(checkout.root, 'restore', '--staged', '--source=' + head, '--', 'repoctopus.yaml');
     if (
       (await git(checkout.root, 'write-tree')) !==
       (await git(workspace, 'rev-parse', head + '^{tree}'))
@@ -89,5 +113,5 @@ export async function provePublishedArchive(
     await manager.cleanup(checkout);
   }
   await verify();
-  return { archiveId, changedFiles };
+  return { archiveId, changedFiles, checkoutHead, sourceHead };
 }

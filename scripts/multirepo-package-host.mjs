@@ -15,6 +15,8 @@ const hotfix = fixture.hotfix === true;
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const upgrade = Boolean(fixture.releaseRoot);
+const restoreConfig = process.env.REPOCTOPUS_RESTORE_CONFIG;
+const policyFile = path.join(evidence, 'approval-policy.yaml');
 const isolation =
   upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current' ? 'current' : 'branch';
 let entry = path.join(packageRoot, 'bin', 'repoctopus.js');
@@ -121,6 +123,8 @@ function run(command, argv, cwd, expected = [0]) {
 const git = (name, ...argv) => run('git', argv, repository(name)).stdout.trim();
 let interruptSubmission = false;
 function cli(label, argv, expectOk = true) {
+  if (restoreConfig && ['archive-prepare', 'archive-publish', 'recover-archive'].includes(argv[1]))
+    argv.push('--policy', policyFile);
   if (interruptSubmission && argv[1] === 'work-outcome') {
     interruptSubmission = false;
     run(
@@ -268,7 +272,8 @@ function initialize() {
       },
     })),
   };
-  if (!fixture.hostReview)
+  if (restoreConfig) write('deferred-profile', profile);
+  else if (!fixture.hostReview)
     projectApprove(
       'configure-verify',
       cli('configure-verify', [
@@ -304,6 +309,12 @@ function initialize() {
           apiCredential: { provider: 'environment', variable: 'REPOCTOPUS_GITHUB_TOKEN' },
         },
   };
+  if (restoreConfig) {
+    fs.writeFileSync(policyFile, yaml.stringify(config));
+    delete config.delivery;
+    config.profiles = [];
+    write('startup-config', config);
+  }
   fs.writeFileSync(configFile, yaml.stringify(config));
   for (const name of names) {
     if (git(name, 'status', '--porcelain'))
@@ -804,7 +815,11 @@ function build(claim) {
       git(
         workspaceId,
         'rev-parse',
-        exists('external-close') && kind === 'specification.close' ? 'HEAD^' : 'HEAD',
+        exists('external-close') && kind === 'specification.close'
+          ? 'HEAD^'
+          : restoreConfig === 'local'
+            ? 'HEAD^'
+            : 'HEAD',
       ),
     );
     for (const name of names) assert.equal(git(name, 'status', '--porcelain'), '');
@@ -1053,6 +1068,7 @@ function recoverPublication() {
     workspace,
     '--json',
   ];
+  if (restoreConfig) argv.push('--policy', policyFile);
   const lost = run(process.execPath, argv, workspace, [0, 1, 2]);
   write('lost-response', { exit: lost.status, stdout: lost.stdout, stderr: lost.stderr });
   const unknown = status();
@@ -1286,7 +1302,11 @@ function verifyTerminal() {
   );
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),
-    exists('external-close') ? ['workspace', 'workspace'] : ['workspace'],
+    restoreConfig === 'pushed'
+      ? ['workspace', 'workspace', 'workspace']
+      : exists('external-close')
+        ? ['workspace', 'workspace']
+        : ['workspace'],
   );
   if (exists('external-close')) assert.equal(spec.publishedOid, read('external-close').head);
   return write('terminal', { runId: state.runId, status: 'completed', hashes, receipt });
@@ -1516,6 +1536,26 @@ for (let step = 0; step < 40; step++) {
     reachedBoundary = true;
     break;
   }
+  if (
+    restoreConfig &&
+    view.hostStep?.kind === 'configure-verify' &&
+    !exists('configure-verify-accepted')
+  ) {
+    projectApprove(
+      'configure-verify',
+      cli('configure-verify', [
+        'project',
+        'configure-verify',
+        '--candidate',
+        path.join(evidence, 'deferred-profile.json'),
+        '--run',
+        state.runId,
+      ]),
+    );
+    commit(workspaceId, 'test: add approved Verify profile after Build Check', ['repoctopus.yaml']);
+    pull('resume');
+    continue;
+  }
   if (current.phase === 'archive' && !current.currentWork) {
     if (upgrade && !exists('upgrade-result')) {
       recoverDesignRevision({
@@ -1686,6 +1726,19 @@ for (let step = 0; step < 40; step++) {
       path.join(workspace, '.repoctopus', 'runs', state.runId, 'trajectory.jsonl'),
       path.join(evidence, 'external-trajectory.jsonl'),
     );
+    if (restoreConfig) {
+      fs.writeFileSync(
+        path.join(workspace, 'repoctopus.yaml'),
+        yaml.stringify(read('startup-config')),
+      );
+      git(workspaceId, 'add', '--', 'repoctopus.yaml');
+      git(workspaceId, 'commit', '-m', 'test: restore Run startup config after publishing archive');
+      if (restoreConfig === 'pushed') git(workspaceId, 'push');
+      write('restored-config', {
+        head: git(workspaceId, 'rev-parse', 'HEAD'),
+        pushed: restoreConfig === 'pushed',
+      });
+    }
     const candidatePath = process.env.REPOCTOPUS_RECOVER_TGZ;
     if (candidatePath) {
       const installation = path.join(root, 'archive-recovery');
@@ -1714,7 +1767,7 @@ for (let step = 0; step < 40; step++) {
         ok,
       );
     const beforeEffects = writes();
-    invokeRecovery(git(workspaceId, 'rev-parse', 'HEAD^'), false);
+    invokeRecovery(git(workspaceId, 'rev-parse', head + '^'), false);
     assert.equal(invokeRecovery(head).result.adopted, true);
     assert.equal(invokeRecovery(head).result.adopted, false);
     const recovered = pull('resume').result;
@@ -1729,7 +1782,10 @@ for (let step = 0; step < 40; step++) {
       original.changeLifecycle.buildProtocol.packageCompletions,
     );
     assert.deepEqual(writes(), beforeEffects);
-    assert.equal(git(workspaceId, 'rev-parse', 'HEAD'), head);
+    assert.equal(
+      git(workspaceId, 'rev-parse', 'HEAD'),
+      restoreConfig ? read('restored-config').head : head,
+    );
     assert.equal(pull('next').result.state.changeLifecycle.currentWork.kind, 'delivery.publish');
     continue;
   }

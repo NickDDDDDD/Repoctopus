@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Service, type Context } from '@deepseek-ai/cordis';
 
 import type {
+  ArchiveConfigEvidence,
   SpecificationChange,
   CompleteSpecificationTaskInput,
   CompleteSpecificationTaskResult,
@@ -198,7 +199,13 @@ export abstract class Specification extends Service implements SpecificationWork
     head: string,
     remote: string,
     branch: string,
-  ): Promise<{ archiveId: string; changedFiles: string[] }>;
+    evidence: ArchiveConfigEvidence,
+  ): Promise<{
+    archiveId: string;
+    changedFiles: string[];
+    checkoutHead: string;
+    sourceHead: string;
+  }>;
 
   closureExecutionStarted(changeId: string): Promise<boolean> {
     return Promise.reject(
