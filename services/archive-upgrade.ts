@@ -138,6 +138,7 @@ export async function recoverArchive(
         {
           startupDigest,
           verificationDigest: verification.projectConfigDigest,
+          verifiedTasks: verification.taskRevisions,
           policyDigest: archive.publicationPolicyDigest,
         },
       );

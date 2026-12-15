@@ -12,7 +12,7 @@ import { canonicalJson } from '../workflow-contract/canonical.js';
 // Pin the legacy source and the reviewed target containing pending Design recovery.
 // Workspace-specific config is checked independently, including each plugin's config.
 const SOURCE = '40fadadf2eabf5e7ea519f10d294ccea77f1b49d5f5162bc853ad29951a8784a';
-const TARGET = '7d5bd497c4d9ac7894baf81d308c9174bebf87cbde94188f0610deba22576aa8';
+const TARGET = 'fac139bb7300c55b81bb39163adde02d2ed71855c421d9ec8d5daf490c7184ce';
 export const UPGRADE = 'design-revision/v0.1.10-to-pending-design-v1';
 
 export function implementation(identity: CompositionIdentitySnapshot) {

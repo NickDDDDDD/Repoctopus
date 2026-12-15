@@ -16,6 +16,7 @@ const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const upgrade = Boolean(fixture.releaseRoot);
 const restoreConfig = process.env.REPOCTOPUS_RESTORE_CONFIG;
+const beforeRecovery = process.env.REPOCTOPUS_BEFORE_RECOVERY_TGZ;
 const policyFile = path.join(evidence, 'approval-policy.yaml');
 const isolation =
   upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current' ? 'current' : 'branch';
@@ -940,7 +941,18 @@ function prepareArchive() {
       normalize(git(workspaceId, 'show', 'HEAD:' + task)),
       normalize(fs.readFileSync(path.join(workspace, task), 'utf8')),
     );
-    commit(workspaceId, 'docs: record task completion', [task]);
+    if (beforeRecovery) {
+      // Preserve the actual Runtime checkbox output for the external archive
+      // commit, leaving the preflight commit at its unchecked task projection.
+      const completed = fs.readFileSync(path.join(workspace, task), 'utf8');
+      assert.equal(completed.match(/^- \[x\]/gmu)?.length, business.length);
+      write('verified-checkboxes', { task, completed });
+      git(workspaceId, 'restore', '--worktree', '--', task);
+      assert.equal(
+        git(workspaceId, 'show', 'HEAD:' + task).match(/^- \[ \]/gmu)?.length,
+        business.length,
+      );
+    } else commit(workspaceId, 'docs: record task completion', [task]);
   }
   const resumed = snapshot(pull('resume').result);
   for (const key of [
@@ -1685,9 +1697,13 @@ for (let step = 0; step < 40; step++) {
       'bin',
       'openspec.js',
     );
+    if (beforeRecovery) {
+      const { task, completed } = read('verified-checkboxes');
+      fs.writeFileSync(path.join(workspace, task), completed);
+    }
     run(
       process.execPath,
-      [openspec, 'archive', changeId, '--yes', '--store', 'package-workflow'],
+      [openspec, 'archive', changeId, '--yes', '--store', 'package-workflow', '--json'],
       workspace,
     );
     // A separate Git client may stage the untouched CRLF checkout without a clean filter.
@@ -1757,9 +1773,8 @@ for (let step = 0; step < 40; step++) {
         pushed: restoreConfig === 'pushed',
       });
     }
-    const candidatePath = process.env.REPOCTOPUS_RECOVER_TGZ;
-    if (candidatePath) {
-      const installation = path.join(root, 'archive-recovery');
+    const installRecovery = (candidatePath, name) => {
+      const installation = path.join(root, name);
       run(
         process.execPath,
         [
@@ -1776,8 +1791,8 @@ for (let step = 0; step < 40; step++) {
         root,
       );
       entry = path.join(installation, 'node_modules', 'repoctopus', 'bin', 'repoctopus.js');
-      write('recovery-package', { digest: hash(fs.readFileSync(candidatePath)) });
-    }
+      write(name + '-package', { digest: hash(fs.readFileSync(candidatePath)) });
+    };
     const invokeRecovery = (oid, ok = true) =>
       cli(
         'recovery-' + Date.now(),
@@ -1785,6 +1800,14 @@ for (let step = 0; step < 40; step++) {
         ok,
       );
     const beforeEffects = writes();
+    if (beforeRecovery) {
+      installRecovery(beforeRecovery, 'before-recovery');
+      const rejected = invokeRecovery(head, false);
+      assert.match(rejected.diagnostics[0].message, /content .*tasks\.md.*first difference/u);
+      assert.deepEqual(writes(), beforeEffects);
+    }
+    const candidatePath = process.env.REPOCTOPUS_RECOVER_TGZ;
+    if (candidatePath) installRecovery(candidatePath, 'recovery');
     invokeRecovery(git(workspaceId, 'rev-parse', head + '^'), false);
     assert.equal(invokeRecovery(head).result.adopted, true);
     assert.equal(invokeRecovery(head).result.adopted, false);

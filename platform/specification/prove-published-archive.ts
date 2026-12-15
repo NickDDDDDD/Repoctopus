@@ -1,4 +1,4 @@
-import type { ArchiveConfigEvidence } from '../../domains/specification/types.js';
+import type { ArchiveRecoveryEvidence } from '../../domains/specification/types.js';
 import { verifyArchiveTrees } from './archive-tree-proof.js';
 import { verifyArchiveConfig } from '../project-configuration/archive-config.js';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +15,7 @@ export async function provePublishedArchive(
   remote: string,
   branch: string,
   replay: (cwd: string) => Promise<unknown>,
-  evidence?: ArchiveConfigEvidence,
+  evidence?: ArchiveRecoveryEvidence,
 ) {
   const git = async (cwd: string, ...args: string[]) =>
     (await executeArchiveGit(cwd, args)).stdout.trim();
@@ -111,6 +111,8 @@ export async function provePublishedArchive(
       await git(checkout.root, 'write-tree'),
       await git(workspace, 'rev-parse', head + '^{tree}'),
       archiveId,
+      changeId,
+      evidence?.verifiedTasks ?? [],
     );
   } finally {
     await manager.cleanup(checkout);

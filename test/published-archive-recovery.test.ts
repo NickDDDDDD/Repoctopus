@@ -3,6 +3,10 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, it, expect } from 'vitest';
+import {
+  matchesVerifiedTaskProjection,
+  parseSpecificationTasks,
+} from '../domains/specification/tasks.js';
 import { provePublishedArchive } from '../platform/specification/prove-published-archive.js';
 import {
   createGitRepository,
@@ -72,6 +76,9 @@ describe('archive commit and configuration restoration are distinct', () => {
     'approved-policy',
     'wrong-policy',
     'profile-in-archive',
+    'verified-tasks',
+    'unverified-tasks',
+    'mixed-tasks',
   ])(
     'requires positive proof for %s',
     async (mode) => {
@@ -86,6 +93,8 @@ describe('archive commit and configuration restoration are distinct', () => {
       await writeFile(path.join(workspace, '.gitignore'), '.repoctopus/\n');
       await mkdir(path.join(workspace, active), { recursive: true });
       await writeFile(path.join(workspace, active, 'design.md'), 'approved\n');
+      if (mode.endsWith('-tasks'))
+        await writeFile(path.join(workspace, active, 'tasks.md'), pendingTasks);
       const config = path.join(workspace, 'repoctopus.yaml');
       await writeFile(config, configWith(false));
       await commitGitRepository(workspace, 'startup');
@@ -95,6 +104,15 @@ describe('archive commit and configuration restoration are distinct', () => {
       if (mode !== 'profile-in-archive') await commitGitRepository(workspace, 'configure Verify');
       const base = await git('rev-parse', 'HEAD');
       await close(workspace, '2026-12-16', 'approved\n');
+      if (mode.endsWith('-tasks')) {
+        await git('config', 'core.autocrlf', 'false');
+        await writeFile(
+          path.join(workspace, 'openspec/changes/archive/2026-12-16-' + change, 'tasks.md'),
+          doneTasks.replaceAll('\n', '\r\n'),
+        );
+        if (mode === 'mixed-tasks')
+          await writeFile(path.join(workspace, capability, 'spec.md'), 'changed\n');
+      }
       if (mode.endsWith('-policy')) await writeFile(config, withPolicy(configWith(true)));
       await commitGitRepository(workspace, 'archive');
       await git('push', 'origin', 'feature');
@@ -124,6 +142,7 @@ describe('archive commit and configuration restoration are distinct', () => {
         (cwd) => close(cwd, '2026-12-17', 'approved\n'),
         {
           startupDigest,
+          verifiedTasks: mode === 'unverified-tasks' ? [] : verifiedTasks,
           verificationDigest: mode === 'wrong-proof' ? startupDigest : verificationDigest,
           policyDigest:
             mode === 'approved-policy'
@@ -131,7 +150,16 @@ describe('archive commit and configuration restoration are distinct', () => {
               : 'unused',
         },
       );
-      if (['local', 'pushed', 'unchanged', 'profile-in-archive', 'approved-policy'].includes(mode))
+      if (
+        [
+          'local',
+          'pushed',
+          'unchanged',
+          'profile-in-archive',
+          'approved-policy',
+          'verified-tasks',
+        ].includes(mode)
+      )
         await expect(promise).resolves.toMatchObject({
           checkoutHead: tip,
           sourceHead: mode === 'local' ? head : tip,
@@ -148,6 +176,50 @@ const run = promisify(execFile);
 const change = 'review-a-change';
 const active = 'openspec/changes/' + change;
 const capability = 'openspec/specs/books';
+const pendingTasks =
+  '# Tasks' +
+  '\n'.repeat(25) +
+  ['3.1', '3.2', '3.3', '3.4', '4.1', '5.2']
+    .map(
+      (id) =>
+        '- [ ] ' +
+        id +
+        ' Read a page\n  **Acceptance:** Records match\n  **Requirements:** books#list\n',
+    )
+    .join('') +
+  '- [x] 5.3 Existing task\n\nExample [ ]\n';
+const doneTasks = pendingTasks.replaceAll('- [ ]', '- [x]');
+const verifiedTasks = parseSpecificationTasks(change, pendingTasks).tasks.map(
+  ({ taskId, taskRevision }) => ({ taskId, taskRevision }),
+);
+
+describe('verified Archive task projection', () => {
+  it('reconstructs six completion ticks starting at line 26 using the frozen task revisions', () => {
+    expect(pendingTasks.split('\n')[25]).toContain('[ ] 3.1');
+    expect(matchesVerifiedTaskProjection(change, pendingTasks, doneTasks, verifiedTasks)).toBe(
+      true,
+    );
+  });
+  it.each([
+    ['absent', doneTasks, []],
+    ['missing', doneTasks, verifiedTasks.slice(1)],
+    ['duplicate', doneTasks, [...verifiedTasks, verifiedTasks[0]!]],
+    [
+      'different revision',
+      doneTasks,
+      verifiedTasks.map((t) => ({ ...t, taskRevision: verifiedTasks[0]!.taskRevision })),
+    ],
+    ['reopened', doneTasks.replace('[x] 5.3', '[ ] 5.3'), verifiedTasks],
+    ['title', doneTasks.replace('Read', 'List'), verifiedTasks],
+    ['acceptance', doneTasks.replace('Records match', 'Updated'), verifiedTasks],
+    ['requirement', doneTasks.replace('books#list', 'books#other'), verifiedTasks],
+    ['non-task', doneTasks.replace('Example [ ]', 'Example [x]'), verifiedTasks],
+    ['format', doneTasks.replace('Read a', 'Read  a'), verifiedTasks],
+    ['invalid', doneTasks + '- [x] 3.1 Duplicate\n', verifiedTasks],
+  ] as const)('rejects %s', (_, document, revisions) => {
+    expect(matchesVerifiedTaskProjection(change, pendingTasks, document, revisions)).toBe(false);
+  });
+});
 async function close(cwd: string, day: string, text: string) {
   const dir = path.join(cwd, 'openspec/changes/archive');
   await mkdir(dir, { recursive: true });

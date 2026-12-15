@@ -1,3 +1,5 @@
+import { matchesVerifiedTaskProjection } from '../../domains/specification/tasks.js';
+import type { ArchiveRecoveryEvidence } from '../../domains/specification/types.js';
 import { executeArchiveGit } from '../git/archive-git.js';
 
 const mismatch = 'Published tree differs from the approved OpenSpec archive';
@@ -24,6 +26,8 @@ export async function verifyArchiveTrees(
   replay: string,
   published: string,
   archiveId: string,
+  changeId: string,
+  verifiedTasks: ArchiveRecoveryEvidence['verifiedTasks'],
 ) {
   if (replay === published) return;
   const { stdout } = await executeArchiveGit(root, [
@@ -70,6 +74,11 @@ export async function verifyArchiveTrees(
       const b = await markdownBlob(root, right!);
       if (a !== undefined && b !== undefined) {
         if (a === b) continue;
+        if (
+          file === prefix + 'tasks.md' &&
+          matchesVerifiedTaskProjection(changeId, a, b, verifiedTasks)
+        )
+          continue;
         let line = 1;
         for (let j = 0; j < a.length && a[j] === b[j]; j++) if (a[j] === '\n') line++;
         detail = ' (first difference at line ' + line + ')';

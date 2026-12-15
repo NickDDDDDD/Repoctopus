@@ -12,7 +12,7 @@ import type { SpecificationFileIdentity } from '../../domains/specification/clos
 import {
   SPECIFICATION_API_VERSION,
   SpecificationChangeMissingError,
-  type ArchiveConfigEvidence,
+  type ArchiveRecoveryEvidence,
   type SpecificationArtifact,
   type PlanningArtifactSnapshot,
   type PlanningReviewDocument,
@@ -652,7 +652,7 @@ export class OpenSpecProvider extends Specification {
     head: string,
     remote: string,
     branch: string,
-    evidence: ArchiveConfigEvidence,
+    evidence: ArchiveRecoveryEvidence,
   ) {
     return provePublishedArchive(
       this.workspace,

@@ -398,6 +398,9 @@ export interface ArchiveConfigEvidence {
   verificationDigest: string;
   policyDigest: string;
 }
+export interface ArchiveRecoveryEvidence extends ArchiveConfigEvidence {
+  verifiedTasks: readonly Pick<SpecificationTask, 'taskId' | 'taskRevision'>[];
+}
 export interface SpecificationClosureResult {
   apiVersion: typeof SPECIFICATION_API_VERSION;
   kind: 'SpecificationClosureResult';
