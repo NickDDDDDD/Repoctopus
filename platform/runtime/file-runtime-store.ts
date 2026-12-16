@@ -149,6 +149,7 @@ export class FileRuntimeStore {
   async loadRun(runId: string): Promise<RunState> {
     await this.recover(runId);
     const state = await readJson<RunState>(this.paths(runId).run);
+    if (state.status === 'manually_ended') return state;
     if (state.changeLifecycle?.buildProtocol)
       assertBuildProtocolState(state.changeLifecycle.buildProtocol);
     if (state.changeLifecycle?.verificationInput)
@@ -213,6 +214,7 @@ export class FileRuntimeStore {
           readJson<WorkflowPackage>(paths.workflow),
           readTrajectory(paths.trajectory),
         ]);
+        if (state.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
         if (state.changeLifecycle?.verificationInput) {
           assertVerificationInput(state.changeLifecycle.verificationInput);
         }
@@ -261,6 +263,7 @@ export class FileRuntimeStore {
     } else {
       if (!runExists) throw new Error(`Run does not exist: ${options.state.runId}`);
       const current = await readJson<RunState>(paths.run);
+      if (current.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
       if (current.stateVersion !== options.previousStateVersion) {
         throw new Error(
           `Stale stateVersion: expected ${current.stateVersion}, received ${options.previousStateVersion}`,

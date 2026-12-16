@@ -7,7 +7,7 @@ export const RECOVERY_TRANSITIONS = {
   end: 'run.manually-ended',
 } as const;
 export const MANUALLY_ENDED = 'manually_ended';
-export const OBSERVED_RUN_STATUSES = [...CHANGE_RUN_STATUSES, MANUALLY_ENDED] as const;
+export const OBSERVED_RUN_STATUSES = CHANGE_RUN_STATUSES;
 export type ObservedRunStatus = (typeof OBSERVED_RUN_STATUSES)[number];
 
 export function isObservedRunStatus(value: unknown): value is ObservedRunStatus {

@@ -151,7 +151,7 @@ describe('project configuration detection', () => {
         disposition: 'missing-root',
         storeId: 'custom-platform',
         workspaceRoot: workspace,
-        providerVersion: '1.14.3',
+        providerVersion: '2.4.1',
       },
     });
     expect(draft.candidateConfig?.specificationProvider).toEqual({

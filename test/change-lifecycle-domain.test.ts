@@ -661,6 +661,73 @@ describe('Change lifecycle domain', () => {
     });
   });
 
+  it('settles package one exactly once before repairing a legacy empty scope (#168)', () => {
+    const { tasks, intent, plan, protocol, strategy, binding } = recoveryExecutionFixture();
+    const first = plan.packages[0]!;
+    const second = {
+      ...first,
+      packageKey: 'second',
+      packageId: 'package-2',
+      writeScopes: [{ repositoryId: 'workspace', paths: [] }],
+    };
+    expect(() =>
+      createBuildPlan({
+        runId: protocol.runId,
+        revision: 1,
+        strategy,
+        binding,
+        planningDigest: tasks.digest,
+        tasks,
+        candidate: { packages: [first, second] },
+      }),
+    ).toThrow('second writeScopes[0].paths');
+    const original = { ...plan, packages: [first, second] };
+    const current = builtinSnapshot({
+      phase: 'build',
+      checkEpoch: 6,
+      revision: 8,
+      currentWork: {
+        ...phaseWork('build', 'build.execute', 6, digest('execute')),
+        packageId: first.packageId,
+      },
+      tasks: tasks.tasks,
+      workspaceIntent: intent,
+      planningDigest: tasks.digest,
+      buildProtocol: { ...protocol, plan: original, plans: [original] },
+    });
+    const workspaceCheckpoint = nextWorkspaceCheckpoint(protocol);
+    const completion = createPackageCompletionEvidence({
+      workPackage: first,
+      executionId: 'original-invocation',
+      acceptanceEvidenceIds: ['acceptance-1'],
+      testEvidenceIds: ['test-1'],
+      tddMode: 'direct',
+      workspaceCheckpointDigest: workspaceCheckpoint.digest,
+      implementationDigest: digest('implementation'),
+    });
+    const observation = {
+      kind: 'build-package-completed' as const,
+      completion,
+      workspaceCheckpoint,
+      tasks: tasks.tasks,
+      work: null,
+    };
+    const apply = (current: ChangeLifecycleSnapshot) =>
+      evolveChangeLifecycle({
+        current,
+        observation,
+        definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+      });
+    expect(current.buildProtocol?.packageCompletions).toHaveLength(0);
+    const { snapshot } = apply(current);
+    expect(snapshot.currentWork).toBeNull();
+    expect(snapshot.buildProtocol?.currentAction).toBe('plan');
+    expect(snapshot.buildProtocol?.packageCompletions).toEqual([completion]);
+    expect(snapshot.buildProtocol?.authorizationEnvelope).toEqual(protocol.authorizationEnvelope);
+    expect(() => apply(snapshot)).toThrow(/active Execute Work/);
+    expect(snapshot.buildProtocol?.packageCompletions).toHaveLength(1);
+  });
+
   it('continues the same Build Work and Plan at a new attempt checkpoint', () => {
     const fixture = recoveryExecutionFixture();
     const executeWork = phaseWork('build', 'build.execute', 6, digest('execute'));

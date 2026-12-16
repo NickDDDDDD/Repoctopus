@@ -30,7 +30,12 @@ const declaredTransitionKinds = new Set<string>([
   'halt',
   'complete',
 ]);
-const terminalStatuses = new Set<RunStatus>(['completed', 'failed', 'migration_required']);
+const terminalStatuses = new Set<RunStatus>([
+  'completed',
+  'failed',
+  'manually_ended',
+  'migration_required',
+]);
 const sideEffectClasses = new Set([
   'none',
   'specification-write',

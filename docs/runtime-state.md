@@ -15,6 +15,29 @@ repoctopus.cmd run status --workspace . --run $runId --json
 
 文本和 JSON 输出使用同一投影。`freshness.stateVersion` 与 `freshness.trajectoryOffset` 表示投影对应的持久版本；看到等待或阻断时应处理投影给出的 next action，不能通过编辑 `.repoctopus/`、分支名或 MR 状态跳过转换。
 
+### 旧 Run 的恢复与结束
+
+1.2.0 允许计划写入空的 `writeScopes[i].paths`。新计划和实际派发都会指明出错的包和字段。若前一个包仍为 `submitted`，先在原 Run 执行一次 `repoctopus run next --run <id>`，让 Runtime 按原调用身份核验结果。合法完成记录只结算一次。遇到无效后继包时可以修正计划，或用已完成实现的真实证据交接。不要重做已完成的包。
+
+在 Workspace 根目录先预览。下例的 `$target` 可选 `verify` 或 `archive`。
+
+```powershell
+$target = 'verify'
+repoctopus.cmd run recover --run $runId --to $target --json
+# 按 resultTemplate 准备证据，核对每个仓库的 HEAD、路径和 missing
+repoctopus.cmd run recover --run $runId --to $target --evidence-file recovery.json --json
+$confirm = Read-Host '核对以上预览后输入 confirmation'
+repoctopus.cmd run recover --run $runId --to $target --evidence-file recovery.json --confirm $confirm --reason '已核对实现与提交，跳过旧编排' --json
+```
+
+保留模板中 `candidate.taskIds` 和 `candidate.commits` 的真实值。每条 `candidate.checks` 写清检查名称、实际结果、观察记录和覆盖的 `acceptanceIds`。交接要求检查通过并完整覆盖验收项。已有授权边界按仓库分别核对。缺少旧计划时仅确认实际改动的路径。范围变化、失败或结果未知时，按 `missing` 核实原操作，再重新预览。
+
+- `verify` 创建真实的 Verify Work。团队配置了必检节点时走这条路径。
+- `archive` 仅适用于单个 host-review 节点。文件另需 `review` 数组，每项填写 `acceptanceId`、实际通过的 `status`（`passed`）和引用覆盖该项检查名称的 `evidenceRef`。确认后将返回的 `reviewId` 传给 `run archive-prepare --evidence-attempt`。交接保留独立评审依据，不生成普通 Verify 通过收据，也不自动推送。
+- 仅需停止本地 Build、Verify 或 Archive 时，先执行 `repoctopus run recover --run <id> --to end --json`，核对未决事实后再追加 `--confirm <confirmation> --reason "<原因>"`。即使无收据、远端不可用或发布结果未知，也能记录终态 `manually_ended`。该操作不取消外部请求，不归档或清理工作区。按原 Run ID 仍可查看历史。
+
+升级只识别已审阅的历史 catalog。旧 OpenSpec 1.14.3 的批准会按原 provider 和原策略重算语义摘要，内容一致时才沿用。保留旧协议读取和核验逻辑是为了处理已持久化的批准与未决调用，新建 Run 直接使用 `tasks-v1`。
+
 每个 Run 都保存在 `.repoctopus/runs/<run-id>/`：
 
 | 文件                    | 含义                                                     |

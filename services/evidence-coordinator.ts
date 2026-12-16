@@ -425,9 +425,11 @@ export class EvidenceCoordinator extends Service {
     config: EffectiveProjectConfig,
     workflowRunId: string | null = null,
     selected?: { nodeIds: readonly string[]; priorRepositories: readonly RepositoryFingerprint[] },
+    recoveryState?: RunState,
   ): Promise<EvidenceFingerprint> {
     const executionPlan = compileEvidenceProfile(config, profileId);
-    const state = workflowRunId ? await this.ctx.runStore.loadRun(workflowRunId) : null;
+    const state =
+      recoveryState ?? (workflowRunId ? await this.ctx.runStore.loadRun(workflowRunId) : null);
     const lifecycle = state?.changeLifecycle;
     const hostOnly =
       executionPlan.nodes.length === 1 && executionPlan.nodes[0]?.type === 'host-review';
@@ -653,6 +655,14 @@ export class EvidenceCoordinator extends Service {
     fingerprint: EvidenceFingerprint;
   }> {
     return this.planWithRepositories(profileId, null, workflowRunId);
+  }
+
+  async planHandoff(state: RunState, profileId: string) {
+    const config = await this.effectiveConfig(profileId, null);
+    return {
+      plan: compileEvidenceProfile(config, profileId),
+      fingerprint: await this.fingerprint(profileId, config, state.runId, undefined, state),
+    };
   }
 
   async compile(profileId: string): Promise<EvidenceExecutionPlan> {

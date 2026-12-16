@@ -116,7 +116,8 @@ export function classifyWorkContinuation(
     reason,
   });
 
-  if (input.runStatus === 'completed') return result('done', 'terminal');
+  if (input.runStatus === 'completed' || input.runStatus === 'manually_ended')
+    return result('done', 'terminal');
   if (input.lifecycle.waitCondition?.kind === 'human-decision') {
     return {
       ...result('ask', 'human-decision'),
@@ -269,7 +270,8 @@ export function projectLifecycleNextActions(
   snapshot: ChangeLifecycleSnapshot,
   continuation?: WorkExecutionRecovery,
 ): readonly ChangeNextAction[] {
-  if (['completed', 'failed', 'migration_required'].includes(snapshot.status)) return [];
+  if (['completed', 'failed', 'manually_ended', 'migration_required'].includes(snapshot.status))
+    return [];
   if (snapshot.phase === 'archive' && continuation?.reason === 'publication-checkpoint-stale')
     return [
       {

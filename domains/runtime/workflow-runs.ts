@@ -1,3 +1,9 @@
+import {
+  recoveryCommit,
+  recoveryReplay,
+  type RecoveryRequest,
+  type recoveryPreview,
+} from './legacy-recovery.js';
 import { compareRunCompositions, executionOrigin } from './run-upgrade.js';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -393,10 +399,39 @@ export class WorkflowRunCoordinator {
     }
   }
 
+  async acceptHandoff(
+    expected: RunState,
+    input: RecoveryRequest,
+    preview: ReturnType<typeof recoveryPreview>,
+    next: RunState,
+    reobserve: () => Promise<void>,
+  ) {
+    const result = await this.store.commitGuarded<
+      ReturnType<typeof recoveryCommit>['value'] | NonNullable<ReturnType<typeof recoveryReplay>>
+    >(input.runId, async ({ state, trajectory }) => {
+      const replay = recoveryReplay(trajectory, input);
+      if (replay) return { value: replay };
+      if (
+        input.to === 'end' ||
+        canonicalJson(state) !== canonicalJson(expected) ||
+        next.runId !== state.runId ||
+        next.changeLifecycle?.phase !== input.to ||
+        next.status !== 'running'
+      )
+        throw new Error('Run changed. Preview again.');
+      this.assertWritableComposition(next);
+      await reobserve();
+      return recoveryCommit(state, trajectory.length + 1, input, preview, next);
+    });
+    await this.flushTelemetry(input.runId);
+    return result;
+  }
+
   async completedChangeStatus(runId: string): Promise<RunStatusView | null> {
     const state = await this.store.loadRun(runId);
     const checkpoint = await this.store.loadCheckpoint(runId);
-    return isCompletedChangeRun(state) ||
+    return state.status === 'manually_ended' ||
+      isCompletedChangeRun(state) ||
       (checkpoint.runStatus === 'completed' && checkpoint.changeLifecycle !== undefined)
       ? this.status(runId)
       : null;
@@ -461,8 +496,9 @@ export class WorkflowRunCoordinator {
     // In Tasks, only Archive owns a satisfied gate. A new candidate must never
     // inherit a previous attempt's verdict after rework or re-verification.
     const lifecycle = state.changeLifecycle;
-    const latestVerifyObservation =
-      lifecycle?.protocol === 'tasks-v1' && lifecycle.phase !== 'archive'
+    const latestVerifyObservation = lifecycle?.legacyHandoff?.archiveReview
+      ? undefined
+      : lifecycle?.protocol === 'tasks-v1' && lifecycle.phase !== 'archive'
         ? lifecycle.rework && { kind: 'tasks-rework', attemptId: lifecycle.rework.attemptId }
         : ([...trajectory]
             .reverse()
@@ -475,7 +511,10 @@ export class WorkflowRunCoordinator {
       ? projectCommittedContinuation(checkpoint, pausedVerify ? [] : trajectory)
       : undefined;
     const continuation =
-      state.changeLifecycle && state.reconciliationRequired && !isCompletedChangeRun(state)
+      state.changeLifecycle &&
+      state.status !== 'manually_ended' &&
+      state.reconciliationRequired &&
+      !isCompletedChangeRun(state)
         ? {
             schemaVersion: 2 as const,
             continuation: 'reconcile' as const,
@@ -509,7 +548,10 @@ export class WorkflowRunCoordinator {
                         : 'not-evaluated',
               acceptedBundleIds: [...state.acceptedEvidenceBundleIds],
               latestAttemptId:
-                pausedVerify?.attemptId ?? latestVerifyObservation?.attemptId ?? null,
+                lifecycle?.legacyHandoff?.archiveReview?.id ??
+                pausedVerify?.attemptId ??
+                latestVerifyObservation?.attemptId ??
+                null,
             },
             nextActions: projectLifecycleNextActions(
               {
@@ -1710,7 +1752,7 @@ export class WorkflowRunCoordinator {
     });
   }
 
-  private async flushTelemetry(runId: string): Promise<RuntimeDiagnostic[]> {
+  async flushTelemetry(runId: string): Promise<RuntimeDiagnostic[]> {
     try {
       const [cursor, run, workflow, projectSnapshot, trajectory] = await Promise.all([
         this.store.readTelemetryCursor(runId),

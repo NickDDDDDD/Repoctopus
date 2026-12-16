@@ -274,6 +274,7 @@ export function reduceTasks(
       )
         throw new Error('Invalid Shape revision');
       const revised = next('shape');
+      delete revised.legacyHandoff;
       delete revised.scope;
       delete revised.workspaceIntent;
       delete revised.planningDigest;

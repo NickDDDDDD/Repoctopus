@@ -594,6 +594,23 @@ function assertAcyclic(packages: readonly WorkPackage[]): void {
   for (const entry of packages) visit(entry.packageId);
 }
 
+export function readyBuildPackage(plan: BuildPlan, completed: ReadonlySet<string>) {
+  return plan.packages.find(
+    (item) => !completed.has(item.packageId) && item.dependsOn.every((id) => completed.has(id)),
+  );
+}
+
+export function invalidPackageScope(packageKey: string, scopes: readonly WorkPackageWriteScope[]) {
+  const index = scopes.findIndex((scope) => !Array.isArray(scope.paths) || !scope.paths.length);
+  return index < 0
+    ? null
+    : 'Build Plan package ' +
+        packageKey +
+        ' writeScopes[' +
+        index +
+        '].paths requires at least one authorized path';
+}
+
 export function createBuildPlan(input: {
   runId: string;
   revision: number;
@@ -627,6 +644,8 @@ export function createBuildPlan(input: {
     input.tasks.tasks.map((task) => [task.taskId, task.taskRevision] as const),
   );
   const prepared = input.candidate.packages.map((candidate) => {
+    const error = invalidPackageScope(candidate.packageKey, candidate.writeScopes);
+    if (error) throw new Error(error);
     if (!PACKAGE_SIDE_EFFECT_CLASSES.has(candidate.sideEffectClass)) {
       throw new Error('Build Plan package side-effect class is invalid');
     }

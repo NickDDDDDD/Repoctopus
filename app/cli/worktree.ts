@@ -17,6 +17,7 @@ export async function withManagedWorkspace(
 ) {
   const command = parsed.command.join(' ');
   if (!command.startsWith('worktree ') && !command.startsWith('run ')) return dispatch();
+  if (command === 'run recover' && stringFlag(parsed, 'to') === 'end') return dispatch();
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run');
   if (command.startsWith('worktree ')) {

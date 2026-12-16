@@ -1302,6 +1302,8 @@ const definitions: readonly BuiltinDefinition[] = [
       'domains/runtime/archive-upgrade.ts',
       'services/run-upgrade.ts',
       'domains/runtime/run-upgrade.ts',
+      'domains/runtime/legacy-recovery.ts',
+      'services/legacy-handoff.ts',
       'domains/runtime/design-upgrade.ts',
       'domains/work-execution/acceptance.ts',
       'services/operation-ownership.ts',
