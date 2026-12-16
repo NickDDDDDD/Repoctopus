@@ -19,6 +19,7 @@ import { AgentList, AgentStrip } from './delegations.js';
 import { BuildStrategySummary, NextStep, PHASE_NAMES, workflowTone } from './workflow-guidance.js';
 
 const PHASE_LABELS = {
+  shape: 'Shape',
   open: 'Open',
   design: 'Design',
   build: 'Build',
@@ -36,6 +37,8 @@ const ACTION_LABELS = {
 
 const STATE_LABELS: Record<ProjectedTimelineState, string> = {
   'not-reported': '尚未上报',
+  skipped: '恢复跳过',
+  manually_ended: '手动结束',
   pending: '待执行',
   running: '进行中',
   waiting: '等待中',
@@ -46,6 +49,7 @@ const STATE_LABELS: Record<ProjectedTimelineState, string> = {
 };
 
 const DISPLAY_LABELS: Record<ProjectedChange['displayState'], string> = {
+  manually_ended: '手动结束',
   sparse: '等待状态',
   'catching-up': '正在同步',
   live: '进行中',
@@ -251,6 +255,26 @@ function MetadataList({ items }: { items: ReadonlyArray<[string, string | number
         </div>
       ))}
     </dl>
+  );
+}
+
+export function ArchiveSummary({ change }: { change: ProjectedChange }) {
+  if (change.displayState !== 'complete' || change.phase !== 'archive') return null;
+  const metrics = change.archiveMetrics;
+  const lines = metrics?.codeLines;
+  return (
+    <details className="secondary-panel run-details" open>
+      <summary>归档统计</summary>
+      <MetadataList
+        items={[
+          ['发布宿主', metrics && metrics.agentHost !== 'unknown' ? metrics.agentHost : '未知'],
+          ['Token 总量', metrics?.totalTokens ?? '不可用'],
+          ['新增行', lines?.added ?? '不可用'],
+          ['删除行', lines?.deleted ?? '不可用'],
+          ['总变动行', lines?.changed ?? '不可用'],
+        ]}
+      />
+    </details>
   );
 }
 
@@ -481,6 +505,7 @@ function SelectedChange({
       </header>
       <PhaseRail change={change} />
       <NextStep change={change} />
+      <ArchiveSummary change={change} />
       {change.displayState === 'complete' && Boolean(change.branchHandoff?.length) && (
         <details className="secondary-panel run-details" open>
           <summary>分支交付清单 · {change.branchHandoff?.length} 项</summary>
@@ -510,6 +535,7 @@ function SelectedChange({
             items={change.recoveries.map((item) => [
               formatTime(item.observedAt),
               [
+                item.kind === 'handoff' ? '恢复跳过' : null,
                 item.fromPhase ? PHASE_NAMES[item.fromPhase] : null,
                 item.toPhase ? PHASE_NAMES[item.toPhase] : null,
                 item.findingKind,
@@ -688,7 +714,10 @@ export function Dashboard({
   const activeKey = application.activeContext ? changeKey(application.activeContext) : null;
   const isTerminal = (change: ProjectedChange) =>
     change.lifecycle?.status === 'completed' || change.lifecycle?.status === 'failed';
-  const active = projection.changes.filter((change) => !isTerminal(change));
+  const manual = projection.changes.filter((change) => change.displayState === 'manually_ended');
+  const active = projection.changes.filter(
+    (change) => !isTerminal(change) && change.displayState !== 'manually_ended',
+  );
   const history = projection.changes.filter(isTerminal);
   const focused = projection.changes.find((change) => changeKey(change) === focusedKey);
   const waiting = active.filter((change) => workflowTone(change) === 'decision').length;
@@ -735,6 +764,12 @@ export function Dashboard({
         <p className="pending-run" role="status">
           等待启动来源的首个观测
         </p>
+      ) : null}
+      {manual.length > 0 ? (
+        <details className="history-board">
+          <summary>手动结束 · {manual.length}</summary>
+          <RunGrid changes={manual} activeKey={activeKey} now={now} open={open} />
+        </details>
       ) : null}
       {history.length > 0 ? (
         <details className="history-board">

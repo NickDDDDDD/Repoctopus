@@ -3,6 +3,7 @@ import { useId } from 'react';
 import type { ProjectedChange } from '../../../../domains/trajectory/projection.js';
 
 export const PHASE_NAMES = {
+  shape: '需求与方案',
   open: '需求确认',
   design: '设计',
   build: '实现',
@@ -36,6 +37,12 @@ function approvalGuidance(change: ProjectedChange) {
     )
   )
     return null;
+  if (lifecycle.phase === 'shape')
+    return {
+      title: '请确认需求与方案',
+      description: '在 Agent 会话核对需求、验收标准、隔离方式和写入范围。批准后进入实现。',
+      decisionId: lifecycle.decisionId,
+    };
   const title =
     lifecycle.phase === 'design'
       ? '请审核设计方案'
@@ -70,6 +77,11 @@ export function workflowGuidance(change: ProjectedChange): {
         description: stage
           ? `上次观测到${stage}阶段。需要继续时，请先在 Agent 会话读取当前 Run 状态。`
           : '请等本地接收恢复，或在 Agent 会话查看当前 Run。',
+      };
+    case 'manually_ended':
+      return {
+        title: stage ? `已在${stage}阶段手动结束` : '已手动结束',
+        description: '本地工作流已停止。已启动的外部操作可能仍在执行，请核实未决结果。',
       };
     case 'complete':
       return {
@@ -161,6 +173,8 @@ export function workflowTone(change: ProjectedChange, guidance = workflowGuidanc
     case 'stalled':
     case 'rework':
       return 'attention';
+    case 'manually_ended':
+      return 'ended';
     case 'complete':
       return 'complete';
     default:
@@ -173,6 +187,7 @@ const WORK_STATUS = {
   active: '进行中',
   waiting: '等待中',
   attention: '需关注',
+  ended: '手动结束',
   complete: '已完成',
   unknown: '状态待确认',
 } as const;

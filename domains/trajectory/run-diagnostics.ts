@@ -1,3 +1,4 @@
+import { OBSERVED_RUN_STATUSES } from './recovery-transitions.js';
 import type { ProjectedChange } from './projection.js';
 
 import {
@@ -133,14 +134,7 @@ export function formatRunDiagnostics(change: ProjectedChange): string {
       .map((value) => value ?? UNKNOWN)
       .join(' · ');
   const lifecycle = change.lifecycle;
-  const status = allowed(lifecycle?.status, [
-    'running',
-    'waiting',
-    'blocked',
-    'completed',
-    'failed',
-    'migration_required',
-  ]);
+  const status = allowed(lifecycle?.status, OBSERVED_RUN_STATUSES);
   let wait = '未观测到';
   if (change.workspaceReconciliationRequired) wait = 'reconciliation-required';
   else if (diagnostics.wait) wait = factLine(diagnostics.wait);

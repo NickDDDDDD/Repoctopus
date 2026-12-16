@@ -2,10 +2,10 @@ import type { Attributes } from '@opentelemetry/api';
 
 import {
   CHANGE_PHASES,
-  CHANGE_RUN_STATUSES,
   type ChangeLifecycleTransitionFact,
 } from '../../domains/change-lifecycle/transition.js';
 import type { TelemetryBatch } from '../../domains/runtime/types.js';
+import { isObservedRunStatus } from '../../domains/trajectory/recovery-transitions.js';
 import type { TrajectoryEvent } from '../../domains/trajectory/types.js';
 import { workspaceIntentTraceAttributes } from './workspace-intent-mapping.js';
 
@@ -49,10 +49,7 @@ function transitionFact(event: TrajectoryEvent): ChangeLifecycleTransitionFact |
   if (!CHANGE_PHASES.includes(value.from.phase) || !CHANGE_PHASES.includes(value.to.phase)) {
     return null;
   }
-  if (
-    !CHANGE_RUN_STATUSES.includes(value.from.status) ||
-    !CHANGE_RUN_STATUSES.includes(value.to.status)
-  ) {
+  if (!isObservedRunStatus(value.from.status) || !isObservedRunStatus(value.to.status)) {
     return null;
   }
   if (

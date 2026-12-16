@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { archiveAgentHost, nonnegativeCount } from '../telemetry/archive-change-metrics.js';
+import {
+  isObservedRunStatus,
+  isRecoveryHandoff,
+  MANUALLY_ENDED,
+  type ObservedRunStatus,
+} from './recovery-transitions.js';
+import {
+  archiveAgentHost,
+  archiveCodeLines,
+  nonnegativeCount,
+} from '../telemetry/archive-change-metrics.js';
 import {
   allowed,
   DIAGNOSTIC_REASONS,
@@ -9,12 +19,7 @@ import {
   type DesktopDiagnosticDetails,
 } from './diagnostic-facts.js';
 
-import {
-  CHANGE_PHASES,
-  CHANGE_RUN_STATUSES,
-  type ChangePhase,
-  type RunStatus,
-} from '../change-lifecycle/transition.js';
+import { CHANGE_PHASES, type ChangePhase } from '../change-lifecycle/transition.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import type { DeliveryEvent } from '../delivery/ports.js';
 import type { EvidenceTelemetryBatch } from '../evidence/telemetry.js';
@@ -34,6 +39,8 @@ export type ObservationBuildAction = 'configure' | 'plan' | 'plan-evidence' | 'e
 export type ContinuationKind = 'execute' | 'reobserve' | 'ask' | 'wait' | 'reconcile' | 'done';
 export type ObservationScalar = string | number | boolean;
 export const WORKFLOW_ROLLBACK_PATHS = {
+  rollbackBuildToShape: ['build', 'shape'],
+  rollbackVerifyToShape: ['verify', 'shape'],
   rollbackBuildToOpen: ['build', 'open'],
   rollbackBuildToDesign: ['build', 'design'],
   rollbackVerifyToDesign: ['verify', 'design'],
@@ -426,7 +433,13 @@ function attributes(event: TrajectoryEvent, context: ObservationContext) {
   result.stateVersion = event.stateVersion;
   if (DIGEST.test(event.compositionDigest)) result.compositionDigest = event.compositionDigest;
   for (const key of OBSERVATION_ATTRIBUTE_KEYS) {
-    if (key === 'reason' || key.startsWith('health') || key.startsWith('rollback')) continue;
+    if (
+      key === 'reason' ||
+      key.startsWith('health') ||
+      key.startsWith('rollback') ||
+      key.startsWith('archive')
+    )
+      continue;
     if (key === 'delegationRole' || key === 'delegationStage' || key === 'delegationResult')
       continue;
     const value = scalar(event.data[key]);
@@ -524,6 +537,14 @@ function attributes(event: TrajectoryEvent, context: ObservationContext) {
   if (revision !== undefined) result.revision = revision;
   if (
     event.type === 'change.lifecycle.transitioned' &&
+    (toStatus === MANUALLY_ENDED || isRecoveryHandoff(transitionId, transition?.to?.phase))
+  ) {
+    delete result.gateStatus;
+    delete result.workflowRunResult;
+    if (toStatus === MANUALLY_ENDED) result.workflowRunResult = MANUALLY_ENDED;
+  }
+  if (
+    event.type === 'change.lifecycle.transitioned' &&
     transitionId === 'archive.completed' &&
     transition?.to?.phase === 'archive' &&
     toStatus === 'completed'
@@ -531,17 +552,12 @@ function attributes(event: TrajectoryEvent, context: ObservationContext) {
     const archive = record(record(event.data.observation)?.archiveMetrics);
     if (archive) {
       result.archiveAgentHost = archiveAgentHost(archive.agentHost) ?? 'unknown';
-      const lines = record(archive.codeLines);
-      const { added, deleted, changed } = lines ?? {};
-      if (
-        nonnegativeCount(added) &&
-        nonnegativeCount(deleted) &&
-        nonnegativeCount(changed) &&
-        changed === added + deleted
-      ) {
-        result.archiveCodeLinesAdded = added;
-        result.archiveCodeLinesDeleted = deleted;
-        result.archiveCodeLinesChanged = changed;
+      const raw = record(archive.codeLines);
+      const lines = archiveCodeLines(raw?.added, raw?.deleted, raw?.changed);
+      if (lines) {
+        result.archiveCodeLinesAdded = lines.added;
+        result.archiveCodeLinesDeleted = lines.deleted;
+        result.archiveCodeLinesChanged = lines.changed;
         result.archiveCodeLinesStatus = 'reported';
       } else {
         result.archiveCodeLinesStatus = 'unavailable';
@@ -558,6 +574,7 @@ function attributes(event: TrajectoryEvent, context: ObservationContext) {
 }
 
 const HUMAN_WAIT_REASONS = new Set([
+  'shape-approval',
   'open-approval',
   'design-approval',
   'workspace-intent',
@@ -571,7 +588,11 @@ const BLOCKER_REASONS: ReadonlyMap<string, string> = new Map([
   ['archive.publication-blocked', 'publication-incomplete'],
 ]);
 
-type WorkflowHealthState = { phase: ChangePhase; status: RunStatus | 'unknown'; reason: string };
+type WorkflowHealthState = {
+  phase: ChangePhase;
+  status: ObservedRunStatus | 'unknown';
+  reason: string;
+};
 
 function workflowHealthState(
   event: TrajectoryEvent,
@@ -601,8 +622,8 @@ function workflowHealthState(
     event.data.status ??
     event.data.workflowRunResult ??
     (event.type === 'run.started' ? 'running' : undefined);
-  const lifecycleStatus = CHANGE_RUN_STATUSES.includes(status as RunStatus)
-    ? (status as RunStatus)
+  const lifecycleStatus = isObservedRunStatus(status)
+    ? status
     : event.type === 'run.started'
       ? 'running'
       : 'unknown';
@@ -650,13 +671,16 @@ function workflowHealthAttributes(
 ): Record<string, ObservationScalar> {
   const transition = nestedTransition(event);
   const strategy = record(record(record(event.data.observation)?.buildProtocol)?.strategy);
-  const approval = transition?.transitionId === 'design.approved';
+  const approval =
+    transition?.transitionId === 'design.approved' || transition?.transitionId === 'shape-approved';
   const invalidation =
     previous &&
-    ((state.phase === 'open' && previous.phase !== 'open') ||
+    ((state.phase === 'shape' && previous.phase !== 'shape') ||
+      (state.phase === 'open' && previous.phase !== 'open') ||
       (state.phase === 'design' &&
         CHANGE_PHASES.indexOf(previous.phase) > CHANGE_PHASES.indexOf('design')));
   const phasesChanged =
+    isRecoveryHandoff(transition?.transitionId, state.phase) ||
     state.phase !== previous?.phase ||
     state.status !== previous?.status ||
     state.reason !== previous?.reason;
@@ -721,6 +745,11 @@ function desktopDetails(event: TrajectoryEvent): { desktopDiagnostics?: DesktopD
   const isContinuation = event.type === 'continuation.selected';
   if (!isContinuation && event.type !== 'change.lifecycle.transitioned') return {};
   const transition = nestedTransition(event);
+  if (
+    isRecoveryHandoff(transition?.transitionId, transition?.to?.phase) ||
+    scalar(transition?.to?.status) === MANUALLY_ENDED
+  )
+    return {};
   const observation = record(event.data.observation);
   const kind = event.data.observationKind;
   const verifyObservation = kind === 'verify-gate-satisfied' || kind === 'verify-gate-rejected';
