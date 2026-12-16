@@ -1,0 +1,99 @@
+schema: comet.native.v4
+name: acceptance-review
+language: zh-CN
+phase: archive
+status: done
+state_version: 1
+brief: brief.md
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/supervisor/simplify-openspec-lifecycle/acceptance-review
+  target_branch: codex/native-lifecycle
+  finish: merge
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A4
+    source: brief.md
+    text: Agent
+      提交候选和实际检查，逐项核对原始需求。普通验收允许同会话和复用有效结果，取消普通检查的全仓指纹复验。缺漏、重复、失败和未知不能通过，显式独立审查与团队必检不能降级。正常返工直接回
+      Build，保留有效结果。
+    result: passed
+    reason:
+      text: 任务原始验收集及检查名称、结果、证据引用有完整性校验，保留独立执行者判断和团队检查，普通返工后按任务复用。Windows 子工作树构建 CLI
+        后独立复测 68 项通过，含真实报告及归档准备。
+      truncated: false
+builder_handoff:
+  candidate_id: 098934b797d844954c2ee4eddd1d26ba634a6194
+  identity_provider: skill-coordinated
+  builder_execution_ref: 01a27f44-06a6-7d60-ac35-18a690bc6338
+  iteration: 1
+  summary:
+    text: 按原验收项核对实际检查，普通验收支持同会话及有理由的复用，返工保持有效结果。保留独立审查和必检。
+    truncated: false
+  addressed_acceptance_ids:
+    - A4
+  checks: []
+  checks_truncated: false
+  known_limits: []
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-16T22:44:50+08:00
+blockers: []
+verification:
+  candidate_id: 098934b797d844954c2ee4eddd1d26ba634a6194
+  identity_provider: skill-coordinated
+  verifier_execution_ref: 01a27e43-bdd2-7462-af3b-e8c664d26e66
+  iteration: 1
+  attempt: 1
+  assurance: skill-coordinated
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: Offline acceptance
+        truncated: false
+      result: passed
+      note:
+        text: 51 tests, typecheck, changed-file lint and format passed in child.
+        truncated: false
+    - name:
+        text: Native Windows handoff
+        truncated: false
+      result: passed
+      note:
+        text: Supervisor built CLI and ran 68 tests across 5 files including real hard
+          links in task-flow-service, evidence and Archive publication. All
+          passed.
+        truncated: false
+  summary:
+    text: 098934b7 的原生硬链接和 Archive 回归通过。
+    truncated: false
+  risks: []
+  risks_truncated: false
+  completed_at: 2026-12-16T22:44:50+08:00
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-16T22:44:50+08:00
