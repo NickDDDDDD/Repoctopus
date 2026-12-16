@@ -1,3 +1,7 @@
+import {
+  lifecycleContributorSnapshot,
+  type LifecycleContributorSnapshot,
+} from '../change-lifecycle/contributors.js';
 import { classifyWorkContinuation } from '../change-lifecycle/continuation.js';
 import { hashProjectConfig } from '../project-configuration/config.js';
 import type { EffectiveProjectConfig } from '../project-configuration/types.js';
@@ -206,6 +210,29 @@ export function assertDesignRevision(state: RunState, history: readonly Trajecto
   };
 }
 
+// The published Design repair permits exactly the reviewed builtin transition.
+// Recompute the source before comparing pins so a stale digest cannot hide an edit.
+export function reviewedDesignContributors(
+  source: RunState['lifecycleContributorSnapshot'],
+  target: LifecycleContributorSnapshot,
+): boolean {
+  return (
+    source?.digest === 'sha256:c72e503a6a22e65677beb4b2c351fc6b29766bb23156a4b7a6cd68d47328d899' &&
+    target.digest === 'sha256:2d84e0a7de4817eff5dbb12d59c85c66a456e87c143ddb2817355fc3c95945ae' &&
+    canonicalJson(lifecycleContributorSnapshot(source.contributors)) === canonicalJson(source) &&
+    canonicalJson(lifecycleContributorSnapshot(target.contributors)) === canonicalJson(target)
+  );
+}
+
+const GIT_HANDOFF_SKILLS =
+  'sha256:fd7037ed9e5cf9ca652467843e8047a085d79f75bd391cff64fb98c3036389cb';
+export function reviewedHandoffSkills(source: string, target: string) {
+  return (
+    source === 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e' &&
+    target === GIT_HANDOFF_SKILLS
+  );
+}
+
 export function assertSkillUpgrade(
   state: RunState,
   targetSkills: RunState['skillUsageSnapshots'],
@@ -214,7 +241,7 @@ export function assertSkillUpgrade(
   if (
     state.changeLifecycle?.skillCompositionDigest !==
       'sha256:fe4ed954250954a30a62b12de420ddf903a374a061fc8fbcc121d7df19534d84' ||
-    effective !== 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e' ||
+    effective !== GIT_HANDOFF_SKILLS ||
     !state.skillUsageSnapshots ||
     hash(state.skillUsageSnapshots) !==
       '0726eb68287210bde956afa234779df830a35e834a11343f2c4115035bfd0738' ||
@@ -235,6 +262,7 @@ export function designUpgradeCommit(
   skills: NonNullable<RunState['skillUsageSnapshots']>,
   skillCompositionDigest: `sha256:${string}`,
   retirement: ReturnType<typeof assertDesignRevision>,
+  contributors: LifecycleContributorSnapshot,
 ) {
   if (
     !previous.trigger ||
@@ -246,6 +274,7 @@ export function designUpgradeCommit(
   const state: RunState = {
     ...previous,
     skillUsageSnapshots: skills,
+    lifecycleContributorSnapshot: contributors,
     changeLifecycle: { ...previous.changeLifecycle, skillCompositionDigest },
     trigger: { ...previous.trigger, identityDigest: `sha256:${hash(facts)}`, facts },
     composition: target,
@@ -273,6 +302,8 @@ export function designUpgradeCommit(
     data: {
       upgrade: UPGRADE,
       ...(retirement ? { executionRetirement: retirement } : {}),
+      previousLifecycleContributorDigest: previous.lifecycleContributorSnapshot?.digest,
+      lifecycleContributorDigest: contributors.digest,
       previousSkills: previous.skillUsageSnapshots,
       previousSkillCompositionDigest: previous.changeLifecycle.skillCompositionDigest,
       skillCompositionDigest,

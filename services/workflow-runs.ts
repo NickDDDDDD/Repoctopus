@@ -1,3 +1,4 @@
+import { reviewedHandoffSkills } from '../domains/runtime/design-upgrade.js';
 import { prepareRunUpgrade } from './run-upgrade.js';
 import { VerifyEvidenceCheckpointError, type EvidenceCoordinator } from './evidence-coordinator.js';
 import {
@@ -9219,7 +9220,10 @@ export class WorkflowRuns extends Service {
           BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
           signal,
         );
-        if (currentComposition.digest !== frozenComposition) {
+        if (
+          currentComposition.digest !== frozenComposition &&
+          !reviewedHandoffSkills(frozenComposition, currentComposition.digest)
+        ) {
           changedSkills.add('effective-composition');
         }
       } catch {

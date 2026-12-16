@@ -1086,6 +1086,7 @@ function recoverPublication() {
   assert.equal(unknown.hostStep.kind, 'archive-publish');
   for (const mode of ['resume', 'next']) {
     const view = pull(mode).result;
+    if (mode === 'resume') assert.equal(view.skillCompatibility.status, 'same');
     assert.equal(view.state.runId, state.runId);
     assert.deepEqual(
       view.state.workExecution.hostInvocation,
@@ -1388,6 +1389,7 @@ if (mode === 'first') {
   }
   const recoveredView = pull(action).result;
   if (fixture.resumeRoot) {
+    assert.equal(recoveredView.skillCompatibility.status, 'same');
     assert.deepEqual(records('decisions.jsonl'), read('upgrade-decisions'));
     const adopted = recordsAtTrajectory().filter((e) => e.type === 'composition.changed');
     assert.equal(adopted.length, upgradePreview.kind === 'compatible' ? 1 : 0);

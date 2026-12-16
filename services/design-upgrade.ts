@@ -13,10 +13,10 @@ import { reconcileProjectSnapshots } from '../domains/project/snapshot.js';
 import {
   assertDesignRevision,
   assertSkillUpgrade,
+  reviewedDesignContributors,
   assertUpgradePair,
   designUpgradeCommit,
 } from '../domains/runtime/design-upgrade.js';
-import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 
 import type { RunState } from '../domains/engine/types.js';
@@ -49,7 +49,7 @@ export async function prepareDesignUpgrade(
     state.runId !== runId ||
     workflow.digest !== state.workflowDigest ||
     previous.digest !== state.projectSnapshotDigest ||
-    canonicalJson(state.lifecycleContributorSnapshot) !== canonicalJson(contributors)
+    !reviewedDesignContributors(state.lifecycleContributorSnapshot, contributors)
   ) {
     throw new Error(
       'migration_required: original workflow, project or lifecycle contributors could not be verified.',
@@ -122,6 +122,7 @@ export async function prepareDesignUpgrade(
     skills,
     effective.digest,
     retirement,
+    contributors,
   );
   if (revision) {
     updated.state.changeLifecycle!.buildProtocol = revision.protocol;
