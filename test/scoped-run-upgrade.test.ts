@@ -17,7 +17,13 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
       await createRepoctopusBuiltinCatalog(root),
     ),
   );
-  const source = structuredClone(target);
+  // Both historical catalogs predate the Workspace guide refresh command.
+  const beforeRefresh = structuredClone(target);
+  Object.assign(beforeRefresh.plugins.find((p) => p.id === 'project-onboarding-command')!, {
+    codeDigest: 'sha256:b226cbf9b5ade3bd20ee20b26e36726baad6d71ef7bc7f2f43c39f5a4b77e1ee',
+    descriptorDigest: 'sha256:c3c3de4880d9c2bbc09a0cb37ca4cf2cadd804cb8f28c91ee14ed28c49a42db0',
+  });
+  const source = structuredClone(beforeRefresh);
   source.compositionDigest = ('sha256:' + '1'.repeat(64)) as `sha256:${string}`;
   // The optional Dignos command added support files to these two catalogs.
   Object.assign(source.plugins.find((p) => p.id === 'project-onboarding')!, {
@@ -33,7 +39,11 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
     codeDigest: 'sha256:b39fc9b509cc01e266ff380fa3fb4cc25716166a80c7bfa2694d163cf4576a3f',
     descriptorDigest: 'sha256:99973557b9d3653d0688532686503a4ce9a7450fa81c2ca813509517a9e0dc76',
   });
-  const main = structuredClone(target);
+  const main = structuredClone(beforeRefresh);
+  Object.assign(main.plugins.find((p) => p.id === 'project-onboarding')!, {
+    codeDigest: 'sha256:ef66d78dfd37c27f18623ee4ddd967f2b3dd81c4b9c1a089247acc87658ab13d',
+    descriptorDigest: 'sha256:2fd25391fdb8f6faddc5fdb37220e0fd428dec920ecdbade6462c51b0693beae',
+  });
   Object.assign(
     main.plugins.find((p) => p.id === 'workflow-runs')!,
     previous.plugins.find((p) => p.id === 'workflow-runs'),
