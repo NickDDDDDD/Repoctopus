@@ -18,10 +18,12 @@ import {
   createProjectConfigurationDecision,
   createVerifyProfileDecision,
   createWorkspaceEntryInstallDecision,
+  createWorkspaceGuideRefreshDecision,
   recordProjectConfigurationDecision,
   type ProjectConfigurationDecisionActor,
   type ProjectConfigurationDecisionRequest,
   type ProjectConfigurationDecisionResponse,
+  type WorkspaceGuideRefresh,
 } from '../../domains/project-configuration/onboarding.js';
 import type { SharedProjectConfig } from '../../domains/project-configuration/types.js';
 import type { SpecificationTask } from '../../domains/specification/types.js';
@@ -34,8 +36,10 @@ import { planWorkspaceEntrySkills, prepareWorkspaceEntryWrites } from './workspa
 import { loadProjectConfig, projectExecutionConfigDigests } from './file-config.js';
 import { ensureRepoctopusGitignore } from './gitignore.js';
 import {
+  describeGuideRefresh,
   installWorkspaceGuides,
   planWorkspaceGuides,
+  prepareGuideRefreshWrites,
   verifyWorkspaceGuides,
 } from './workspace-guides.js';
 import {
@@ -64,6 +68,7 @@ export interface ProjectConfigurationApplyResult {
   configFile: string | null;
   configDigest: string | null;
   bindingReceiptFiles: string[];
+  guideRefresh?: WorkspaceGuideRefresh;
 }
 
 function contained(root: string, candidate: string): boolean {
@@ -499,6 +504,27 @@ export async function prepareProjectConfigurationDecision(input: {
   return { request, file };
 }
 
+export async function prepareWorkspaceGuideRefresh(input: {
+  workspace: string;
+  preview?: boolean;
+}) {
+  const workspace = await realpath(input.workspace);
+  if (!(await inspectRepository(workspace))) {
+    throw new Error('Workspace guide refresh requires the Workspace Git root');
+  }
+  const { shared } = await loadProjectConfig(workspace);
+  const plan = describeGuideRefresh(workspace, await planWorkspaceGuides(workspace, shared));
+  if (plan.files.every(({ status }) => status === 'unchanged')) {
+    return { status: 'current' as const, plan };
+  }
+  if (input.preview) return { status: 'preview' as const, plan };
+  const pending = await persistConfigurationDecision(
+    workspace,
+    createWorkspaceGuideRefreshDecision(shared, plan),
+  );
+  return { status: 'awaiting_confirmation' as const, plan, ...pending };
+}
+
 export async function prepareWorkspaceEntryInstallDecision(input: {
   workspace: string;
   entryHosts: readonly string[];
@@ -595,14 +621,17 @@ export async function applyProjectConfigurationDecision(
         actor: input.actor,
         timestamp: state.record?.decidedAt ?? input.timestamp,
       });
-      const { profileUpdate, entryInstall, storeBinding } = state.request;
+      const { profileUpdate, entryInstall, guideRefresh, storeBinding } = state.request;
       if (profileUpdate && profileUpdate.workspaceRoot !== workspace) {
         throw new Error('Verify Profile request belongs to another Workspace checkout');
       }
       if (entryInstall && entryInstall.workspaceRoot !== workspace) {
         throw new Error('Entry Skill installation request belongs to another Workspace checkout');
       }
-      const fullOnboarding = !profileUpdate && !entryInstall;
+      if (guideRefresh && guideRefresh.workspaceRoot !== workspace) {
+        throw new Error('Guide refresh request belongs to another Workspace checkout');
+      }
+      const fullOnboarding = !profileUpdate && !entryInstall && !guideRefresh;
       if (record.decision === 'approve' && fullOnboarding && !storeBinding) {
         throw new Error(
           'Approval request is missing its Workspace Store binding. Prepare a new request from the Workspace Git root.',
@@ -662,49 +691,66 @@ export async function applyProjectConfigurationDecision(
         throw new Error('Approved project configuration no longer matches its digest');
       }
       const configFile = path.join(workspace, 'repoctopus.yaml');
-      if (entryInstall) {
+      if (entryInstall || guideRefresh) {
+        const operation = guideRefresh ? 'Workspace guide refresh' : 'Entry Skill installation';
         if (
           currentDigest !== candidateDigest ||
           currentDigest !== state.request.baseConfigDigest ||
           !(await inspectRepository(workspace))
         ) {
           throw new Error(
-            'Entry Skill installation requires the approved Workspace Git root and configuration',
+            `${operation} requires the approved Workspace Git root and configuration`,
           );
         }
         const checkScope = async () => {
           const latest = await optionalCurrentConfig(workspace);
           if (!latest || hashProjectConfig(latest) !== candidateDigest) {
-            throw new Error('Shared project configuration changed during entry Skill installation');
+            throw new Error(
+              `Shared project configuration changed during ${guideRefresh ? 'guide refresh' : 'entry Skill installation'}`,
+            );
           }
         };
-        const entries = await prepareWorkspaceEntryWrites(
-          workspace,
-          state.request.entrySkills ?? [],
-          state.status === 'applying',
-          state.request.requestId,
-          (file) => input.hooks?.afterEntryWrite?.(file),
-          checkScope,
-          (state.request.candidateConfig.specificationProvider?.id ?? 'specification-openspec') ===
-            'specification-openspec',
-        );
+        const writes = guideRefresh
+          ? await prepareGuideRefreshWrites(
+              guideRefresh,
+              state.request.candidateConfig,
+              state.status === 'applying',
+              (file) => input.hooks?.afterGuideWrite?.(file),
+              checkScope,
+            )
+          : await prepareWorkspaceEntryWrites(
+              workspace,
+              state.request.entrySkills ?? [],
+              state.status === 'applying',
+              state.request.requestId,
+              (file) => input.hooks?.afterEntryWrite?.(file),
+              checkScope,
+              (state.request.candidateConfig.specificationProvider?.id ??
+                'specification-openspec') === 'specification-openspec',
+            );
         await atomicWriteJson(
           stateFile,
           { ...state, status: 'applying', record },
           { containedRoot: workspace },
         );
-        await entries.install();
-        await entries.verify();
+        await writes.install();
         const result: ProjectConfigurationApplyResult = {
           status: 'confirmed',
           configFile,
           configDigest: candidateDigest,
           bindingReceiptFiles: [],
+          ...(guideRefresh ? { guideRefresh } : {}),
         };
         await atomicWriteJson(
           stateFile,
           { ...state, status: 'confirmed', record, result },
-          { containedRoot: workspace, beforeCommit: checkScope },
+          {
+            containedRoot: workspace,
+            beforeCommit: async () => {
+              await writes.verify();
+              await checkScope();
+            },
+          },
         );
         return result;
       }

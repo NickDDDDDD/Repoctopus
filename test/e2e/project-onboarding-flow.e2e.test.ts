@@ -56,6 +56,106 @@ async function expectManualTeach(workspace: string, hostDirectory: string) {
 }
 
 describe('documented project onboarding flow', () => {
+  it('refreshes only managed guides without scanning or requiring business checkouts', async () => {
+    const root = await temporaryDirectory('repoctopus refresh guides ');
+    cleanup.push(root);
+    const workspace = await createGitRepository(root, 'workspace');
+    const config = JSON.stringify({
+      apiVersion: 'repoctopus/v1alpha1',
+      kind: 'RepoctopusWorkspace',
+      workspace: { id: 'team', repositoryId: 'workspace' },
+      repositories: [
+        { id: 'workspace', path: '.' },
+        { id: 'service', path: '../../not-checked-out/service' },
+      ],
+      profiles: [],
+    });
+    const configFile = path.join(workspace, 'repoctopus.yaml');
+    await writeFile(configFile, config);
+    const guide = path.join(workspace, 'docs/repoctopus/workspace-guide.md');
+    const agents = path.join(workspace, 'AGENTS.md');
+    const previous = '# Team\r\n<repoctopus-guide>\r\nOld\r\n</repoctopus-guide>\r\nKeep me.\r\n';
+    await mkdir(path.dirname(guide), { recursive: true });
+    await writeFile(guide, previous);
+    const invoke = <T>(...args: string[]) =>
+      runCli<T>({ packageRoot, cwd: root, args: [...args, '--workspace', workspace] });
+    const preview = await invoke<{ plan: ProjectConfigurationDecisionRequest['guideRefresh'] }>(
+      'project',
+      'refresh-guides',
+      '--preview',
+    );
+    expect(preview.result).toMatchObject({
+      status: 'preview',
+      plan: {
+        files: [
+          { file: 'README.md', status: 'update' },
+          { file: 'AGENTS.md', status: 'create' },
+          { file: 'docs/repoctopus/workspace-guide.md', status: 'update' },
+        ],
+      },
+    });
+    await expect(access(path.join(workspace, '.repoctopus'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    const prepare = () =>
+      invoke<{ file: string; request: ProjectConfigurationDecisionRequest }>(
+        'project',
+        'refresh-guides',
+      );
+    const responseFile = path.join(root, 'response.json');
+    for (const decision of ['reject', 'approve']) {
+      const { file, request } = (await prepare()).result!;
+      expect(request.guideRefresh).toEqual(preview.result!.plan);
+      expect(request.storeBinding).toBeNull();
+      expect(request.entrySkills).toBeUndefined();
+      expect(await readFile(guide, 'utf8')).toBe(previous);
+      await expect(access(agents)).rejects.toMatchObject({ code: 'ENOENT' });
+      await writeFile(
+        responseFile,
+        JSON.stringify({
+          apiVersion: request.apiVersion,
+          kind: 'HumanDecisionResponse',
+          requestId: request.requestId,
+          snapshotDigest: request.snapshotDigest,
+          decision,
+        }),
+      );
+      const reviewed = await invoke(
+        'project',
+        'review',
+        '--request',
+        file,
+        '--response-file',
+        responseFile,
+      );
+      expect(reviewed.result).toMatchObject({
+        status: decision === 'approve' ? 'confirmed' : 'rejected',
+        bindingReceiptFiles: [],
+      });
+    }
+    const updated = await readFile(guide, 'utf8');
+    expect(updated).toContain('project refresh-guides');
+    expect(updated).toContain('../../not-checked-out/service');
+    expect(updated.startsWith('# Team\r\n<repoctopus-guide>')).toBe(true);
+    expect(updated.endsWith('</repoctopus-guide>\r\nKeep me.\r\n')).toBe(true);
+    expect(await readFile(agents, 'utf8')).toContain('repoctopus-workflow');
+    expect(await readFile(configFile, 'utf8')).toBe(config);
+    for (const file of [
+      '.gitignore',
+      'openspec',
+      '.openspec-store',
+      '.codex',
+      '.repoctopus/runs',
+      '.repoctopus/drafts',
+    ]) {
+      await expect(access(path.join(workspace, file))).rejects.toMatchObject({ code: 'ENOENT' });
+    }
+    const current = await invoke('project', 'refresh-guides');
+    expect(current.result).toMatchObject({ status: 'current' });
+    expect(current.result).not.toHaveProperty('file');
+    expect(current.nextActions).toEqual([]);
+  }, 60_000);
+
   it('reports duplicate remote checkouts and configures only the named path', async () => {
     const root = await temporaryDirectory('repoctopus duplicate checkout ');
     cleanup.push(root);

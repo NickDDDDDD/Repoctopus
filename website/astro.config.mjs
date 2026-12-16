@@ -20,7 +20,10 @@ export default defineConfig({
         themes: ['github-dark-dimmed'],
         defaultProps: {
           wrap: true,
-          overridesByLang: { text: { title: '发给 Agent' } },
+          overridesByLang: {
+            text: { title: '发给 Agent' },
+            powershell: { title: 'PowerShell', frame: 'code' },
+          },
         },
         styleOverrides: {
           borderColor: '#344154',
@@ -50,22 +53,23 @@ export default defineConfig({
             { label: '完成一次 Change', slug: 'workflow/change' },
             { label: '使用 Hotfix', slug: 'workflow/hotfix' },
             { label: '核对各仓交付', slug: 'workflow/deliver' },
+            { label: '看桌面与诊断', slug: 'team/dashboard' },
             { label: '找回进度与排查', slug: 'workflow/recover' },
           ],
         },
         {
-          label: '团队约定与进度',
+          label: '团队维护者',
           items: [
+            { label: '升级后更新 Workspace 引导', slug: 'team/refresh-guides' },
             { label: '要求测试通过', slug: 'team/verify' },
             { label: '添加审查规则', slug: 'team/skills' },
-            { label: '看桌面与诊断', slug: 'team/dashboard' },
             { label: '在 SigNoz 看趋势', slug: 'team/observability' },
           ],
         },
         {
           label: '参考',
           items: [
-            { label: '常用 Agent 提示词', slug: 'reference/cli' },
+            { label: '提示词与 CLI 命令', slug: 'reference/cli' },
             { label: '按问题找手册', slug: 'reference/guides' },
           ],
         },

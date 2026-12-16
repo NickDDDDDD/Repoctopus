@@ -9,7 +9,7 @@ export const talk = [
     title: 'Repoctopus',
     lead: '和 Agent 一起完成跨仓开发',
     notes: [
-      '先打开产品文档。选中要做的事，把标有「发给 Agent」的提示词复制到编码工具里。',
+      '选中要做的事，把「发给 Agent」里的提示词复制到编码工具。想自己操作时，展开「命令行」。同一步骤只需执行一次。',
       '开发者负责说明目标、审阅方案和确认交付。Agent 负责检查项目、执行任务、验证结果并记录进度。',
     ],
   },
@@ -43,7 +43,7 @@ export const talk = [
   },
   {
     doc: 'reference/architecture',
-    minutes: 2,
+    minutes: 1,
     title: '去哪里核对工作记录',
     lead: '团队共享规格，执行进度保存在本机。',
     rows: [
@@ -175,6 +175,21 @@ export const talk = [
     ],
   },
   {
+    doc: 'team/refresh-guides',
+    minutes: 1,
+    title: '维护者在升级后更新 Workspace 引导',
+    lead: '升级 CLI 只会改变本机工具。每个 Workspace 由维护者检查一次。',
+    rows: [
+      ['预览', '把提示词发给 Agent，或在命令行预览。无变化就结束。'],
+      ['审批', '只更新 README、AGENTS 和本地指南中的受管区块。'],
+      ['共享', '复查后合入团队分支，其他成员同步即可。'],
+    ],
+    notes: [
+      '打开维护者指南，选择提示词或命令行。审批前确认团队自己的内容保存在受管区块外。',
+      '独立刷新不改变项目配置、Skill 或运行记录。旧版完整接入的影响范围更大，操作前要单独核对。',
+    ],
+  },
+  {
     doc: 'team/skills',
     minutes: 2,
     title: '让 Agent 按团队规则审查',
@@ -265,7 +280,7 @@ export const talk = [
     doc: 'reference/guides',
     kind: 'close',
     minutes: 1,
-    title: '按当前任务选择提示词',
+    title: '按任务选择提示词或命令',
     rows: [
       ['开始前', '确认目标、仓库、工作目录和目标分支'],
       ['审批时', '审阅当前请求，逐项核对范围与验收依据'],

@@ -157,6 +157,7 @@ const COMMANDS = new Set([
   'project decision',
   'project configure-verify',
   'project install-entry-skills',
+  'project refresh-guides',
   'project prepare',
   'project review',
   'skill list',
@@ -216,6 +217,8 @@ function renderCliHelp(command: string): string {
     (candidate) => candidate === command || candidate.startsWith(`${command} `),
   );
   if (commands.length === 0) return USAGE;
+  if (command === 'project refresh-guides')
+    return 'Usage: repoctopus project refresh-guides [--workspace <directory>] [--preview] [--json]\nPreview managed README, AGENTS and Workspace guide updates without writing. Omit --preview to prepare a project review request when changes are needed.';
   if (command === 'worktree prepare')
     return 'Usage: repoctopus worktree prepare --change <id> [--branch <new-branch>] [--workspace <primary>] [--json]';
   if (command === 'worktree cleanup')
@@ -1063,6 +1066,31 @@ async function projectConfigureVerify(parsed: ParsedArguments): Promise<CliEnvel
       result,
       nextActions: ['Review the pending Verify Profile decision in the current host'],
     });
+  } finally {
+    await app.close();
+  }
+}
+
+async function projectRefreshGuides(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+  const preview = booleanFlag(parsed, 'preview');
+  if (parsed.flags.has('preview') && !preview) throw new Error('Use --preview without a value');
+  const app = await bootBootstrapComposition(PRODUCT_ROOT);
+  try {
+    type RefreshResult = Awaited<ReturnType<typeof app.context.projectOnboarding.refreshGuides>>;
+    const result = await app.context.commandRouter.execute<unknown, RefreshResult>(
+      'project.refresh-guides',
+      { workspace, preview },
+    );
+    const nextActions =
+      result.status === 'awaiting_confirmation'
+        ? [
+            'Review the managed file plan and submit the user decision via project review using result.file',
+          ]
+        : result.status === 'preview'
+          ? ['Omit --preview to prepare a Workspace guide refresh for review']
+          : [];
+    return successEnvelope({ command: 'project refresh-guides', result, nextActions });
   } finally {
     await app.close();
   }
@@ -2329,6 +2357,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'project decision') return projectDecision(parsed);
   if (command === 'project configure-verify') return projectConfigureVerify(parsed);
   if (command === 'project install-entry-skills') return projectInstallEntrySkills(parsed);
+  if (command === 'project refresh-guides') return projectRefreshGuides(parsed);
   if (command === 'project detect') return projectDetect(parsed);
   if (command === 'project prepare') return projectPrepare(parsed);
   if (command === 'project review') return projectReview(parsed);

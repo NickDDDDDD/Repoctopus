@@ -19,6 +19,17 @@ import type { SpecificationTask } from '../specification/types.js';
 
 export type ProjectConfigurationDecision = 'approve' | 'request_changes' | 'reject';
 
+export interface WorkspaceGuideRefresh {
+  workspaceRoot: string;
+  version: string;
+  files: {
+    file: string;
+    status: 'create' | 'update' | 'unchanged';
+    beforeDigest: string | null;
+    afterDigest: string;
+  }[];
+}
+
 export interface ProjectConfigurationDecisionRequest {
   apiVersion: 'repoctopus/v1alpha1';
   kind: 'HumanDecisionRequest';
@@ -35,6 +46,7 @@ export interface ProjectConfigurationDecisionRequest {
   entrySkills?: WorkspaceEntrySkillPlan[];
   profileUpdate?: { workspaceRoot: string; profileId: string };
   entryInstall?: { workspaceRoot: string };
+  guideRefresh?: WorkspaceGuideRefresh;
   checkouts?: DetectedCheckout[];
   options: ProjectConfigurationDecision[];
 }
@@ -77,6 +89,7 @@ function projectConfigurationSnapshotDigest(input: {
   entrySkills?: WorkspaceEntrySkillPlan[];
   profileUpdate?: { workspaceRoot: string; profileId: string };
   entryInstall?: { workspaceRoot: string };
+  guideRefresh?: WorkspaceGuideRefresh;
   checkouts?: DetectedCheckout[];
 }): string {
   return `sha256:${createHash('sha256').update(canonicalJson(input)).digest('hex')}`;
@@ -183,18 +196,36 @@ export function createWorkspaceEntryInstallDecision(input: {
   entrySkills: WorkspaceEntrySkillPlan[];
 }): ProjectConfigurationDecisionRequest {
   if (!input.entrySkills.length) throw new Error('Select at least one Workspace entry host');
-  const configDigest = hashProjectConfig(input.current);
+  return workspaceMaintenanceRequest(input.current, {
+    entrySkills: input.entrySkills,
+    entryInstall: { workspaceRoot: input.workspaceRoot },
+  });
+}
+
+export function createWorkspaceGuideRefreshDecision(
+  current: SharedProjectConfig,
+  guideRefresh: WorkspaceGuideRefresh,
+): ProjectConfigurationDecisionRequest {
+  return workspaceMaintenanceRequest(current, { guideRefresh });
+}
+
+function workspaceMaintenanceRequest(
+  current: SharedProjectConfig,
+  scope:
+    | { guideRefresh: WorkspaceGuideRefresh }
+    | { entryInstall: { workspaceRoot: string }; entrySkills: WorkspaceEntrySkillPlan[] },
+): ProjectConfigurationDecisionRequest {
+  const configDigest = hashProjectConfig(current);
   const requestId = randomUUID();
   return configurationRequest(requestId, {
     draftId: requestId,
     baseConfigDigest: configDigest,
     candidateConfigDigest: configDigest,
-    candidateConfig: input.current,
+    candidateConfig: current,
     reconcile: null,
     unresolved: [],
     storeBinding: null,
-    entrySkills: input.entrySkills,
-    entryInstall: { workspaceRoot: input.workspaceRoot },
+    ...scope,
   });
 }
 
@@ -248,8 +279,10 @@ export function recordProjectConfigurationDecision(input: {
   timestamp: string;
 }): ProjectConfigurationDecisionRecord {
   if (!input.actor.authenticated) throw new Error('Project configuration decision is not trusted');
-  const { checkouts, entryInstall, entrySkills, profileUpdate, storeBinding } = input.request;
+  const { checkouts, entryInstall, entrySkills, guideRefresh, profileUpdate, storeBinding } =
+    input.request;
   if (
+    (guideRefresh && (entryInstall || entrySkills || profileUpdate || storeBinding)) ||
     (entryInstall && (profileUpdate || storeBinding || !entrySkills?.length)) ||
     (profileUpdate && (storeBinding || entrySkills?.length)) ||
     (checkouts && !storeBinding)
@@ -270,6 +303,7 @@ export function recordProjectConfigurationDecision(input: {
     ...(input.request.entrySkills ? { entrySkills: input.request.entrySkills } : {}),
     ...(profileUpdate ? { profileUpdate } : {}),
     ...(entryInstall ? { entryInstall } : {}),
+    ...(guideRefresh ? { guideRefresh } : {}),
   });
   if (
     candidateConfigDigest !== input.request.candidateConfigDigest ||

@@ -6,7 +6,7 @@ description: 让 Agent 检查开发环境、安装团队指定的 Repoctopus 版
 import { Code } from '@astrojs/starlight/components';
 import { version, release, download, cliPackage, desktopPackage } from '../../../lib/release';
 
-打开能在本机执行操作的编码 Agent，发送下面的提示词。团队指定了版本或提供了安装包时，把版本号或文件路径一起发给它。已有未完成的任务，先看[从旧版升级](#从旧版升级)。
+把提示词发给能在本机执行操作的编码 Agent，或展开「命令行」自行安装。团队指定了版本或提供了安装包时，优先使用团队版本。已有未完成的任务，先看[从旧版升级](#从旧版升级)。
 
 ## 安装 Repoctopus
 
@@ -14,11 +14,51 @@ import { version, release, download, cliPackage, desktopPackage } from '../../..
 
 <Code lang="text" code={`请帮我安装 Repoctopus CLI。先检查现有版本、Git 和 Node.js。Node.js 需要 22.16 或更新的 22.x 版本，或 24 及以上。优先用我提供的版本或安装包，默认使用 ${download}/${cliPackage}\n版本已符合要求时跳过安装。否则用 npm 全局安装，禁用安装脚本并启用 legacy-peer-deps。最后核对实际路径、版本和帮助输出。`} />
 
+<details>
+<summary>命令行 · 安装并核对版本</summary>
+
+在 PowerShell 检查环境。需要 Git 和 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。
+
+```powershell
+git --version
+node --version
+```
+
+**从发布地址安装** 和 **使用本地包安装** 选一种。团队指定其他版本时，使用对应的发布包。
+
+<Code lang="powershell" code={`npm.cmd install --global --ignore-scripts --legacy-peer-deps ${download}/${cliPackage}`} />
+
+已经下载了安装包时，在文件所在目录运行下面这条命令。可先用 `Get-ChildItem *.tgz` 核对文件名。
+
+<Code lang="powershell" code={`npm.cmd install --global --ignore-scripts --legacy-peer-deps .\\${cliPackage}`} />
+
+新开终端，检查版本和帮助输出。
+
+```powershell
+repoctopus.cmd --version
+repoctopus.cmd --help
+```
+
+找不到命令时，用 `npm.cmd prefix --global` 核对用户 Path。仍然显示旧版本时，用 `where.exe repoctopus.cmd` 查看哪个安装位置排在前面。
+
+macOS 和 Linux 使用 `npm`、`npx` 和 `repoctopus`，本地包路径用 `./` 开头。
+
+</details>
+
 确认 Agent 报告的版本与选定的版本一致，且能打开帮助。缺少 [Git](https://git-scm.com/downloads) 或 [Node.js](https://nodejs.org/) 时，安装后重新打开 Agent。没有全局写入权限时，可让 Agent [安装到用户目录](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/install.md#安装到用户目录)。
 
 ### 只想临时试用
 
 <Code lang="text" code={`请用 npx 临时运行 ${download}/${cliPackage} 中的 Repoctopus，禁用安装脚本并启用 legacy-peer-deps。只显示版本和帮助，不做全局安装，也不初始化项目。`} />
+
+<details>
+<summary>命令行 · 用 npx 临时运行</summary>
+
+<Code lang="powershell" code={`npx.cmd --yes --ignore-scripts --legacy-peer-deps --package=${download}/${cliPackage} repoctopus --help`} />
+
+查看版本时，把末尾的 `--help` 换成 `--version`。
+
+</details>
 
 ## 选择下一步
 
@@ -33,4 +73,9 @@ import { version, release, download, cliPackage, desktopPackage } from '../../..
 
 优先用原版本完成进行中的任务。需要中途升级时，先[检查原任务能否继续](../../workflow/recover/#升级后继续原任务)。旧版反复要求返修设计时，查看 [v0.1.10 恢复说明](../../workflow/recover/#从-v0110-恢复归档前的-design-返修)。
 
-确认可以升级后，把团队版本发给 Agent，使用[安装提示词](#安装-repoctopus)。保留原来的团队配置和规格库。升级后若缺少入口，[更新宿主 Skill](../../team/skills/#更新已有-workspace-的宿主-skill) 再打开新会话。
+确认可以升级后，按[安装步骤](#安装-repoctopus)使用团队指定的版本。**升级 CLI 不会自动更新已有 Workspace 的指南和 Skill。**
+
+## 更新已有 Workspace 的引导
+
+- **团队维护者**　每个 Workspace 检查一次。[打开维护者指南，复制更新提示词或命令](../../team/refresh-guides/)。
+- **其他成员**　维护者合入更新后，同步团队分支即可获取新指南。无需重复刷新。

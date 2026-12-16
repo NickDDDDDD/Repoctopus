@@ -3,7 +3,7 @@ title: 按问题找操作手册
 description: 找到操作的前置条件、要看的结果和需要时才查阅的技术细节。
 ---
 
-按你要确认的结果选择指南。操作页提供可以发给 Agent 的提示词，深入查阅一栏链接到维护者手册。
+按你要确认的结果选择指南。操作页提供 Agent 提示词，可手动执行的步骤也提供命令行选项。深入查阅一栏链接到维护者手册。
 
 ## 开发者
 
@@ -20,6 +20,7 @@ description: 找到操作的前置条件、要看的结果和需要时才查阅�
 
 | 你要做什么 | 操作指南 | 深入查阅 |
 | --- | --- | --- |
+| 升级后更新 README、AGENTS 和 Workspace 指南 | [更新 Workspace 引导](../../team/refresh-guides/) | [刷新范围与旧版兼容](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md#补齐或更新-workspace-引导) |
 | 选择项目仓库并共享配置 | [首次接入](../../start/quickstart/) | [配置与引导刷新](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md) |
 | 检查 Agent 是否遵守规则 | [绑定并预览](../../team/skills/) | [允许替换的审查方法](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合) |
 | 确认每项必检都已执行 | [设置团队检查](../../team/verify/) | [命令、服务和浏览器验证](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/evidence.md#统一反馈-dag) |

@@ -41,7 +41,7 @@ repoctopus.cmd --version
 
 ## 更新 CLI 和 Workspace 引导
 
-用与首次安装相同的方式安装团队指定的版本，再运行 `repoctopus --version`。已接入的 Workspace 沿用原配置和 Store。按需单独补装或更新所用宿主的 Skill。需要更新本地 README、AGENTS 和使用指南时，走 Workspace 引导刷新。审批通过后提交并推送生成的文件。[Workspace Skill 补装](skills.md#在宿主中调用-repoctopus) · [刷新引导](project-onboarding.md#补齐或更新-workspace-引导)
+安装团队指定的 CLI 后，运行 `repoctopus --version` 核对版本。安装程序不会改写已有 Workspace。维护者从各 Workspace 根目录用 `repoctopus project refresh-guides --preview` 检查引导文件，按[刷新引导](project-onboarding.md#补齐或更新-workspace-引导)审批并提交变动。其他成员同步团队分支即可获得新版文档。宿主 Skill 需要[单独更新](skills.md#在宿主中调用-repoctopus)。
 
 有进行中的 Run 时，先用创建该 Run 的版本完成交付。升级后如果 `run status` 返回 `migration_required`，保留原 Run 和证据，并使用原版本继续。[Run 状态与恢复](runtime-state.md#身份分层与失效范围)
 

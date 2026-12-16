@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { SharedProjectConfig } from '../domains/project-configuration/types.js';
 import { renderWorkspaceGuides } from '../domains/project-configuration/workspace-guides.js';
 import {
+  describeGuideRefresh,
   installWorkspaceGuides,
   mergeWorkspaceGuide,
   planWorkspaceGuides,
+  prepareGuideRefreshWrites,
 } from '../platform/project-configuration/workspace-guides.js';
 import { removeTemporaryDirectory, temporaryDirectory } from './helpers/fixtures.js';
 
@@ -55,6 +57,8 @@ describe('Workspace guide ownership', () => {
       "store register . --id 'team-store' --json",
       'project install-entry-skills --entry-hosts',
       'project detect --layout multi --scan-root ..',
+      'project refresh-guides',
+      '由 Repoctopus v0.1.2 生成',
       '.repoctopus-workflow-skills/',
       'project configure-verify --candidate',
       '.agents/skills/team-api-review/SKILL.md',
@@ -75,6 +79,23 @@ describe('Workspace guide ownership', () => {
       versions,
     );
     expect(single[2]?.content).toContain('project detect --layout single --scan-root . ');
+    for (const tutorial of [text, single[2]!.content]) {
+      const refresh = tutorial
+        .split('## 刷新已有 Workspace 的引导')[1]!
+        .split('## 启动和恢复 Change')[0]!;
+      expect(refresh).toContain(
+        '```text\n请使用当前版本的 Repoctopus 检查并更新 Workspace 引导文件。',
+      );
+      expect(refresh).toContain(
+        '```powershell\nrepoctopus.cmd project refresh-guides --preview --json',
+      );
+      expect(refresh).toContain('project review --request $pending.result.file');
+      expect(refresh).toContain('project detect --layout');
+      expect(refresh).toContain(
+        'project prepare --draft $detected.result.file --candidate repoctopus.yaml',
+      );
+      expect(refresh).toContain('project review --request $prepared.result.file');
+    }
     expect(single[2]?.content).toContain('project init --layout single');
     expect(single[2]?.content).not.toContain('project init --layout multi');
   });
@@ -97,6 +118,24 @@ describe('Workspace guide ownership', () => {
     expect(mergeWorkspaceGuide(before, guide).startsWith('\uFEFF<repoctopus-workspace>\r\n')).toBe(
       true,
     );
+  });
+
+  it('requires a fresh decision if the CLI version or the approved template output changes', async () => {
+    const workspace = await root();
+    const plan = describeGuideRefresh(workspace, await planWorkspaceGuides(workspace, config));
+    const prepare = () =>
+      prepareGuideRefreshWrites(plan, config, false, undefined, () => Promise.resolve());
+    const original = plan.version;
+    plan.version = '0.0.0-old';
+    await expect(prepare()).rejects.toThrow('version or scope changed');
+    plan.version = original;
+    plan.files[2]!.afterDigest = 'different-template';
+    await expect(prepare()).rejects.toThrow(
+      'Workspace guide changed: docs/repoctopus/workspace-guide.md',
+    );
+    await expect(lstat(path.join(workspace, 'README.md'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
 
   it.each([

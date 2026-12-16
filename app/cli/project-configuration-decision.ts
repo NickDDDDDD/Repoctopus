@@ -31,6 +31,38 @@ export function parseProjectConfigurationResponse(
   return item as unknown as ProjectConfigurationDecisionResponse;
 }
 
+function reviewPlan(request: ProjectConfigurationDecisionRequest) {
+  const { guideRefresh, entryInstall, profileUpdate, storeBinding, candidateConfig } = request;
+  if (guideRefresh) {
+    return {
+      workspace: guideRefresh.workspaceRoot,
+      version: guideRefresh.version,
+      scope: 'Workspace guide blocks only',
+      files: guideRefresh.files.map(({ file, status }) => ({ file, status })),
+    };
+  }
+  if (entryInstall) {
+    return { workspace: entryInstall.workspaceRoot, scope: 'Workspace entry Skills' };
+  }
+  if (profileUpdate) {
+    return {
+      profile: candidateConfig.profiles.find(({ id }) => id === profileUpdate.profileId),
+      workspace: profileUpdate.workspaceRoot,
+    };
+  }
+  return {
+    workspace: storeBinding?.workspaceRoot,
+    repositories:
+      request.checkouts?.map(({ id, path, remoteIdentity }) => ({
+        id,
+        path,
+        remoteIdentity,
+      })) ?? candidateConfig.repositories,
+    store: storeBinding,
+    reconcile: request.reconcile,
+  };
+}
+
 export async function reviewProjectConfigurationDecision(options: {
   request: ProjectConfigurationDecisionRequest;
   input: NodeJS.ReadableStream;
@@ -38,34 +70,15 @@ export async function reviewProjectConfigurationDecision(options: {
 }): Promise<{ decision: ProjectConfigurationDecision; comment?: string }> {
   const terminal = createInterface({ input: options.input, output: options.output });
   try {
-    const plan = options.request.entryInstall
-      ? { workspace: options.request.entryInstall.workspaceRoot, scope: 'Workspace entry Skills' }
-      : options.request.profileUpdate
-        ? {
-            profile: options.request.candidateConfig.profiles.find(
-              ({ id }) => id === options.request.profileUpdate?.profileId,
-            ),
-            workspace: options.request.profileUpdate.workspaceRoot,
-          }
-        : {
-            workspace: options.request.storeBinding?.workspaceRoot,
-            repositories:
-              options.request.checkouts?.map(({ id, path, remoteIdentity }) => ({
-                id,
-                path,
-                remoteIdentity,
-              })) ?? options.request.candidateConfig.repositories,
-            store: options.request.storeBinding,
-            reconcile: options.request.reconcile,
-          };
-    options.output.write(`${JSON.stringify(plan, null, 2)}\n`);
+    options.output.write(`${JSON.stringify(reviewPlan(options.request), null, 2)}\n`);
     const entrySkills = (options.request.entrySkills ?? []).map(
       ({ host, path, status, diagnostic }) =>
         `  ${host}: ${status} ${path}${diagnostic ? ` — ${diagnostic}` : ''}`,
     );
-    const guides = options.request.storeBinding
-      ? `Workspace guides: ${WORKSPACE_GUIDE_FILES.join(', ')}\nOnly Repoctopus managed blocks are installed or updated; team content is preserved.\n`
-      : '';
+    const guides =
+      options.request.storeBinding || options.request.guideRefresh
+        ? `Workspace guides: ${WORKSPACE_GUIDE_FILES.join(', ')}\nOnly Repoctopus managed blocks are installed or updated; team content is preserved.\n`
+        : '';
     options.output.write(
       `\nProject configuration approval\nDraft: ${options.request.draftId}\nSnapshot: ${options.request.snapshotDigest}\nCandidate: ${options.request.candidateConfigDigest}\nUnresolved findings: ${options.request.unresolved.length}\nReconcile changed: ${options.request.reconcile?.changed ?? false}\n${guides}Workspace Skills:\n${entrySkills.join('\n') || '  (none)'}\n\n1) Approve\n2) Request changes\n3) Reject\n`,
     );

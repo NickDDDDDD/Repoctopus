@@ -25,6 +25,27 @@ description: 向 Agent 提交需求，确认工作目录，审阅范围、方案
 | 在同一目录一次做一项需求 | `branch`，切换到新分支 |
 | 同时做多项需求 | `worktree`，为这次工作单独准备目录 |
 
+<details>
+<summary>命令行 · 准备工作树和启动任务</summary>
+
+仅在选择 `worktree` 且需要新建受管目录时，在主 Workspace 运行。支持单仓和使用同级相对路径的多仓项目。已有工作树时跳过此步。
+
+```powershell
+$changeId = Read-Host '本次 Change ID'
+repoctopus.cmd worktree prepare --change $changeId --json
+```
+
+记下返回的 Workspace 路径和 Run ID。准备工作树不会推送分支。进入选定的 Workspace，按团队流程准备并推送源分支后，确认尚未启动同一需求，再执行一次。
+
+```powershell
+$changeId = Read-Host '本次 Change ID'
+$target = Read-Host '目标分支'
+$isolation = Read-Host '隔离方式（current、branch 或 worktree）'
+repoctopus.cmd run start --change $changeId --target $target --isolation $isolation --json
+```
+
+</details>
+
 ## 在关键节点审阅
 
 每次审批都对应当前请求。没看到材料时，先[找回待审内容](../recover/#等待你确认)。需要修改时，指出具体问题，等 Agent 更新后再决定。
@@ -86,5 +107,24 @@ Agent 按任务修改和检查各仓。你可以在[看板](../../team/dashboard
 ```text
 请查找本次交付的 Run，预览受管工作树的回收结果，列出可回收目录和保留原因。等我确认具体目录后再重试回收。不要强制删除或重复发布。完成后用原 Run ID 核对终态、回执和存档位置。
 ```
+
+<details>
+<summary>命令行 · 预览并重试回收</summary>
+
+回到主 Workspace，先只读预览。
+
+```powershell
+$runId = Read-Host '准备工作树时返回的 Run ID'
+repoctopus.cmd worktree cleanup --run $runId --json
+```
+
+确认可移除的目录后，才在同一终端执行。要限制为一个仓库，可在回收命令中加 `--repository-id` 并指定仓库 ID。
+
+```powershell
+repoctopus.cmd worktree cleanup --run $runId --apply --json
+repoctopus.cmd run status --run $runId --json
+```
+
+</details>
 
 正在使用、含有本地文件或无法核实远端的目录会保留。回收 Workspace 前，工具会把记录和证据复制到用户目录的 `.repoctopus/managed-worktrees` 并校验。请妥善保管这份存档。

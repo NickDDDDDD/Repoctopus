@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -5,6 +6,7 @@ import {
   renderWorkspaceGuides,
   type WorkspaceGuide,
 } from '../../domains/project-configuration/workspace-guides.js';
+import type { WorkspaceGuideRefresh } from '../../domains/project-configuration/onboarding.js';
 import type { SharedProjectConfig } from '../../domains/project-configuration/types.js';
 import { atomicWriteText } from '../filesystem/atomic-write.js';
 import { PRODUCT_VERSION } from '../product/version.js';
@@ -104,10 +106,58 @@ export async function planWorkspaceGuides(
   );
 }
 
+export function describeGuideRefresh(
+  workspaceRoot: string,
+  writes: readonly GuideWrite[],
+): WorkspaceGuideRefresh {
+  const digest = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`;
+  return {
+    workspaceRoot,
+    version: PRODUCT_VERSION,
+    files: writes.map(({ file, before, after }) => ({
+      file,
+      status: before === null ? 'create' : before === after ? 'unchanged' : 'update',
+      beforeDigest: before === null ? null : digest(before),
+      afterDigest: digest(after),
+    })),
+  };
+}
+
+export async function prepareGuideRefreshWrites(
+  approved: WorkspaceGuideRefresh,
+  config: SharedProjectConfig,
+  resuming: boolean,
+  afterWrite: ((file: string) => Promise<void> | void) | undefined,
+  checkScope: () => Promise<void>,
+) {
+  const writes = await planWorkspaceGuides(approved.workspaceRoot, config);
+  const current = describeGuideRefresh(approved.workspaceRoot, writes);
+  if (approved.version !== current.version || approved.files.length !== current.files.length) {
+    throw new Error('Workspace guide version or scope changed. Prepare a new refresh request.');
+  }
+  for (const [index, file] of current.files.entries()) {
+    const expected = approved.files[index]!;
+    // An interrupted request may already have installed a subset of its exact approved outputs.
+    if (
+      file.file !== expected.file ||
+      file.afterDigest !== expected.afterDigest ||
+      (file.beforeDigest !== expected.beforeDigest &&
+        !(resuming && file.beforeDigest === expected.afterDigest))
+    ) {
+      throw new Error(`Workspace guide changed: ${file.file}. Prepare a new refresh request.`);
+    }
+  }
+  return {
+    install: () => installWorkspaceGuides(approved.workspaceRoot, writes, afterWrite, checkScope),
+    verify: () => verifyWorkspaceGuides(approved.workspaceRoot, writes),
+  };
+}
+
 export async function installWorkspaceGuides(
   workspace: string,
   writes: readonly GuideWrite[],
   afterWrite?: (file: string) => Promise<void> | void,
+  checkScope?: () => Promise<void>,
 ): Promise<void> {
   for (const write of writes) {
     const unchanged = async () => {
@@ -124,6 +174,7 @@ export async function installWorkspaceGuides(
       containedRoot: workspace,
       exclusive: write.before === null,
       beforeCommit: async () => {
+        await checkScope?.();
         if (!(await unchanged())) {
           throw new Error(`Workspace guide changed before commit: ${write.file}`);
         }
