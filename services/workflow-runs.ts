@@ -1,3 +1,6 @@
+import type { RecoveryRequest } from '../domains/runtime/legacy-recovery.js';
+import { recoverLegacy } from './legacy-handoff.js';
+import { FileArtifactStore } from '../platform/evidence/file-artifact-store.js';
 import { reviewedHandoffSkills } from '../domains/runtime/design-upgrade.js';
 import { prepareRunUpgrade } from './run-upgrade.js';
 import { VerifyEvidenceCheckpointError, type EvidenceCoordinator } from './evidence-coordinator.js';
@@ -18,6 +21,8 @@ import {
 } from '../domains/change-lifecycle/verify-repair.js';
 import {
   reuseEquivalentBuildPlan,
+  invalidPackageScope,
+  readyBuildPackage,
   assertBuildProtocolState,
 } from '../domains/change-lifecycle/build-protocol.js';
 
@@ -822,6 +827,7 @@ export class WorkflowRuns extends Service {
   status(runId: string, signal?: AbortSignal): Promise<RunStatusView> {
     return this.operations.run({ cancellable: true, signal }, async () => {
       const status = await this.coordinator.status(runId);
+      if (status.state.status === 'manually_ended') return status;
       const continuation = await this.observedDesignWorkspace(status);
       return {
         ...status,
@@ -910,7 +916,7 @@ export class WorkflowRuns extends Service {
         !lifecycle ||
         (!['design', 'build', 'verify'].includes(lifecycle.phase) &&
           !(input.upgradeHotfix && lifecycle.phase === 'archive')) ||
-        ['completed', 'failed', 'migration_required'].includes(state.status) ||
+        ['completed', 'failed', 'manually_ended', 'migration_required'].includes(state.status) ||
         !prior
       )
         throw new Error(
@@ -990,6 +996,8 @@ export class WorkflowRuns extends Service {
 
   async claimWork(input: WorkClaimRequest) {
     const state = await this.ctx.runStore.loadRun(input.runId);
+    if (state.status === 'manually_ended')
+      throw new Error('Manually ended Run cannot dispatch Work');
     const lifecycle = state.changeLifecycle;
     if (lifecycle?.phase === 'verify' && lifecycle.candidate)
       assertTaskReviewer(
@@ -1751,7 +1759,9 @@ export class WorkflowRuns extends Service {
       workspaceRepositoryId: base.workspaceRepositoryId,
     };
     const buildStrategyDigest =
-      lifecycle.scope?.digest ?? this.buildStrategy(state, lifecycle).semanticDigest;
+      lifecycle.legacyHandoff?.strategyDigest ??
+      lifecycle.scope?.digest ??
+      this.buildStrategy(state, lifecycle).semanticDigest;
     try {
       const observation = await this.ctx.specificationPlanning.observeAuthority({
         changeId: lifecycle.identity.changeId,
@@ -2866,6 +2876,27 @@ export class WorkflowRuns extends Service {
       );
     }
     await this.assertRuntimeOutputUntracked(binding);
+  }
+
+  flushRecoveryTelemetry(runId: string) {
+    return this.coordinator.flushTelemetry(runId);
+  }
+
+  recoverLegacy(input: RecoveryRequest) {
+    return this.operations.run({ cancellable: false }, () =>
+      recoverLegacy(
+        this.ctx,
+        {
+          workspaceRoot: this.workspaceRoot,
+          coordinator: this.coordinator,
+          protectedBranches: frozenProtectedBranches,
+          bind: (state, intent) => this.taskBinding(state, intent),
+          checkCandidate: (state, candidate) => this.assertTaskCandidate(state, candidate),
+          planning: (state, lifecycle) => this.observeChangePlanning(state, lifecycle),
+        },
+        input,
+      ),
+    );
   }
 
   submitCandidate(
@@ -6446,11 +6477,7 @@ export class WorkflowRuns extends Service {
                     }
                   : task,
               );
-              const nextPackage = plan.packages.find(
-                (candidate) =>
-                  !completedIds.has(candidate.packageId) &&
-                  candidate.dependsOn.every((dependency) => completedIds.has(dependency)),
-              );
+              const nextPackage = readyBuildPackage(plan, completedIds);
               const nextKind = nextPackage ? 'build.execute' : 'build.check';
               if (!nextPackage && completedIds.size !== plan.packages.length) {
                 throw new Error('Build Plan has incomplete packages but no ready package');
@@ -6459,56 +6486,63 @@ export class WorkflowRuns extends Service {
                 action: nextPackage ? 'execute' : 'check',
                 tddMode: strategy.tddMode,
               });
-              const skills = await this.resolveLifecycleWorkSkills(
-                nextKind,
-                signal,
-                composition.augmentationSkills,
-                runId,
-              );
-              const nextWork = createBuildActionWork({
-                runId,
-                checkEpoch: lifecycle.checkEpoch + 1,
-                definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-                kind: nextKind,
-                actionSkill: skills.actionSkill,
-                augmentationSkills: skills.augmentationSkills,
-                skillComposition: skills.skillComposition,
-                compositionDigest: current.composition.compositionDigest,
-                projectConfigDigest,
-                projectSnapshotDigest: current.projectSnapshotDigest,
-                workspaceRepositoryId,
-                repositoryIds: projectSnapshot.repositories.map((repository) => repository.id),
-                strategyId: strategy.strategyId,
-                bindingId: binding.bindingId,
-                executionMode: strategy.executionMode,
-                tddMode: strategy.tddMode,
-                planId: plan.planId,
-                planRevision: plan.revision,
-                ...(nextPackage
-                  ? {
-                      packageId: nextPackage.packageId,
-                      writeScopes: nextPackage.writeScopes,
-                    }
-                  : {}),
-                stableInput: nextPackage
-                  ? {
-                      strategyDigest: strategy.semanticDigest,
-                      bindingStateDigest: binding.stateDigest,
-                      workspaceCheckpointDigest: workspaceCheckpoint.digest,
-                      planDigest: plan.digest,
-                      packageDigest: nextPackage.digest,
-                      verifyRepairDigest: protocol.verifyRepair?.digest ?? null,
-                      completedPackageIds: [...completedIds].sort(),
-                    }
-                  : {
-                      strategyDigest: strategy.semanticDigest,
-                      bindingStateDigest: binding.stateDigest,
-                      workspaceCheckpointDigest: workspaceCheckpoint.digest,
-                      planDigest: plan.digest,
-                      verifyRepairDigest: protocol.verifyRepair?.digest ?? null,
-                      completedPackageIds: [...completedIds].sort(),
-                    },
-              });
+              // 1.2 accepted empty paths. Settle the validated predecessor without dispatching an invalid successor.
+              const invalid =
+                nextPackage && invalidPackageScope(nextPackage.packageKey, nextPackage.writeScopes);
+              const skills = invalid
+                ? null
+                : await this.resolveLifecycleWorkSkills(
+                    nextKind,
+                    signal,
+                    composition.augmentationSkills,
+                    runId,
+                  );
+              const nextWork =
+                skills &&
+                createBuildActionWork({
+                  runId,
+                  checkEpoch: lifecycle.checkEpoch + 1,
+                  definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+                  kind: nextKind,
+                  actionSkill: skills.actionSkill,
+                  augmentationSkills: skills.augmentationSkills,
+                  skillComposition: skills.skillComposition,
+                  compositionDigest: current.composition.compositionDigest,
+                  projectConfigDigest,
+                  projectSnapshotDigest: current.projectSnapshotDigest,
+                  workspaceRepositoryId,
+                  repositoryIds: projectSnapshot.repositories.map((repository) => repository.id),
+                  strategyId: strategy.strategyId,
+                  bindingId: binding.bindingId,
+                  executionMode: strategy.executionMode,
+                  tddMode: strategy.tddMode,
+                  planId: plan.planId,
+                  planRevision: plan.revision,
+                  ...(nextPackage
+                    ? {
+                        packageId: nextPackage.packageId,
+                        writeScopes: nextPackage.writeScopes,
+                      }
+                    : {}),
+                  stableInput: nextPackage
+                    ? {
+                        strategyDigest: strategy.semanticDigest,
+                        bindingStateDigest: binding.stateDigest,
+                        workspaceCheckpointDigest: workspaceCheckpoint.digest,
+                        planDigest: plan.digest,
+                        packageDigest: nextPackage.digest,
+                        verifyRepairDigest: protocol.verifyRepair?.digest ?? null,
+                        completedPackageIds: [...completedIds].sort(),
+                      }
+                    : {
+                        strategyDigest: strategy.semanticDigest,
+                        bindingStateDigest: binding.stateDigest,
+                        workspaceCheckpointDigest: workspaceCheckpoint.digest,
+                        planDigest: plan.digest,
+                        verifyRepairDigest: protocol.verifyRepair?.digest ?? null,
+                        completedPackageIds: [...completedIds].sort(),
+                      },
+                });
               const packageObservation = {
                 kind: 'build-package-completed',
                 completion,
@@ -6599,7 +6633,9 @@ export class WorkflowRuns extends Service {
                   'Specification Task completion did not match the validated lifecycle projection',
                 );
               }
-              for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
+              for (const skill of skills
+                ? [skills.actionSkill, ...skills.augmentationSkills]
+                : []) {
                 await this.coordinator.bindSkill(runId, skill);
               }
               const completed = await this.coordinator.acceptChangeObservation(
@@ -6610,6 +6646,20 @@ export class WorkflowRuns extends Service {
                     this.assertVerifyRepairRetentionCurrent(latest, repairRetention),
                 },
               );
+              if (!nextWork)
+                return {
+                  ...completed,
+                  diagnostics: [
+                    ...completed.diagnostics,
+                    {
+                      level: 'warning',
+                      code: 'change.invalid-package-scope',
+                      message:
+                        invalid +
+                        '. Use run next to correct the Plan or run recover --to verify with the completed candidate.',
+                    },
+                  ],
+                };
               await this.ctx.workExecutionAuthority.recordWorkCreated(runId, nextWork);
               return { ...completed, value: await this.coordinator.status(runId) };
             }
@@ -8447,6 +8497,43 @@ export class WorkflowRuns extends Service {
     return this.coordinator.reserveVerifyEvidenceAttempt(runId, persist);
   }
 
+  private async assertRecoveryReview(state: RunState, id: string) {
+    const review = state.changeLifecycle?.legacyHandoff?.archiveReview;
+    const verification = state.changeLifecycle?.verificationInput;
+    if (
+      !review ||
+      !verification ||
+      review.id !== id ||
+      review.id !== 'recovery-' + review.report.sha256
+    )
+      throw new Error('Use the approved recovery review ID for Archive');
+    const report: unknown = JSON.parse(
+      (await new FileArtifactStore(this.workspaceRoot).read(review.report)).toString('utf8'),
+    );
+    if (
+      !report ||
+      typeof report !== 'object' ||
+      !('kind' in report) ||
+      !('verification' in report) ||
+      !('acceptanceSet' in report) ||
+      report.kind !== 'recovery-review' ||
+      report.verification !== verification.digest ||
+      report.acceptanceSet !== verification.acceptanceSetHash
+    )
+      throw new Error('Recovery review does not match the current input');
+    const { plan, fingerprint } = await this.ctx.evidenceCoordinator.plan(
+      verification.evidenceProfile.id,
+      state.runId,
+    );
+    if (
+      plan.nodes.length !== 1 ||
+      plan.nodes[0]?.type !== 'host-review' ||
+      fingerprint.digest !== verification.evidenceProfile.fingerprintDigest
+    )
+      throw new Error('Recovery inputs changed. Restore the reviewed candidate and policy.');
+    return review;
+  }
+
   private async reverifyArchiveIfFingerprintChanged(
     runId: string,
     state: RunState,
@@ -8460,6 +8547,11 @@ export class WorkflowRuns extends Service {
       lifecycle.specificationClosure ||
       lifecycle.publicationReceipt
     ) {
+      return null;
+    }
+    if (lifecycle.legacyHandoff?.archiveReview) {
+      await this.assertRecoveryReview(state, lifecycle.legacyHandoff.archiveReview.id);
+      if (force) throw new Error('Recovery review needs a fresh candidate');
       return null;
     }
     const refreshed = await this.ctx.evidenceCoordinator.plan(
@@ -8736,9 +8828,8 @@ export class WorkflowRuns extends Service {
           recovery.value.changeLifecycle?.phase !== 'archive')
       )
         return recovery;
-      const [state, evidence, projectSnapshot] = await Promise.all([
+      const [state, projectSnapshot] = await Promise.all([
         this.ctx.runStore.loadRun(input.runId),
-        this.ctx.evidenceCoordinator.status(input.attemptId),
         this.ctx.runStore.loadProjectSnapshot(input.runId),
       ]);
       const lifecycle = state.changeLifecycle;
@@ -8765,22 +8856,26 @@ export class WorkflowRuns extends Service {
           'Archive has a started or uncertain original execution; reconcile it before replacing preflight',
         );
       }
-      if (!evidence.bundle || !evidence.bundle.verificationReport) {
-        throw new Error('Archive Delivery requires a completed formal verification report');
-      }
-      if (
-        evidence.context.workflowBinding?.workflowRunId !== input.runId ||
-        evidence.bundle.acceptanceTrace?.verificationInputDigest !==
-          lifecycle.verificationInput.digest ||
-        evidence.bundle.acceptanceTrace.acceptanceSetHash !==
-          lifecycle.verificationInput.acceptanceSetHash ||
-        evidence.bundle.inputFingerprint !==
-          lifecycle.verificationInput.evidenceProfile.fingerprintDigest
-      ) {
-        throw new Error(
-          'Archive preflight requires the Bundle accepted for the current immutable Verification Input',
-        );
-      }
+      const verification = lifecycle.verificationInput;
+      const review = lifecycle.legacyHandoff?.archiveReview;
+      const anchor = await (async () => {
+        if (review) return this.assertRecoveryReview(state, input.attemptId);
+        const evidence = await this.ctx.evidenceCoordinator.status(input.attemptId);
+        if (!evidence.bundle || !evidence.bundle.verificationReport) {
+          throw new Error('Archive Delivery requires a completed formal verification report');
+        }
+        if (
+          evidence.context.workflowBinding?.workflowRunId !== input.runId ||
+          evidence.bundle.acceptanceTrace?.verificationInputDigest !== verification.digest ||
+          evidence.bundle.acceptanceTrace.acceptanceSetHash !== verification.acceptanceSetHash ||
+          evidence.bundle.inputFingerprint !== verification.evidenceProfile.fingerprintDigest
+        ) {
+          throw new Error(
+            'Archive preflight requires the Bundle accepted for the current immutable Verification Input',
+          );
+        }
+        return { id: evidence.bundle.bundleId, report: evidence.bundle.verificationReport };
+      })();
       const planningAuthority = await this.observeChangePlanning(state, lifecycle, signal);
       if (planningAuthority.status === 'unavailable')
         return this.planningObservationUnavailable(input.runId);
@@ -8795,13 +8890,15 @@ export class WorkflowRuns extends Service {
           signal,
         );
       }
-      const reverify = await this.reverifyArchiveIfFingerprintChanged(
-        input.runId,
-        state,
-        lifecycle,
-        signal,
-      );
-      if (reverify) return reverify;
+      if (!review) {
+        const reverify = await this.reverifyArchiveIfFingerprintChanged(
+          input.runId,
+          state,
+          lifecycle,
+          signal,
+        );
+        if (reverify) return reverify;
+      }
       await this.ctx.delivery.validateArchiveIntent(
         input.intent,
         input.policy,
@@ -8832,8 +8929,9 @@ export class WorkflowRuns extends Service {
         changeId: lifecycle.identity.changeId,
         verificationInputDigest: lifecycle.verificationInput.digest,
         acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
-        evidenceBundleId: evidence.bundle.bundleId,
-        verificationReport: evidence.bundle.verificationReport,
+        recoveryReviewId: review?.id,
+        evidenceBundleId: anchor.id,
+        verificationReport: anchor.report,
         intent,
         policy: input.policy,
         planningCompositionDigest: state.composition.compositionDigest,
@@ -8875,7 +8973,8 @@ export class WorkflowRuns extends Service {
         {
           reobserve: async (latest) => {
             await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
-            if (
+            if (review) await this.assertRecoveryReview(latest, input.attemptId);
+            else if (
               (await this.ctx.evidenceCoordinator.assessInputs(input.attemptId, input.runId)) !==
               'same'
             )
@@ -8986,7 +9085,9 @@ export class WorkflowRuns extends Service {
         );
         if (observed.fingerprint.digest !== verification.evidenceProfile.fingerprintDigest)
           throw new Error('Archive verification inputs changed before protected closure');
-        if (
+        if (latest.changeLifecycle?.legacyHandoff?.archiveReview)
+          await this.assertRecoveryReview(latest, archive.evidenceBundleId);
+        else if (
           (await this.ctx.evidenceCoordinator.assessBundleInputs(
             archive.evidenceBundleId,
             state.runId,
@@ -9404,6 +9505,7 @@ export class WorkflowRuns extends Service {
             changeId: archive.changeId,
             verificationInputDigest: archive.verificationInputDigest,
             acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
+            recoveryReviewId: lifecycle.legacyHandoff?.archiveReview?.id,
             evidenceBundleId: archive.evidenceBundleId,
             verificationReport: archive.verificationReport,
             intent: correctedIntent,
@@ -9862,7 +9964,11 @@ export class WorkflowRuns extends Service {
     const current = this.ctx.specification.identity();
     const same =
       expected.provider.id === current.id &&
-      expected.provider.version === current.version &&
+      (expected.provider.version === current.version ||
+        (current.id === 'openspec' &&
+          expected.provider.version === '1.14.3' &&
+          current.version === '2.4.1' &&
+          !!state.changeLifecycle?.planningDigest)) &&
       expected.provider.protocolVersion === current.protocolVersion;
     return same
       ? { status: 'same', reason: 'Specification Provider identity is unchanged' }

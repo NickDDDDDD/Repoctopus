@@ -201,7 +201,7 @@ describe('Change Run Desktop activation production slice', () => {
       );
       expect(activate).toHaveBeenCalledOnce();
       expect(recordComposition).toHaveBeenCalledOnce();
-      expect(recordWork).toHaveBeenCalledOnce();
+      expect(recordWork).not.toHaveBeenCalled();
       const startObservations = appendObservations.mock.calls
         .flatMap(([envelopes]) => envelopes)
         .filter((envelope) => envelope.eventType === 'platform.change-start');

@@ -8,6 +8,13 @@ export interface FileRunStoreConfig {
   workspaceRoot: string;
 }
 
+// Terminal recovery must work even when project composition can no longer boot.
+export function localRecoveryStore(
+  workspaceRoot: string,
+): Pick<RunStorePort, 'inspect' | 'commit' | 'recover'> {
+  return new FileRuntimeStore(workspaceRoot);
+}
+
 export class FileRunStoreProvider extends RunStore {
   protected readonly port: RunStorePort;
 

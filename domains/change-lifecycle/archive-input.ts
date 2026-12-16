@@ -89,6 +89,7 @@ export function createArchiveDeliveryInput(input: {
   changeId: string;
   verificationInputDigest: `sha256:${string}`;
   acceptedEvidenceBundleIds: readonly string[];
+  recoveryReviewId?: string | undefined;
   evidenceBundleId: string;
   verificationReport: ArtifactRef;
   intent: DeliveryIntentV3;
@@ -101,7 +102,10 @@ export function createArchiveDeliveryInput(input: {
   if (input.intent.changeId !== input.changeId) {
     throw new Error('Archive Delivery intent belongs to another Change');
   }
-  if (!input.acceptedEvidenceBundleIds.includes(input.evidenceBundleId)) {
+  const recovered =
+    input.recoveryReviewId === input.evidenceBundleId &&
+    input.evidenceBundleId === 'recovery-' + input.verificationReport.sha256;
+  if (!recovered && !input.acceptedEvidenceBundleIds.includes(input.evidenceBundleId)) {
     throw new Error('Archive Delivery requires an Evidence Bundle accepted by the Change Run');
   }
   if (

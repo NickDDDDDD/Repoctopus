@@ -1,3 +1,5 @@
+import { localRecoveryStore } from '../../plugins/run/file-run-store-provider.js';
+import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/legacy-recovery.js';
 import { withManagedWorkspace } from './worktree.js';
 import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
 import { recoverArchive } from '../../services/archive-upgrade.js';
@@ -206,6 +208,7 @@ const COMMANDS = new Set([
   'run present',
   'run record',
   'run resume',
+  'run recover',
   'run recover-archive',
   'run recover-design',
   'run upgrade-check',
@@ -232,6 +235,8 @@ function renderCliHelp(command: string): string {
     return 'Usage: repoctopus spec create --change <id> [--mode hotfix --no-spec-change] [--workspace <directory>] [--json]\nCreate a new OpenSpec change only after selecting its schema. Existing changes are preserved.';
   if (command === 'run start')
     return 'Usage: repoctopus run start --change <id> --target <branch> [--isolation current|branch|worktree] [--mode full|hotfix] [--protocol tasks-v1|legacy] [--json]\nNew Changes default to Full and tasks-v1. Read result.hostStep.';
+  if (command === 'run recover')
+    return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--evidence-file <json>] [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
     return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file>] [--auto] [--json]\nFill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or explicit publication is needed.';
   if (command === 'run work-outcome')
@@ -266,6 +271,10 @@ const CLI_FLAGS = new Set([
   'protocol',
   'shape-file',
   'candidate-file',
+  'to',
+  'reason',
+  'confirm',
+  'evidence-file',
   'auto',
   'no-spec-change',
   'tdd-mode',
@@ -351,6 +360,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec approval status', ['change']],
   ['spec approval review', ['change']],
   ['run status', ['run']],
+  ['run recover', ['run', 'to']],
   ['run recover-archive', ['run', 'archive-commit']],
   ['run recover-design', ['run']],
   ['run upgrade-check', ['run']],
@@ -427,6 +437,11 @@ function preflightCli(parsed: ParsedArguments): void {
     throw new Error('Use --shape-file or --candidate-file with run next');
   if (parsed.flags.has('archive-commit') && command !== 'run recover-archive')
     throw new Error('Use --archive-commit only with run recover-archive');
+  for (const flag of ['to', 'reason', 'confirm', 'evidence-file'])
+    if (parsed.flags.has(flag)) {
+      if (command !== 'run recover') throw new Error('Use --' + flag + ' only with run recover');
+      stringFlag(parsed, flag, { required: true });
+    }
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
   if (command === 'run start' && parsed.flags.has('change')) required.push('target');
   if (command === 'run archive-prepare' && !parsed.flags.has('attempt'))
@@ -469,7 +484,8 @@ function defaultWorkflowPath(): string {
 function nextActions(status: RunStatusView): string[] {
   const lifecycle = status.changeLifecycle;
   if (lifecycle) {
-    if (['completed', 'failed', 'migration_required'].includes(lifecycle.status)) return [];
+    if (['completed', 'failed', 'manually_ended', 'migration_required'].includes(lifecycle.status))
+      return [];
     if (status.continuation?.planningPresentation) {
       const presentation = status.continuation.planningPresentation;
       return [
@@ -2709,6 +2725,64 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
+  if (command === 'run recover') {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    const runId = stringFlag(parsed, 'run', { required: true })!;
+    const to = stringFlag(parsed, 'to');
+    if (to !== 'end' && to !== 'verify' && to !== 'archive')
+      throw new Error('Use --to verify, archive or end');
+    const file = stringFlag(parsed, 'evidence-file');
+    const confirm = stringFlag(parsed, 'confirm');
+    const reason = stringFlag(parsed, 'reason');
+    if (!!confirm !== !!reason?.trim()) throw new Error('Provide --confirm and --reason together');
+    const input: RecoveryRequest = {
+      runId,
+      to,
+      actor: userInfo().username,
+      ...(confirm && reason ? { confirm, reason } : {}),
+      ...(file
+        ? { evidence: (await readJsonFile(file)) as NonNullable<RecoveryRequest['evidence']> }
+        : {}),
+    };
+    if (to === 'end') {
+      const result = await endLocalRun(localRecoveryStore(workspace), input);
+      const diagnostics = [];
+      if (result.status !== 'preview') {
+        try {
+          const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+          try {
+            diagnostics.push(...(await app.context.workflowRuns.flushRecoveryTelemetry(runId)));
+          } finally {
+            await app.close();
+          }
+        } catch {
+          diagnostics.push({
+            level: 'warning' as const,
+            code: 'recovery.telemetry-pending',
+            message: 'Run ended locally. Telemetry export pending.',
+          });
+        }
+      }
+      return successEnvelope({ command, runId, result, diagnostics, nextActions: [] });
+    }
+    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+    try {
+      const result = await app.context.workflowRuns.recoverLegacy(input);
+      return successEnvelope({
+        command,
+        runId,
+        result,
+        nextActions:
+          result.status === 'blocked'
+            ? result.missing
+            : result.status === 'preview'
+              ? []
+              : ['repoctopus run status --run ' + runId + ' --json'],
+      });
+    } finally {
+      await app.close();
+    }
+  }
   if (command === 'run recover-archive') {
     const { workspace, policy } = await archiveRuntimeInputs(parsed);
     const runId = stringFlag(parsed, 'run', { required: true })!;

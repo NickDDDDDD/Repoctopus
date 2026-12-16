@@ -22,7 +22,7 @@ export function hostStep(status: RunStatusView) {
     '--json',
   ];
   if (
-    ['completed', 'failed', 'migration_required'].includes(lifecycle.status) ||
+    ['completed', 'failed', 'manually_ended', 'migration_required'].includes(lifecycle.status) ||
     c?.continuation === 'done'
   )
     return lifecycle.publicationReceipt

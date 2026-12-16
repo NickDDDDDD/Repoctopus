@@ -1,3 +1,4 @@
+import type { ArtifactRef } from '../evidence/types.js';
 import type { TaskRework } from './task-acceptance.js';
 import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 import type { SkillUsageSnapshot } from '../skill/types.js';
@@ -34,6 +35,8 @@ import type {
 } from './build-protocol.js';
 import {
   advanceBuildProtocol,
+  invalidPackageScope,
+  readyBuildPackage,
   assertBuildCheckEvidenceCurrent,
   compareBuildPlanAuthorizationEnvelope,
   suspendBuildProtocolForDesign,
@@ -65,6 +68,7 @@ export const CHANGE_RUN_STATUSES = [
   'completed',
   'failed',
   'migration_required',
+  'manually_ended',
 ] as const;
 export type RunStatus = (typeof CHANGE_RUN_STATUSES)[number];
 
@@ -306,6 +310,10 @@ export interface ChangeRunBlocker {
 export interface ChangeLifecycleState {
   /** Missing on persisted 1.2 Runs. Never infer protocol from phase or installed version. */
   protocol?: 'tasks-v1';
+  legacyHandoff?: {
+    strategyDigest: `sha256:${string}`;
+    archiveReview?: { id: string; report: ArtifactRef };
+  };
   scope?: ShapeScope;
   candidate?: TaskCandidate;
   rework?: TaskRework;
@@ -633,7 +641,7 @@ export type ChangeLifecycleObservation =
       completion: PackageCompletionEvidence;
       retentionInvalidation?: BuildInvalidation;
       workspaceCheckpoint: BuildWorkspaceCheckpoint;
-      work: WorkDescriptor;
+      work: WorkDescriptor | null;
       tasks: readonly SpecificationTask[];
     }
   | {
@@ -744,6 +752,16 @@ const blockerStatuses = new Set<RunStatus>(['blocked', 'failed', 'migration_requ
 export function assertChangeLifecycleSnapshot(
   snapshot: ChangeLifecycleSnapshot,
 ): asserts snapshot is ChangeLifecycleSnapshot {
+  if (snapshot.status === 'manually_ended') {
+    if (
+      snapshot.currentWork ||
+      snapshot.waitCondition ||
+      snapshot.blocker ||
+      !['build', 'verify', 'archive'].includes(snapshot.phase)
+    )
+      throw new Error('Invalid manually ended Run');
+    return;
+  }
   if (!phaseSet.has(snapshot.phase)) throw new Error(`Unknown Change phase: ${snapshot.phase}`);
   if (snapshot.protocol !== undefined && snapshot.protocol !== 'tasks-v1')
     throw new Error('Unknown lifecycle protocol');
@@ -1008,7 +1026,7 @@ export function applyChangeLifecycleTransition(options: {
   }
   return transitionResult(options.current, snapshot, transition.id);
 }
-function transitionResult(
+export function transitionResult(
   current: ChangeLifecycleSnapshot,
   snapshot: ChangeLifecycleSnapshot,
   transitionId: string,
@@ -1928,7 +1946,10 @@ export function evolveChangeLifecycle(options: {
       workspaceCheckpoint: observation.workspaceCheckpoint,
     });
     const expectedKind = buildProtocol.currentAction === 'check' ? 'build.check' : 'build.execute';
-    if (observation.work.kind !== expectedKind) {
+    const completed = new Set(buildProtocol.packageCompletions.map((item) => item.packageId));
+    const pending = readyBuildPackage(buildProtocol.plan!, completed);
+    const invalid = pending && invalidPackageScope(pending.packageKey, pending.writeScopes);
+    if (invalid ? observation.work !== null : observation.work?.kind !== expectedKind) {
       throw new Error('Runtime-selected Work does not match the next Build Action');
     }
     const previousTasks = current.tasks ?? [];
@@ -1955,7 +1976,11 @@ export function evolveChangeLifecycle(options: {
         waitCondition: null,
         blocker: null,
         tasks: observation.tasks,
-        buildProtocol,
+        // Preserve the original contracts and envelope. A replacement Plan
+        // retains matching completions and still needs approval for expansion.
+        buildProtocol: invalid
+          ? { ...buildProtocol, currentAction: 'plan', planEvidence: null }
+          : buildProtocol,
       },
     });
   }
@@ -2625,7 +2650,7 @@ export function projectChangeRun(
   ) {
     throw new Error('Change task progress is outside its valid range');
   }
-  const protocol = snapshot.buildProtocol;
+  const protocol = snapshot.status === 'manually_ended' ? undefined : snapshot.buildProtocol;
   const build: ChangeBuildSummary | null = protocol
     ? {
         action: protocol.currentAction,
