@@ -26,13 +26,18 @@ export async function reviewSpecificationApproval(options: {
   isolationOnly?: boolean;
   plannedIsolation?: ExecutionIsolation | null;
   hotfix?: boolean;
+  shape?: boolean;
 }): Promise<{
   decision: SpecificationApprovalDecision;
   comment?: string;
   isolation?: ExecutionIsolation;
 }> {
   const presentation = presentLifecycleDecision(
-    options.request.approvalPhase === 'open' ? 'specification-open' : 'specification-design',
+    options.shape
+      ? 'specification-shape'
+      : options.request.approvalPhase === 'open'
+        ? 'specification-open'
+        : 'specification-design',
     options.request.options,
     options.isolationOnly,
     options.plannedIsolation ?? undefined,

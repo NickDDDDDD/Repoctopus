@@ -218,7 +218,7 @@ describe('Change Run Desktop activation production slice', () => {
           result: 'created',
           bindingError: 'none',
           runCreated: true,
-          workCreated: true,
+          workCreated: false,
           checkpointChanged: true,
           recovery: 'none',
         }),
@@ -285,8 +285,9 @@ describe('Change Run Desktop activation production slice', () => {
         );
         expect(result.value.changeLifecycle).toMatchObject({
           identity: { changeId: scenario.changeId },
-          phase: 'open',
-          currentWork: { kind: 'change.intake' },
+          phase: 'shape',
+          protocol: 'tasks-v1',
+          currentWork: null,
         });
         const events = await app.context.runStore.loadTrajectory(result.value.state.runId);
         expect(events.filter((event) => event.type === 'desktop.activation')).toHaveLength(1);

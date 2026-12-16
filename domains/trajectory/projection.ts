@@ -11,6 +11,8 @@ import {
 } from './projection-view.js';
 import {
   CHANGE_PHASES,
+  LEGACY_PHASES,
+  TASK_PHASES,
   CHANGE_RUN_STATUSES,
   type ChangePhase,
   type RunStatus,
@@ -348,8 +350,8 @@ function emptyHealth(): ProjectedHealth {
   };
 }
 
-function emptyPhases(): ProjectedPhase[] {
-  return CHANGE_PHASES.map((phase) => ({
+function emptyPhases(phases: readonly ChangePhase[] = LEGACY_PHASES): ProjectedPhase[] {
+  return phases.map((phase) => ({
     phase,
     state: 'not-reported',
     attempts: [],
@@ -1224,6 +1226,16 @@ function projectChange(
   change.bindingRevalidations ??= [];
   const value = <T>(next: T | undefined, previous: T | null): T | null =>
     next === undefined ? previous : next;
+  if (
+    (envelope.correlation.phase === 'shape' || envelope.attributes.fromPhase === 'shape') &&
+    !change.phases.some(({ phase }) => phase === 'shape')
+  ) {
+    const reported = change.phases;
+    change.phases = emptyPhases(TASK_PHASES).map(
+      (item) => reported.find((previous) => previous.phase === item.phase) ?? item,
+    );
+    change.buildActions = [];
+  }
   projectRunDiagnostics(change, envelope);
   projectLifecycle(change, envelope);
   change.phase = change.lifecycle?.phase ?? value(envelope.correlation.phase, change.phase);

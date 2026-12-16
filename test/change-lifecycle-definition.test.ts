@@ -10,7 +10,7 @@ import {
   recoverChangeLifecycleSnapshot,
 } from '../domains/change-lifecycle/definition.js';
 import {
-  CHANGE_PHASES,
+  LEGACY_PHASES as CHANGE_PHASES,
   type ChangeLifecycleDefinition,
   type ChangeRunIdentity,
 } from '../domains/change-lifecycle/transition.js';
@@ -299,27 +299,30 @@ describe('Change lifecycle definition', () => {
     });
   });
 
-  it.each([1, undefined])('stops an active Run whose Verification Input schema is %s', (schemaVersion) => {
-    const persisted = {
-      ...createChangeLifecycleSnapshot({ identity }),
-      verificationInput: {
-        ...(schemaVersion === undefined ? {} : { schemaVersion }),
-        runId: identity.runId,
-      },
-    } as unknown as ReturnType<typeof createChangeLifecycleSnapshot>;
-
-    const recovered = recoverChangeLifecycleSnapshot({ persisted });
-    expect(recovered).toMatchObject({
-      compatibility: 'migration_required',
-      changed: true,
-      snapshot: {
-        status: 'migration_required',
-        currentWork: null,
-        blocker: {
-          code: 'change-lifecycle.verification-input-schema-drift',
-          evidenceIds: [`verification-input:v${String(schemaVersion)}`, 'verification-input:v4'],
+  it.each([1, undefined])(
+    'stops an active Run whose Verification Input schema is %s',
+    (schemaVersion) => {
+      const persisted = {
+        ...createChangeLifecycleSnapshot({ identity }),
+        verificationInput: {
+          ...(schemaVersion === undefined ? {} : { schemaVersion }),
+          runId: identity.runId,
         },
-      },
-    });
-  });
+      } as unknown as ReturnType<typeof createChangeLifecycleSnapshot>;
+
+      const recovered = recoverChangeLifecycleSnapshot({ persisted });
+      expect(recovered).toMatchObject({
+        compatibility: 'migration_required',
+        changed: true,
+        snapshot: {
+          status: 'migration_required',
+          currentWork: null,
+          blocker: {
+            code: 'change-lifecycle.verification-input-schema-drift',
+            evidenceIds: [`verification-input:v${String(schemaVersion)}`, 'verification-input:v4'],
+          },
+        },
+      });
+    },
+  );
 });

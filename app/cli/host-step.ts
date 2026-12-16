@@ -60,6 +60,21 @@ export function hostStep(status: RunStatusView) {
   if (c?.continuation === 'reconcile' && !publishReady) return step('reconcile');
   if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision')
     return step('decision', c?.humanDecision?.readArgv ?? command('decision'));
+  if (lifecycle.protocol === 'tasks-v1' && lifecycle.status === 'running') {
+    if (lifecycle.phase === 'shape')
+      return step('shape', command('next', '--shape-file', '<shape.json>'), [
+        'isolation',
+        'writeScopes',
+        'constraints',
+        ...(lifecycle.mode === 'hotfix' ? ['specBehaviorChanged'] : []),
+      ]);
+    if (lifecycle.phase === 'build')
+      return step('candidate', command('next', '--candidate-file', '<candidate.json>'), [
+        'expectedRevision',
+        'candidate.taskIds',
+        'candidate.commits',
+      ]);
+  }
   if (lifecycle.blocker?.code === 'verification-input-pending') return step('configure-verify');
   if (
     c?.reason === 'host-active' ||

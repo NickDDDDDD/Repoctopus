@@ -164,7 +164,19 @@ import {
   type ObservedVerifyGate,
 } from '../domains/change-lifecycle/verify-gate.js';
 import type { SpecificationTask } from '../domains/specification/types.js';
-import { normalizePlanningArtifacts } from '../domains/specification/artifacts.js';
+import {
+  createShapeScope,
+  assertTaskChanges,
+  assertCandidateHeads,
+  completedTasks,
+  type TaskScope,
+  type TaskCandidate,
+} from '../domains/change-lifecycle/task-flow.js';
+import { assertSpecificationTaskAcceptance } from '../domains/specification/tasks.js';
+import {
+  selectPlanningSchema,
+  normalizePlanningArtifacts,
+} from '../domains/specification/artifacts.js';
 import { completeSpecificationTaskDocument } from '../domains/specification/tasks.js';
 import type {
   ChangeLifecycleState,
@@ -227,7 +239,18 @@ import { BuildWorkOutcomeAcceptanceCoordinator } from './build-work-outcome-acce
 import { parseExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
 import type { WorkClaimRequest } from '../domains/action/types.js';
 
+export interface PrepareShapeInput extends TaskScope {
+  runId: string;
+  isolation?: ExecutionIsolation;
+  specBehaviorChanged?: boolean;
+}
+export interface SubmitCandidateInput {
+  runId: string;
+  expectedRevision: number;
+  candidate: TaskCandidate;
+}
 export interface StartChangeRunInput {
+  protocol?: 'legacy' | 'tasks-v1';
   workspaceId: string;
   workspaceRepositoryId: string;
   repositoryIds: readonly string[];
@@ -473,6 +496,9 @@ export class WorkflowRuns extends Service {
     signal?: AbortSignal,
   ): Promise<RuntimeResult<RunStatusView>> {
     return this.operations.run({ cancellable: false, signal }, async () => {
+      const legacy = input.protocol === 'legacy';
+      if (input.protocol !== undefined && !legacy && input.protocol !== 'tasks-v1')
+        throw new Error('Unsupported Change lifecycle protocol');
       const workspaceId = input.workspaceId.trim();
       const changeId = input.changeId.trim();
       if (!workspaceId) throw new Error('Change Run Workspace id is required');
@@ -537,7 +563,7 @@ export class WorkflowRuns extends Service {
         input.isolation === undefined ? undefined : parseExecutionIsolation(input.isolation);
       if (input.mode !== undefined && input.mode !== 'full' && input.mode !== 'hotfix')
         throw new Error('Change Run mode must be full or hotfix');
-      if (input.mode === 'hotfix' && (!plannedIsolation || executionMode || tddMode))
+      if (legacy && input.mode === 'hotfix' && (!plannedIsolation || executionMode || tddMode))
         throw new Error('Hotfix needs a prepared isolation and uses autonomous + direct');
       if (plannedIsolation) {
         await this.ctx.executionWorkspace.bind({
@@ -574,6 +600,7 @@ export class WorkflowRuns extends Service {
         throw error;
       }
       const lifecycle = createChangeLifecycleSnapshot({
+        ...(!legacy ? { protocol: 'tasks-v1' as const } : {}),
         identity: {
           workspaceId,
           changeId,
@@ -583,21 +610,22 @@ export class WorkflowRuns extends Service {
       const openSkills = await this.resolveLifecycleWorkSkills('change.intake', signal);
       if (input.mode === 'hotfix') lifecycle.mode = 'hotfix';
       lifecycle.skillCompositionDigest = openSkills.effectiveComposition.digest;
-      lifecycle.currentWork = createLifecyclePhaseWork({
-        runId,
-        checkEpoch: lifecycle.checkEpoch,
-        changeId,
-        definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-        kind: 'change.intake',
-        actionSkill: openSkills.actionSkill,
-        augmentationSkills: openSkills.augmentationSkills,
-        skillComposition: openSkills.skillComposition,
-        compositionDigest: this.ctx.compositionIdentity.current().compositionDigest,
-        projectSnapshotDigest: input.projectSnapshot.digest,
-        projectConfigDigest: input.projectConfigDigest,
-        workspaceRepositoryId: input.workspaceRepositoryId,
-        repositoryIds,
-      });
+      if (legacy)
+        lifecycle.currentWork = createLifecyclePhaseWork({
+          runId,
+          checkEpoch: lifecycle.checkEpoch,
+          changeId,
+          definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+          kind: 'change.intake',
+          actionSkill: openSkills.actionSkill,
+          augmentationSkills: openSkills.augmentationSkills,
+          skillComposition: openSkills.skillComposition,
+          compositionDigest: this.ctx.compositionIdentity.current().compositionDigest,
+          projectSnapshotDigest: input.projectSnapshot.digest,
+          projectConfigDigest: input.projectConfigDigest,
+          workspaceRepositoryId: input.workspaceRepositoryId,
+          repositoryIds,
+        });
       const triggerFacts = {
         workspaceId,
         changeId,
@@ -680,7 +708,8 @@ export class WorkflowRuns extends Service {
         runId,
         openSkills.effectiveComposition,
       );
-      await this.ctx.workExecutionAuthority.recordWorkCreated(runId, lifecycle.currentWork);
+      if (lifecycle.currentWork)
+        await this.ctx.workExecutionAuthority.recordWorkCreated(runId, lifecycle.currentWork);
       await this.recordChangeStartObservation({
         runId,
         workspaceId,
@@ -688,7 +717,7 @@ export class WorkflowRuns extends Service {
         result: 'created',
         bindingError: 'none',
         runCreated: true,
-        workCreated: true,
+        workCreated: !!lifecycle.currentWork,
         checkpointChanged: true,
         recovery: 'none',
       });
@@ -957,11 +986,20 @@ export class WorkflowRuns extends Service {
   async claimWork(input: WorkClaimRequest) {
     const state = await this.ctx.runStore.loadRun(input.runId);
     const lifecycle = state.changeLifecycle;
-    if (lifecycle?.mode === 'hotfix' && ['build', 'verify'].includes(lifecycle.phase)) {
+    if (
+      (lifecycle?.mode === 'hotfix' || lifecycle?.protocol === 'tasks-v1') &&
+      ['build', 'verify'].includes(lifecycle.phase)
+    ) {
+      if (lifecycle.scope && lifecycle.candidate)
+        assertCandidateHeads(
+          lifecycle.scope,
+          lifecycle.candidate,
+          await this.taskBinding(state, lifecycle.scope.intent),
+        );
       const planning = await this.observeChangePlanning(state, lifecycle);
       if (planning.status !== 'authorized') {
         throw new Error(
-          planning.status === 'invalid'
+          planning.status === 'invalid' && !lifecycle.scope
             ? 'Hotfix planning changed. Restore the approved scope or ask the user to switch this Run to full.'
             : planning.reason,
         );
@@ -995,6 +1033,8 @@ export class WorkflowRuns extends Service {
     return this.operations.run({ cancellable: false, signal }, async () => {
       const state = await this.ctx.runStore.loadRun(input.runId);
       const lifecycle = state.changeLifecycle;
+      if (lifecycle?.phase === 'shape')
+        return (await this.advanceShapeDecision(state, signal, input)).value;
       const verifyWait = lifecycle?.waitCondition;
       if (
         lifecycle?.phase === 'verify' &&
@@ -1699,7 +1739,8 @@ export class WorkflowRuns extends Service {
       projectConfigDigest: base.projectConfigDigest,
       workspaceRepositoryId: base.workspaceRepositoryId,
     };
-    const buildStrategyDigest = this.buildStrategy(state, lifecycle).semanticDigest;
+    const buildStrategyDigest =
+      lifecycle.scope?.digest ?? this.buildStrategy(state, lifecycle).semanticDigest;
     try {
       const observation = await this.ctx.specificationPlanning.observeAuthority({
         changeId: lifecycle.identity.changeId,
@@ -1805,6 +1846,15 @@ export class WorkflowRuns extends Service {
     }
     if (observation.status !== 'invalid') {
       throw new Error('Design revision requires confirmed planning invalidation');
+    }
+    if (lifecycle.protocol === 'tasks-v1') {
+      if (lifecycle.phase === 'archive')
+        throw new Error('Restore approved Shape before Archive. ' + observation.reason);
+      return this.coordinator.acceptChangeObservation(state.runId, {
+        kind: 'shape-revision',
+        expectedRevision: lifecycle.revision,
+        reason: observation.reason,
+      });
     }
     if (lifecycle.mode === 'hotfix') {
       const execution = state.workExecution;
@@ -2559,16 +2609,296 @@ export class WorkflowRuns extends Service {
     return publication ? { ...publication, repositoryId } : null;
   }
 
+  prepareShape(
+    input: PrepareShapeInput,
+    signal?: AbortSignal,
+  ): Promise<RuntimeResult<RunStatusView>> {
+    return this.operations.run({ cancellable: false, signal }, async () => {
+      const { runId } = input;
+      const state = await this.ctx.runStore.loadRun(runId);
+      const lifecycle = state.changeLifecycle;
+      if (
+        lifecycle?.protocol !== 'tasks-v1' ||
+        !['shape', 'build'].includes(lifecycle.phase) ||
+        !['running', 'waiting'].includes(state.status) ||
+        state.reconciliationRequired
+      )
+        throw new Error('Expected a current Shape Run');
+      const { changeId, workspaceId } = lifecycle.identity;
+      const planned = state.trigger?.facts.plannedIsolation;
+      const isolation = parseExecutionIsolation(input.isolation ?? planned);
+      if (planned && planned !== isolation)
+        throw new Error('Shape isolation must match the prepared checkout');
+      const intent = createExecutionWorkspaceIntent({ workspaceId, changeId, isolation });
+      const binding = await this.taskBinding(state, intent);
+      const scope = createShapeScope(
+        { intent, binding, writeScopes: input.writeScopes, constraints: input.constraints },
+        frozenProtectedBranches(state),
+      );
+      const schema = selectPlanningSchema({
+        ...(lifecycle.mode ? { mode: lifecycle.mode, userSelected: true } : {}),
+        ...(input.specBehaviorChanged !== undefined
+          ? { specBehaviorChanged: input.specBehaviorChanged }
+          : {}),
+      });
+      if (lifecycle.phase === 'build' && lifecycle.scope) {
+        const approved = lifecycle.scope;
+        const unchanged = createShapeScope(
+          { ...scope, binding: approved.binding },
+          frozenProtectedBranches(state),
+        );
+        if (
+          unchanged.digest === approved.digest &&
+          binding.localDigest === approved.binding.localDigest
+        ) {
+          const planning = await this.observeChangePlanning(state, lifecycle, signal);
+          if (planning.status === 'unavailable') throw new Error(planning.reason);
+          if (planning.status === 'authorized')
+            return { value: await this.coordinator.status(runId), diagnostics: [] };
+        }
+      }
+      const approvalPhase = lifecycle.mode === 'hotfix' ? 'open' : 'design';
+      const { changeBranch } = await this.loadChangePlanningContext(
+        state,
+        lifecycle,
+        approvalPhase,
+      );
+      let tasks: readonly SpecificationTask[] = [];
+      const assessment = await this.ctx.specificationPlanning.assess({
+        changeId,
+        decisionRunId: runId,
+        approvalPhase,
+        changeBranch,
+        buildStrategyDigest: scope.digest,
+        approvalScope: 'shape:' + scope.digest,
+        ...(signal ? { signal } : {}),
+        preflight: async ({ manifest }) => {
+          if (manifest.schema.schemaName !== schema)
+            throw new Error('Shape requires the ' + schema + ' OpenSpec schema');
+          tasks = (await this.ctx.specification.tasks(changeId, signal)).tasks;
+          assertSpecificationTaskAcceptance(tasks);
+          return { evidenceDigests: [approvedAcceptanceSet(tasks).acceptanceSetHash] };
+        },
+      });
+      const approval = assessment.approval;
+      if (!approval || assessment.status === 'blocked') throw new Error(assessment.reason);
+      const { requestId, proposalHash } = approval.decisionRequest;
+      if (
+        lifecycle.waitCondition?.kind === 'human-decision' &&
+        lifecycle.waitCondition.requestId === requestId &&
+        lifecycle.waitCondition.proposalDigest === proposalHash
+      )
+        return this.advanceShapeDecision(state, signal);
+      return this.coordinator.acceptChangeObservation(runId, {
+        kind: 'shape-proposed',
+        expectedRevision: lifecycle.revision,
+        scope,
+        tasks,
+        requestId,
+        proposalDigest: proposalHash,
+        inputDigest: approval.snapshot.planningManifestDigest,
+      });
+    });
+  }
+
+  private async taskBinding(state: RunState, intent: ExecutionWorkspaceIntent) {
+    if (!this.projectInput || state.reconciliationRequired)
+      throw new Error('Restore the registered workspace before continuing Tasks');
+    const [previous, project, config] = await Promise.all([
+      this.ctx.runStore.loadProjectSnapshot(state.runId),
+      this.ctx.project.snapshot(this.projectInput),
+      loadProjectConfig(this.workspaceRoot),
+    ]);
+    if (
+      reconcileProjectSnapshots(previous, project).requiresReconciliation ||
+      project.diagnostics.length
+    )
+      throw new Error(
+        'Shape workspace identity changed. Restore the registered repositories, branches and remotes.',
+      );
+    if ('sha256:' + config.effectiveDigest !== state.trigger?.facts.projectConfigDigest)
+      throw new Error(
+        'Project policies changed. Restore the approved constraints before continuing.',
+      );
+    const binding = await this.bindExecutionWorkspaceIntent(state, intent, project);
+    if (
+      binding.repositories.some(
+        (repo) =>
+          !project.repositories.some(
+            (snapshot) =>
+              snapshot.id === repo.repositoryId &&
+              snapshot.branch === repo.branch &&
+              snapshot.head === repo.head,
+          ),
+      )
+    )
+      throw new Error('Shape checkout differs from the registered repository');
+    return binding;
+  }
+
+  private async advanceShapeDecision(
+    state: RunState,
+    signal?: AbortSignal,
+    input?: DecideChangeRunInput,
+  ): Promise<RuntimeResult<RunStatusView>> {
+    const { runId } = state;
+    const lifecycle = state.changeLifecycle!;
+    const scope = lifecycle.scope;
+    const wait = lifecycle.waitCondition;
+    if (!scope || wait?.kind !== 'human-decision' || state.status !== 'waiting')
+      throw new Error('Prepare Shape before deciding');
+    const { changeId } = lifecycle.identity;
+    const approvalPhase = lifecycle.mode === 'hotfix' ? 'open' : 'design';
+    const { requestId, proposalDigest, inputDigest } = wait;
+    if (
+      input &&
+      (input.response.requestId !== requestId ||
+        input.response.proposalHash !== proposalDigest ||
+        (input.isolation && input.isolation !== scope.intent.isolation))
+    )
+      throw new Error('Shape proposal changed');
+    const saved = await this.ctx.specificationPlanning.status(changeId, approvalPhase);
+    if (!input && !saved?.decision)
+      return { value: await this.coordinator.status(runId), diagnostics: [] };
+    const assertScope = async () => {
+      const binding = await this.taskBinding(state, scope.intent);
+      const current = createShapeScope({ ...scope, binding }, frozenProtectedBranches(state));
+      if (current.digest !== scope.digest)
+        throw new Error('Reconfirm Shape for changed repository or branch');
+    };
+    await assertScope();
+    const { approval, validation } = await this.ctx.specificationPlanning.assertCurrentProposal(
+      changeId,
+      approvalPhase,
+      requestId,
+      proposalDigest,
+    );
+    if (
+      approval.snapshot.buildStrategyDigest !== scope.digest ||
+      approval.snapshot.planningManifestDigest !== inputDigest
+    )
+      throw new Error('Shape scope or approval changed');
+    const decided = input
+      ? await this.ctx.specificationPlanning.decide({
+          changeId,
+          approvalPhase,
+          response: input.response,
+          actor: input.actor,
+          recordedViaRunId: runId,
+          isolation: scope.intent.isolation,
+          ...(input.interaction ? { interaction: input.interaction } : {}),
+        })
+      : approval;
+    if (decided.status !== 'approved')
+      return this.coordinator.acceptChangeObservation(runId, {
+        kind: 'shape-revision',
+        expectedRevision: lifecycle.revision,
+        reason: decided.status,
+      });
+    const evidenceIds = [validation.validationDigest, decided.decision!.approvalHash!];
+    const acceptance = this.specificationGateAcceptance(
+      lifecycle,
+      approvalPhase,
+      {
+        approval: decided,
+        validation,
+        status: 'approved',
+        reason: 'Shape approved',
+        evidenceDigests: evidenceIds,
+      },
+      signal,
+      lifecycle.tasks,
+    );
+    return this.coordinator.acceptChangeObservation(
+      runId,
+      { kind: 'shape-approved', requestId, proposalDigest, inputDigest, evidenceIds },
+      {
+        ...acceptance,
+        reobserve: async () => {
+          await assertScope();
+          await acceptance.reobserve();
+        },
+      },
+    );
+  }
+
+  private async assertTaskCandidate(state: RunState, candidate: TaskCandidate) {
+    const scope = state.changeLifecycle?.scope;
+    if (!scope) throw new Error('No approved Shape');
+    const binding = await this.taskBinding(state, scope.intent);
+    assertCandidateHeads(scope, candidate, binding);
+    const git = this.ctx.executionWorkspace;
+    for (const repo of binding.repositories) {
+      const base = scope.binding.repositories.find(
+        (item) => item.repositoryId === repo.repositoryId,
+      )!;
+      if (!(await git.isCheckoutClean(repo.checkoutPath)))
+        throw new Error('Commit or isolate pending changes in ' + repo.repositoryId);
+      if (base.head === repo.head) continue;
+      if (
+        !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId) ||
+        !(await git.isAncestor(repo.checkoutPath, base.head, repo.head))
+      )
+        throw new Error('Unauthorized candidate HEAD in ' + repo.repositoryId);
+      assertTaskChanges(
+        scope,
+        repo.repositoryId,
+        await git.commitPaths(repo.checkoutPath, base.head, repo.head),
+      );
+    }
+    await this.assertRuntimeOutputUntracked(binding);
+  }
+
+  submitCandidate(
+    input: SubmitCandidateInput,
+    signal?: AbortSignal,
+  ): Promise<RuntimeResult<RunStatusView>> {
+    return this.operations.run({ cancellable: false, signal }, async () => {
+      const { runId, candidate } = input;
+      if (!candidate || !Array.isArray(candidate.taskIds) || !Array.isArray(candidate.commits))
+        throw new Error('Provide candidate.taskIds and candidate.commits for this Build revision');
+      const state = await this.ctx.runStore.loadRun(runId);
+      const lifecycle = state.changeLifecycle;
+      if (lifecycle?.protocol !== 'tasks-v1' || state.status !== 'running')
+        throw new Error('Expected an active Tasks Run');
+      if (lifecycle.candidate && canonicalJson(lifecycle.candidate) === canonicalJson(candidate))
+        return { value: await this.coordinator.status(runId), diagnostics: [] };
+      if (
+        lifecycle.phase !== 'build' ||
+        input.expectedRevision !== lifecycle.revision ||
+        !lifecycle.tasks
+      )
+        throw new Error('Stale Build candidate');
+      const planning = await this.observeChangePlanning(state, lifecycle, signal);
+      if (planning.status === 'unavailable') throw new Error(planning.reason);
+      if (planning.status === 'invalid')
+        return this.coordinator.acceptChangeObservation(runId, {
+          kind: 'shape-revision',
+          expectedRevision: lifecycle.revision,
+          reason: planning.reason,
+        });
+      const tasks = completedTasks(lifecycle.tasks, candidate);
+      await this.assertTaskCandidate(state, candidate);
+      return this.prepareChangeVerification(
+        { ...state, changeLifecycle: { ...lifecycle, tasks } },
+        planning.workspaceRepositoryId,
+        signal,
+        candidate,
+      );
+    });
+  }
+
   private async prepareChangeVerification(
     state: RunState,
     workspaceRepositoryId: string,
     signal?: AbortSignal,
+    candidate?: TaskCandidate,
   ): Promise<RuntimeResult<RunStatusView>> {
     const { runId } = state;
     const lifecycle = state.changeLifecycle!;
     const check = lifecycle.buildProtocol?.checkEvidence;
     const profileId = state.trigger?.facts.verificationProfileId;
-    if (!check?.accepted || typeof profileId !== 'string' || !profileId) {
+    if ((!candidate && !check?.accepted) || typeof profileId !== 'string' || !profileId) {
       throw new Error('Preparing Verify requires an accepted Build Check and a Profile identity');
     }
     const pending = async (message: string): Promise<RuntimeResult<RunStatusView>> => ({
@@ -2576,8 +2906,20 @@ export class WorkflowRuns extends Service {
       diagnostics: [{ level: 'info', code: 'change.verify-configuration-required', message }],
     });
     const assertBuild = async (latest: RunState) => {
+      if (candidate) {
+        if (
+          latest.changeLifecycle?.phase !== 'build' ||
+          latest.changeLifecycle.revision !== lifecycle.revision
+        )
+          throw new Error('Build candidate changed before Verify');
+        await this.assertTaskCandidate(latest, candidate);
+        const authority = await this.observeChangePlanning(latest, latest.changeLifecycle, signal);
+        if (authority.status !== 'authorized') throw new Error(authority.reason);
+        return null;
+      }
       if (
         !this.projectInput ||
+        !check ||
         latest.changeLifecycle?.buildProtocol?.checkEvidence?.evidenceId !== check.evidenceId
       ) {
         throw new Error('Preparing Verify requires the current accepted Build Check');
@@ -2607,11 +2949,9 @@ export class WorkflowRuns extends Service {
     };
     const config = await loadProjectConfig(this.workspaceRoot);
     if (!config.shared.profiles.some(({ id }) => id === profileId)) {
-      return pending(
-        `Build Check passed. Configure the Verify Profile '${profileId}' and resume this Run.`,
-      );
+      return pending(`Configure the Verify Profile '${profileId}' and resume this Run.`);
     }
-    const publication = await assertBuild(state);
+    const publication = candidate ? null : await assertBuild(state);
     const currentConfigDigest = `sha256:${config.effectiveDigest}`;
     if (currentConfigDigest !== state.trigger?.facts.projectConfigDigest && !publication) {
       return pending('Commit the approved Verify Profile update before resuming this Run.');
@@ -2670,12 +3010,20 @@ export class WorkflowRuns extends Service {
     }
     const advanced = await this.coordinator.acceptChangeObservation(
       runId,
-      {
-        kind: 'build-verification-ready',
-        buildCheckEvidenceId: check.evidenceId,
-        verificationInput,
-        work,
-      },
+      candidate
+        ? {
+            kind: 'tasks-submitted',
+            expectedRevision: lifecycle.revision,
+            candidate,
+            verificationInput,
+            work,
+          }
+        : {
+            kind: 'build-verification-ready',
+            buildCheckEvidenceId: check!.evidenceId,
+            verificationInput,
+            work,
+          },
       {
         reobserve: async (latest) => {
           const refreshedPublication = await assertBuild(latest);
@@ -3197,9 +3545,19 @@ export class WorkflowRuns extends Service {
       this.ctx.project.snapshot(this.projectInput),
     ]);
     const observed = await this.bindExecutionWorkspace(state, lifecycle, current);
-    const authority = classifyEvidenceWorkspaceRecovery({ state, previous, current, observed });
-    if (authority.conflicts.length)
-      throw new Error(`Evidence workspace authority changed: ${authority.conflicts.join(', ')}`);
+    if (lifecycle.protocol === 'tasks-v1') {
+      if (
+        !lifecycle.scope ||
+        !lifecycle.candidate ||
+        reconcileProjectSnapshots(previous, current).requiresReconciliation
+      )
+        throw new Error('Missing or changed Shape workspace');
+      assertCandidateHeads(lifecycle.scope, lifecycle.candidate, observed);
+    } else {
+      const authority = classifyEvidenceWorkspaceRecovery({ state, previous, current, observed });
+      if (authority.conflicts.length)
+        throw new Error(`Evidence workspace authority changed: ${authority.conflicts.join(', ')}`);
+    }
     if (checkPlanning) {
       const planning = await this.observeChangePlanning(state, lifecycle, signal);
       if (planning.status === 'unavailable') {
@@ -4314,6 +4672,14 @@ export class WorkflowRuns extends Service {
     }
     const preflightLifecycle = preflight.changeLifecycle;
     if (
+      preflightLifecycle?.protocol === 'tasks-v1' &&
+      ['shape', 'build'].includes(preflightLifecycle.phase)
+    ) {
+      if (preflightLifecycle.phase === 'shape' && preflight.status === 'waiting')
+        return this.advanceShapeDecision(preflight, signal);
+      return { value: await this.coordinator.status(runId), diagnostics: [] };
+    }
+    if (
       preflightLifecycle?.waitCondition?.kind === 'human-decision' &&
       preflightLifecycle.waitCondition.verifyRepair
     )
@@ -4494,8 +4860,15 @@ export class WorkflowRuns extends Service {
             const lifecycle = state.changeLifecycle;
             if (
               (lifecycle.phase === 'build' && work.kind !== 'build.plan') ||
-              (lifecycle.mode === 'hotfix' && ['build', 'verify'].includes(lifecycle.phase))
+              ((lifecycle.mode === 'hotfix' || lifecycle.protocol === 'tasks-v1') &&
+                ['build', 'verify'].includes(lifecycle.phase))
             ) {
+              if (lifecycle.scope && lifecycle.candidate)
+                assertCandidateHeads(
+                  lifecycle.scope,
+                  lifecycle.candidate,
+                  await this.taskBinding(state, lifecycle.scope.intent),
+                );
               const planning = await this.observeChangePlanning(state, lifecycle, signal);
               if (planning.status === 'unavailable')
                 return this.planningObservationUnavailable(runId);
@@ -7696,6 +8069,17 @@ export class WorkflowRuns extends Service {
         if (!reason.includes('input fingerprint changed before Evidence execution')) {
           return this.preserveUnsettledVerify(state, attemptId, null, reason, 'reobserve');
         }
+        if (lifecycle.protocol === 'tasks-v1') {
+          const updated = await this.coordinator.acceptChangeObservation(input.runId, {
+            kind: 'tasks-rework',
+            expectedRevision: lifecycle.revision,
+            reason,
+          });
+          return {
+            value: { attemptId, bundleId: null, gate: 'blocked', run: updated.value },
+            diagnostics: updated.diagnostics,
+          };
+        }
         const classification = 'evidence-drift' as const;
         const continuation = await this.createVerifyFailureContinuation(
           state,
@@ -7822,6 +8206,17 @@ export class WorkflowRuns extends Service {
           !result.bundle.findings.some((finding) => finding.code === 'evidence-not-collected')
         ) {
           return preserveEvaluated(rejected.reason, 'reobserve');
+        }
+        if (lifecycle.protocol === 'tasks-v1') {
+          const updated = await this.coordinator.acceptChangeObservation(input.runId, {
+            kind: 'tasks-rework',
+            expectedRevision: lifecycle.revision,
+            reason: rejected.reason,
+          });
+          return {
+            value: { attemptId, bundleId: gate.bundleId, gate: 'blocked', run: updated.value },
+            diagnostics: [...updated.diagnostics, evidenceDiagnostic],
+          };
         }
         let continuation: Awaited<ReturnType<WorkflowRuns['createVerifyFailureContinuation']>>;
         try {
@@ -8081,6 +8476,29 @@ export class WorkflowRuns extends Service {
     head: string,
     targetHead: string,
   ): Promise<void> {
+    const { scope, candidate } = state.changeLifecycle ?? {};
+    if (scope) {
+      const original = scope.binding.repositories.find(
+        (repo) => repo.repositoryId === repositoryId,
+      );
+      const accepted = candidate?.commits.find((repo) => repo.repositoryId === repositoryId);
+      if (
+        !original ||
+        original.branch !== sourceBranch ||
+        accepted?.head !== head ||
+        !scope.writeScopes.some((item) => item.repositoryId === repositoryId)
+      )
+        throw new Error(
+          'Archive requires a writable repository and its accepted candidate: ' + repositoryId,
+        );
+      const git = this.ctx.executionWorkspace;
+      if (!(await git.isAncestor(checkoutPath, original.head, targetHead)))
+        throw new Error(
+          'Archive target does not contain the approved Shape base in ' + repositoryId,
+        );
+      assertTaskChanges(scope, repositoryId, await git.commitPaths(checkoutPath, targetHead, head));
+      return;
+    }
     const protocol = state.changeLifecycle?.buildProtocol;
     if (
       !protocol?.plan ||
@@ -8144,7 +8562,7 @@ export class WorkflowRuns extends Service {
     policy: DeliveryPolicy,
   ): Promise<void> {
     const lifecycle = state.changeLifecycle!;
-    if (!lifecycle.buildProtocol?.planEvidence || routes.length === 0) return;
+    if ((!lifecycle.scope && !lifecycle.buildProtocol?.planEvidence) || routes.length === 0) return;
     const project = await this.ctx.project.snapshot(this.projectInput!);
     const observed = await this.bindExecutionWorkspace(state, lifecycle, project);
     await Promise.all(
@@ -8432,7 +8850,10 @@ export class WorkflowRuns extends Service {
       changeId: lifecycle.identity.changeId,
       compositionDigest: state.composition.compositionDigest,
       ...(lifecycle.mode === 'hotfix'
-        ? { hotfixStrategyDigest: this.buildStrategy(state, lifecycle).semanticDigest }
+        ? {
+            hotfixStrategyDigest:
+              lifecycle.scope?.digest ?? this.buildStrategy(state, lifecycle).semanticDigest,
+          }
         : {}),
     };
   }

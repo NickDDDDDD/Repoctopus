@@ -5,6 +5,7 @@ import type { ExecutionIsolation } from './build-protocol.js';
 
 export const HUMAN_DECISION_RESPONSE_MAX_BYTES = 64 * 1024;
 export type LifecycleDecisionKind =
+  | 'specification-shape'
   | 'specification-open'
   | 'specification-design'
   | 'workspace-intent-revision'
@@ -26,7 +27,7 @@ export interface LifecycleHumanDecisionResponse {
   apiVersion: 'repoctopus/v1alpha1';
   kind: 'LifecycleHumanDecisionResponse';
   runId: string;
-  phase: 'open' | 'design' | 'build' | 'verify';
+  phase: 'shape' | 'open' | 'design' | 'build' | 'verify';
   decisionKind: LifecycleDecisionKind;
   requestId: string;
   proposalHash: `sha256:${string}`;
@@ -72,6 +73,12 @@ export function requiresDecisionIsolation(kind: LifecycleDecisionKind): boolean 
 }
 
 const decisionCopy = {
+  'specification-shape': {
+    question: 'Approve the Shape requirements, acceptance criteria, isolation and write scope?',
+    approve: 'Allow the agent to execute the approved Tasks in Build.',
+    revise: 'Revise Shape and review it again before starting Build.',
+    reject: 'Decline this proposal and stop this approval path.',
+  },
   'specification-open': {
     question: 'Does the Open proposal describe the change you want?',
     approve: 'Accept this scope and continue to Design after selecting how to isolate the work.',
@@ -237,6 +244,7 @@ export function parseLifecycleHumanDecisionResponse(
   if (item.apiVersion !== 'repoctopus/v1alpha1' || item.kind !== 'LifecycleHumanDecisionResponse')
     throw new Error('Unsupported Human Decision response version or kind');
   const phases = {
+    'specification-shape': 'shape',
     'specification-open': 'open',
     'specification-design': 'design',
     'workspace-intent-revision': 'open',

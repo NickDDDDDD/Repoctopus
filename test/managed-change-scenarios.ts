@@ -284,6 +284,8 @@ export function testManagedChanges(scenarios: ManagedScenario[]) {
         args: [
           'run',
           'start',
+          '--protocol',
+          'legacy',
           '--workspace',
           workspace,
           '--change',
@@ -2777,6 +2779,8 @@ export function testWorkspaceRecovery() {
       args: [
         'run',
         'start',
+        '--protocol',
+        'legacy',
         '--workspace',
         workspace,
         '--change',

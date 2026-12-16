@@ -278,6 +278,26 @@ export function projectLifecycleNextActions(
         label: 'Refresh the authorized Archive publication preflight',
       },
     ];
+  if (snapshot.protocol === 'tasks-v1') {
+    if (snapshot.phase === 'shape')
+      return snapshot.waitCondition
+        ? [{ id: 'shape.decision', kind: 'decision', label: 'Confirm Shape scope and acceptance' }]
+        : [
+            {
+              id: 'shape.prepare',
+              kind: 'work',
+              label: 'Prepare OpenSpec artifacts and propose Shape scope',
+            },
+          ];
+    if (snapshot.phase === 'build')
+      return [
+        {
+          id: 'build.candidate',
+          kind: 'work',
+          label: 'Execute approved Tasks and submit candidate commits',
+        },
+      ];
+  }
   if (snapshot.phase === 'open') {
     if (snapshot.currentWork) {
       if (

@@ -68,7 +68,16 @@ it('strictly validates changing drafts without writing any Run and rejects a dif
   const change = 'validation-authority';
   await git('switch', '-c', 'change/' + change);
   await git('push', '-u', 'origin', 'HEAD');
-  const { runId } = await cli('run', 'start', '--change', change, '--target', 'main');
+  const { runId } = await cli(
+    'run',
+    'start',
+    '--protocol',
+    'legacy',
+    '--change',
+    change,
+    '--target',
+    'main',
+  );
   const store = path.join(cwd, '.repoctopus', 'runs', runId!);
   const persisted = () =>
     Promise.all(

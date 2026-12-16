@@ -250,6 +250,9 @@ const CLI_FLAGS = new Set([
   'remote',
   'profile',
   'execution-mode',
+  'protocol',
+  'shape-file',
+  'candidate-file',
   'tdd-mode',
   'mode',
   'workflow',
@@ -382,6 +385,13 @@ function preflightCli(parsed: ParsedArguments): void {
     !['run upgrade-check', 'run recover-design'].includes(command)
   )
     throw new Error('Use --reviewed-targets only with run upgrade-check or run recover-design');
+  if (parsed.flags.has('protocol') && (command !== 'run start' || !parsed.flags.has('change')))
+    throw new Error('Use --protocol with run start --change');
+  if (
+    (parsed.flags.has('shape-file') || parsed.flags.has('candidate-file')) &&
+    command !== 'run next'
+  )
+    throw new Error('Use --shape-file or --candidate-file with run next');
   if (parsed.flags.has('archive-commit') && command !== 'run recover-archive')
     throw new Error('Use --archive-commit only with run recover-archive');
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
@@ -1363,6 +1373,9 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     : undefined;
   if (mode !== undefined && (!changeId || (mode !== 'hotfix' && mode !== 'full')))
     throw new Error('Use --mode full|hotfix when starting a Change');
+  const protocol = stringFlag(parsed, 'protocol', { fallback: 'tasks-v1' });
+  if (protocol !== 'legacy' && protocol !== 'tasks-v1')
+    throw new Error('Use --protocol tasks-v1|legacy');
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
@@ -1390,10 +1403,12 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           tddMode?: 'tdd' | 'direct';
           isolation?: ReturnType<typeof parseExecutionIsolation>;
           mode?: 'full' | 'hotfix';
+          protocol: 'legacy' | 'tasks-v1';
           protectedBranches?: readonly string[];
         },
         RuntimeResult<RunStatusView>
       >('run.change.start', {
+        protocol,
         workspaceId: config.shared.workspace.id,
         workspaceRepositoryId: config.shared.workspace.repositoryId,
         repositoryIds: config.shared.repositories.map((repository) => repository.id),
@@ -1545,10 +1560,24 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute<
-      { runId: string },
-      RuntimeResult<RunStatusView>
-    >('run.next', { runId });
+    const shape = stringFlag(parsed, 'shape-file');
+    const candidate = stringFlag(parsed, 'candidate-file');
+    if (shape && candidate) throw new Error('Submit Shape or a candidate separately');
+    const file = shape ?? candidate;
+    const data: unknown = file
+      ? JSON.parse((await readFile(path.resolve(file), 'utf8')).replace(/^\uFEFF/u, ''))
+      : {};
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      ('runId' in data && data.runId !== runId)
+    )
+      throw new Error('Expected a JSON object for this Run');
+    const result = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
+      shape ? 'run.shape.prepare' : candidate ? 'run.candidate.submit' : 'run.next',
+      { ...data, runId },
+    );
     return successEnvelope({
       command: 'run next',
       runId,
@@ -1998,7 +2027,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     const lifecycle = status.changeLifecycle;
     if (
       !lifecycle ||
-      !['open', 'design', 'build', 'verify'].includes(lifecycle.phase) ||
+      !['shape', 'open', 'design', 'build', 'verify'].includes(lifecycle.phase) ||
       lifecycle.status !== 'waiting' ||
       lifecycle.waitCondition?.kind !== 'human-decision'
     ) {
@@ -2120,7 +2149,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
         nextActions: [`repoctopus run next --run ${runId}`],
       });
     }
-    if (lifecycle.phase !== 'open' && lifecycle.phase !== 'design') {
+    if (lifecycle.phase !== 'open' && lifecycle.phase !== 'design' && lifecycle.phase !== 'shape') {
       throw new Error('Unsupported lifecycle Human Decision');
     }
     const approval = await app.context.commandRouter.execute<
@@ -2128,13 +2157,21 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       SpecificationApprovalState | null
     >('specification.approval.status', {
       changeId: lifecycle.identity.changeId,
-      approvalPhase: lifecycle.phase,
+      approvalPhase:
+        lifecycle.phase === 'shape'
+          ? lifecycle.mode === 'hotfix'
+            ? 'open'
+            : 'design'
+          : lifecycle.phase,
     });
     if (
       !approval ||
       !decisionView.requiresSubmission ||
       (approval.status !== 'awaiting_approval' &&
-        !(lifecycle.phase === 'open' && decisionView.status === 'accepted')) ||
+        !(
+          (lifecycle.phase === 'open' || lifecycle.phase === 'shape') &&
+          decisionView.status === 'accepted'
+        )) ||
       approval.decisionRequest.requestId !== lifecycle.waitCondition.requestId ||
       approval.decisionRequest.proposalHash !== lifecycle.waitCondition.proposalDigest
     ) {
@@ -2153,6 +2190,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     const selected = await reviewSpecificationApproval({
       request: approval.decisionRequest,
       review: decisionView.presentation!.review,
+      shape: lifecycle.phase === 'shape',
       input: process.stdin,
       output: process.stdout,
       selectIsolation: decisionView.requiredInputs.approve.includes('isolation'),
