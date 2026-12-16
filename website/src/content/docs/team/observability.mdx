@@ -21,6 +21,17 @@ import { version } from '../../../lib/release';
 
 下载<a href={`https://github.com/NickDDDDDD/Repoctopus/blob/v${version}/deploy/signoz/workflow-health.json`}>当前版本的看板文件</a>原始 JSON。在 SigNoz 选择 **Dashboards → New dashboard → Import JSON**，导入文件并选定统计时段。
 
+<details>
+<summary>命令行 · 查找已安装的看板文件</summary>
+
+Windows 上全局安装了 Repoctopus 时，可以直接导入这个路径指向的文件。
+
+```powershell
+Join-Path (npm.cmd root --global) 'repoctopus/deploy/signoz/workflow-health.json'
+```
+
+</details>
+
 ## 判断等待、失败和返工
 
 | 面板 | 你要核对什么 |

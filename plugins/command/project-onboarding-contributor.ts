@@ -25,6 +25,13 @@ const plugin = ((context: Context) => {
           ),
       }),
       context.commandRouter.register({
+        name: 'project.refresh-guides',
+        execute: ({ input }) =>
+          context.projectOnboarding.refreshGuides(
+            input as { workspace: string; preview?: boolean },
+          ),
+      }),
+      context.commandRouter.register({
         name: 'project.install-entry-skills',
         execute: ({ input }) =>
           context.projectOnboarding.installEntrySkills(

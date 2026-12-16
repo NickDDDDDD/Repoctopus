@@ -18,7 +18,7 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
     ),
   );
   // Reconstruct the actual pre-handoff catalog (80675e2a). Never mix today's
-  // Git-only delivery and lifecycle descriptors into a historical source.
+  // Git-only delivery, lifecycle and guide refresh descriptors into a historical source.
   const baseline = structuredClone(target);
   for (const [id, codeDigest, descriptorDigest] of [
     [
@@ -50,6 +50,11 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
       'project-onboarding',
       'sha256:ef66d78dfd37c27f18623ee4ddd967f2b3dd81c4b9c1a089247acc87658ab13d',
       'sha256:2fd25391fdb8f6faddc5fdb37220e0fd428dec920ecdbade6462c51b0693beae',
+    ],
+    [
+      'project-onboarding-command',
+      'sha256:b226cbf9b5ade3bd20ee20b26e36726baad6d71ef7bc7f2f43c39f5a4b77e1ee',
+      'sha256:c3c3de4880d9c2bbc09a0cb37ca4cf2cadd804cb8f28c91ee14ed28c49a42db0',
     ],
     [
       'skill-provider-lifecycle',
@@ -111,6 +116,11 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
     altered.composition.plugins.find((p) => p.id === 'workflow-runs')![field] = 'sha256:unreviewed';
     expect(planRunUpgrade(altered, target).kind).toBe('blocked');
   }
+  const mixed = structuredClone(state);
+  const command = (catalog: typeof target) =>
+    catalog.plugins.find((p) => p.id === 'project-onboarding-command')!;
+  Object.assign(command(mixed.composition), command(target));
+  expect(planRunUpgrade(mixed, target).kind).toBe('blocked');
   const different = structuredClone(target);
   different.plugins.find((p) => p.id === 'team-skill-composition')!.configDigest =
     'sha256:unreviewed';

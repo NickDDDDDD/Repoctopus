@@ -14,6 +14,7 @@ import type { ProjectDetectionDraft } from '../domains/project-configuration/det
 import { createStoreBindingIntent } from '../domains/project-configuration/store-binding.js';
 import {
   createProjectConfigurationDecision,
+  type ProjectConfigurationDecisionRequest,
   type ProjectConfigurationDecisionResponse,
 } from '../domains/project-configuration/onboarding.js';
 import {
@@ -29,6 +30,7 @@ import {
   prepareProjectConfigurationDecision,
   prepareVerifyProfileDecision,
   prepareWorkspaceEntryInstallDecision,
+  prepareWorkspaceGuideRefresh,
 } from '../platform/project-configuration/onboarding.js';
 import { OpenSpecProcess } from '../platform/specification/openspec-process.js';
 import {
@@ -119,6 +121,84 @@ async function guideDecisionFixture() {
 }
 
 describe('project configuration onboarding', () => {
+  async function pendingGuideRefresh() {
+    const root = await temporaryDirectory('repoctopus-guide-refresh-');
+    cleanup.push(root);
+    const workspace = await createGitRepository(root, 'workspace');
+    const config = {
+      apiVersion: 'repoctopus/v1alpha1',
+      kind: 'RepoctopusWorkspace',
+      workspace: { id: 'team', repositoryId: 'workspace' },
+      repositories: [{ id: 'workspace', path: '.' }],
+      profiles: [],
+    };
+    const configFile = path.join(workspace, 'repoctopus.yaml');
+    await writeFile(configFile, JSON.stringify(config));
+    const pending = await prepareWorkspaceGuideRefresh({ workspace });
+    if (pending.status !== 'awaiting_confirmation') throw new Error('Expected guide approval');
+    return {
+      config,
+      configFile,
+      readme: path.join(workspace, 'README.md'),
+      agents: path.join(workspace, 'AGENTS.md'),
+      decision: {
+        workspace,
+        decisionFile: pending.file,
+        response: response(pending.request),
+        actor: { actorId: 'owner', source: 'cli' as const, authenticated: true },
+        timestamp: '2026-01-01T00:00:00.000Z',
+      },
+    };
+  }
+
+  it('checks the entire guide snapshot and configuration before the first write', async () => {
+    const { decision, configFile, config, readme, agents } = await pendingGuideRefresh();
+    const file = decision.decisionFile;
+    const original = await readFile(file, 'utf8');
+    const state = JSON.parse(original) as { request: ProjectConfigurationDecisionRequest };
+    state.request.guideRefresh!.version = 'other';
+    await writeFile(file, JSON.stringify(state));
+    await expect(applyDecision(decision)).rejects.toThrow('no longer matches its snapshot');
+    await writeFile(file, original);
+    await writeFile(
+      configFile,
+      JSON.stringify({ ...config, workspace: { ...config.workspace, id: 'other' } }),
+    );
+    await expect(applyDecision(decision)).rejects.toThrow('configuration changed');
+    await writeFile(configFile, JSON.stringify(config));
+    await writeFile(agents, 'New rules');
+    await expect(applyDecision(decision)).rejects.toThrow('Workspace guide changed: AGENTS.md');
+    expect(await readFile(readme, 'utf8')).toBe('# workspace\n');
+    expect(await readFile(agents, 'utf8')).toBe('New rules');
+  });
+
+  it('resumes only the approved guide outputs and never repurposes a completed request', async () => {
+    const { decision, configFile, config, readme, agents } = await pendingGuideRefresh();
+    await expect(
+      applyDecision({
+        ...decision,
+        hooks: {
+          afterGuideWrite: () =>
+            writeFile(
+              configFile,
+              JSON.stringify({ ...config, workspace: { ...config.workspace, id: 'other' } }),
+            ),
+        },
+      }),
+    ).rejects.toThrow('configuration changed during guide refresh');
+    const installed = await readFile(readme, 'utf8');
+    const mtime = (await stat(readme)).mtimeMs;
+    expect(installed).toContain('repoctopus-workspace');
+    await expect(access(agents)).rejects.toMatchObject({ code: 'ENOENT' });
+    await writeFile(configFile, JSON.stringify(config));
+    const confirmed = await applyDecision(decision);
+    expect(confirmed.status).toBe('confirmed');
+    expect((await stat(readme)).mtimeMs).toBe(mtime);
+    await writeFile(agents, 'Later team edits');
+    expect(await applyDecision(decision)).toEqual(confirmed);
+    expect(await readFile(agents, 'utf8')).toBe('Later team edits');
+  });
+
   it('resumes an entry-only installation and keeps the approved scope bound', async () => {
     const { workspace, prepared } = await guideDecisionFixture();
     const configFile = path.join(workspace, 'repoctopus.yaml');

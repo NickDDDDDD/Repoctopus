@@ -43,4 +43,14 @@ description: 批准前核对每个仓库的提交范围，发布后检查回执�
 请用 Repoctopus 核对已交付 Change 的远端变动。找不到唯一记录时让我选择。对照归档规格，说明评审改动是否影响已约定的行为，并列出需要我确认的差异。
 ```
 
+<details>
+<summary>命令行 · 核对交付后的远端变化</summary>
+
+```powershell
+$changeId = Read-Host '已经交付的 Change ID'
+repoctopus.cmd change reconcile --workspace . --change $changeId --json
+```
+
+</details>
+
 只调整实现时，按核对结果记录无规格影响。公开行为改变时，建立关联原交付的后续 Change 更新约定，保留原 Run 的完成记录。

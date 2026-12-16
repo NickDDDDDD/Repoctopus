@@ -26,6 +26,21 @@ import { openSpecPackage } from '../../../lib/release';
 
 <Code lang="text" code={`请用 ${openSpecPackage} 检查当前项目配置的 Store ID 和本机登记路径。如果尚未登记，先和我确认规格库位置，再登记并复查。如果同名 ID 指向其他目录，停止并展示差异，不要覆盖。`} />
 
+<details>
+<summary>命令行 · 核对或登记 OpenSpec Store</summary>
+
+在 Workspace 根目录打开 PowerShell，从 `repoctopus.yaml` 找到团队 Store ID，先查本机登记。
+
+<Code lang="powershell" code={`$storeId = Read-Host '团队 Store ID'
+npx.cmd --yes --package=${openSpecPackage} openspec context --store $storeId --json`} />
+
+已指向正确目录时跳过登记。同名 ID 指向其他目录时先和团队核对。只有本机尚未登记且规格库就在当前 Workspace 时，才在同一窗口执行下面的命令。
+
+<Code lang="powershell" code={`npx.cmd --yes --package=${openSpecPackage} openspec store register . --id $storeId --json
+npx.cmd --yes --package=${openSpecPackage} openspec context --store $storeId --json`} />
+
+</details>
+
 <span id="3-确认-agent-入口"></span>
 
 ## 检查 Agent 入口
@@ -33,5 +48,15 @@ import { openSpecPackage } from '../../../lib/release';
 ```text
 请检查本机 Repoctopus 版本，预览当前 Workspace 各阶段加载的 Skill，并核对我使用的编码工具是否有 repoctopus 入口。只报告结果和缺失项，不启动任务。
 ```
+
+<details>
+<summary>命令行 · 检查版本和 Skill</summary>
+
+```powershell
+repoctopus.cmd --version
+repoctopus.cmd skill preview --workspace .
+```
+
+</details>
 
 重新打开会话，在技能列表里找到 `repoctopus`。预览成功但缺少入口时，先确认团队已提交对应文件，必要时[补装入口](../../team/skills/#更新已有-workspace-的宿主-skill)。确认后就可以[开始开发](../../workflow/change/)。

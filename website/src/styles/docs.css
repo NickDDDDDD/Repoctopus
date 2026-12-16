@@ -159,13 +159,24 @@ main > .content-panel + .content-panel {
 }
 
 .sl-markdown-content .expressive-code .copy button::after {
-  content: '复制提示词';
+  content: '复制命令';
   display: grid;
   place-items: center;
   margin: 0;
   background: none;
   mask-image: none;
   font: 600 0.875rem/1.4 var(--sl-font);
+}
+
+.sl-markdown-content .expressive-code pre[data-language='text'] ~ .copy button::after {
+  content: '复制提示词';
+}
+
+.sl-markdown-content details > summary {
+  cursor: pointer;
+  color: var(--sl-color-text-accent);
+  font-weight: 600;
+  padding-block: 0.5rem;
 }
 
 .overview-guides {

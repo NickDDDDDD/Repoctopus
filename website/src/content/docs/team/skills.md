@@ -25,6 +25,15 @@ description: 把团队约定写成 Skill，指定使用时机，核对加载顺�
 请把我确认的审查规则保存为 Workspace 内的项目 Skill，在 repoctopus.yaml 中以 guidance 绑定到 build.check，保留内置审查和已有规则。预览加载顺序，展示文件差异、Skill 名称和来源，不要启动新任务。
 ```
 
+<details>
+<summary>命令行 · 预览团队规则</summary>
+
+```powershell
+repoctopus.cmd skill preview --workspace .
+```
+
+</details>
+
 <span id="3-预览并提交"></span>
 
 ## 3. 核对规则是否生效
@@ -35,11 +44,25 @@ description: 把团队约定写成 Skill，指定使用时机，核对加载顺�
 
 ## 更新已有 Workspace 的宿主 Skill
 
-更换编码工具或升级后缺少入口时，在原 Workspace 发送下面的提示词。
+更换编码工具或升级后需要更新 Skill 时，在原 Workspace 发送下面的提示词。此操作不会更新 README、AGENTS 或本地指南。要更新这些文件，请[刷新 Workspace 引导](../refresh-guides/)。
 
 ```text
 请用 Repoctopus 为现有 Workspace 补装或更新当前编码工具的入口 Skill。无法确定工具或版本时先问我。展示安装目标和将更新的文件，等我批准后再应用，保留已有配置，不要重新初始化项目。
 ```
+
+<details>
+<summary>命令行 · 更新选定宿主的 Skill</summary>
+
+在 Workspace 根目录输入[当前工具的宿主 ID](../../start/quickstart/#2-安装个人-init-skill)。检查目标和冲突后亲自答复。
+
+```powershell
+$entryHosts = Read-Host '宿主 ID，多个值用逗号分隔'
+$prepared = repoctopus.cmd project install-entry-skills --entry-hosts $entryHosts --json | ConvertFrom-Json
+if (-not $prepared.ok) { throw '准备失败，请先查看 CLI 诊断' }
+repoctopus.cmd project review --request $prepared.result.file
+```
+
+</details>
 
 把入口、资源和管理记录一起提交。重新打开会话，确认能选到 `repoctopus`。
 

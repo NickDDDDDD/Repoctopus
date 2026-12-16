@@ -226,7 +226,33 @@ if ($run.runId) {
 
 ## 补齐或更新 Workspace 引导
 
-先安装团队指定的新版 CLI。在 Workspace 根按布局执行一条探测命令，再使用现有共享配置作为候选准备新请求。多仓刷新要求 Workspace 和各登记仓都是扫描根的直接子目录。使用符合该布局的 checkout，再核对探测结果。
+团队维护者升级后，在每个 Workspace 根目录选择 Agent 或命令行完成一次检查。维护者合入更新后，其他成员同步团队分支即可。使用 Agent 时可直接发送下面的提示词。
+
+```text
+请使用当前版本的 Repoctopus 检查并更新 Workspace 引导文件。先预览需要更新的内容，没有变化就结束。有变化时等我批准后再更新，保留团队自定义内容，不修改项目配置、Skill 和已有任务。
+```
+
+### 命令行独立刷新
+
+安装新版 CLI 不会自动改动已有 Workspace。团队维护者在 Workspace Git 根目录用 `repoctopus project refresh-guides --preview --json` 检查当前版本的引导计划。只读预览不创建审批。`plan.files` 逐项给出 `create`、`update` 或 `unchanged`。结果为 `current` 时无需操作。
+
+有变化时，去掉 `--preview` 准备审批。确认文件清单和版本后通过原有的 `project review` 提交决定。
+
+```powershell
+$pending = repoctopus.cmd project refresh-guides --json | ConvertFrom-Json
+if (-not $pending.ok) { throw '引导刷新准备失败，请先查看诊断' }
+if ($pending.result.status -eq 'awaiting_confirmation') {
+  repoctopus.cmd project review --request $pending.result.file
+}
+```
+
+审批仅覆盖 `README.md`、`AGENTS.md` 和 `docs/repoctopus/workspace-guide.md` 的 Repoctopus 受管区块。刷新从共享配置生成引导，无需检出业务仓。不会改写 `repoctopus.yaml`、Store、业务仓指向、Skill 或 Run。团队正文写在区块外，区块内的手工编辑会被生成内容替换。复查为 `current` 后，按团队流程提交变化的文件。需要更新宿主 Skill 时[单独申请](skills.md#在宿主中调用-repoctopus)。
+
+审批后中断可重试同一请求，已完成的文件不会重复写入。若目标文件、共享配置或模板与审批内容不符，核对差异后重新准备请求。已完成请求只返回原回执。
+
+### 旧版兼容路径
+
+若 `repoctopus project --help` 中没有 `refresh-guides`，旧版可通过完整接入流程重新生成引导。这条路径还会核对 Store、业务仓指向和所选宿主的 Skill。仅在接受这些额外操作时使用。多仓刷新要求 Workspace 和各登记仓都是扫描根的直接子目录。
 
 ```powershell
 $storeId = Read-Host 'repoctopus.yaml 中的团队 Store ID'

@@ -5,7 +5,7 @@ description: 选择你要做的事，复制提示词给 Agent，确认范围、�
 
 Repoctopus 帮你和编码 Agent 在一个或多个 Git 仓库里完成同一项需求。你说明目标、审阅方案、确认交付，Agent 负责检查项目、修改代码和运行验证。
 
-**打开项目，复制对应的提示词发给 Agent。** 你可以直接发送，等 Agent 询问时再补充项目资料。已接入的项目请打开团队存放 `repoctopus.yaml` 的仓库，后文称为 **Workspace**。
+**同一步骤选一种方式即可。** 复制提示词发给 Agent，按需补充项目资料。想自己操作时，展开「命令行」复制 PowerShell 命令。已接入的项目请打开团队存放 `repoctopus.yaml` 的仓库，后文称为 **Workspace**。
 
 <span id="找到接下来要做的事"></span>
 
@@ -20,21 +20,25 @@ Repoctopus 帮你和编码 Agent 在一个或多个 Git 仓库里完成同一项
 | --- | --- |
 | 开发新需求，审阅范围和方案 | [完成一次 Change](./workflow/change/) |
 | 修复已明确的缺陷 | [判断是否适合 Hotfix](./workflow/hotfix/) |
+| 查看当前任务的进度和等待原因 | [桌面看板](./team/dashboard/) |
 | 继续上次的工作，处理审批或失败 | [找回进度与排查](./workflow/recover/) |
 | 确认哪些分支已推送、哪些合并请求已创建 | [核对各仓交付](./workflow/deliver/) |
 
 <span id="维护团队工作流"></span>
 
-## 配置团队规则和看板
+<span id="配置团队规则和看板"></span>
 
+## 团队维护者
+
+- 升级 Repoctopus 后，[更新 Workspace 引导](./team/refresh-guides/)。每个 Workspace 检查一次，合入更新后，其他成员同步团队分支即可。
 - [添加审查规则](./team/skills/)，指定 Agent 审查代码时需要核对的内容。
 - [设置必检](./team/verify/)，要求交付前通过团队指定的检查。
-- [用桌面看板查看当前进度](./team/dashboard/)，或[在 SigNoz 查看团队等待和返工情况](./team/observability/)。
+- [在 SigNoz 查看团队等待和返工情况](./team/observability/)。
 
 <span id="三个常用名词"></span>
 
 ## 查阅与演示
 
-[常用 Agent 提示词](./reference/cli/) · [按问题找手册](./reference/guides/) · [工作流架构](./reference/architecture/)
+[提示词与 CLI 命令](./reference/cli/) · [按问题找手册](./reference/guides/) · [工作流架构](./reference/architecture/)
 
 标题旁的「演示」从当前主题开始。选择「下载 Markdown」可保存当前页或完整手册。

@@ -14,6 +14,7 @@ import {
   prepareProjectConfigurationDecision,
   prepareVerifyProfileDecision,
   prepareWorkspaceEntryInstallDecision,
+  prepareWorkspaceGuideRefresh,
 } from '../platform/project-configuration/onboarding.js';
 import { detectProjectConfiguration } from '../platform/project-configuration/detect.js';
 
@@ -70,6 +71,10 @@ export class ProjectOnboarding extends Service {
 
   installEntrySkills(input: { workspace: string; entryHosts: readonly string[] }) {
     return prepareWorkspaceEntryInstallDecision(input);
+  }
+
+  refreshGuides(input: { workspace: string; preview?: boolean }) {
+    return prepareWorkspaceGuideRefresh(input);
   }
 
   async configureVerify({
