@@ -783,19 +783,24 @@ export class ManagedWorkExecutor extends Service {
     return packet;
   }
 
-  async resumePendingDesign(runId: string, checkpoint: WorkExecutionCheckpoint) {
+  async resumePendingOutcome(runId: string, checkpoint: WorkExecutionCheckpoint) {
     const { intent, packet } = await this.ctx.workExecutionAuthority.loadAuthoritativePacket(runId);
     const pending = checkpoint.pendingSubmission,
       invocation = checkpoint.hostInvocation;
     if (
-      packet.work.kind !== 'specification.plan' ||
+      ![
+        'specification.plan',
+        'evidence.verify',
+        'specification.close',
+        'delivery.publish',
+      ].includes(packet.work.kind) ||
       checkpoint.status !== 'submitted' ||
       !pending ||
       !invocation ||
       intent.intentId !== checkpoint.intentId ||
       invocation.packet.packetDigest !== packet.identity.packetDigest
     ) {
-      throw new Error('Pending Design no longer matches the authoritative invocation');
+      throw new Error('Pending result no longer matches the authoritative invocation');
     }
     const parsed = parseHostOutcomeEnvelope(pending.outcome, {
       invocationId: invocation.invocationId,

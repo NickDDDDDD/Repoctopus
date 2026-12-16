@@ -46,6 +46,10 @@ import { parseWorkflowPackage } from '../../domains/workflow-contract/package.js
 import { loadDeliveryPolicy } from '../../platform/delivery/config.js';
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
 import { hostStep } from './host-step.js';
+import { advanceTasks, readRun } from './task-advance.js';
+import { readJsonFile, taskInput } from './task-input.js';
+import { outcomeStep } from './task-templates.js';
+import type { ExecuteArchiveDeliveryResult } from '../../services/workflow-runs.js';
 import { discoverReportRuns, exportRunReport } from '../../platform/runtime/run-report.js';
 import { locateChange } from '../../platform/runtime/locate-change.js';
 import {
@@ -137,7 +141,7 @@ const USAGE = [
   'Commands:',
   '  project   Set up a workspace, repositories, and Verify profiles.',
   '  run       Start or resume a Change, handle decisions, and archive it.',
-  '  spec      Inspect, validate, and review OpenSpec artifacts.',
+  '  spec      Create, inspect, validate, and review OpenSpec artifacts.',
   '  skill     Find, preview, and install workflow skills.',
   '  evidence  Plan and run checks, then inspect their results.',
   '  delivery  Prepare, publish, and recover delivery for a Change.',
@@ -170,6 +174,7 @@ const COMMANDS = new Set([
   'skill preview',
   'skill project',
   'skill install-init',
+  'spec create',
   'spec inspect',
   'spec validate',
   'spec approval prepare',
@@ -223,6 +228,14 @@ function renderCliHelp(command: string): string {
     (candidate) => candidate === command || candidate.startsWith(`${command} `),
   );
   if (commands.length === 0) return USAGE;
+  if (command === 'spec create')
+    return 'Usage: repoctopus spec create --change <id> [--mode hotfix --no-spec-change] [--workspace <directory>] [--json]\nCreate a new OpenSpec change only after selecting its schema. Existing changes are preserved.';
+  if (command === 'run start')
+    return 'Usage: repoctopus run start --change <id> --target <branch> [--isolation current|branch|worktree] [--mode full|hotfix] [--protocol tasks-v1|legacy] [--json]\nNew Changes default to Full and tasks-v1. Read result.hostStep.';
+  if (command === 'run next')
+    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file>] [--auto] [--json]\nFill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or explicit publication is needed.';
+  if (command === 'run work-outcome')
+    return 'Usage: repoctopus run work-outcome --run <id> --submission-id <id> --invocation-id <id> --host-id <id> --packet-digest <digest> --status succeeded|failed|unknown --summary <text> [--consumed-layers <digests>] [--result-file <file>] [--auto] [--json]';
   if (command === 'project refresh-guides')
     return 'Usage: repoctopus project refresh-guides [--workspace <directory>] [--preview] [--json]\nPreview managed README, AGENTS and Workspace guide updates without writing. Omit --preview to prepare a project review request when changes are needed.';
   if (command === 'worktree prepare')
@@ -253,6 +266,8 @@ const CLI_FLAGS = new Set([
   'protocol',
   'shape-file',
   'candidate-file',
+  'auto',
+  'no-spec-change',
   'tdd-mode',
   'mode',
   'workflow',
@@ -329,6 +344,7 @@ const CLI_FLAGS = new Set([
   'max-bytes',
 ]);
 const REQUIRED_FLAGS = new Map<string, readonly string[]>([
+  ['spec create', ['change']],
   ['spec inspect', ['change']],
   ['spec validate', ['change']],
   ['spec approval prepare', ['run']],
@@ -339,6 +355,11 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['run recover-design', ['run']],
   ['run upgrade-check', ['run']],
   ['run next', ['run']],
+  ['run work-claim', ['run']],
+  [
+    'run work-outcome',
+    ['run', 'status', 'submission-id', 'invocation-id', 'host-id', 'packet-digest', 'summary'],
+  ],
   ['run verify', ['run']],
   ['run decision', ['run']],
   ['run present', ['run', 'request-id', 'proposal-hash']],
@@ -374,6 +395,18 @@ function preflightCli(parsed: ParsedArguments): void {
   const command = parsed.command.join(' ');
   if (!COMMANDS.has(command)) throw new Error(USAGE);
   if (
+    parsed.flags.has('auto') &&
+    (!['run next', 'run work-outcome'].includes(command) || parsed.flags.get('auto') !== true)
+  )
+    throw new Error('Use --auto only with run next or run work-outcome');
+  if (
+    parsed.flags.has('no-spec-change') &&
+    (command !== 'spec create' ||
+      stringFlag(parsed, 'mode') !== 'hotfix' ||
+      parsed.flags.get('no-spec-change') !== true)
+  )
+    throw new Error('Use --no-spec-change only with spec create --mode hotfix');
+  if (
     parsed.flags.has('confirm-git-handoff') &&
     (command !== 'run archive-publish' || parsed.flags.get('confirm-git-handoff') !== true)
   )
@@ -396,7 +429,37 @@ function preflightCli(parsed: ParsedArguments): void {
     throw new Error('Use --archive-commit only with run recover-archive');
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
   if (command === 'run start' && parsed.flags.has('change')) required.push('target');
-  for (const flag of required) stringFlag(parsed, flag, { required: true });
+  if (command === 'run archive-prepare' && !parsed.flags.has('attempt'))
+    required.push('evidence-attempt');
+  if (command === 'run decide' && !parsed.flags.has('response-file') && hasDecisionChoice(parsed))
+    required.push(
+      'phase',
+      'decision-kind',
+      'request-id',
+      'proposal-hash',
+      'choice',
+      'channel',
+      'interaction-ref',
+    );
+  if (
+    command === 'run next' &&
+    parsed.flags.has('shape-file') &&
+    parsed.flags.has('candidate-file')
+  )
+    throw new Error('Submit Shape or a candidate separately');
+  for (const flag of [
+    'shape-file',
+    'candidate-file',
+    'response-file',
+    'result-file',
+    'findings-file',
+    'delegation-receipts-file',
+    'protocol',
+  ])
+    if (parsed.flags.has(flag)) required.push(flag);
+  const missing = required.filter((flag) => !stringFlag(parsed, flag));
+  if (missing.length)
+    throw new Error('Missing required option: ' + missing.map((flag) => '--' + flag).join(', '));
 }
 
 function defaultWorkflowPath(): string {
@@ -812,6 +875,36 @@ async function skillProject(parsed: ParsedArguments): Promise<CliEnvelope<unknow
       target,
     });
     return successEnvelope({ command: 'skill project', result });
+  } finally {
+    await app.close();
+  }
+}
+
+async function specificationCreate(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+  const changeId = stringFlag(parsed, 'change', { required: true })!;
+  const mode = parsed.flags.has('mode') ? stringFlag(parsed, 'mode', { required: true }) : 'full';
+  if (mode !== 'full' && mode !== 'hotfix') throw new Error('Use --mode full|hotfix');
+  if (mode === 'hotfix' && !booleanFlag(parsed, 'no-spec-change'))
+    throw new Error(
+      'Confirm Hotfix with --no-spec-change only after excluding a spec-level behavior change',
+    );
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  try {
+    const result = await app.context.commandRouter.execute('specification.create', {
+      changeId,
+      mode,
+      ...(mode === 'hotfix' ? { userSelected: true, specBehaviorChanged: false } : {}),
+    });
+    return successEnvelope({
+      command: 'spec create',
+      result,
+      nextActions: [
+        'Fill the returned OpenSpec artifacts, including Acceptance for every task. Then run repoctopus spec validate --change ' +
+          changeId +
+          ' --json',
+      ],
+    });
   } finally {
     await app.close();
   }
@@ -1562,28 +1655,65 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   try {
     const shape = stringFlag(parsed, 'shape-file');
     const candidate = stringFlag(parsed, 'candidate-file');
-    if (shape && candidate) throw new Error('Submit Shape or a candidate separately');
     const file = shape ?? candidate;
-    const data: unknown = file
-      ? JSON.parse((await readFile(path.resolve(file), 'utf8')).replace(/^\uFEFF/u, ''))
-      : {};
+    const router = app.context.commandRouter;
+    const auto = booleanFlag(parsed, 'auto');
+    let result: RuntimeResult<RunStatusView>;
+    if (file) {
+      const input = taskInput(
+        await readRun(router, runId),
+        shape ? 'shape' : 'candidate',
+        await readJsonFile(file),
+      );
+      result = await router.execute(shape ? 'run.shape.prepare' : 'run.candidate.submit', input);
+    } else if (auto) {
+      result = { value: await readRun(router, runId), diagnostics: [] };
+    } else {
+      result = await router.execute('run.next', { runId });
+    }
+    if (auto) result = await advanceTasks(router, result);
+    let step = hostStep(result.value);
+    let decision =
+      auto && step?.kind === 'decision' && result.value.changeLifecycle?.phase === 'shape'
+        ? await router.execute<unknown, LifecycleHumanDecisionView>('run.decision', {
+            runId,
+            ...(skillReferenceHost(parsed) === 'codearts' ? { presentationHost: 'codearts' } : {}),
+            ...(stringFlag(parsed, 'language')?.startsWith('zh') ? { language: 'zh' } : {}),
+          })
+        : undefined;
+    // The decision store can be ahead of the Run if an approval call timed out.
     if (
-      !data ||
-      typeof data !== 'object' ||
-      Array.isArray(data) ||
-      ('runId' in data && data.runId !== runId)
-    )
-      throw new Error('Expected a JSON object for this Run');
-    const result = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
-      shape ? 'run.shape.prepare' : candidate ? 'run.candidate.submit' : 'run.next',
-      { ...data, runId },
+      decision?.status === 'accepted' &&
+      decision.currentRequest &&
+      !decision.requiresSubmission
+    ) {
+      const adopted = await router.execute<unknown, RuntimeResult<RunStatusView>>('run.next', {
+        runId,
+      });
+      result = {
+        value: adopted.value,
+        diagnostics: [...result.diagnostics, ...adopted.diagnostics],
+      };
+      step = hostStep(result.value);
+      if (step?.kind !== 'decision') decision = undefined;
+    }
+    const configure = result.diagnostics.some(
+      (d) => d.code === 'change.verify-configuration-required',
     );
     return successEnvelope({
       command: 'run next',
       runId,
-      result: { ...result.value, hostStep: hostStep(result.value) },
+      result: {
+        ...result.value,
+        hostStep: configure
+          ? { kind: 'configure-verify', argv: null, requiredInputs: ['profile'] }
+          : step,
+        ...(decision ? { decision } : {}),
+      },
       diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
-      nextActions: nextActions(result.value),
+      nextActions: configure
+        ? ['Configure the required Verify Profile before submitting the candidate again.']
+        : nextActions(result.value),
     });
   } finally {
     await app.close();
@@ -1604,7 +1734,7 @@ async function runVerify(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     return successEnvelope({
       command: 'run verify',
       runId,
-      result: value.value,
+      result: { ...value.value, hostStep: hostStep(value.value.run) },
       diagnostics: value.diagnostics,
       nextActions: nextActions(value.value.run),
     });
@@ -1636,13 +1766,22 @@ async function runArchivePrepare(parsed: ParsedArguments): Promise<CliEnvelope<u
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute('run.archive.prepare', {
+    const result = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
+      'run.archive.prepare',
+      {
+        runId,
+        attemptId,
+        intent,
+        policy,
+      },
+    );
+    return successEnvelope({
+      command: 'run archive-prepare',
       runId,
-      attemptId,
-      intent,
-      policy,
+      result: { ...result, hostStep: hostStep(result.value) },
+      diagnostics: result.diagnostics,
+      nextActions: nextActions(result.value),
     });
-    return successEnvelope({ command: 'run archive-prepare', runId, result });
   } finally {
     await app.close();
   }
@@ -1663,12 +1802,15 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
   const usageFile =
     stringFlag(parsed, 'token-usage-file') ?? process.env.REPOCTOPUS_RUN_TOKEN_USAGE_FILE?.trim();
   const totalTokens = usageFile
-    ? parseArchiveTokenTotal(JSON.parse(await readFile(path.resolve(usageFile), 'utf8')), runId)
+    ? parseArchiveTokenTotal(await readJsonFile(usageFile), runId)
     : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const project = await deliveryProject(app, { workspace, config });
-    const result = await app.context.commandRouter.execute('run.archive.publish', {
+    const result = await app.context.commandRouter.execute<
+      unknown,
+      RuntimeResult<ExecuteArchiveDeliveryResult>
+    >('run.archive.publish', {
       runId,
       attempt,
       project,
@@ -1683,7 +1825,13 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
         authenticated: true,
       },
     });
-    return successEnvelope({ command: 'run archive-publish', runId, result });
+    return successEnvelope({
+      command: 'run archive-publish',
+      runId,
+      result: { ...result, hostStep: hostStep(result.value.run) },
+      diagnostics: result.diagnostics,
+      nextActions: nextActions(result.value.run),
+    });
   } finally {
     await app.close();
   }
@@ -1781,7 +1929,7 @@ async function runWorkClaim(parsed: ParsedArguments): Promise<CliEnvelope<unknow
     return successEnvelope({
       command: 'run work-claim',
       runId,
-      result: delivery,
+      result: { ...delivery, hostStep: outcomeStep(result) },
       ...(result.executionAcquired && result.packet.work.kind === 'specification.close'
         ? {
             nextActions: [
@@ -1837,20 +1985,16 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
   }
   const resultFile = stringFlag(parsed, 'result-file');
   const structuredResult = resultFile
-    ? (JSON.parse(await readFile(path.resolve(resultFile), 'utf8')) as WorkExecutionResult)
+    ? ((await readJsonFile(resultFile)) as WorkExecutionResult)
     : undefined;
   const mcpCalls = stringFlag(parsed, 'mcp-calls');
   const findingsFile = stringFlag(parsed, 'findings-file');
   const findings = findingsFile
-    ? (JSON.parse(
-        await readFile(path.resolve(findingsFile), 'utf8'),
-      ) as readonly WorkExecutionFinding[])
+    ? ((await readJsonFile(findingsFile)) as readonly WorkExecutionFinding[])
     : undefined;
   const receiptsFile = stringFlag(parsed, 'delegation-receipts-file');
   const delegationReceipts = receiptsFile
-    ? (JSON.parse(
-        await readFile(path.resolve(receiptsFile), 'utf8'),
-      ) as readonly DelegationReceipt[])
+    ? ((await readJsonFile(receiptsFile)) as readonly DelegationReceipt[])
     : undefined;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
@@ -1884,6 +2028,28 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
       },
     );
     const correction = result.executionAcquired ? result.outcomeCorrection : undefined;
+    if (booleanFlag(parsed, 'auto') && !correction) {
+      const router = app.context.commandRouter;
+      const observed = await readRun(router, runId);
+      if (observed.changeLifecycle?.protocol === 'tasks-v1') {
+        const { value, diagnostics } = await advanceTasks(router, {
+          value: observed,
+          diagnostics: [],
+        });
+        return successEnvelope({
+          command: 'run work-outcome',
+          runId,
+          result: {
+            ...result,
+            hostStep: hostStep(value),
+            changeLifecycle: value.changeLifecycle,
+            continuation: value.continuation,
+          },
+          diagnostics: [...diagnostics, ...continuationDiagnostics(value.continuation)],
+          nextActions: nextActions(value),
+        });
+      }
+    }
     return successEnvelope({
       command: 'run work-outcome',
       runId,
@@ -1957,9 +2123,8 @@ async function runWorkReconcile(parsed: ParsedArguments): Promise<CliEnvelope<un
   }
 }
 
-async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const fromFile = parsed.flags.has('response-file');
-  const inlineChoice = [
+function hasDecisionChoice(parsed: ParsedArguments) {
+  return [
     'request-id',
     'proposal-hash',
     'choice',
@@ -1970,6 +2135,20 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     'interaction-ref',
     'comment',
   ].some((flag) => parsed.flags.has(flag));
+}
+
+function shapeDecisionEnvelope(result: LifecycleHumanDecisionView, status: RunStatusView) {
+  return successEnvelope({
+    command: 'run decide',
+    runId: status.state.runId,
+    result: { ...result, hostStep: hostStep(status), changeLifecycle: status.changeLifecycle },
+    nextActions: nextActions(status),
+  });
+}
+
+async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  const fromFile = parsed.flags.has('response-file');
+  const inlineChoice = hasDecisionChoice(parsed);
   if (fromFile && inlineChoice)
     throw new Error('Choose either --response-file or the decision choice argv.');
   if (fromFile || inlineChoice) {
@@ -1982,11 +2161,16 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       : readInlineDecisionResponse(parsed);
     const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
     try {
-      const result = await app.context.commandRouter.execute('run.decision.submit', {
-        runId,
-        response,
-        actor: { actorId: userInfo().username, source: 'cli', authenticated: true },
-      });
+      const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
+        'run.decision.submit',
+        {
+          runId,
+          response,
+          actor: { actorId: userInfo().username, source: 'cli', authenticated: true },
+        },
+      );
+      if (response.phase === 'shape')
+        return shapeDecisionEnvelope(result, await readRun(app.context.commandRouter, runId));
       return successEnvelope({
         command: 'run decide',
         runId,
@@ -2218,6 +2402,8 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
         ...(selected.isolation ? { isolation: selected.isolation } : {}),
       },
     );
+    if (lifecycle.phase === 'shape')
+      return shapeDecisionEnvelope(result, await readRun(app.context.commandRouter, runId));
     return successEnvelope({
       command: 'run decide',
       runId,
@@ -2448,6 +2634,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'skill get') return skillGet(parsed);
   if (command === 'skill preview') return skillPreview(parsed);
   if (command === 'skill project') return skillProject(parsed);
+  if (command === 'spec create') return specificationCreate(parsed);
   if (command === 'spec inspect') return specificationInspect(parsed);
   if (command === 'spec validate') return specificationValidate(parsed);
   if (command === 'spec approval prepare') return specificationApprovalPrepare(parsed);
@@ -2678,8 +2865,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     if (argv[0] === '--args-file') {
       if (argv.length !== 2 || !argv[1])
         throw new Error('Use repoctopus --args-file <file> with a UTF-8 JSON array of arguments');
-      const contents = await readFile(path.resolve(argv[1]), 'utf8');
-      const raw: unknown = JSON.parse(contents.replace(/^\uFEFF/u, ''));
+      const raw = await readJsonFile(argv[1]);
       if (!Array.isArray(raw) || raw.some((argument) => typeof argument !== 'string')) {
         throw new Error('Arguments file must contain a JSON array of strings');
       }

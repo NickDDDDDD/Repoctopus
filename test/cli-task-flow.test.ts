@@ -1,0 +1,386 @@
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { parseArguments } from '../app/cli/arguments.js';
+import { hostStep } from '../app/cli/host-step.js';
+import { advanceTasks } from '../app/cli/task-advance.js';
+import { readJsonFile, taskInput } from '../app/cli/task-input.js';
+import { outcomeStep } from '../app/cli/task-templates.js';
+import { parseSpecificationTasks } from '../domains/specification/tasks.js';
+import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
+import { classifyWorkContinuation } from '../domains/change-lifecycle/continuation.js';
+import type { RunStatusView } from '../domains/runtime/types.js';
+import type { ExternalWorkClaimResult } from '../services/managed-work-executor.js';
+import { removeTemporaryDirectory, temporaryDirectory } from './helpers/fixtures.js';
+
+const executeCommand = vi.hoisted(() =>
+  vi.fn<(command: string, input: unknown) => Promise<unknown>>(),
+);
+vi.mock('../app/boot/bootstrap.js', () => ({
+  bootProjectComposition: () => ({
+    context: { commandRouter: { execute: executeCommand } },
+    close: async () => {},
+  }),
+}));
+vi.mock('../app/cli/worktree.js', () => ({
+  withManagedWorkspace: (_parsed: unknown, dispatch: () => Promise<unknown>) => dispatch(),
+}));
+
+const { tasks } = parseSpecificationTasks(
+  'repair',
+  '- [ ] 1.1 检查路径\n  **Acceptance:** 中文路径可用; 保留空格\n',
+);
+const acceptanceIds = tasks[0]!.acceptanceCriteria.map((c) => c.acceptanceId);
+const candidate = {
+  implementationRunnerId: 'builder',
+  taskIds: ['1.1'],
+  commits: [{ repositoryId: 'web', head: 'a'.repeat(40) }],
+  checks: [{ name: '路径 测试', result: 'passed', note: '路径完整', acceptanceIds }],
+};
+const inputDigest = 'sha256:' + '1'.repeat(64);
+function view(phase: string, status?: string, outcome = 'succeeded') {
+  const kind = phase === 'verify' ? 'evidence.verify' : 'specification.close';
+  const currentWork =
+    phase === 'verify' || (phase === 'archive' && status)
+      ? { kind, workId: kind, checkEpoch: 3, capabilities: ['repository.read'] }
+      : null;
+  const execution = status && {
+    schemaVersion: 3,
+    status,
+    executionChainId: 'execution-chain:' + inputDigest,
+    retryPolicy: 'idempotent',
+    workId: kind,
+    checkEpoch: 3,
+    attempt: 1,
+    hostInvocation: { invocationId: 'invocation' },
+    ...(['validated', 'outcome'].includes(status)
+      ? {
+          receiptId: 'receipt',
+          actionOutcome: { status: outcome },
+          hostOutcome: { status: outcome, invocationId: 'invocation' },
+        }
+      : {}),
+  };
+  const lifecycle = {
+    phase,
+    currentWork,
+    protocol: 'tasks-v1',
+    status: 'running',
+    identity: { changeId: 'repair', runId: 'r' },
+    revision: 2,
+    checkEpoch: 3,
+    tasks,
+    mode: 'hotfix',
+    scope: {
+      requireIndependentReview: true,
+      binding: { repositories: [{ repositoryId: 'web', branch: 'fix' }] },
+      writeScopes: [],
+    },
+    evidence: { latestAttemptId: 'evidence-1' },
+    nextActions: phase === 'archive' && !currentWork ? [{ id: 'archive.prepare' }] : [],
+  };
+  return {
+    state: {
+      runId: 'r',
+      workExecution: execution,
+      trigger: { facts: { plannedIsolation: 'branch', repositoryIds: ['web'] } },
+    },
+    changeLifecycle: lifecycle,
+    continuation: classifyWorkContinuation({
+      runStatus: 'running',
+      lifecycle,
+      execution,
+    } as unknown as Parameters<typeof classifyWorkContinuation>[0]),
+  } as unknown as RunStatusView;
+}
+
+it('drives the CLI with a real argument file, collects missing options, and never publishes automatically', async () => {
+  const root = await temporaryDirectory('rp-cli-');
+  const argv = process.argv;
+  const exitCode = process.exitCode;
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  try {
+    process.argv = [process.execPath, 'repoctopus', '--help'];
+    const { main } = await import('../app/cli/main.js');
+    expect(await main(['run', 'work-outcome', '--json'])).toBe(1);
+    expect(stderr.mock.calls.at(-1)?.[0]).toMatch(
+      /--run.*--status.*--submission-id.*--invocation-id.*--host-id.*--packet-digest.*--summary/,
+    );
+    expect(await main(['spec', 'create', '--change', 'repair', '--mode', 'hotfix', '--json'])).toBe(
+      1,
+    );
+    expect(executeCommand).not.toHaveBeenCalled();
+    executeCommand.mockResolvedValueOnce({ schemaName: 'quick-fix' });
+    expect(
+      await main([
+        'spec',
+        'create',
+        '--change',
+        'repair',
+        '--mode',
+        'hotfix',
+        '--no-spec-change',
+        '--json',
+      ]),
+    ).toBe(0);
+    expect(executeCommand).toHaveBeenCalledWith('specification.create', {
+      changeId: 'repair',
+      mode: 'hotfix',
+      userSelected: true,
+      specBehaviorChanged: false,
+    });
+    const waiting = view('shape');
+    waiting.changeLifecycle!.status = 'waiting';
+    waiting.changeLifecycle!.waitCondition = { kind: 'human-decision' } as NonNullable<
+      typeof waiting.changeLifecycle
+    >['waitCondition'];
+    const pending = { status: 'pending', currentRequest: true, requiresSubmission: true };
+    executeCommand.mockClear().mockResolvedValueOnce(waiting).mockResolvedValueOnce(pending);
+    expect(await main(['run', 'next', '--run', 'r', '--auto', '--json'])).toBe(0);
+    expect(executeCommand.mock.calls.map(([command]) => command)).toEqual([
+      'run.status',
+      'run.decision',
+    ]);
+    expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject({
+      result: { decision: pending, hostStep: { kind: 'decision' } },
+    });
+    executeCommand
+      .mockClear()
+      .mockResolvedValueOnce(waiting)
+      .mockResolvedValueOnce({
+        status: 'accepted',
+        currentRequest: true,
+        requiresSubmission: false,
+      })
+      .mockResolvedValueOnce({ value: view('build'), diagnostics: [] });
+    expect(await main(['run', 'next', '--run', 'r', '--auto', '--json'])).toBe(0);
+    expect(executeCommand.mock.calls.map(([command]) => command)).toEqual([
+      'run.status',
+      'run.decision',
+      'run.next',
+    ]);
+    expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject({
+      result: { hostStep: { kind: 'candidate' } },
+    });
+    const file = path.join(root, '本次 验收.json');
+    const args = path.join(root, '命令 参数.json');
+    const review = {
+      schemaVersion: 1,
+      kind: 'verification-review',
+      inputDigest,
+      entries: acceptanceIds.map((acceptanceId) => ({
+        acceptanceId,
+        status: 'passed',
+        evidenceRef: '路径 测试',
+      })),
+    };
+    await writeFile(file, '\uFEFF' + JSON.stringify(review));
+    await writeFile(
+      args,
+      '\uFEFF' +
+        JSON.stringify([
+          'run',
+          'work-outcome',
+          '--run',
+          'r',
+          '--status',
+          'succeeded',
+          '--submission-id',
+          's1',
+          '--invocation-id',
+          'invocation',
+          '--host-id',
+          'host',
+          '--packet-digest',
+          inputDigest,
+          '--summary',
+          '检查 完成',
+          '--consumed-layers',
+          inputDigest,
+          '--result-file',
+          file,
+          '--auto',
+          '--json',
+        ]),
+    );
+    executeCommand
+      .mockClear()
+      .mockResolvedValueOnce({ executionAcquired: true, acceptance: { accepted: true } })
+      .mockResolvedValueOnce(view('verify', 'outcome'))
+      .mockResolvedValueOnce({ value: view('archive'), diagnostics: [] });
+    expect(await main(['--args-file', args])).toBe(0);
+    expect(executeCommand.mock.calls.map(([command]) => command)).toEqual([
+      'run.work.outcome',
+      'run.status',
+      'run.next',
+    ]);
+    expect(executeCommand.mock.calls[0]?.[1]).toMatchObject({
+      summary: '检查 完成',
+      result: review,
+    });
+    expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject({
+      ok: true,
+      result: { hostStep: { kind: 'archive-prepare' } },
+    });
+  } finally {
+    stdout.mockRestore();
+    stderr.mockRestore();
+    process.argv = argv;
+    process.exitCode = exitCode;
+    await removeTemporaryDirectory(root);
+  }
+});
+
+it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JSON', async () => {
+  const root = await temporaryDirectory('rp-task-input-');
+  try {
+    const file = path.join(root, '候选 结果.json');
+    const argv = ['run', 'next', '--auto', '--candidate-file', file, '--run', 'r', '--json'];
+    const args = path.join(root, '参数 文件.json');
+    const payload = { runId: 'r', expectedRevision: 2, candidate };
+    await writeFile(args, '\uFEFF' + JSON.stringify(argv));
+    await writeFile(file, '\uFEFF' + JSON.stringify(payload));
+    const parsed = parseArguments((await readJsonFile(args)) as string[]);
+    expect(parsed.flags.get('auto')).toBe(true);
+    const input = await readJsonFile(String(parsed.flags.get('candidate-file')));
+    expect(taskInput(view('build'), 'candidate', input)).toEqual(payload);
+    expect(() => taskInput(view('build'), 'candidate', { ...payload, runId: 'other' })).toThrow(
+      /runId/,
+    );
+    await writeFile(file, Buffer.from([34, 255, 34]));
+    await expect(readJsonFile(file)).rejects.toThrow();
+  } finally {
+    await removeTemporaryDirectory(root);
+  }
+});
+
+it('lists missing fields together and never implies a Hotfix confirmation or passing checks', () => {
+  expect(hostStep(view('shape'))).toMatchObject({
+    schema: 'quick-fix',
+    createSpecArgv: [
+      'repoctopus',
+      'spec',
+      'create',
+      '--change',
+      'repair',
+      '--mode',
+      'hotfix',
+      '--no-spec-change',
+      '--json',
+    ],
+    resultTemplate: { isolation: 'branch', specBehaviorChanged: null, writeScopes: [] },
+  });
+  expect(() => taskInput(view('shape'), 'shape', {})).toThrow(
+    /writeScopes.*constraints.*specBehaviorChanged/,
+  );
+  expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
+    /expectedRevision.*implementationRunnerId.*taskIds.*commits.*checks/,
+  );
+  expect(hostStep(view('build'))).toMatchObject({
+    currentTask: tasks[0],
+    resultTemplate: {
+      expectedRevision: 2,
+      candidate: {
+        implementationRunnerId: '',
+        taskIds: ['1.1'],
+        commits: [{ repositoryId: 'web', head: '' }],
+        checks: [{ result: 'unknown', acceptanceIds }],
+      },
+    },
+  });
+});
+
+it('binds the submit command and review to the acquired packet and actual candidate checks', () => {
+  const claim = {
+    executionAcquired: true,
+    invocation: { invocationId: 'i', host: { id: 'host' } },
+    packet: {
+      claim: { runId: 'r' },
+      identity: { packetDigest: inputDigest },
+      work: { kind: 'evidence.verify', inputDigest },
+      hostRequirement: { capabilities: [] },
+      context: {
+        layers: [{ kind: 'change-inputs', content: JSON.stringify({ tasks, candidate }) }],
+      },
+    },
+  } as unknown as ExternalWorkClaimResult;
+  const step = outcomeStep(claim)!;
+  expect(step.argv).toEqual(
+    expect.arrayContaining(['work-outcome', 'i', 'host', inputDigest, '--auto', '--result-file']),
+  );
+  if (!('resultTemplate' in step)) throw new Error('Missing review template');
+  const review = step.resultTemplate;
+  expect(() =>
+    assertVerificationReview(review, inputDigest, acceptanceIds, candidate.checks),
+  ).toThrow(/passed/);
+  review.entries.forEach((entry) => {
+    entry.status = 'passed';
+  });
+  assertVerificationReview(review, inputDigest, acceptanceIds, candidate.checks);
+  expect(
+    outcomeStep({ ...claim, executionAcquired: false } as ExternalWorkClaimResult),
+  ).toBeUndefined();
+});
+
+it('resumes a timed-out submission, settles once, and stops before preparing Archive', async () => {
+  const execute = vi
+    .fn()
+    .mockResolvedValueOnce({ value: view('verify', 'outcome'), diagnostics: [] })
+    .mockResolvedValueOnce({ value: view('archive'), diagnostics: [] });
+  const settled = await advanceTasks(
+    { execute },
+    { value: view('verify', 'submitted'), diagnostics: [] },
+  );
+  expect(execute.mock.calls).toEqual([
+    ['run.next', { runId: 'r' }],
+    ['run.next', { runId: 'r' }],
+  ]);
+  expect(hostStep(settled.value)).toMatchObject({
+    kind: 'archive-prepare',
+    argv: [
+      'repoctopus',
+      'run',
+      'archive-prepare',
+      '--run',
+      'r',
+      '--evidence-attempt',
+      'evidence-1',
+      '--intent',
+      'intent.json',
+      '--json',
+    ],
+  });
+  await advanceTasks({ execute }, settled);
+  expect(execute).toHaveBeenCalledTimes(2);
+});
+
+it('does not loop on an unchanged checkpoint or reclaim a failed Verify', async () => {
+  const failed = view('verify', 'outcome', 'failed');
+  const execute = vi.fn().mockResolvedValue({ value: failed, diagnostics: [] });
+  expect(hostStep(failed)?.kind).toBe('advance');
+  await advanceTasks({ execute }, { value: failed, diagnostics: [] });
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it('stops before new claims, unknown outcomes, approvals, legacy transitions and publishing', async () => {
+  const execute = vi.fn();
+  const legacy = view('verify', 'validated');
+  delete legacy.changeLifecycle!.protocol;
+  for (const value of [
+    legacy,
+    view('shape'),
+    view('verify'),
+    view('verify', 'invoking'),
+    view('verify', 'unknown'),
+    view('archive', 'outcome'),
+  ])
+    await advanceTasks({ execute }, { value, diagnostics: [] });
+  expect(execute).not.toHaveBeenCalled();
+  expect(hostStep(view('verify'))).toMatchObject({
+    kind: 'claim',
+    attempt: 1,
+    requireIndependentReview: true,
+  });
+  expect(hostStep(view('archive', 'outcome'))?.kind).toBe('archive-publish');
+});

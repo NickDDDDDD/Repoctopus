@@ -2,7 +2,7 @@
 
 Repoctopus 使用 DSH Skill Registry 解析 Skill，并通过 Cordis Provider 接入具体 Skill 来源。工作流只依赖唯一的 `ctx.skills` Service；团队生命周期组合另由共享配置显式声明，并在创建 Run 时冻结，不能由个人目录或调用参数改变。
 
-如果要给工作流添加团队规则，可以先按网页示例绑定 Build Check 并检查加载顺序。 [接入团队 Skill](https://nickdddddd.github.io/Repoctopus/team/skills/)
+如果要给工作流添加团队规则，可以先按网页示例绑定 Verify 并检查加载顺序。 [接入团队 Skill](https://nickdddddd.github.io/Repoctopus/team/skills/)
 
 ## 在宿主中调用 Repoctopus
 
@@ -99,6 +99,8 @@ Change lifecycle definition 为每个 Work kind 固定一个 action Skill、有�
 
 ## 全局、阶段与工作配置
 
+[新 Run](task-flow.md) 使用入口 Skill 指导 Shape 和 Build。下表中的 Open、Design 和 Build Work 仅由旧 Run 派发。新流程的团队审查指导请绑定 `evidence.verify`，强制执行的检查写入 Verify Profile。
+
 在工作区根目录的 `repoctopus.yaml` 下配置 `lifecycle`。下面的例子让所有工作加载团队规范，让 Build 额外加载编码规范，让执行编码的工作再加载前端规范。每个示例 Skill 都需要有对应的项目文件，例如 `.agents/skills/team-guide/SKILL.md`。
 
 ```yaml
@@ -173,17 +175,17 @@ lifecycle:
 
 配置只保存逻辑 Skill 名，不保存 Provider 路径或模块。Skill 必须由团队批准的项目 Provider 解析；`.repoctopus/local.yaml` 与用户级 Skill 目录不能新增、删除或重排 binding。Runtime 将规范化层、Provider 内容/资源摘要和角色编译为 `EffectiveSkillComposition`，其摘要进入 Cordis composition、Run 和 Work input。恢复时内容漂移会阻止新 claim，不会静默切换方法。
 
-| Work                         | 固定 Skill 组合                              |
-| ---------------------------- | -------------------------------------------- |
-| Open                         | `repoctopus-open-change + grilling`          |
-| Design                       | `repoctopus-design-change + codebase-design` |
-| Build Configure              | `repoctopus-build-configure`                 |
-| Build Plan                   | `repoctopus-build-plan`                      |
-| Build Execute，`tddMode=tdd` | `repoctopus-build-execute + tdd`             |
-| Build Execute，`direct`      | `repoctopus-build-execute`                   |
-| Build Check                  | `repoctopus-build-check + code-review`       |
-| Verify                       | `repoctopus-verify-change + code-review`     |
-| Archive close/publish        | `repoctopus-archive-change` / `pr`           |
+| Work                         | 固定 Skill 组合                                             |
+| ---------------------------- | ----------------------------------------------------------- |
+| Open                         | `repoctopus-open-change + grilling`                         |
+| Design                       | `repoctopus-design-change + codebase-design`                |
+| Build Configure              | `repoctopus-build-configure`                                |
+| Build Plan                   | `repoctopus-build-plan`                                     |
+| Build Execute，`tddMode=tdd` | `repoctopus-build-execute + tdd`                            |
+| Build Execute，`direct`      | `repoctopus-build-execute`                                  |
+| Build Check                  | `repoctopus-build-check + code-review`                      |
+| Verify                       | `repoctopus-verify-change + code-review`                    |
+| Archive close/publish        | `repoctopus-archive-change` / `repoctopus-publish-branches` |
 
 Execution mode 是 Repoctopus action input，不是另一个 Skill。`subagent-driven-development` 要求 Host 具有 `subagent.dispatch.attested`，并为当前 package 返回结构化 delegation receipts；`autonomous` 禁止未声明的子调用。两种模式使用相同的 Runtime、Validator 和 Verify 边界，不依赖 Superpowers。
 
@@ -193,7 +195,7 @@ Runtime 在 change 开始时冻结并绑定有效组合身份，但只把当前 
 
 内置 Method Profile Registry 以 `id + version + digest` 固定已审核规则；每条规则同时绑定上游 source digest、适用 phase、官方 artifact kind，以及 `context`、`deterministic-validator`、`review-rubric` 或 `human-decision` enforcement。上下文装配只输出这些 Repoctopus-owned 规则，不读取或注入原始 `to-spec`/`to-tickets` 正文。即使项目或用户目录定义同名 Skill，lifecycle definition validation 也会在 Work 创建前拒绝它。
 
-## 根据任务选择执行方式
+## 旧 Run 的执行策略
 
 启动 Change 时，可以不指定执行模式和 TDD。入口不会把缺项解释为用户已选择的默认值。Design Agent 检查实际任务、依赖、宿主能力和测试入口后，分别提出建议；你在原有 Design 审批中查看最终组合与理由。
 
@@ -227,12 +229,12 @@ repoctopus.cmd skill preview --workspace . --json
 
 ## 提供项目 Skill
 
-例如团队希望在 Build Check 加入 API 兼容性审查。创建 `.agents/skills/team-api-review/SKILL.md`。
+例如团队希望在 Verify 加入 API 兼容性审查。创建 `.agents/skills/team-api-review/SKILL.md`。
 
 ```markdown
 ---
 name: team-api-review
-description: Review public API compatibility during Build Check.
+description: Review public API compatibility during Verify.
 ---
 
 # API compatibility review
@@ -249,13 +251,13 @@ lifecycle:
     schemaVersion: 1
     bindings:
       - id: team-api-review
-        target: build.check
+        target: evidence.verify
         role: guidance
         skill: team-api-review
         order: 20
 ```
 
-运行 `repoctopus.cmd skill preview --workspace .`，核对 `build.check` 下的 `team-api-review`、来源 `project-agents` 以及它在默认 `code-review` 之后的位置。将共享 YAML、Skill 正文和所需资源一起提交。既有 Workspace 可通过获批的引导刷新取得同样的本地示例。[刷新引导](project-onboarding.md#补齐或更新-workspace-引导)
+运行 `repoctopus.cmd skill preview --workspace .`，核对 `evidence.verify` 下的 `team-api-review`、来源 `project-agents` 以及它在默认 `code-review` 之后的位置。将共享 YAML、Skill 正文和所需资源一起提交。既有 Workspace 可通过获批的引导刷新取得同样的本地示例。[刷新引导](project-onboarding.md#补齐或更新-workspace-引导)
 
 平铺的 `<name>.md` 只提供正文。若旧版 Run 已冻结平铺 Skill 的共享目录摘要，升级后可能提示组合变化。用该 Run 原绑定的 Runtime 和原 Workspace Skill 目录状态完成待处理工作后，再按 Runtime 提示接入新版本。需要随当前 Action 交付相对资源时，将正文放在 `<name>/SKILL.md`，资源放在同一 Skill 目录内。
 

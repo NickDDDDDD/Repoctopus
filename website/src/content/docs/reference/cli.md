@@ -37,6 +37,19 @@ repoctopus.cmd run isolation --change $changeId --target $target --json
 
 准备开始时，选择[完整开发流程](../../workflow/change/)或[修复已知缺陷](../../workflow/hotfix/)。
 
+## 按模板提交结果
+
+新 Run 读取 `result.hostStep`。按 `resultTemplate` 填写 UTF-8 JSON，把路径作为单个参数传递。以下三条命令分别用于准备好的 Shape、已批准且实现完成的 Build，以及中断后有待结算结果时。按当前阶段使用。
+
+```powershell
+$runId = Read-Host 'Run ID'
+repoctopus.cmd run next --run $runId --shape-file ".repoctopus/host-tmp/范围 确认.json" --auto --json
+repoctopus.cmd run next --run $runId --candidate-file ".repoctopus/host-tmp/候选 结果.json" --auto --json
+repoctopus.cmd run next --run $runId --auto --json
+```
+
+`--auto` 只连续结算已经授权的步骤。Verify 逐项核对检查后使用领取结果中的 `run work-outcome` 参数，遇到人工决定、领取工作和发布授权时停下。[完整调用顺序和字段](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/task-flow.md)
+
 ## 检查规格
 
 ```text

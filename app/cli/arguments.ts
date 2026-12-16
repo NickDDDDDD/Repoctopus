@@ -13,6 +13,8 @@ const BOOLEAN_FLAGS = new Set([
   'preview',
   'confirm-git-handoff',
   'parallel',
+  'auto',
+  'no-spec-change',
   'isolation-requested',
 ]);
 
