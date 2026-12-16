@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,7 @@ import {
   type DesktopShellState,
 } from '../app/desktop/shared/renderer-contract.js';
 import {
+  changeProjectionView,
   createEmptyChangeProjection,
   reduceChangeProjection,
 } from '../domains/trajectory/projection.js';
@@ -29,7 +30,7 @@ function project(firstPhase: 'verify' | 'archive' = 'verify') {
       attributes: { toStatus: 'running' },
     }).snapshot;
   }
-  return projection;
+  return changeProjectionView(projection);
 }
 
 describe.runIf(process.platform === 'win32')(
@@ -64,15 +65,14 @@ describe.runIf(process.platform === 'win32')(
       );
     }
 
-    beforeAll(async () => {
-      profile = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-diagnostics-ui-'));
+    async function launch(profile: string) {
       const env = Object.fromEntries(
         Object.entries(process.env).filter(
           (entry): entry is [string, string] =>
             entry[0] !== 'ELECTRON_RUN_AS_NODE' && entry[1] !== undefined,
         ),
       );
-      app = await _electron.launch({
+      return _electron.launch({
         executablePath: createRequire(import.meta.url)('electron') as string,
         args: [
           `--user-data-dir=${profile}`,
@@ -80,6 +80,11 @@ describe.runIf(process.platform === 'win32')(
         ],
         env: { ...env, REPOCTOPUS_DESKTOP_DISCOVERY_ROOT: path.join(profile, 'discovery') },
       });
+    }
+
+    beforeAll(async () => {
+      profile = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-diagnostics-ui-'));
+      app = await launch(profile);
       page = await app.firstWindow();
       await page.getByText('本地接收已连接', { exact: true }).waitFor();
     });
@@ -95,5 +100,29 @@ describe.runIf(process.platform === 'win32')(
       expect(await page.getByText(/复制诊断摘要|预览诊断摘要|复制给 Agent/).count()).toBe(0);
       expect(await page.evaluate("'copyRunDiagnostics' in window.repoctopusDesktop")).toBe(false);
     });
+
+    it('shows the first startup error and reconnects through the Retry button', async () => {
+      const isolated = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-retry-ui-'));
+      const unavailable = path.join(isolated, 'desktop', 'projection');
+      let shell: ElectronApplication | undefined;
+      try {
+        await mkdir(path.dirname(unavailable));
+        await writeFile(unavailable, 'occupied');
+        shell = await launch(isolated);
+        const window = await shell.firstWindow();
+        await window.getByText('连接失败', { exact: true }).waitFor({ timeout: 10000 });
+        expect(await window.getByText(/恢复本地观测历史失败/u).count()).toBe(1);
+        await rm(unavailable);
+        await window.getByRole('button', { name: '重试启动' }).click();
+        await window.getByText('本地接收已连接', { exact: true }).waitFor({ timeout: 15000 });
+        expect(await window.getByRole('button', { name: '重试启动' }).count()).toBe(0);
+      } finally {
+        try {
+          await shell?.close();
+        } finally {
+          await rm(isolated, { recursive: true, force: true });
+        }
+      }
+    }, 40000);
   },
 );
