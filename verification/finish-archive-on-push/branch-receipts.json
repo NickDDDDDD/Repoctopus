@@ -1,17 +1,17 @@
 {
   "candidate": {
-    "sha256": "4dfb7a2d4bca52e539a81319aae0fe89945bb19cd8ff826c34c6e56d85f52cc9",
+    "sha256": "0eedb7dd1bd97122de9d68e0e01db4fa63db05fb627b9964298f84e4f4cc09fc",
     "files": 530,
-    "bytes": 7494666,
-    "digest": "6e7efe82b5455f73e4b633291efe6b8a789dd9bc09e354a263cd552585e2763e",
-    "commit": "67ec0ccb1a7eb828c049a6f20d2598745189871d"
+    "bytes": 7494684,
+    "digest": "6eefda3370706b0ed9495de9a7056f7342a2e650b75199776402bd97258ec04f",
+    "commit": "c73259a9c088452b9831da9309f680b1780f1bdc"
   },
   "scenarios": [
     {
-      "name": "rc-build",
+      "name": "ship-build",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-      "startedAt": "2026-12-16T01:26:11.082Z",
-      "durationMs": 502774,
+      "startedAt": "2026-12-16T01:49:54.530Z",
+      "durationMs": 431260,
       "checks": [
         "init-to-archive",
         "build-cold-recovery",
@@ -28,29 +28,29 @@
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "d77bbc466fe47afa812264cd413a32cf8b9a6961"
+          "publishedOid": "3bd9ef8bf7d49f0033200386d3a6b3884b5f0a19"
         },
         {
           "repositoryId": "web-front",
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "ebbd7926383fb1e3e6c5175ec76a3641d2d91fd3"
+          "publishedOid": "f3b906c5730aed179dcb941d90117e109b1424f2"
         },
         {
           "repositoryId": "workspace",
           "role": "specification",
-          "sourceBranch": "repoctopus/archive/verify-package-workflow-ce5e7ffedf1e",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-85a3fbd40f5e",
           "targetBranch": "main",
-          "publishedOid": "da1d48464c914a48e02210f35ba9580aede7fab5"
+          "publishedOid": "ccb228e69a1164c038949236039bd87b7161b5e1"
         }
       ]
     },
     {
-      "name": "rc-design",
+      "name": "ship-design",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-      "startedAt": "2026-12-16T01:26:10.706Z",
-      "durationMs": 652721,
+      "startedAt": "2026-12-16T01:49:53.732Z",
+      "durationMs": 606433,
       "checks": [
         "init-to-archive",
         "build-cold-recovery",
@@ -67,29 +67,29 @@
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "7f5ada768462414ebbd382165f56070c8b45c659"
+          "publishedOid": "7d48e884e552b4f4825be2335c627e7e8b9ffcbe"
         },
         {
           "repositoryId": "web-front",
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "f0b39f6f4c94fb9eddec5ccf2256306334632ebd"
+          "publishedOid": "f33c7f2085eb96daf90025c9bc489eb83c2fac07"
         },
         {
           "repositoryId": "workspace",
           "role": "specification",
-          "sourceBranch": "repoctopus/archive/verify-package-workflow-530178923b45",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-680245796d5c",
           "targetBranch": "main",
-          "publishedOid": "6dda08ebe852d42b1a3692a71e2b248178459f05"
+          "publishedOid": "73aeda6df5b66a48e72d780daa6ae25f72d70160"
         }
       ]
     },
     {
-      "name": "rc-host",
+      "name": "ship-host",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-      "startedAt": "2026-12-16T01:27:27.197Z",
-      "durationMs": 455368,
+      "startedAt": "2026-12-16T01:50:26.528Z",
+      "durationMs": 413158,
       "checks": [
         "init-to-archive",
         "build-cold-recovery",
@@ -105,29 +105,29 @@
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "f639a57df5978cda4891c14520556810bb3918bb"
+          "publishedOid": "947fef04c23ef387194ec4c5660e3bd9552ca1ed"
         },
         {
           "repositoryId": "web-front",
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "8112aeeaf9d776b63390e24a4e91e8b3b85995d9"
+          "publishedOid": "3cf8dae84ee5528db2b10971cae76498ce0cac61"
         },
         {
           "repositoryId": "workspace",
           "role": "specification",
-          "sourceBranch": "repoctopus/archive/verify-package-workflow-ca487a1e61b3",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-06eec0d33007",
           "targetBranch": "main",
-          "publishedOid": "4e7a87f0b7e509d9e7d6327e04112ee2f2c60e01"
+          "publishedOid": "d0c51b8e305073535ce218f41b7abc9031e8e170"
         }
       ]
     },
     {
-      "name": "rc-hot",
+      "name": "ship-hot",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-      "startedAt": "2026-12-16T01:27:29.008Z",
-      "durationMs": 427761,
+      "startedAt": "2026-12-16T01:50:26.238Z",
+      "durationMs": 384260,
       "checks": [
         "init-to-archive",
         "build-cold-recovery",
@@ -143,29 +143,29 @@
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "7bb0beb5efebcd99cb8de8402fe87de07a1f2058"
+          "publishedOid": "6d8dcdad91ad0dbe5b3f8c4c203889ca0e42477c"
         },
         {
           "repositoryId": "web-front",
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "f16987675f3da6baf1fac9df1c4934d40074d5bd"
+          "publishedOid": "b4b45546620171c67811d5caaa4f9436dce3cc98"
         },
         {
           "repositoryId": "workspace",
           "role": "specification",
-          "sourceBranch": "repoctopus/archive/verify-package-workflow-4295c87e09c1",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-f68d28057ef8",
           "targetBranch": "main",
-          "publishedOid": "3cb09d6251a0878cd4b35677d60e637bcceb54df"
+          "publishedOid": "6a8049d51289162f66c9be3fffda3026fc37bb65"
         }
       ]
     },
     {
-      "name": "rc-normal",
+      "name": "ship-normal",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-      "startedAt": "2026-12-16T01:27:28.082Z",
-      "durationMs": 454539,
+      "startedAt": "2026-12-16T01:50:25.463Z",
+      "durationMs": 415261,
       "checks": [
         "init-to-archive",
         "build-cold-recovery",
@@ -181,29 +181,29 @@
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "61bb8cc1d776acbb9d4d9fd6d6d1f6d00cc58876"
+          "publishedOid": "5ec146d3da12796514abff462ccc9d41d0dea909"
         },
         {
           "repositoryId": "web-front",
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "f142439bcaa6c4603a08a5ab6458a16ee57f0a56"
+          "publishedOid": "9af66f8a944bbf9f25ee704ce753395b321565a7"
         },
         {
           "repositoryId": "workspace",
           "role": "specification",
-          "sourceBranch": "repoctopus/archive/verify-package-workflow-5760724f9faf",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-430a668df72e",
           "targetBranch": "main",
-          "publishedOid": "ba6a016e54f93a29fa598a166d35194dc2dfe2e1"
+          "publishedOid": "91dcc6a1d6de2db1d6af155eb4d10c0d064c61ef"
         }
       ]
     },
     {
-      "name": "rc-old",
+      "name": "ship-old",
       "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
-      "startedAt": "2026-12-16T01:26:11.406Z",
-      "durationMs": 516464,
+      "startedAt": "2026-12-16T01:49:54.142Z",
+      "durationMs": 446815,
       "checks": [
         "init-to-archive",
         "build-cold-recovery",
@@ -220,21 +220,21 @@
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "71c36927d2a1d3e18f9a608c8f1f71772e67ae83"
+          "publishedOid": "6fac74cf9db1732d15876a9c3969a3de93fe2d6d"
         },
         {
           "repositoryId": "web-front",
           "role": "business",
           "sourceBranch": "change/verify-package-workflow",
           "targetBranch": "main",
-          "publishedOid": "981e59cf19376adc092dc9e902d0f53eeda8240d"
+          "publishedOid": "f3b906c5730aed179dcb941d90117e109b1424f2"
         },
         {
           "repositoryId": "workspace",
           "role": "specification",
-          "sourceBranch": "repoctopus/archive/verify-package-workflow-a35ba50d62a8",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-5daab01501c5",
           "targetBranch": "main",
-          "publishedOid": "20b348d6ea5598179c860cd631d0a5141ec0674c"
+          "publishedOid": "c5814774dd63a90516e2ddeb957f45ed6454b84c"
         }
       ]
     }
