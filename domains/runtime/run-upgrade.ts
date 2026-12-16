@@ -32,6 +32,7 @@ export function compositionDependencyClosure(state: RunState): {
 // Recognize only reviewed full catalogs. Never broaden a plugin's
 // predecessor declaration or waive a configuration or authority change.
 const REVIEWED_COORDINATORS = new Set([
+  '163213e96b384fa178f82e26c71f0cc6afe7980e66c530b7bc7f6cdb8ad2447d', // v1.2.0 before automatic Archive evidence selection
   'd6343957a60caf23c6e51d92911afe28f3c52e80fcb77fc1d228a435c47c1b6a', // v1.0.1 (Windows upgrade fixture)
   'c8a766c5ad43f48a3809211810a9567ac6cf8d64cfc17e0f4e838444bc40a5d8', // previous Archive catalog
   'ee8f4ddf153eb5dbcb48d646f4a7e0a5496494b5f69a85d7d09ee64540ed46d5', // main with Dignos support

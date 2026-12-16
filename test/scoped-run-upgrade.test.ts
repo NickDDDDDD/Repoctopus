@@ -7,9 +7,9 @@ import { createRepoctopusBuiltinCatalog } from '../plugins/builtin-catalog.js';
 import { planRunUpgrade } from '../domains/runtime/run-upgrade.js';
 import type { RunState } from '../domains/engine/types.js';
 
-it('resumes the v1.1.0 coordinator only with its original catalog and configuration', async () => {
+async function currentCatalog() {
   const root = path.resolve(import.meta.dirname, '..');
-  const target = compositionIdentity(
+  return compositionIdentity(
     compileProjectComposition(
       root,
       root,
@@ -17,6 +17,29 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
       await createRepoctopusBuiltinCatalog(root),
     ),
   );
+}
+
+it('accepts the published v1.2.0 Archive coordinator only with unchanged configuration', async () => {
+  const target = await currentCatalog();
+  const source = structuredClone(target);
+  source.compositionDigest = ('sha256:' + '1'.repeat(64)) as `sha256:${string}`;
+  const coordinator = source.plugins.find((p) => p.id === 'workflow-runs')!;
+  Object.assign(coordinator, {
+    codeDigest: 'sha256:cdcad42002a375cffc7de4c9e764a03417c05d6a5e13a028427e48277b135855',
+    descriptorDigest: 'sha256:cb5581f8d4b3fe5312df249f0e4d771985ea6972fecd87ac96688ba5f00289d8',
+  });
+  const state = {
+    status: 'running',
+    composition: source,
+    changeLifecycle: { phase: 'archive' },
+  } as RunState;
+  expect(planRunUpgrade(state, target).kind).toBe('compatible');
+  coordinator.configDigest = 'sha256:unreviewed';
+  expect(planRunUpgrade(state, target).kind).toBe('blocked');
+});
+
+it('resumes the v1.1.0 coordinator only with its original catalog and configuration', async () => {
+  const target = await currentCatalog();
   // Reconstruct the actual pre-handoff catalog (80675e2a). Never mix today's
   // Git-only delivery, lifecycle and guide refresh descriptors into a historical source.
   const baseline = structuredClone(target);
