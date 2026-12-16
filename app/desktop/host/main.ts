@@ -9,10 +9,8 @@ import {
 } from '../shared/host-protocol.js';
 import { ProjectionJournalStore } from './projection-journal-store.js';
 import { changeProjectionView } from '../../../domains/trajectory/projection.js';
-import {
-  DesktopReceiverDiscovery,
-  type DesktopReceiverDiscoveryHandle,
-} from './receiver-discovery.js';
+import { DesktopReceiverDiscovery } from './receiver-discovery.js';
+import { startDiscoveryRefresh } from './discovery-refresh.js';
 
 function send(event: DesktopHostEvent): void {
   if (process.connected) process.send?.(event);
@@ -28,9 +26,7 @@ function failureMessage(operation: string, error: unknown): string {
 let running: RunningApp | undefined;
 let shutdown: Promise<void> | undefined;
 let unsubscribeProjection: (() => void) | undefined;
-let discovery: DesktopReceiverDiscovery | undefined;
-let discoveryHandle: DesktopReceiverDiscoveryHandle | undefined;
-let discoveryRefresh: ReturnType<typeof setInterval> | undefined;
+let stopDiscovery: (() => Promise<void>) | undefined;
 
 function close(): Promise<void> {
   if (shutdown !== undefined) return shutdown;
@@ -44,14 +40,8 @@ function close(): Promise<void> {
           failures.push(error);
         }
       };
-      if (discoveryRefresh !== undefined) clearInterval(discoveryRefresh);
-      discoveryRefresh = undefined;
-      const ownedDiscovery = discovery;
-      const ownedDiscoveryHandle = discoveryHandle;
-      if (ownedDiscovery !== undefined && ownedDiscoveryHandle !== undefined) {
-        await settle(() => ownedDiscovery.remove(ownedDiscoveryHandle));
-      }
-      discoveryHandle = undefined;
+      if (stopDiscovery) await settle(stopDiscovery);
+      stopDiscovery = undefined;
       await settle(() => running?.context.desktopReceiver.stop() ?? Promise.resolve());
       await settle(() => running?.context.desktopProjection.closeJournal() ?? Promise.resolve());
       await settle(() => running?.close() ?? Promise.resolve());
@@ -122,20 +112,16 @@ try {
   const discoveryRoot = process.env.REPOCTOPUS_DESKTOP_DISCOVERY_ROOT;
   if (process.platform === 'win32' && discoveryRoot !== undefined) {
     operation = '注册本地接收器';
-    discovery = new DesktopReceiverDiscovery({ root: discoveryRoot });
-    discoveryHandle = await discovery.publish(receiver);
-    discoveryRefresh = setInterval(() => {
-      if (discovery === undefined || discoveryHandle === undefined) return;
-      void discovery.refresh(discoveryHandle).catch((error: unknown) => {
-        send({
-          protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
-          type: 'fatal',
-          message: failureMessage('刷新接收器注册信息', error),
-        });
-        void close();
+    const discovery = new DesktopReceiverDiscovery({ root: discoveryRoot });
+    const handle = await discovery.publish(receiver);
+    stopDiscovery = startDiscoveryRefresh(discovery, handle, (error) => {
+      send({
+        protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
+        type: 'fatal',
+        message: failureMessage('刷新接收器注册信息', error),
       });
-    }, 15_000);
-    discoveryRefresh.unref();
+      void close();
+    });
   }
   operation = '发送观测快照';
   unsubscribeProjection = running.context.desktopProjection.subscribe((snapshot, delta) => {

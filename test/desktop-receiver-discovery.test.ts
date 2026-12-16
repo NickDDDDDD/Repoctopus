@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { startDiscoveryRefresh } from '../app/desktop/host/discovery-refresh.js';
 
 import {
   DesktopReceiverDiscovery,
@@ -73,6 +74,35 @@ async function fixture() {
 }
 
 describe('desktop receiver discovery', () => {
+  it('drains an active refresh before shutdown removes the registration', async () => {
+    const { handle } = await fixture();
+    let finish!: () => void;
+    const refresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const remove = vi.fn(() => Promise.resolve());
+    const failure = vi.fn();
+    vi.useFakeTimers();
+    try {
+      const stop = startDiscoveryRefresh({ refresh, remove }, handle, failure);
+      vi.advanceTimersByTime(30_000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      const closed = stop();
+      expect(remove).not.toHaveBeenCalled();
+      finish();
+      await closed;
+      expect(remove).toHaveBeenCalledWith(handle);
+      vi.advanceTimersByTime(15_000);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(failure).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('uses the same LocalAppData root for the Runtime probe and Desktop publisher', () => {
     expect(
       resolveDesktopReceiverDiscoveryRoot({ LOCALAPPDATA: 'C:\\Users\\worker\\AppData\\Local' }),
