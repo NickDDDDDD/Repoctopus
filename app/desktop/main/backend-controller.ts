@@ -1,3 +1,5 @@
+import { MAX_DESKTOP_ERROR_CHARS } from '../shared/renderer-contract.js';
+
 export type DesktopBackendState =
   | { phase: 'starting' }
   | { phase: 'ready' }
@@ -16,9 +18,12 @@ interface Attempt<Host> {
 }
 
 function errorState(failure: unknown): DesktopBackendState {
+  const primary: unknown = failure instanceof AggregateError ? failure.errors[0] : failure;
+  const message =
+    primary instanceof Error && primary.message ? primary.message : 'Desktop Host failed';
   return {
     phase: 'error',
-    message: failure instanceof Error ? failure.message : 'Desktop Host failed',
+    message: message.slice(0, MAX_DESKTOP_ERROR_CHARS),
     failure,
   };
 }
@@ -55,18 +60,22 @@ export class DesktopBackendController<Host extends DesktopBackendHost> {
     if (this.current.phase === 'ready') return Promise.resolve();
 
     const previous = this.attempt;
-    const attempt: Attempt<Host> = {
-      cancelled: false,
-      ...(previous?.cleanup === undefined ? {} : { cleanup: previous.cleanup }),
-    };
-    this.attempt = attempt;
     this.update({ phase: 'starting' });
     const pending = Promise.resolve()
       .then(async () => {
+        // Retain ownership until stop succeeds. A rejected cleanup may need a later retry.
+        if (previous !== undefined) {
+          try {
+            await this.cleanup(previous);
+          } catch (error) {
+            this.update(errorState(error));
+            throw error;
+          }
+        }
+        if (this.closed || this.stopping !== undefined) return;
+        const attempt: Attempt<Host> = { cancelled: false };
+        this.attempt = attempt;
         try {
-          await previous?.cleanup;
-          delete attempt.cleanup;
-          if (attempt.cancelled) return;
           await prepare();
           if (attempt.cancelled) return;
           const host = this.createHost((error) => {
@@ -113,7 +122,10 @@ export class DesktopBackendController<Host extends DesktopBackendHost> {
     ])
       .then((results) => {
         const cleanup = results[0];
-        if (cleanup.status === 'rejected') throw cleanup.reason;
+        if (cleanup.status === 'rejected') {
+          this.update(errorState(cleanup.reason));
+          throw cleanup.reason;
+        }
         if (this.attempt === attempt) this.attempt = undefined;
       })
       .finally(() => {
@@ -131,7 +143,12 @@ export class DesktopBackendController<Host extends DesktopBackendHost> {
   private cleanup(attempt: Attempt<Host>): Promise<void> {
     if (attempt.cleanup === undefined) {
       attempt.cleanup = Promise.resolve().then(async () => {
-        await attempt.host?.stop();
+        try {
+          await attempt.host?.stop();
+        } catch (error) {
+          delete attempt.cleanup;
+          throw error;
+        }
       });
     }
     return attempt.cleanup;
@@ -145,7 +162,7 @@ export class DesktopBackendController<Host extends DesktopBackendHost> {
     const cleanup = this.cleanup(attempt);
     this.update(errorState(error));
     void cleanup.catch((cleanupError: unknown) => {
-      if (this.attempt === attempt) {
+      if (this.attempt === attempt && this.current.phase === 'error') {
         this.update(
           errorState(
             new AggregateError([error, cleanupError], 'Desktop backend failed and could not stop'),

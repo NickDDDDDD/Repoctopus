@@ -18,9 +18,11 @@ function send(event: DesktopHostEvent): void {
   if (process.connected) process.send?.(event);
 }
 
-function failureMessage(error: unknown): string {
-  const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  return message.slice(0, 64 * 1024);
+function failureMessage(operation: string, error: unknown): string {
+  // Only the operation and OS error code are safe for the shell's public state.
+  const code = error instanceof Error && 'code' in error ? error.code : undefined;
+  const reason = typeof code === 'string' && /^E[A-Z0-9_]{1,30}$/u.test(code) ? `（${code}）` : '';
+  return `Desktop Host ${operation}失败${reason}。`;
 }
 
 let running: RunningApp | undefined;
@@ -65,7 +67,7 @@ function close(): Promise<void> {
       send({
         protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
         type: 'fatal',
-        message: failureMessage(error),
+        message: failureMessage('关闭服务', error),
       });
       process.exitCode = 1;
       process.disconnect?.();
@@ -103,19 +105,23 @@ process.once('disconnect', () => {
 
 const productRoot = path.resolve(process.argv[2] ?? process.cwd());
 
+let operation = '启动服务';
 try {
   running = await bootDesktopComposition(productRoot);
   const dataRoot = process.env.REPOCTOPUS_DESKTOP_DATA_ROOT;
   if (dataRoot !== undefined) {
+    operation = '恢复本地观测历史';
     const journal = await ProjectionJournalStore.open(
       path.join(path.resolve(dataRoot), 'projection'),
       running.context.desktopProjection.snapshot(),
     );
     await running.context.desktopProjection.attachJournal(journal);
   }
+  operation = '启动本地接收器';
   const receiver = await running.context.desktopReceiver.start();
   const discoveryRoot = process.env.REPOCTOPUS_DESKTOP_DISCOVERY_ROOT;
   if (process.platform === 'win32' && discoveryRoot !== undefined) {
+    operation = '注册本地接收器';
     discovery = new DesktopReceiverDiscovery({ root: discoveryRoot });
     discoveryHandle = await discovery.publish(receiver);
     discoveryRefresh = setInterval(() => {
@@ -124,13 +130,14 @@ try {
         send({
           protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
           type: 'fatal',
-          message: failureMessage(error),
+          message: failureMessage('刷新接收器注册信息', error),
         });
         void close();
       });
     }, 15_000);
     discoveryRefresh.unref();
   }
+  operation = '发送观测快照';
   unsubscribeProjection = running.context.desktopProjection.subscribe((snapshot, delta) => {
     send({
       protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
@@ -150,7 +157,7 @@ try {
   send({
     protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
     type: 'fatal',
-    message: failureMessage(error),
+    message: failureMessage(operation, error),
   });
   process.exitCode = 1;
   process.disconnect?.();

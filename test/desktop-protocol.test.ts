@@ -11,8 +11,17 @@ import {
   desktopLaunchContextUrl,
   encodeDesktopLaunchContext,
 } from '../app/desktop/shared/launch-context.js';
-import { isDesktopHostEvent, isDesktopShellCommand } from '../app/desktop/shared/host-protocol.js';
-import { isDesktopShellState } from '../app/desktop/shared/renderer-contract.js';
+import {
+  isDesktopHostEvent,
+  isDesktopShellCommand,
+  MAX_DESKTOP_PROJECTION_CHARS,
+} from '../app/desktop/shared/host-protocol.js';
+import { createEmptyChangeProjection } from '../domains/trajectory/projection.js';
+import { DesktopBackendController } from '../app/desktop/main/backend-controller.js';
+import {
+  isDesktopShellState,
+  isDesktopProjectionUpdate,
+} from '../app/desktop/shared/renderer-contract.js';
 import {
   claimDesktopSingleInstance,
   type DesktopSecondInstanceListener,
@@ -27,6 +36,159 @@ const context = {
 };
 
 describe('Desktop versioned protocol', () => {
+  const ready = {
+    protocolVersion: 1,
+    type: 'ready',
+    snapshot: {
+      apiVersion: 'repoctopus.desktop/v1alpha1',
+      protocolVersion: 1,
+      phase: 'ready',
+      activeContext: null,
+      selectedContext: null,
+    },
+    projection: createEmptyChangeProjection(),
+    receiver: {
+      schemaVersion: 1,
+      endpoint: 'http://127.0.0.1:12345',
+      sessionToken: 's'.repeat(32),
+    },
+  };
+
+  it('limits history separately from control fields and still validates its schema', () => {
+    expect(isDesktopHostEvent(ready)).toBe(true);
+    expect(
+      isDesktopHostEvent({
+        ...ready,
+        snapshot: { ...ready.snapshot, activeContext: { sessionToken: 'private' } },
+      }),
+    ).toBe(false);
+    expect(
+      isDesktopHostEvent({
+        protocolVersion: 1,
+        type: 'projection-updated',
+        snapshot: { ...ready.projection, version: 2 },
+        delta: { schemaVersion: 1, previousVersion: 0, version: 1, eventId: 'event', runId: 'run' },
+      }),
+    ).toBe(false);
+    expect(
+      isDesktopHostEvent({
+        ...ready,
+        receiver: { ...ready.receiver, sessionToken: 's'.repeat(65536) },
+      }),
+    ).toBe(false);
+    expect(isDesktopHostEvent({ ...ready, projection: { ...ready.projection, version: -1 } })).toBe(
+      false,
+    );
+    expect(
+      isDesktopHostEvent({
+        ...ready,
+        projection: {
+          ...ready.projection,
+          seenEnvelopeIds: ['a'.repeat(MAX_DESKTOP_PROJECTION_CHARS)],
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it('rejects incomplete Run data before a card can render on startup or update', () => {
+    const projection = {
+      ...ready.projection,
+      version: 1,
+      changes: [{ phases: [], buildActions: [] }],
+    };
+    const update = {
+      protocolVersion: 1,
+      type: 'projection-updated',
+      snapshot: projection,
+      delta: { schemaVersion: 1, previousVersion: 0, version: 1, eventId: 'event', runId: 'run' },
+    };
+    expect(isDesktopHostEvent({ ...ready, projection })).toBe(false);
+    expect(
+      isDesktopShellState({
+        protocolVersion: 1,
+        phase: 'ready',
+        snapshot: ready.snapshot,
+        projection,
+      }),
+    ).toBe(false);
+    expect(isDesktopHostEvent(update)).toBe(false);
+    expect(isDesktopProjectionUpdate(update)).toBe(false);
+  });
+
+  it('recovers from repeated unacknowledged exits and ignores failed Host events', async () => {
+    const onReady = vi.fn();
+    const send = vi.fn();
+    const children: ChildProcess[] = [];
+    const controller = new DesktopBackendController(
+      (onFailure) => {
+        const child = Object.assign(new EventEmitter(), {
+          connected: true,
+          stderr: new PassThrough(),
+          kill: vi.fn(() => true),
+          send,
+        }) as unknown as ChildProcess;
+        children.push(child);
+        return new DesktopHostProcess({
+          executable: 'electron.exe',
+          entry: 'host.mjs',
+          productRoot: '.',
+          onFailure,
+          onReady,
+          spawnChild: (() => child) as typeof spawn,
+        });
+      },
+      () => {},
+    );
+    const start = () => controller.start(() => Promise.resolve());
+    const first = start();
+    await vi.waitFor(() => expect(children).toHaveLength(1));
+    children[0]!.stderr!.emit('data', 'secret diagnostic');
+    children[0]!.emit('close', 1, null);
+    await expect(first).rejects.toThrow(/意外退出/u);
+    expect(controller.state.phase).toBe('error');
+    if (controller.state.phase === 'error')
+      expect(controller.state.message).not.toContain('secret');
+    const second = start();
+    await vi.waitFor(() => expect(children).toHaveLength(2));
+    children[1]!.emit('message', { ...ready, protocolVersion: 0 });
+    children[1]!.emit('close', 1, null);
+    await expect(second).rejects.toThrow(/消息格式/u);
+    expect(controller.state.phase).toBe('error');
+    const retry = start();
+    expect(start()).toBe(retry);
+    await vi.waitFor(() => expect(children).toHaveLength(3));
+    children[2]!.emit('message', ready);
+    await retry;
+    children[0]!.emit('message', ready);
+    children[1]!.emit('message', { protocolVersion: 1, type: 'fatal', message: 'stale' });
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(controller.state.phase).toBe('ready');
+    send.mockClear();
+    const close = controller.close();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    children[2]!.emit('message', { protocolVersion: 1, type: 'shutdown-complete' });
+    children[2]!.emit('close', 0, null);
+    await close;
+  });
+
+  it('settles an in-flight start even if shutdown arrives before ready', async () => {
+    const child = Object.assign(new EventEmitter(), {
+      connected: true,
+      send: vi.fn(),
+    }) as unknown as ChildProcess;
+    const host = new DesktopHostProcess({
+      executable: 'electron.exe',
+      entry: 'host.mjs',
+      productRoot: '.',
+      spawnChild: (() => child) as typeof spawn,
+    });
+    const start = host.start();
+    const stop = host.stop();
+    child.emit('message', { protocolVersion: 1, type: 'shutdown-complete' });
+    child.emit('close', 0, null);
+    await stop;
+    await expect(start).rejects.toThrow('cancelled');
+  });
   it('round-trips a bounded launch context through second-instance arguments', () => {
     const encoded = encodeDesktopLaunchContext(context);
     expect(decodeDesktopLaunchContext(encoded)).toEqual(context);

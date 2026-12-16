@@ -10,7 +10,6 @@ import type {
 import type { DesktopReceiverConnection } from '../../../services/desktop-receiver.js';
 import { desktopNodeEnvironment } from './node-environment.js';
 
-const MAX_HOST_DIAGNOSTIC_CHARS = 64 * 1024;
 const GRACEFUL_STOP_MS = 10_000;
 const TERMINATION_STOP_MS = 5_000;
 const READY_DEADLINE_MS = 15_000;
@@ -64,7 +63,6 @@ export class DesktopHostProcess {
     this.readyReject = reject;
   });
   private exitPromise: Promise<void> | undefined;
-  private stderr = '';
   private failureReported = false;
   private stopping = false;
   private shutdownCompleted = false;
@@ -92,13 +90,16 @@ export class DesktopHostProcess {
     }, this.options.readyDeadlineMs ?? READY_DEADLINE_MS);
     this.readyTimer.unref();
     child.stdout?.pipe(process.stdout);
-    child.stderr?.setEncoding('utf8');
-    child.stderr?.on('data', (chunk: string) => {
-      this.stderr = (this.stderr + chunk).slice(-MAX_HOST_DIAGNOSTIC_CHARS);
-    });
+    // Drain the pipe without copying arbitrary process diagnostics into the renderer.
+    child.stderr?.resume();
     child.on('message', (message: unknown) => {
+      if (this.stopping || this.failureReported) {
+        if (this.stopping && isDesktopHostEvent(message) && message.type === 'shutdown-complete')
+          this.shutdownCompleted = true;
+        return;
+      }
       if (!isDesktopHostEvent(message)) {
-        this.fail(new Error('Repoctopus Desktop Host sent an invalid IPC event'));
+        this.fail(new Error('Desktop Host 消息格式无效或超过传输上限。'));
         child.kill('SIGTERM');
         return;
       }
@@ -131,8 +132,6 @@ export class DesktopHostProcess {
         this.options.onProjection?.({ snapshot: message.snapshot, delta: message.delta });
       } else if (message.type === 'fatal') {
         this.fail(new Error(message.message));
-      } else if (this.stopping) {
-        this.shutdownCompleted = true;
       } else {
         this.fail(new Error('Repoctopus Desktop Host acknowledged an unrequested shutdown'));
       }
@@ -143,13 +142,9 @@ export class DesktopHostProcess {
     this.exitPromise = new Promise<void>((resolve) => {
       child.once('close', (code, signal) => {
         this.clearReadyTimer();
-        const diagnostic = this.stderr.trim();
-        const suffix = diagnostic.length === 0 ? '' : `: ${diagnostic}`;
         if (!this.stopping) {
           this.fail(
-            new Error(
-              `Repoctopus Desktop Host stopped (code ${String(code)}, signal ${String(signal)})${suffix}`,
-            ),
+            new Error(`Desktop Host 意外退出（退出码 ${String(code)}，信号 ${String(signal)}）。`),
           );
         }
         resolve();
@@ -163,6 +158,8 @@ export class DesktopHostProcess {
     if (child === undefined) return;
     this.stopping = true;
     this.clearReadyTimer();
+    // Cancelling before ready must also settle the controller's in-flight start.
+    this.readyReject(new Error('Desktop Host startup cancelled'));
     if (child.connected) {
       child.send({ protocolVersion: DESKTOP_HOST_PROTOCOL_VERSION, type: 'shutdown' }, (error) => {
         if (error !== null) this.fail(error);
@@ -179,7 +176,8 @@ export class DesktopHostProcess {
     }
     this.child = undefined;
     this.readyState = undefined;
-    if (graceful && !this.shutdownCompleted) {
+    // A failed Host can no longer acknowledge shutdown. Its close event proves exit.
+    if (graceful && !this.shutdownCompleted && !this.failureReported) {
       throw new Error('Repoctopus Desktop Host exited without acknowledging shutdown');
     }
   }

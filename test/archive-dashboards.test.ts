@@ -11,12 +11,14 @@ import {
   decodeObservationOtlpJson,
   encodeObservationOtlpJson,
 } from '../app/desktop/host/otlp-envelope-codec.js';
+import { isDesktopProjectionSnapshot } from '../app/desktop/shared/renderer-contract.js';
 import dashboard from '../deploy/signoz/workflow-health.json' with { type: 'json' };
 import {
   createWorkflowObservationEnvelopes,
   type ObservationEnvelope,
 } from '../domains/trajectory/observation.js';
 import {
+  changeProjectionView,
   createEmptyChangeProjection,
   reduceChangeProjection,
   type ProjectedChange,
@@ -160,6 +162,26 @@ it('delivers identical accepted facts to authenticated Desktop and the team coll
     await context.fiber.dispose();
     await rm(workspaceRoot, { recursive: true, force: true });
   }
+});
+
+it('accepts archive, handoff and manual projections across IPC while rejecting malformed totals', () => {
+  const snapshot = changeProjectionView(project([...tasks, ...legacy, ...manual]));
+  expect(snapshot.changes).toHaveLength(3);
+  expect(isDesktopProjectionSnapshot(snapshot)).toBe(true);
+
+  const run = snapshot.changes.find((change) => change.runId === 'tasks')!;
+  for (const invalid of [
+    { ...zero, totalTokens: -1 },
+    { ...zero, codeLines: { added: 3, deleted: 1, changed: 2 } },
+    { ...zero, agentHost: 'unregistered' },
+    { ...zero, unexpected: 'private' },
+  ]) {
+    expect(
+      isDesktopProjectionSnapshot({ ...snapshot, changes: [{ ...run, archiveMetrics: invalid }] }),
+    ).toBe(false);
+  }
+  delete run.archiveMetrics;
+  expect(isDesktopProjectionSnapshot(snapshot)).toBe(true);
 });
 
 it('shows real zeroes, historical gaps and separate manual endings without reopening late results', async () => {
