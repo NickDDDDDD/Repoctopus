@@ -7,6 +7,12 @@ import type { Context } from '@deepseek-ai/cordis';
 import { parse as parseYaml } from 'yaml';
 
 import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
+import {
+  planningArtifactsForSchema,
+  selectPlanningSchema,
+} from '../../domains/specification/artifacts.js';
+import { assertLocalPreset, installQuickFixSchema } from './openspec-schema.js';
+import { listOpenSpecStores } from './openspec-store-registration.js';
 import { provePublishedArchive } from './prove-published-archive.js';
 import type { SpecificationFileIdentity } from '../../domains/specification/closure-journal.js';
 import {
@@ -54,6 +60,8 @@ import {
   createSpecificationPhaseContext,
   specificationPhaseArtifacts,
   type PrepareSpecificationClosureInput,
+  type CreateSpecificationChangeInput,
+  type SpecificationLifecycleAction,
   type SpecificationRoot,
   type SpecificationWorkspace,
 } from '../../services/specification.js';
@@ -115,6 +123,8 @@ interface ShowResult {
 }
 
 interface StatusResult {
+  schemaName?: string;
+  preset?: string;
   isPlanningComplete?: unknown;
   artifactPaths?: Record<string, { existingOutputPaths?: unknown }>;
   artifacts?: Array<{ id?: unknown; status?: unknown }>;
@@ -125,6 +135,8 @@ interface ValidationResult {
 }
 
 interface InstructionsResult {
+  context?: unknown;
+  rules?: unknown[];
   artifactId?: unknown;
   schemaName?: unknown;
   instruction?: unknown;
@@ -358,6 +370,7 @@ export class OpenSpecProvider extends Specification {
   private readonly workspace: string;
   private readonly specificationRoot: SpecificationRoot;
   private readonly process: SpecificationProcessPort;
+  private pendingRootCheck: Promise<void> | undefined;
 
   constructor(context: Context, config: OpenSpecProviderConfig) {
     super(context);
@@ -395,13 +408,24 @@ export class OpenSpecProvider extends Specification {
   }
 
   private async assertRoot(workspace: string, signal?: AbortSignal): Promise<void> {
-    const result = await this.process.execute(
-      ['context', '--json', '--store', this.specificationRoot.storeId],
-      {
+    // Concurrent artifact reads share one in-flight probe, never a cached authorization.
+    if (workspace !== this.workspace || signal) return this.checkRoot(workspace, signal);
+    return (this.pendingRootCheck ??= this.checkRoot(workspace).finally(() => {
+      this.pendingRootCheck = undefined;
+    }));
+  }
+
+  private async checkRoot(workspace: string, signal?: AbortSignal): Promise<void> {
+    // OpenSpec 2 prefers the enclosing checkout over the registry, even with --store.
+    // Check both facts independently so a duplicate Store id cannot grant write access.
+    const { storeId } = this.specificationRoot;
+    const [result, stores] = await Promise.all([
+      this.process.execute(['context', '--json', '--store', storeId], {
         cwd: workspace,
         ...(signal ? { signal } : {}),
-      },
-    );
+      }),
+      listOpenSpecStores(this.process, workspace, signal),
+    ]);
     const parsed = parseJson<ContextResult>(result.stdout, 'context');
     if (result.exitCode !== 0 || !parsed.root) {
       const status = Array.isArray(parsed.status)
@@ -426,10 +450,18 @@ export class OpenSpecProvider extends Specification {
     if (typeof parsed.root.path !== 'string') {
       throw new Error(`OpenSpec Store ${this.specificationRoot.storeId} returned no root path`);
     }
-    const registeredRoot = path.isAbsolute(parsed.root.path)
-      ? await realpath(parsed.root.path).catch(() => null)
-      : null;
-    if (registeredRoot !== workspace) {
+    const registration = stores.find((store) => store.id === storeId);
+    const registeredRoot =
+      registration && path.isAbsolute(registration.root)
+        ? await realpath(registration.root).catch(() => null)
+        : null;
+    if (!registeredRoot)
+      throw new Error(`OpenSpec Store ${storeId} is unavailable: missing registration or checkout`);
+    if (
+      registeredRoot !== workspace ||
+      !path.isAbsolute(parsed.root.path) ||
+      (await realpath(parsed.root.path)) !== workspace
+    ) {
       throw new Error(
         `OpenSpec Store ${this.specificationRoot.storeId} is registered to a different checkout`,
       );
@@ -486,6 +518,61 @@ export class OpenSpecProvider extends Specification {
 
   async inspect(changeId: string, signal?: AbortSignal): Promise<SpecificationChange> {
     return this.inspectAt(this.workspace, changeId, signal);
+  }
+
+  override createChange(input: CreateSpecificationChangeInput) {
+    return this.createChangeAt(this.workspace, input);
+  }
+
+  private async createChangeAt(workspace: string, input: CreateSpecificationChangeInput) {
+    const { changeId, localPreset, signal } = input;
+    const schema = selectPlanningSchema(input);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(changeId))
+      throw new Error('Invalid OpenSpec change id');
+    if (localPreset !== undefined) await assertLocalPreset(workspace, localPreset, schema);
+    if (workspace === this.workspace) await this.assertRoot(workspace, signal);
+    else {
+      const { root } = await this.json<ContextResult>(workspace, ['context'], signal);
+      if (typeof root?.path !== 'string' || (await realpath(root.path)) !== workspace)
+        throw new Error('OpenSpec resolved a different checkout');
+    }
+    if (await exists(path.join(workspace, 'openspec', 'changes', changeId))) {
+      throw new Error(`OpenSpec change already exists: ${changeId}`);
+    }
+    if (!localPreset && schema === 'quick-fix') await installQuickFixSchema(workspace);
+    const selection = localPreset ? ['--preset', localPreset] : ['--schema', schema];
+    await this.json(workspace, ['new', 'change', changeId, ...selection], signal);
+    const planning = await this.planningContextAt(workspace, changeId, signal);
+    if (planning.schemaName !== schema) throw new Error(`Expected OpenSpec schema ${schema}`);
+    return planning;
+  }
+
+  override lifecycleActions(changeId: string, hook: string, signal?: AbortSignal) {
+    return this.lifecycleActionsAt(this.workspace, changeId, hook, signal);
+  }
+
+  private async lifecycleActionsAt(
+    workspace: string,
+    changeId: string,
+    hook: string,
+    signal?: AbortSignal,
+  ) {
+    const { preset } = await this.json<StatusResult>(
+      workspace,
+      ['status', '--change', changeId],
+      signal,
+    );
+    const result = await this.json<{
+      actions: SpecificationLifecycleAction[];
+      presets?: { name: string; actions?: SpecificationLifecycleAction[]; error?: unknown }[];
+    }>(workspace, ['lifecycle', 'actions', '--at', hook], signal);
+    const selected = result.presets?.find(({ name }) => name === preset);
+    if (selected?.error) throw new Error(`Invalid OpenSpec lifecycle actions for preset ${preset}`);
+    return [...(selected?.actions ?? []), ...result.actions].map(({ id, mode, instructions }) => ({
+      id,
+      mode,
+      instructions,
+    }));
   }
 
   override async tasks(changeId: string, signal?: AbortSignal): Promise<SpecificationTaskSet> {
@@ -876,7 +963,7 @@ export class OpenSpecProvider extends Specification {
       return createSpecificationPhaseContext({
         phase,
         provider: this.identity(),
-        artifacts: specificationPhaseArtifacts(phase, planning.artifacts),
+        artifacts: specificationPhaseArtifacts(phase, planning.artifacts, planning.schemaName),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -886,19 +973,14 @@ export class OpenSpecProvider extends Specification {
       ) {
         throw error;
       }
-      const bootstrapArtifacts = [
-        { id: 'proposal', kind: 'proposal' },
-        { id: 'specs', kind: 'delta-specs' },
-        { id: 'design', kind: 'design' },
-        { id: 'tasks', kind: 'tasks' },
-      ] as const;
+      const bootstrapArtifacts = planningArtifactsForSchema();
       return createSpecificationPhaseContext({
         phase,
         provider: this.identity(),
         artifacts: bootstrapArtifacts.map(({ id: artifactId, kind }) => {
           const instruction =
             `Bootstrap ${artifactId} for the named change through the configured OpenSpec Store. ` +
-            'Create exactly the four standard planning artifacts and follow the configured OpenSpec schema; do not create a fifth planning authority.';
+            'Use spec-driven by default. Follow the artifacts and completion rules of the explicitly selected OpenSpec schema.';
           const template = `Use the official ${artifactId} template resolved by the configured OpenSpec schema when materializing this new change.`;
           return {
             id: artifactId,
@@ -940,9 +1022,10 @@ export class OpenSpecProvider extends Specification {
   ): Promise<SpecificationPlanningContext> {
     const id = changeId.trim();
     if (!id) throw new Error('Specification change id is required');
-    const artifactIds = ['proposal', 'specs', 'design', 'tasks'] as const;
+    const status = await this.json<StatusResult>(workspace, ['status', '--change', id], signal);
+    const definitions = planningArtifactsForSchema(status.schemaName);
     const results = await Promise.all(
-      artifactIds.map((artifactId) =>
+      definitions.map(({ id: artifactId }) =>
         this.json<InstructionsResult>(
           workspace,
           ['instructions', artifactId, '--change', id],
@@ -950,16 +1033,13 @@ export class OpenSpecProvider extends Specification {
         ),
       ),
     );
-    const schemaNames = new Set<string>();
     const artifacts = results.map((result, index) => {
-      const expectedId = artifactIds[index]!;
-      const kind = artifactKind(expectedId);
+      const { id: expectedId, kind } = definitions[index]!;
       if (
         result.artifactId !== expectedId ||
-        !kind ||
-        kind === 'verification' ||
         typeof result.schemaName !== 'string' ||
         !result.schemaName.trim() ||
+        result.schemaName !== status.schemaName ||
         typeof result.instruction !== 'string' ||
         !result.instruction.trim() ||
         typeof result.template !== 'string' ||
@@ -967,22 +1047,26 @@ export class OpenSpecProvider extends Specification {
       ) {
         throw new Error(`OpenSpec returned invalid official instructions for ${expectedId}`);
       }
-      schemaNames.add(result.schemaName);
+      const instruction = [
+        result.instruction,
+        result.context,
+        ...(Array.isArray(result.rules) ? result.rules : []),
+      ]
+        .filter((value) => typeof value === 'string' && value.trim())
+        .join('\n\n');
       return {
         id: expectedId,
         kind,
-        instruction: result.instruction,
+        instruction,
         template: result.template,
-        instructionDigest: sha256(result.instruction),
+        instructionDigest: sha256(instruction),
         templateDigest: sha256(result.template),
       };
     });
-    if (schemaNames.size !== 1) {
-      throw new Error('OpenSpec planning artifacts resolved to different schemas');
-    }
+    if (!status.schemaName) throw new Error('OpenSpec returned no schema name');
     const stable = {
       schemaVersion: 1 as const,
-      schemaName: [...schemaNames][0]!,
+      schemaName: status.schemaName,
       provider: this.identity(),
       artifacts,
     };
@@ -1112,6 +1196,7 @@ export class OpenSpecProvider extends Specification {
     return {
       apiVersion: SPECIFICATION_API_VERSION,
       kind: 'SpecificationChange',
+      ...(status.schemaName ? { schemaName: status.schemaName } : {}),
       changeId: semantic.id,
       title: semantic.title,
       provider: this.identity(),
@@ -1497,7 +1582,11 @@ export class OpenSpecProvider extends Specification {
     const active = path.join(workspace, 'openspec', 'changes', input.changeId);
     if (await exists(active))
       throw new Error(`Follow-up Specification Change already exists: ${input.changeId}`);
-    await this.json<unknown>(workspace, ['new', 'change', input.changeId], input.signal);
+    await this.json<unknown>(
+      workspace,
+      ['new', 'change', input.changeId, '--schema', 'spec-driven'],
+      input.signal,
+    );
     const references = input.affectedMergeRequests
       .map(
         (mergeRequest) =>
@@ -1721,6 +1810,9 @@ ${references}
     const workspace = realpathSync.native(workspaceRoot);
     return {
       identity: () => this.identity(),
+      createChange: (input) => this.createChangeAt(workspace, input),
+      lifecycleActions: (changeId, hook, signal) =>
+        this.lifecycleActionsAt(workspace, changeId, hook, signal),
       root: () => this.root(),
       verifyRoot: async (signal) => {
         await this.assertRoot(workspace, signal);

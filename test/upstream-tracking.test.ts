@@ -4,7 +4,7 @@ import { githubApi, trackUpstream } from '../scripts/track-upstream-drift.js';
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
 const pin = 'c'.repeat(40);
-const manifest = ['comet', 'dsh'].map((id) => ({
+const manifest = ['comet', 'dsh', 'openspec'].map((id) => ({
   id,
   branch: 'master',
   repository: 'https://github.com/example/' + id + '.git',
@@ -44,18 +44,19 @@ function fixture() {
   return { issues, writes, api, run: (rows = drift) => trackUpstream(manifest, rows, head, api) };
 }
 describe('upstream tracking', () => {
-  it('maintains one bot-owned issue across both comparisons, preserves notes and closes only on full alignment', async () => {
+  it('maintains one bot-owned issue across all comparisons, preserves notes and closes only on full alignment', async () => {
     const { run, issues, writes } = fixture();
     expect(await run(clean)).toBe('current');
     expect(writes).not.toHaveBeenCalled();
     expect(await run()).toBe('review');
     const issue = issues[0]!;
-    for (const id of ['dsh', 'comet'])
+    for (const id of ['dsh', 'comet', 'openspec'])
       expect(issue.body).toContain('/' + id + '/compare/' + base + '...' + head);
     issue.body += '\nHuman notes';
     await run();
     expect(writes).toHaveBeenCalledTimes(1);
-    await run([clean[0]!, drift[1]!]);
+    await run([clean[0]!, clean[1]!, drift[2]!]);
+    expect(issue.body).toContain('/openspec/compare/');
     expect(issue.body).not.toContain('/comet/compare/');
     expect(issue.body).toContain('Human notes');
     expect(issue.state).toBe('open');
@@ -88,6 +89,7 @@ describe('upstream tracking', () => {
       await run([
         { ...drift[0]!, tagCommit: head },
         { id: 'dsh', tagCommit: '', branchCommit: '' },
+        clean[2]!,
       ]),
     ).toBe('error');
     expect(issues[0]!.body).toContain(pin);
@@ -107,7 +109,7 @@ describe('upstream tracking', () => {
     const { api, run, issues, writes } = fixture();
     await run();
     await expect(
-      trackUpstream(manifest.slice(0, 1), clean.slice(0, 1), head, api),
+      trackUpstream(manifest.slice(0, 2), clean.slice(0, 2), head, api),
     ).rejects.toThrow();
     issues.push({ ...issues[0]!, number: 110 });
     await expect(run(clean)).rejects.toThrow('Multiple');

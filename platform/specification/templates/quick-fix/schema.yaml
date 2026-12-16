@@ -1,0 +1,23 @@
+name: quick-fix
+version: 1
+description: Restore specified behavior without changing the contract
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Defect, scope, and unchanged behavior
+    template: proposal.md
+    instruction: |
+      Explain the defect, the existing contract, the limited fix and its impact.
+      Stop and reconfirm the scope if specified behavior or architecture must change.
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Repair tasks with observable acceptance criteria
+    template: tasks.md
+    instruction: |
+      Give each repair a numbered checkbox and an explicit Acceptance criterion.
+      Preserve team checks and verify the original failure and expected behavior.
+    requires: [proposal]
+apply:
+  requires: [tasks]
+  tracks: tasks.md

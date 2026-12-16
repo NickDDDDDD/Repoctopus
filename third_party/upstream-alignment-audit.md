@@ -1,13 +1,20 @@
-# DSH 与 Comet 上游审计
+# DSH、Comet 与 OpenSpec 上游审计
 
 本轮审计日期为 2026-12-15。下表与 [机器基线](upstream-baselines.json) 一起维护。已审计表示已评估该提交之前与产品相关的变更。产品实际采用的代码仍由来源清单、许可证和 lockfile 确定。[上轮记录](https://github.com/NickDDDDDD/Repoctopus/blob/f408764cb915e26b1467b78be5e958f27fcf37f0/third_party/upstream-alignment-audit.md)保留了初始能力矩阵和历史选择。
 
-| 上游 | 采用版本 | 本次审查的候选发布 | 已审计 master |
+| 上游 | 采用版本 | 本次审查的候选发布 | 跟踪分支基线 |
 | --- | --- | --- | --- |
 | DSH | dsh-v0.2.1-rc.5 | [dsh-v0.3.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/tree/3c8592f5417a5cb74e52832ac656260f3a3b58ee) | `5cbf6b8d614020bb10f4c1343b0f26c61a40767f` |
 | Comet | 0.5.1 | [0.5.9](https://github.com/rpamis/comet/tree/bdcf1567967e7dc37f3a20a2c0d3567a0853f2bf) | `0c779fb0c283e74ecc1cf995a0152787f70a42c6` |
+| OpenSpec | v2.4.1 | [v2.4.1](https://github.com/Fission-AI/OpenSpec/tree/288182470c89874d098609396b98ce129ff4d4ab) | `3a369962f6b0345c59a553a38c7d1fe4ffe85aa0` |
 
-## 取证范围
+## OpenSpec
+
+2026-12-16 用 `git ls-remote` 核对 main 的初始观察值和 v2.4.1 解引用后的提交。审查范围为 npm 发布的 MIT 包 `@fission-ai/openspec@2.4.1`，不包含发布后 main 的未发布实现。版本、完整性和传递依赖见锁文件。后续跟踪同时检查 main 漂移及固定标签移动。
+
+2.4.1 优先选取当前目录所属的同名 Store。Repoctopus 对主工作区同时核对注册路径及实际解析路径，避免错误登记在本机被掩盖。保留现有初始化参数和隔离归档，不安装宿主 Skill。OpenSpec 只内置 spec-driven。Full 显式传入该 Schema，避免激活首个 Preset。已确认不改规格的 Hotfix 在项目内按需安装 quick-fix 并随变更提交 `openspec/schemas/quick-fix/`，以便另一检出可重放。上游依据此 Schema 生成 `skip_specs`。旧版 spec-driven 的跳过标记仍占一项。仅显式使用已链接的本地 Preset，Lifecycle Actions 作为按需读取的指令，不产生团队必检结果。
+
+## DSH 与 Comet 取证范围
 
 - [DSH](https://github.com/deepseek-ai/deepseek-harness/compare/ce7073d51254c26cd63b22a60835b8f948deb447...5cbf6b8d614020bb10f4c1343b0f26c61a40767f) 从上次审计的 ce7073d5 到候选发布有 6,770 个提交，发布到分支头有 40 个。全段 16,950 个差异路径。补齐浅克隆缺少的历史后复算。以登记包、快照、桌面参考面、相邻测试和遥测为筛选条件，未逐行审阅所有产品功能。
 - [Comet](https://github.com/rpamis/comet/compare/63d2ba736a24090ee826c012b5963a579ca5fb8c...0c779fb0c283e74ecc1cf995a0152787f70a42c6) 从 63d2ba73 到候选发布有 36 个提交，之后 8 个。核对 44 条提交主题、发布说明、相关源码及测试。对 [登记来源](comet/source-manifest.json) 的 references 和 files 按路径去重，采用发布到候选发布共 36 条，26 条变化、4 条消失、6 条不变。候选发布后这些路径没有进一步变化。
