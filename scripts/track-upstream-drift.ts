@@ -21,7 +21,7 @@ interface Issue {
 type Api = (route: string, data?: Record<string, string>) => Promise<unknown>;
 const start = '<!-- repoctopus:upstream-alignment -->';
 const end = '<!-- /repoctopus:upstream-alignment -->';
-const title = '上游对齐待审查 · DSH / Comet';
+const title = '上游对齐待审查 · DSH / Comet / OpenSpec';
 
 async function findTracker(api: Api) {
   const matches: Issue[] = [];
@@ -54,7 +54,7 @@ export async function trackUpstream(
 ) {
   if (
     !sha ||
-    ['dsh', 'comet'].some((id) => !manifest.some((entry) => entry.id === id)) ||
+    ['dsh', 'comet', 'openspec'].some((id) => !manifest.some((entry) => entry.id === id)) ||
     manifest.length !== observations.length
   )
     throw new Error('Incomplete upstream check');
@@ -98,7 +98,7 @@ export async function trackUpstream(
     '',
     '复核许可证、登记来源、行为和测试差异。在 third_party/upstream-alignment-audit.md 记录采纳决定后再更新审计提交。固定标签异常时暂停升级，先查明来源。',
     '',
-    '两项检查均通过后自动关闭。请在评论区记录进度。',
+    '全部上游检查通过后自动关闭。请在评论区记录进度。',
     end,
   ].join('\n');
   if (!issue) await api('issues', { title, body: section });
@@ -106,7 +106,7 @@ export async function trackUpstream(
     const old = issue.body!;
     const body = section + old.slice(old.indexOf(end) + end.length);
     if (old !== body || issue.state !== 'open')
-      await api('issues/' + issue.number, { body, state: 'open' });
+      await api('issues/' + issue.number, { title, body, state: 'open' });
   }
   return broken ? 'error' : 'review';
 }

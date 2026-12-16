@@ -27,25 +27,32 @@ import type {
 import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { createSpecificationPlanningGuidance } from '../domains/specification/planning-guidance.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
+import { assertPlanningArtifacts, type PlanningMode } from '../domains/specification/artifacts.js';
+
+export interface CreateSpecificationChangeInput extends PlanningMode {
+  changeId: string;
+  localPreset?: string;
+  signal?: AbortSignal;
+}
+
+/** Advisory only. These instructions cannot supply results for required team checks. */
+export interface SpecificationLifecycleAction {
+  id: string;
+  mode: 'suggest' | 'auto';
+  instructions: string;
+}
 
 export type SpecificationRoot = PlanningSpecificationRoot;
 
 export function specificationPhaseArtifacts(
   phase: SpecificationPhaseContext['phase'],
   artifacts: SpecificationPlanningContext['artifacts'],
+  schemaName = 'spec-driven',
 ): SpecificationPlanningContext['artifacts'] {
-  const applicable: Record<SpecificationPhaseContext['phase'], readonly string[]> = {
-    open: ['proposal', 'specs', 'design', 'tasks'],
-    design: ['proposal', 'specs', 'design', 'tasks'],
-    build: ['tasks'],
-    verify: ['specs', 'tasks'],
-    archive: ['proposal', 'specs', 'design', 'tasks'],
-  };
-  const selected = artifacts.filter((artifact) => applicable[phase].includes(artifact.id));
-  if (selected.length !== applicable[phase].length) {
-    throw new Error(`Specification Provider phase protocol is incomplete for ${phase}`);
-  }
-  return selected;
+  assertPlanningArtifacts(schemaName, artifacts);
+  if (phase === 'build') return artifacts.filter(({ id }) => id === 'tasks');
+  if (phase === 'verify') return artifacts.filter(({ id }) => id === 'specs' || id === 'tasks');
+  return artifacts;
 }
 
 export function createSpecificationPhaseContext(input: {
@@ -86,6 +93,12 @@ export interface PrepareSpecificationClosureInput {
 }
 
 export interface SpecificationWorkspace {
+  createChange?(input: CreateSpecificationChangeInput): Promise<SpecificationPlanningContext>;
+  lifecycleActions?(
+    changeId: string,
+    hook: string,
+    signal?: AbortSignal,
+  ): Promise<SpecificationLifecycleAction[]>;
   identity(): SpecificationProviderIdentity;
   root(): SpecificationRoot;
   verifyRoot(signal?: AbortSignal): Promise<SpecificationRoot>;
@@ -124,6 +137,14 @@ export abstract class Specification extends Service implements SpecificationWork
   }
 
   abstract identity(): SpecificationProviderIdentity;
+  createChange(input: CreateSpecificationChangeInput): Promise<SpecificationPlanningContext> {
+    return Promise.reject(new Error(`Specification Provider cannot create ${input.changeId}`));
+  }
+  lifecycleActions?(
+    changeId: string,
+    hook: string,
+    signal?: AbortSignal,
+  ): Promise<SpecificationLifecycleAction[]>;
   root(): SpecificationRoot {
     throw new Error(`Specification provider ${this.identity().id} has no configured root`);
   }
@@ -159,10 +180,8 @@ export abstract class Specification extends Service implements SpecificationWork
     changeId: string,
     signal?: AbortSignal,
   ): Promise<SpecificationPhaseContext> {
-    const artifacts = specificationPhaseArtifacts(
-      phase,
-      (await this.planningContext(changeId, signal)).artifacts,
-    );
+    const planning = await this.planningContext(changeId, signal);
+    const artifacts = specificationPhaseArtifacts(phase, planning.artifacts, planning.schemaName);
     return createSpecificationPhaseContext({ phase, provider: this.identity(), artifacts });
   }
   tasks(changeId: string, signal?: AbortSignal): Promise<SpecificationTaskSet> {

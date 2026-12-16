@@ -216,8 +216,8 @@ if ($run.runId) {
 
    ```powershell
    $storeId = Read-Host 'repoctopus.yaml 中的团队 Store ID'
-   npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec store register . --id $storeId --json
-   npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec context --store $storeId --json
+   npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store register . --id $storeId --json
+   npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec context --store $storeId --json
    ```
 
    确认 context 返回当前 Workspace 路径和团队 Store ID。登记只写本机 registry。出现冲突时请团队核对 ID 和 checkout。[OpenSpec Store](specification.md#workspacestore-与实现仓)

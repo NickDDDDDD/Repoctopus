@@ -24,7 +24,7 @@ import {
   assertSpecificationPlanningManifest,
   createSpecificationPlanningManifest,
 } from './planning-manifest.js';
-import { normalizePlanningArtifacts, REQUIRED_PLANNING_ARTIFACTS } from './artifacts.js';
+import { normalizePlanningArtifacts, assertPlanningArtifacts } from './artifacts.js';
 import { ChangeStartBindingError } from '../change-lifecycle/start-binding.js';
 
 const SHA256_DIGEST = /^sha256:[a-f0-9]{64}$/u;
@@ -94,13 +94,7 @@ function assertSchemaInstructions(schema: SpecificationSchemaInstructions): void
     throw new Error('Specification schema instructions digest is invalid');
   }
   if (!schema.schemaName.trim()) throw new Error('Specification schema name is required');
-  if (
-    schema.artifacts.length !== REQUIRED_PLANNING_ARTIFACTS.length ||
-    new Set(schema.artifacts.map((artifact) => artifact.kind)).size !==
-      REQUIRED_PLANNING_ARTIFACTS.length
-  ) {
-    throw new Error('Specification schema must contain four official artifact instructions');
-  }
+  assertPlanningArtifacts(schema.schemaName, schema.artifacts);
   for (const artifact of schema.artifacts) {
     assertDigest(artifact.instructionDigest, `Specification ${artifact.kind} instructions`);
     assertDigest(artifact.templateDigest, `Specification ${artifact.kind} template`);
@@ -156,7 +150,7 @@ export function createPlanningSnapshot(input: {
     throw new Error('Specification Root identity is required');
   }
   const changeBranch = normalizeBranch(input.changeBranch);
-  const artifacts = normalizePlanningArtifacts(input.change);
+  const artifacts = normalizePlanningArtifacts(input.change, input.schema.schemaName);
   const affectedCapabilities = [...new Set(input.change.affectedCapabilities)].sort();
   const planningPolicyDigest =
     input.planningPolicyDigest ?? sha256({ kind: 'PlanningPolicy', schemaVersion: 1 });
@@ -269,13 +263,7 @@ export function assertPlanningSnapshot(snapshot: PlanningSnapshot): void {
   ) {
     throw new Error('Planning snapshot publication provenance identity is invalid');
   }
-  if (
-    snapshot.artifacts.length !== REQUIRED_PLANNING_ARTIFACTS.length ||
-    new Set(snapshot.artifacts.map((artifact) => artifact.kind)).size !==
-      REQUIRED_PLANNING_ARTIFACTS.length
-  ) {
-    throw new Error('Planning snapshot does not contain the four planning artifacts');
-  }
+  assertPlanningArtifacts(snapshot.schema.schemaName, snapshot.artifacts);
   for (const artifact of snapshot.artifacts) {
     assertDigest(artifact.digest, `Planning snapshot artifact ${artifact.kind}`);
   }

@@ -1,10 +1,10 @@
 # Specification Provider
 
-Repoctopus 通过唯一的 Cordis `specification` Service 读取、校验和关闭规格变更。Workflow 使用稳定领域契约，不读取 `openspec/` 路径，也不解析 OpenSpec CLI 输出。当前内置 Provider 使用 OpenSpec `1.14.3`。
+Repoctopus 通过唯一的 Cordis `specification` Service 读取、校验和关闭规格变更。Workflow 使用稳定领域契约，不读取 `openspec/` 路径，也不解析 OpenSpec CLI 输出。当前内置 Provider 使用 OpenSpec `2.4.1`。
 
 ## Workspace、Store 与实现仓
 
-- **Workspace** 是团队使用 Repoctopus 的入口，保存 `repoctopus.yaml`、四类 Change 产物和工作流文档，团队也在这里发起最终 Change MR。单仓项目以业务仓作为 Workspace。多仓项目使用与业务仓同级的独立 Git 仓库作为 Workspace。
+- **Workspace** 是团队使用 Repoctopus 的入口，保存 `repoctopus.yaml`、Change 产物和工作流文档，团队也在这里发起最终 Change MR。单仓项目以业务仓作为 Workspace。多仓项目使用与业务仓同级的独立 Git 仓库作为 Workspace。
 - **OpenSpec Store** 是 Workspace 中规格树的逻辑身份，不要求再建立第二个 Git 仓。`store: team-platform` 这类 ID 由团队自定义，但必须是 lowercase kebab-case。
 - **实现仓** 保存产品代码并交付业务分支。它们的 `openspec/config.yaml` 只是可选 pointer，方便人在该目录直接运行 OpenSpec；Repoctopus Runtime 始终使用 Workspace 配置中的显式 Store identity，不依赖 pointer 猜测权威根。
 
@@ -12,25 +12,28 @@ Store registration 是每台机器的本地登记，不随 Git clone 同步。�
 
 ```powershell
 $storeId = Read-Host 'repoctopus.yaml 中的团队 Store ID'
-npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec context --store $storeId --json
-npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec doctor --store $storeId --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store list --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec context --store $storeId --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec doctor --store $storeId --json
 ```
 
 ### 注销本机 Store 登记
 
-先停止使用该 Workspace 的 CLI 和 Desktop Host。用上面的 `context` 命令确认路径指向准备注销的 checkout，再在同一终端运行下面的命令。
+先停止使用该 Workspace 的 CLI 和 Desktop Host。OpenSpec 2.4.1 优先使用当前目录所属的同名 checkout。核对 `store list` 登记路径与 `context` 实际路径均指向准备注销的 checkout，再在同一终端运行下面的命令。
 
 ```powershell
-npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec store unregister $storeId --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store unregister $storeId --json
 ```
 
 `unregister` 只移除本机登记，保留 checkout 和规格文件。`store remove` 会删除 Store 目录。需要删除或调整业务仓的 pointer 时，单独走 Git 评审。
 
 ## 规划产物与决策记录
 
-OpenSpec 的 spec-driven schema 使用 Proposal、Delta Specs、Design 和 Tasks 四类规划产物。Repoctopus 只读取 Provider 状态明确声明的产物，不根据目录中出现的其他 Markdown 文件推断第五类产物。
+默认 Full 使用 `spec-driven`，包含 Proposal、Delta Specs、Design 和 Tasks。用户明确选择 Hotfix 且确认没有规格级行为变化时，使用 `quick-fix`，只需 `proposal.md` 和 `tasks.md`。范围、契约或架构变化时需重新确认。Provider 以 OpenSpec 的 Schema 和完成状态为准，缺文件不会触发模式切换。
 
-Provider 把四类工件规范化为 `ready | skipped | missing`。`ready` 必须由官方输出路径和内容摘要证明；`skipped` 只接受 OpenSpec 官方 status 明确声明，并生成绑定 Provider、change、artifact 与 change metadata 的稳定语义摘要；`missing` 永远不能满足规划 Gate。因而 `skip_specs: true` 的内部架构 change 可以合法省略 Delta Specs，但不会把任意缺文件误当成完成。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`；未知 level 或 `valid=true` 同时包含 error 会作为 Provider contract conflict fail closed。
+接入方调用 `specification.createChange({ changeId })` 创建 Full。Hotfix 还要传入 `mode: 'hotfix', userSelected: true, specBehaviorChanged: false`。首次使用时将随包的 Schema 写入 `openspec/schemas/quick-fix/`，请随变更一起提交。保留项目默认 Schema 与既有变更，遇到同名不同内容的模板会停止。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
+
+Provider 把工件规范化为 `ready | skipped | missing`。`ready` 需要官方输出路径和内容摘要。`skipped` 只接受 OpenSpec 官方 status 明确声明的 Delta Specs，仍占 Full 的一个工件位置。`missing` 不能满足规划条件。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`。未知级别或 `valid=true` 同时包含 error 时校验失败。
 
 普通设计决定、实施约束和偏差写入当前 change 的 `design.md`，测试结果进入 Evidence 和正式验证报告。需要长期约束多个组件、难以回退或影响公共契约、持久数据、安全及团队边界的架构变更，应为该工作单独建立一个普通 change；这不是特殊的 change 类型。该 change 的 Design 记录背景、备选方案、取舍、迁移与回退方式，并通过正常评审确认。纯内部架构调整没有改变可观察行为时，OpenSpec change 使用 `skip_specs: true`，不虚构 delta spec；行为契约改变时才同时更新 delta specs。归档后的 change 保留决策历史，`docs/architecture.md` 只描述当前架构，不再维护独立 ADR 或实施日志权威。
 

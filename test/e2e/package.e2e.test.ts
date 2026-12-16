@@ -1,6 +1,18 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readFile, readdir, realpath, symlink, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { OpenSpecProcess } from '../../platform/specification/openspec-process.js';
+import { OpenSpecStoreRegistration } from '../../platform/specification/openspec-store-registration.js';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -165,6 +177,62 @@ describe('published package', () => {
 
     const installedPackage = path.join(installation, 'node_modules', 'repoctopus');
     const resolveDependency = createRequire(path.join(installedPackage, 'package.json')).resolve;
+    const entry = path.join(installedPackage, 'bin', 'repoctopus.js');
+    for (const version of ['22.19.0', '23.0.0']) {
+      await expect(
+        execFileAsync(process.execPath, [
+          '--input-type=module',
+          '-e',
+          `Object.defineProperty(process.versions,'node',{value:'${version}'}); await import(${JSON.stringify(pathToFileURL(entry).href)})`,
+        ]),
+      ).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining('Upgrade Node.js') as unknown,
+      });
+    }
+    const openSpecEntry = path.resolve(
+      path.dirname(resolveDependency('@fission-ai/openspec')),
+      '../bin/openspec.js',
+    );
+    const openspec = new OpenSpecProcess(openSpecEntry, undefined, undefined, {
+      XDG_DATA_HOME: path.join(root, 'store-data'),
+      XDG_CONFIG_HOME: path.join(root, 'store-config'),
+      OPENSPEC_NO_UPDATE_CHECK: '1',
+      OPENSPEC_TELEMETRY: '0',
+      OPENSPEC_NO_AUTO_CONFIG: '1',
+    });
+    const registration = new OpenSpecStoreRegistration(openspec);
+    const storeId = 'package-archive';
+    const store = await createGitRepository(root, '独立 Store');
+    const expected = await registration.inspect({ storeId, workspace: store });
+    await registration.prepareRoot({ expected, allowRecovery: false });
+    await registration.ensureRegistered({ storeId, workspace: store });
+    const other = await createGitRepository(root, 'other');
+    await expect(registration.inspect({ storeId, workspace: other })).resolves.toMatchObject({
+      disposition: 'conflicting-registration',
+    });
+    await cp(path.join(repositoryRoot, 'openspec/specs'), path.join(store, 'openspec/specs'), {
+      recursive: true,
+    });
+    const validated = await openspec.execute(
+      ['validate', '--specs', '--strict', '--json', '--store', storeId],
+      { cwd: store },
+    );
+    expect(validated.exitCode, validated.stdout).toBe(0);
+    expect(
+      (JSON.parse(validated.stdout) as { items: unknown[] }).items.length,
+    ).toBeGreaterThanOrEqual(15);
+    await createSpecificationFixture(store);
+    const archived = await openspec.execute(
+      ['archive', specificationFixtureId, '--yes', '--json', '--store', storeId],
+      { cwd: store },
+    );
+    expect(archived.exitCode, archived.stdout).toBe(0);
+    expect(
+      await readFile(path.join(store, 'openspec/specs/package-contract/spec.md'), 'utf8'),
+    ).toContain('Installed package exposes');
+    expect(existsSync(path.join(other, 'openspec'))).toBe(false);
+    expect(packagedPaths).toContain('platform/specification/templates/quick-fix/schema.yaml');
     const cordisProvenance = JSON.parse(
       await readFile(path.join(installedPackage, 'third_party', 'cordis-upstream.json'), 'utf8'),
     ) as { packages: Array<{ name: string; version: string }> };
@@ -243,7 +311,7 @@ describe('published package', () => {
     });
     expect(inspectedSpecification.result).toMatchObject({
       changeId: specificationFixtureId,
-      provider: { id: 'openspec', version: '1.14.3' },
+      provider: { id: 'openspec', version: '2.4.1' },
     });
     const workspaceAlias = path.join(root, 'workspace-alias');
     await symlink(workspace, workspaceAlias, process.platform === 'win32' ? 'junction' : 'dir');
@@ -256,7 +324,7 @@ describe('published package', () => {
     });
     expect(inspectedThroughAlias.result).toMatchObject({
       changeId: specificationFixtureId,
-      provider: { id: 'openspec', version: '1.14.3' },
+      provider: { id: 'openspec', version: '2.4.1' },
     });
     const validatedSpecification = await runCli<{ valid: boolean; strict: boolean }>({
       packageRoot: installedPackage,

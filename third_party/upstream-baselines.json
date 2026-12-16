@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "lastAuditedOn": "2026-12-15",
+  "lastAuditedOn": "2026-12-16",
   "upstreams": [
     {
       "id": "dsh",
@@ -21,6 +21,16 @@
       "pinnedTagCommit": "35c9860b77b42bafa0c2d80d8d695889f888a924",
       "version": "0.5.1",
       "provenance": "third_party/comet/source-manifest.json"
+    },
+    {
+      "id": "openspec",
+      "repository": "https://github.com/Fission-AI/OpenSpec.git",
+      "branch": "main",
+      "auditedBranchCommit": "3a369962f6b0345c59a553a38c7d1fe4ffe85aa0",
+      "pinnedTag": "v2.4.1",
+      "pinnedTagCommit": "288182470c89874d098609396b98ce129ff4d4ab",
+      "version": "2.4.1",
+      "provenance": "package-lock.json"
     }
   ]
 }

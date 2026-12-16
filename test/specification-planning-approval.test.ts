@@ -115,6 +115,24 @@ describe('specification planning approval', () => {
     });
   });
 
+  it('refuses partial Full, mismatched schemas, skipped tasks and capability changes in quick-fix', () => {
+    const input = planningInput();
+    input.change.artifacts = input.change.artifacts.filter(
+      ({ kind }) => kind === 'proposal' || kind === 'tasks',
+    );
+    expect(() => createPlanningSnapshot(input)).toThrow(/exactly four/);
+    input.change.schemaName = 'quick-fix';
+    expect(() => createPlanningSnapshot(input)).toThrow(/different schemas/);
+    input.schema.schemaName = 'quick-fix';
+    input.schema.artifacts = input.schema.artifacts.filter(
+      ({ kind }) => kind === 'proposal' || kind === 'tasks',
+    );
+    expect(() => createPlanningSnapshot(input)).toThrow(/cannot change capabilities/);
+    input.change.affectedCapabilities = [];
+    input.change.artifacts.find(({ kind }) => kind === 'tasks')!.status = 'skipped';
+    expect(() => createPlanningSnapshot(input)).toThrow(/not satisfied: tasks/);
+  });
+
   it('rejects missing or undigested planning artifacts', () => {
     const missing = planningInput();
     missing.change.artifacts.find((artifact) => artifact.kind === 'delta-specs')!.status =

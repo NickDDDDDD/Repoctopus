@@ -94,7 +94,7 @@ export function renderWorkspaceGuides(
     '',
     '## 准备 CLI',
     '',
-    '准备 Git，以及 Node.js 22.16 或更新的 22.x，或 Node.js 24 及以上。安装团队指定版本的 CLI `.tgz`；可从 [GitHub Releases](https://github.com/NickDDDDDD/Repoctopus/releases) 下载，或使用团队分发的同版本包。',
+    '准备 Git，以及 Node.js 22.20 或更新的 22.x，或 Node.js 24 及以上。安装团队指定版本的 CLI `.tgz`；可从 [GitHub Releases](https://github.com/NickDDDDDD/Repoctopus/releases) 下载，或使用团队分发的同版本包。',
     '在下载包所在目录运行 `npm.cmd install --global --ignore-scripts --legacy-peer-deps ./repoctopus-<版本>.tgz`，把文件名替换为实际下载文件名，然后运行 `repoctopus.cmd --help`。全局安装后无需把包放在 Workspace。',
     `以下以 PowerShell 为例。其他终端使用 \`repoctopus\` 和对应的变量语法。使用固定 .tgz URL 或临时 npx 的方法见 [CLI 安装指南](${releaseTree}/docs/install.md)。`,
     '',
