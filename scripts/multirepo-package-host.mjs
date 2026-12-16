@@ -1037,8 +1037,8 @@ function prepareArchive() {
     'archive-prepare',
     '--run',
     state.runId,
-    '--evidence-attempt',
-    accepted.attempt,
+    // Historical packages still require the Verify attempt explicitly.
+    ...(fixture.archiveRoot ? ['--evidence-attempt', accepted.attempt] : []),
     '--intent',
     write('intent', intent),
   ]);

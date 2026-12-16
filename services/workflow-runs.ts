@@ -286,7 +286,7 @@ export interface VerifyChangeRunResult {
 
 export interface PrepareArchiveDeliveryInput {
   runId: string;
-  attemptId: string;
+  attemptId?: string;
   intent: DeliveryIntentV3;
   policy: DeliveryPolicy;
 }
@@ -8227,11 +8227,10 @@ export class WorkflowRuns extends Service {
           recovery.value.changeLifecycle?.phase !== 'archive')
       )
         return recovery;
-      const [state, evidence, projectSnapshot] = await Promise.all([
-        this.ctx.runStore.loadRun(input.runId),
-        this.ctx.evidenceCoordinator.status(input.attemptId),
-        this.ctx.runStore.loadProjectSnapshot(input.runId),
-      ]);
+      // The Verify gate and Run state must come from the same observation.
+      // Standalone checks can finish later without changing that gate.
+      const status = recovery?.value ?? (await this.coordinator.status(input.runId));
+      const { state } = status;
       const lifecycle = state.changeLifecycle;
       if (
         !lifecycle ||
@@ -8256,6 +8255,22 @@ export class WorkflowRuns extends Service {
           'Archive has a started or uncertain original execution; reconcile it before replacing preflight',
         );
       }
+      const gate = status.changeLifecycle?.evidence;
+      if (gate?.gateStatus !== 'satisfied' || !gate.latestAttemptId) {
+        throw new Error(
+          'Archive requires the accepted Verify attempt for this Run. Check run status before retrying.',
+        );
+      }
+      const attemptId = gate.latestAttemptId;
+      if (input.attemptId !== undefined && input.attemptId !== attemptId) {
+        throw new Error(
+          `Archive requires this Run's accepted Verify attempt. Omit --evidence-attempt or retry with --evidence-attempt ${attemptId}. Standalone evidence cannot replace Verify.`,
+        );
+      }
+      const [evidence, projectSnapshot] = await Promise.all([
+        this.ctx.evidenceCoordinator.status(attemptId),
+        this.ctx.runStore.loadProjectSnapshot(input.runId),
+      ]);
       if (!evidence.bundle || !evidence.bundle.verificationReport) {
         throw new Error('Archive Delivery requires a completed formal verification report');
       }
@@ -8367,8 +8382,7 @@ export class WorkflowRuns extends Service {
           reobserve: async (latest) => {
             await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
             if (
-              (await this.ctx.evidenceCoordinator.assessInputs(input.attemptId, input.runId)) !==
-              'same'
+              (await this.ctx.evidenceCoordinator.assessInputs(attemptId, input.runId)) !== 'same'
             )
               throw new Error('Archive Evidence changed before preflight commit');
             await this.verifyIntegratedTargets(latest);

@@ -143,7 +143,7 @@ Plan 因可写仓仍在受保护分支而拒绝时，Runner 负责创建、切�
 Archive 使用两个公共入口：
 
 ```powershell
-node bin/repoctopus.js run archive-prepare --workspace . --run '<run-id>' --evidence-attempt '<attempt-id>' --intent '<intent.yaml>' --json
+node bin/repoctopus.js run archive-prepare --workspace . --run '<run-id>' --intent '<intent.yaml>' --json
 node bin/repoctopus.js run archive-publish --workspace . --run '<run-id>' --work-attempt 1 --json
 ```
 

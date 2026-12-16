@@ -117,7 +117,15 @@ describe('CLI preflight', () => {
         'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
     },
     {
-      args: ['run', 'archive-prepare', '--run', 'sample', '--intent', 'missing.yaml'],
+      args: [
+        'run',
+        'archive-prepare',
+        '--run',
+        'sample',
+        '--intent',
+        'missing.yaml',
+        '--evidence-attempt',
+      ],
       message: 'Missing required option: --evidence-attempt',
     },
     {

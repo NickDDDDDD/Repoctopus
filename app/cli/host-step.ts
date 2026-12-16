@@ -72,11 +72,9 @@ export function hostStep(status: RunStatusView) {
     lifecycle.nextActions.some((a) => a.id === 'archive.prepare')
   )
     return {
-      ...step('archive-prepare', null, [
-        'intent',
-        ...(!lifecycle.evidence?.latestAttemptId ? ['evidence-attempt'] : []),
-      ]),
-      evidenceAttempt: lifecycle.evidence?.latestAttemptId ?? null,
+      ...step('archive-prepare', null, ['intent']),
+      evidenceAttempt:
+        lifecycle.evidence?.gateStatus === 'satisfied' ? lifecycle.evidence.latestAttemptId : null,
     };
   if (publishReady)
     return step(

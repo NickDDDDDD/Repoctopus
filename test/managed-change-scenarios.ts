@@ -2426,8 +2426,26 @@ export function testManagedChanges(scenarios: ManagedScenario[]) {
               }
             : {}),
         };
-        vi.spyOn(application.context.delivery, 'validateArchiveIntent').mockResolvedValue();
+        const validateIntent = vi
+          .spyOn(application.context.delivery, 'validateArchiveIntent')
+          .mockResolvedValue();
         if (derivedCloseDrift) {
+          // #165: a standalone check can be newer than the Run's accepted Verify attempt.
+          const standalone = await application.context.evidenceCoordinator.run('verify');
+          expect(standalone.bundle.acceptanceTrace).toBeNull();
+          const beforeWrongAttempt = await status();
+          await expect(
+            application.context.workflowRuns.prepareArchiveDelivery({
+              runId,
+              attemptId: standalone.attempt.attemptId,
+              intent,
+              policy,
+            }),
+          ).rejects.toThrow(`--evidence-attempt ${acceptedAttemptId}`);
+          expect((await status()).state.changeLifecycle).toEqual(
+            beforeWrongAttempt.state.changeLifecycle,
+          );
+          expect(validateIntent).not.toHaveBeenCalled();
           const before = await application.context.runStore.inspect(runId);
           await expect(
             application.context.workflowRuns.prepareArchiveDelivery({
@@ -2444,14 +2462,17 @@ export function testManagedChanges(scenarios: ManagedScenario[]) {
           expect(await application.context.runStore.inspect(runId)).toEqual(before);
         }
         const preparedArchive = await application.context.commandRouter.execute<
-          { runId: string; attemptId: string; intent: DeliveryIntentV3; policy: DeliveryPolicy },
+          { runId: string; attemptId?: string; intent: DeliveryIntentV3; policy: DeliveryPolicy },
           RuntimeResult<RunStatusView>
         >('run.archive.prepare', {
           runId,
-          attemptId: acceptedAttemptId!,
+          ...(!derivedCloseDrift ? { attemptId: acceptedAttemptId! } : {}),
           intent,
           policy,
         });
+        expect(
+          preparedArchive.value.state.changeLifecycle?.archiveDeliveryInput?.evidenceBundleId,
+        ).toBe(recoveredEvidence.bundle!.bundleId);
         expect(
           preparedArchive.value.changeLifecycle?.phase,
           'committing Runtime task completion must preserve the accepted Verify evidence',

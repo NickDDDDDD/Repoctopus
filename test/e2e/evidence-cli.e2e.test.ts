@@ -87,9 +87,10 @@ describe('evidence CLI', () => {
       ok: true,
       command: 'evidence run',
       runId: attemptId,
+      diagnostics: [expect.objectContaining({ level: 'info', code: 'evidence.standalone' })],
       result: {
         attempt: { status: 'completed' },
-        bundle: { outcome: 'passed' },
+        bundle: { outcome: 'passed', acceptanceTrace: null },
         gate: { status: 'satisfied', outcome: 'passed' },
       },
     });

@@ -27,11 +27,15 @@ delivery:
 `archive-prepare` 只接受已经通过 Design、Build 与 Verify 的 Change Run。验证报告必须被 Intent 选中的业务仓跟踪，相关工作树必须干净。以下命令在 Workspace 根运行，先把带尖括号的值替换为实际标识或路径，保留引号。
 
 ```powershell
-repoctopus.cmd run archive-prepare --workspace . --run '<run-id>' --evidence-attempt '<attempt-id>' --intent '<intent.yaml>' --json
+repoctopus.cmd run archive-prepare --workspace . --run '<run-id>' --intent '<intent.yaml>' --json
 repoctopus.cmd approval review --workspace . --change '<change-id>'
 ```
 
-`--evidence-attempt` 明确引用 Verify 的 Evidence Attempt。规格关闭在由 Closure Receipt 绑定的隔离 checkout 中执行；不会把归档 diff 复制回 Business source branch，也不会为业务发布放宽 clean worktree 条件。
+Runtime 自动选用本轮 Verify 已通过的证据。显式传入 `--evidence-attempt` 时，编号必须与这份证据一致。单独执行 `evidence run` 得到的报告不能代替它。
+
+**旧版提示缺少验收绑定时**，先在 Workspace 运行 `repoctopus.cmd run status --run '<run-id>' --json`。如果 `result.changeLifecycle.phase` 为 `archive`、`result.changeLifecycle.evidence.gateStatus` 为 `satisfied`，且当前动作是 `archive-prepare`，将 `result.changeLifecycle.evidence.latestAttemptId` 的非空值作为 `--evidence-attempt` 传给原准备命令。使用原来的交付意图和策略，无需修改 README 或重跑检查。若还在 Verify，按原 Run 的当前动作继续。查不到通过记录时保留现场，先检查诊断报告。
+
+规格关闭在由 Closure Receipt 绑定的隔离 checkout 中执行。归档 diff 不会复制回业务分支，业务发布仍要求工作树干净。
 
 准备快照绑定 Change 分支、完整业务交付集合、每仓 HEAD tree 与目标基线、验证报告、策略、动作计划、composition digest 和 Evidence Bundle。任一代码树、报告、策略、分支、仓库选择或目标基线变化都会使批准失效。
 

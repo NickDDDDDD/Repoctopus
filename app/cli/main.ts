@@ -1238,6 +1238,17 @@ async function evidenceRun(parsed: ParsedArguments): Promise<CliEnvelope<unknown
       command: 'evidence run',
       runId: result.attempt.attemptId,
       result,
+      diagnostics:
+        workflowRunId === null
+          ? [
+              {
+                level: 'info',
+                code: 'evidence.standalone',
+                message:
+                  'Standalone check only. For a Change, follow run status and let Archive use the accepted Verify attempt. Do not pass this attempt to archive-prepare.',
+              },
+            ]
+          : [],
       nextActions: [
         `repoctopus evidence inspect --workspace ${workspace} --attempt ${result.attempt.attemptId}`,
       ],
@@ -1602,14 +1613,16 @@ async function runArchivePrepare(parsed: ParsedArguments): Promise<CliEnvelope<u
       'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
     );
   }
-  const attemptId = stringFlag(parsed, 'evidence-attempt', { required: true })!;
+  const attemptId = stringFlag(parsed, 'evidence-attempt', {
+    required: parsed.flags.has('evidence-attempt'),
+  });
   const { workspace, intent, policy } = await deliveryInputs(parsed);
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const result = await app.context.commandRouter.execute('run.archive.prepare', {
       runId,
-      attemptId,
+      ...(attemptId ? { attemptId } : {}),
       intent,
       policy,
     });

@@ -240,7 +240,12 @@ Archive CLI 和 Runtime MUST 分别命名 Verify Evidence attempt 与 Archive Wo
 #### Scenario: 准备 Archive 使用 Evidence attempt
 
 - **WHEN** 调用方运行 `archive-prepare`
-- **THEN** 命令只通过 `--evidence-attempt` 接受 Verify 产生的 attempt identity，并把它绑定到所选 Evidence Bundle
+- **THEN** Runtime 从当前 Run 已通过的 Verify 记录解析 Attempt 并核对已接受的 Bundle、验收范围和输入指纹。可选的 `--evidence-attempt` 只用于核对该身份，不得按时间选取最近的独立检查。
+
+#### Scenario: 归档时误传独立检查编号
+
+- **WHEN** 调用方明确指定的 Attempt 与本轮 Verify 记录不符
+- **THEN** 拒绝本次准备并提示正确的 Attempt，保留有效的 Verify 结果。调用方可以在原 Run 省略该参数重试，不需要修改项目输入。缺少有效验收凭据时不得采用独立报告或伪造验收记录。
 
 #### Scenario: 发布 Archive 使用 Work attempt
 
