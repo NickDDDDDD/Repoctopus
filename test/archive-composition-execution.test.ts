@@ -371,7 +371,7 @@ describe('Archive current execution composition', () => {
         if (!skill) throw new Error(`Missing fixture Skill: ${name}`);
         return snapshotSkillDefinition(skill);
       };
-      const actionSkill = await getSkill('repoctopus-archive-change');
+      const actionSkill = await getSkill('repoctopus-publish-branches');
       const verifyWork = createVerifyWork({
         definition,
         checkEpoch: 0,

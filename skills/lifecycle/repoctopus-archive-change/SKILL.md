@@ -11,8 +11,6 @@ metadata:
 
 # Archive a managed Change
 
-Follow only the current Work and return its Outcome. The Runtime performs the protected operations.
+Execute only the selected `specification.close` Work. Reconcile the closure candidate with the accepted specification and Provider protocol, then perform only authorized Specification mutations.
 
-- For `specification.close`, check the accepted specification against the Provider closure candidate. Do not move files or run a separate archive command.
-- For `delivery.publish`, check the authorized Git repositories and branches. Do not push manually or call a hosting API. Use the Runtime's archive-publish continuation. If a legacy plan requires a handoff decision, show the original scope and obtain an explicit user choice before using --confirm-git-handoff.
-- On completion present branchHandoff by role, repositoryId, sourceBranch, targetBranch and publishedOid. The specification branch may differ from the Change branch. Ask the team to check or open any missing MRs manually. Do not wait for review or claim that a merge occurred.
+Do not create or merge a business MR, wait for remote merge, or declare the Run completed. Return an Outcome; closure validation and the separate `delivery.publish` Work remain Runtime-owned.

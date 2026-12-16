@@ -266,7 +266,7 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
     {
       kind: 'delivery.publish',
       phase: 'archive',
-      actionSkill: { name: 'repoctopus-archive-change' },
+      actionSkill: { name: 'repoctopus-publish-branches' },
       augmentationSkills: [],
       methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.archive', '1.0.0'),
       capabilities: ['git.publish', 'repository.read'],

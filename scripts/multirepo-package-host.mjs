@@ -1317,7 +1317,7 @@ function inspectPacket(claim) {
     'evidence.verify': 'code-review',
   }[kind];
   if (kind === 'delivery.publish' && !fixture.archiveRoot) {
-    assert(layers.some((layer) => layer.source === 'repoctopus-archive-change'));
+    assert(layers.some((layer) => layer.source === 'repoctopus-publish-branches'));
     assert(!layers.some((layer) => layer.source === 'pr'));
   }
   if (method) assert(layers.some((layer) => layer.source === method));
