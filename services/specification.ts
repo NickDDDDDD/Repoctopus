@@ -63,7 +63,7 @@ export function createSpecificationPhaseContext(input: {
   const allowedOperations: SpecificationPhaseContext['allowedOperations'] =
     input.phase === 'open'
       ? ['inspect-change', 'write-planning-artifact']
-      : input.phase === 'design'
+      : input.phase === 'design' || input.phase === 'shape'
         ? ['inspect-change', 'write-planning-artifact', 'validate-strict']
         : input.phase === 'build'
           ? ['inspect-change', 'read-tasks', 'complete-task-from-receipt']

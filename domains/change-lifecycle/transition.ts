@@ -44,7 +44,16 @@ import {
   type RecoveryDecision,
 } from '../runtime/recovery.js';
 
-export const CHANGE_PHASES = ['open', 'design', 'build', 'verify', 'archive'] as const;
+import {
+  reduceTasks,
+  createShapeScope,
+  type ShapeScope,
+  type TaskCandidate,
+  type TaskObservation,
+} from './task-flow.js';
+export const LEGACY_PHASES = ['open', 'design', 'build', 'verify', 'archive'] as const;
+export const TASK_PHASES = ['shape', 'build', 'verify', 'archive'] as const;
+export const CHANGE_PHASES = ['shape', ...LEGACY_PHASES] as const;
 export type ChangePhase = (typeof CHANGE_PHASES)[number];
 
 export const CHANGE_RUN_STATUSES = [
@@ -293,6 +302,10 @@ export interface ChangeRunBlocker {
 }
 
 export interface ChangeLifecycleState {
+  /** Missing on persisted 1.2 Runs. Never infer protocol from phase or installed version. */
+  protocol?: 'tasks-v1';
+  scope?: ShapeScope;
+  candidate?: TaskCandidate;
   schemaVersion: 2;
   identity: ChangeRunIdentity;
   definition: ChangeLifecycleDefinitionSnapshot;
@@ -456,6 +469,7 @@ export type OpenRepairReasonCode =
   | 'approval-drift';
 
 export type ChangeLifecycleObservation =
+  | TaskObservation
   | {
       kind: 'strategy-revision-requested';
       request: StrategyRevisionRequest;
@@ -728,6 +742,28 @@ export function assertChangeLifecycleSnapshot(
   snapshot: ChangeLifecycleSnapshot,
 ): asserts snapshot is ChangeLifecycleSnapshot {
   if (!phaseSet.has(snapshot.phase)) throw new Error(`Unknown Change phase: ${snapshot.phase}`);
+  if (snapshot.protocol !== undefined && snapshot.protocol !== 'tasks-v1')
+    throw new Error('Unknown lifecycle protocol');
+  if (snapshot.protocol === 'tasks-v1') {
+    if (
+      !TASK_PHASES.some((phase) => phase === snapshot.phase) ||
+      snapshot.buildProtocol ||
+      (['shape', 'build'].includes(snapshot.phase) && snapshot.currentWork)
+    )
+      throw new Error('Tasks lifecycle cannot carry legacy phase work');
+    if (snapshot.scope && createShapeScope(snapshot.scope, []).digest !== snapshot.scope.digest)
+      throw new Error('Persisted Shape authorization changed');
+    if (['verify', 'archive'].includes(snapshot.phase) && !snapshot.candidate)
+      throw new Error('Missing Tasks candidate');
+    if (
+      snapshot.phase !== 'shape' &&
+      (!snapshot.scope ||
+        !snapshot.planningDigest ||
+        snapshot.workspaceIntent?.semanticDigest !== snapshot.scope.intent.semanticDigest)
+    )
+      throw new Error('Tasks lifecycle requires approved Shape authority');
+  } else if (snapshot.phase === 'shape' || snapshot.scope || snapshot.candidate)
+    throw new Error('Legacy lifecycle cannot carry Shape authority');
   if (snapshot.mode !== undefined && (snapshot.mode !== 'hotfix' || snapshot.phase === 'design'))
     throw new Error('Hotfix must be explicitly upgraded before entering Design');
   if (!statusSet.has(snapshot.status))
@@ -961,18 +997,25 @@ export function applyChangeLifecycleTransition(options: {
   else if (options.next.publicationReceipt) {
     snapshot.publicationReceipt = structuredClone(options.next.publicationReceipt);
   }
+  return transitionResult(options.current, snapshot, transition.id);
+}
+function transitionResult(
+  current: ChangeLifecycleSnapshot,
+  snapshot: ChangeLifecycleSnapshot,
+  transitionId: string,
+) {
   assertChangeLifecycleSnapshot(snapshot);
   return {
     snapshot,
     fact: {
-      schemaVersion: 2,
-      transitionId: transition.id,
+      schemaVersion: 2 as const,
+      transitionId,
       definition: structuredClone(snapshot.definition),
       revision: snapshot.revision,
       from: {
-        phase: options.current.phase,
-        status: options.current.status,
-        checkEpoch: options.current.checkEpoch,
+        phase: current.phase,
+        status: current.status,
+        checkEpoch: current.checkEpoch,
       },
       to: { phase: snapshot.phase, status: snapshot.status, checkEpoch: snapshot.checkEpoch },
       workId: snapshot.currentWork?.workId ?? null,
@@ -1004,6 +1047,17 @@ export function evolveChangeLifecycle(options: {
     current.status !== 'migration_required'
   )
     assertVerificationInput(current.verificationInput);
+  switch (observation.kind) {
+    case 'shape-proposed':
+    case 'shape-approved':
+    case 'shape-revision':
+    case 'tasks-submitted':
+    case 'tasks-rework':
+      assertChangeLifecycleSnapshot(current);
+      return transitionResult(current, reduceTasks(current, observation), observation.kind);
+  }
+  if (current.protocol === 'tasks-v1' && ['shape', 'build'].includes(current.phase))
+    throw new Error('Legacy observations cannot advance Shape or Tasks');
   if (observation.kind === 'open-repair-required') {
     if (
       current.phase === 'open' &&

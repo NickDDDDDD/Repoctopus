@@ -158,7 +158,18 @@ describe('specification approval CLI', () => {
       packageRoot,
       cwd: workspace,
       environment,
-      args: ['run', 'start', '--workspace', workspace, '--change', 'sample', '--target', 'main'],
+      args: [
+        'run',
+        'start',
+        '--protocol',
+        'legacy',
+        '--workspace',
+        workspace,
+        '--change',
+        'sample',
+        '--target',
+        'main',
+      ],
     });
     const runId = started.runId!;
     const premature = await runFailure(

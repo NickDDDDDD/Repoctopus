@@ -151,7 +151,7 @@ export type SpecificationPhaseOperation =
 
 export interface SpecificationPhaseContext {
   schemaVersion: 1;
-  phase: 'open' | 'design' | 'build' | 'verify' | 'archive';
+  phase: 'shape' | 'open' | 'design' | 'build' | 'verify' | 'archive';
   provider: SpecificationProviderIdentity;
   instruction: string;
   allowedOperations: readonly SpecificationPhaseOperation[];

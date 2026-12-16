@@ -356,7 +356,7 @@ describe('documented project onboarding flow', () => {
       args: ['run', 'start', '--change', 'verify-checkout-selection', '--target', 'main'],
     });
     expect(run.runId).toBeTruthy();
-    expect(run.result?.changeLifecycle.phase).toBe('open');
+    expect(run.result?.changeLifecycle.phase).toBe('shape');
   }, 120_000);
 
   it('plans selected personal and Workspace Skills for the additional hosts', async () => {

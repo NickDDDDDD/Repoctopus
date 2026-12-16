@@ -9,6 +9,8 @@ import type { WorkflowPackage } from '../../domains/workflow-contract/types.js';
 import type {
   DecideChangeRunInput,
   StartChangeRunInput,
+  PrepareShapeInput,
+  SubmitCandidateInput,
   VerifyChangeRunInput,
   PrepareArchiveDeliveryInput,
   ExecuteArchiveDeliveryInput,
@@ -86,6 +88,16 @@ const plugin = ((context: Context) => {
         name: 'run.change.start',
         execute: ({ input, signal }) =>
           context.workflowRuns.startChange(input as StartChangeRunInput, signal),
+      }),
+      context.commandRouter.register({
+        name: 'run.shape.prepare',
+        execute: ({ input, signal }) =>
+          context.workflowRuns.prepareShape(input as PrepareShapeInput, signal),
+      }),
+      context.commandRouter.register({
+        name: 'run.candidate.submit',
+        execute: ({ input, signal }) =>
+          context.workflowRuns.submitCandidate(input as SubmitCandidateInput, signal),
       }),
       context.commandRouter.register({
         name: 'run.decision',

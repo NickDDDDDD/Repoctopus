@@ -99,6 +99,8 @@ describe('Change Run CLI', () => {
       args: [
         'run',
         'start',
+        '--protocol',
+        'legacy',
         '--workspace',
         workspace,
         '--change',
@@ -280,6 +282,8 @@ describe('Change Run CLI', () => {
           args: [
             'run',
             'start',
+            '--protocol',
+            'legacy',
             '--workspace',
             workspace,
             '--change',
@@ -300,6 +304,8 @@ describe('Change Run CLI', () => {
         args: [
           'run',
           'start',
+          '--protocol',
+          'legacy',
           '--workspace',
           workspace,
           '--change',

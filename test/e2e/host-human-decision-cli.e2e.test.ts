@@ -181,6 +181,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   const started = await cli([
     'run',
     'start',
+    '--protocol',
+    'legacy',
     '--change',
     'host-decision',
     '--target',

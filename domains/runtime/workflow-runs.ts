@@ -112,6 +112,9 @@ function stableEventId(...parts: string[]): string {
 function lifecycleState(snapshot: ChangeLifecycleSnapshot): ChangeLifecycleState {
   return {
     schemaVersion: snapshot.schemaVersion,
+    ...(snapshot.protocol ? { protocol: snapshot.protocol } : {}),
+    ...(snapshot.scope ? { scope: structuredClone(snapshot.scope) } : {}),
+    ...(snapshot.candidate ? { candidate: structuredClone(snapshot.candidate) } : {}),
     identity: structuredClone(snapshot.identity),
     definition: structuredClone(snapshot.definition),
     ...(snapshot.skillCompositionDigest
@@ -613,8 +616,9 @@ export class WorkflowRunCoordinator {
       );
       if (replayed) return { value: undefined };
       const approvesSpecification =
-        (observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
-        observation.result === 'approved';
+        observation.kind === 'shape-approved' ||
+        ((observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
+          observation.result === 'approved');
       if (approvesSpecification !== Boolean(acceptance))
         throw new Error(
           'Specification evidence is required only for an approved planning transition',
@@ -631,8 +635,14 @@ export class WorkflowRunCoordinator {
         )
           throw new Error('Specification evidence belongs to a stale lifecycle checkpoint');
         if (
-          (observation.kind !== 'open-gate' && observation.kind !== 'design-gate') ||
-          (observation.kind === 'open-gate' ? 'open' : 'design') !== lifecycle.phase ||
+          (observation.kind !== 'open-gate' &&
+            observation.kind !== 'design-gate' &&
+            observation.kind !== 'shape-approved') ||
+          (observation.kind === 'open-gate'
+            ? 'open'
+            : observation.kind === 'shape-approved'
+              ? 'shape'
+              : 'design') !== lifecycle.phase ||
           !observation.requestId ||
           !observation.proposalDigest ||
           (lifecycle.waitCondition?.kind === 'human-decision' &&

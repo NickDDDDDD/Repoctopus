@@ -2,7 +2,7 @@ import { verificationInputFixture } from './helpers/evidence-inputs.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  CHANGE_PHASES,
+  LEGACY_PHASES as CHANGE_PHASES,
   applyChangeLifecycleTransition,
   assertChangeLifecycleSnapshot,
   evolveChangeLifecycle,

@@ -1,0 +1,309 @@
+import { createHash } from 'node:crypto';
+import { canonicalJson } from '../workflow-contract/canonical.js';
+import { isProtectedBranch } from '../delivery/branch-policy.js';
+import type { SpecificationTask } from '../specification/types.js';
+import { assertSpecificationTaskAcceptance } from '../specification/tasks.js';
+import type { ExecutionWorkspaceBinding, ExecutionWorkspaceIntent } from './build-protocol.js';
+import type {
+  ChangeLifecycleSnapshot,
+  ChangeLifecycleState,
+  WorkDescriptor,
+  RunStatus,
+  ChangePhase,
+} from './transition.js';
+import type { VerificationInput } from './verification-input.js';
+import { runtimeWritePathMatches } from './work-guard.js';
+
+type Digest = `sha256:${string}`;
+export interface TaskScope {
+  writeScopes: readonly { repositoryId: string; paths: readonly string[] }[];
+  constraints: readonly string[];
+}
+export interface ShapeScope extends TaskScope {
+  intent: ExecutionWorkspaceIntent;
+  binding: Pick<ExecutionWorkspaceBinding, 'intentDigest' | 'localDigest'> & {
+    repositories: readonly { repositoryId: string; head: string; branch: string }[];
+  };
+  digest: Digest;
+}
+
+export function createShapeScope(
+  input: Omit<ShapeScope, 'digest'>,
+  protectedBranches: readonly string[],
+): ShapeScope {
+  const { intent, binding, writeScopes, constraints } = input;
+  if (
+    binding.intentDigest !== intent.semanticDigest ||
+    !Array.isArray(input.writeScopes) ||
+    !Array.isArray(input.constraints) ||
+    constraints.some((value) => typeof value !== 'string' || !value.trim())
+  )
+    throw new Error('Invalid Shape isolation or constraints');
+  for (const scope of writeScopes) {
+    const repo = binding.repositories.find((entry) => entry.repositoryId === scope.repositoryId);
+    if (!repo) throw new Error('Shape writes require a registered repository');
+    if (isProtectedBranch(repo.branch, protectedBranches))
+      throw new Error('Shape cannot authorize writes on protected branch ' + repo.branch);
+    if (!Array.isArray(scope.paths) || !scope.paths.length)
+      throw new Error('Shape write scopes require nonempty paths');
+    for (const path of scope.paths) {
+      if (
+        typeof path !== 'string' ||
+        !path.trim() ||
+        path.trim() !== path ||
+        /[\\:\0]/u.test(path) ||
+        path
+          .split('/')
+          .some(
+            (segment) =>
+              !segment || segment === '.' || segment === '..' || segment.toLowerCase() === '.git',
+          )
+      )
+        throw new Error('Invalid Shape write path in ' + scope.repositoryId);
+    }
+  }
+  // Keep local checkout paths out of the portable lifecycle and trajectory.
+  const stable = {
+    intent,
+    binding: {
+      intentDigest: binding.intentDigest,
+      localDigest: binding.localDigest,
+      repositories: binding.repositories.map(({ repositoryId, branch, head }) => ({
+        repositoryId,
+        branch,
+        head,
+      })),
+    },
+    writeScopes: writeScopes.map(({ repositoryId, paths }) => ({ repositoryId, paths })),
+    constraints,
+  };
+  const digest: Digest = `sha256:${createHash('sha256').update(canonicalJson(stable)).digest('hex')}`;
+  return structuredClone({ ...stable, digest });
+}
+
+export function assertTaskChanges(
+  scope: ShapeScope,
+  repositoryId: string,
+  files: readonly string[],
+) {
+  for (const file of files)
+    if (
+      !scope.writeScopes.some(
+        (entry) =>
+          entry.repositoryId === repositoryId &&
+          entry.paths.some((pattern) => runtimeWritePathMatches(pattern, file)),
+      )
+    )
+      throw new Error('Change outside approved Shape scope: ' + repositoryId + '/' + file);
+}
+
+interface Proposal {
+  requestId: string;
+  proposalDigest: Digest;
+  inputDigest: Digest;
+}
+export interface TaskCandidate {
+  commits: readonly { repositoryId: string; head: string }[];
+  taskIds: readonly string[];
+}
+export type TaskObservation =
+  | (Proposal & {
+      kind: 'shape-proposed';
+      expectedRevision: number;
+      scope: ShapeScope;
+      tasks: readonly SpecificationTask[];
+    })
+  | (Proposal & { kind: 'shape-approved'; evidenceIds: readonly string[] })
+  | { kind: 'shape-revision'; expectedRevision: number; reason: string }
+  | {
+      kind: 'tasks-submitted';
+      expectedRevision: number;
+      candidate: TaskCandidate;
+      work: WorkDescriptor;
+      verificationInput: VerificationInput;
+    }
+  | { kind: 'tasks-rework'; expectedRevision: number; reason: string };
+
+export function completedTasks(tasks: readonly SpecificationTask[], candidate: TaskCandidate) {
+  if (
+    !Array.isArray(candidate.taskIds) ||
+    candidate.taskIds.length !== tasks.length ||
+    tasks.some((task) => !candidate.taskIds.includes(task.taskId))
+  )
+    throw new Error('Candidate must cover each approved Task exactly once');
+  return tasks.map((task) => ({
+    ...task,
+    status: 'completed' as const,
+    completion: task.completion ?? { source: 'imported-claim' as const },
+  }));
+}
+
+/** The candidate records completion. A checkbox alone never proves acceptance. */
+export function assertTaskProjection(
+  lifecycle: ChangeLifecycleState,
+  official: readonly SpecificationTask[],
+) {
+  const approved = lifecycle.tasks ?? [];
+  const byId = new Map(official.map((task) => [task.taskId, task]));
+  if (byId.size !== official.length || official.length !== approved.length)
+    throw new Error('Official Tasks do not match the approved set');
+  for (const accepted of approved) {
+    const task = byId.get(accepted.taskId);
+    if (!task || task.taskRevision !== accepted.taskRevision)
+      throw new Error('Official Task revision changed: ' + accepted.taskId);
+    if (lifecycle.protocol === 'tasks-v1') {
+      if (
+        lifecycle.phase !== 'build' &&
+        (!lifecycle.candidate?.taskIds.includes(task.taskId) || accepted.status !== 'completed')
+      )
+        throw new Error('Missing candidate completion for ' + task.taskId);
+      continue;
+    }
+    if (
+      task.status !== accepted.status ||
+      (task.status === 'completed' &&
+        (task.completion?.source !== 'runtime-work' ||
+          accepted.completion?.source !== 'runtime-work' ||
+          task.completion.workId !== accepted.completion.workId))
+    )
+      throw new Error('Official Task completion is not backed by the current Run accepted facts');
+  }
+}
+
+export function assertCandidateHeads(
+  scope: ShapeScope,
+  candidate: TaskCandidate,
+  binding: ExecutionWorkspaceBinding,
+) {
+  if (binding.localDigest !== scope.binding.localDigest)
+    throw new Error('Candidate changed the approved checkout, branch or isolation');
+  if (
+    !Array.isArray(candidate.commits) ||
+    candidate.commits.length !== binding.repositories.length ||
+    binding.repositories.some(
+      (repo) =>
+        !candidate.commits.some(
+          (commit) => commit.repositoryId === repo.repositoryId && commit.head === repo.head,
+        ),
+    )
+  )
+    throw new Error('Candidate must identify every current repository HEAD exactly once');
+}
+export function reduceTasks(
+  current: ChangeLifecycleSnapshot,
+  observation: TaskObservation,
+): ChangeLifecycleSnapshot {
+  if (
+    current.protocol !== 'tasks-v1' ||
+    ('expectedRevision' in observation && current.revision !== observation.expectedRevision)
+  )
+    throw new Error('Stale or incompatible Tasks checkpoint');
+  const next = (phase: ChangePhase, status: RunStatus = 'running'): ChangeLifecycleSnapshot => ({
+    ...structuredClone(current),
+    phase,
+    status,
+    revision: current.revision + 1,
+    checkEpoch: current.checkEpoch + 1,
+    currentWork: null,
+    waitCondition: null,
+    blocker: null,
+  });
+  switch (observation.kind) {
+    case 'shape-proposed': {
+      if (
+        !['shape', 'build'].includes(current.phase) ||
+        !['running', 'waiting'].includes(current.status) ||
+        !observation.tasks.length
+      )
+        throw new Error('Shape requires current OpenSpec Tasks');
+      assertSpecificationTaskAcceptance(observation.tasks);
+      const { scope, tasks, requestId, proposalDigest, inputDigest } = observation;
+      const pending = next('shape', 'waiting');
+      delete pending.workspaceIntent;
+      delete pending.planningDigest;
+      return {
+        ...pending,
+        scope,
+        tasks,
+        waitCondition: {
+          schemaVersion: 1,
+          kind: 'human-decision',
+          waitId: 'shape-approval:' + requestId,
+          requestId,
+          proposalDigest,
+          inputDigest,
+          reason: 'Confirm Shape requirements, acceptance, isolation and write constraints',
+        },
+      };
+    }
+    case 'shape-approved': {
+      const wait = current.waitCondition;
+      if (
+        current.phase !== 'shape' ||
+        current.status !== 'waiting' ||
+        !current.scope ||
+        wait?.kind !== 'human-decision' ||
+        wait.proposalDigest !== observation.proposalDigest ||
+        wait.requestId !== observation.requestId ||
+        wait.inputDigest !== observation.inputDigest ||
+        !observation.evidenceIds.length
+      )
+        throw new Error('Shape approval does not match the pending proposal');
+      return {
+        ...next('build'),
+        workspaceIntent: current.scope.intent,
+        planningDigest: wait.inputDigest,
+      };
+    }
+    case 'shape-revision': {
+      if (
+        !['shape', 'build', 'verify'].includes(current.phase) ||
+        !['running', 'waiting'].includes(current.status) ||
+        !observation.reason.trim()
+      )
+        throw new Error('Invalid Shape revision');
+      const revised = next('shape');
+      delete revised.scope;
+      delete revised.workspaceIntent;
+      delete revised.planningDigest;
+      delete revised.verificationInput;
+      delete revised.candidate;
+      revised.tasks = [];
+      return revised;
+    }
+    case 'tasks-submitted': {
+      const { verificationInput, work, candidate } = observation;
+      if (
+        current.phase !== 'build' ||
+        current.status !== 'running' ||
+        !current.tasks ||
+        !current.scope ||
+        work.kind !== 'evidence.verify' ||
+        work.inputDigest !== verificationInput.digest ||
+        verificationInput.runId !== current.identity.runId ||
+        verificationInput.checkEpoch !== current.checkEpoch + 1
+      )
+        throw new Error('Candidate does not match current Build');
+      const tasks = completedTasks(current.tasks, candidate);
+      if (
+        verificationInput.taskRevisions.length !== tasks.length ||
+        tasks.some(
+          (task) =>
+            !verificationInput.taskRevisions.some(
+              (item) => item.taskId === task.taskId && item.taskRevision === task.taskRevision,
+            ),
+        )
+      )
+        throw new Error('Verification requires the original approved Tasks');
+      return { ...next('verify'), candidate, tasks, verificationInput, currentWork: work };
+    }
+    case 'tasks-rework': {
+      if (current.phase !== 'verify' || current.status !== 'running' || !observation.reason.trim())
+        throw new Error('Only Verify can return a candidate for rework');
+      const build = next('build');
+      delete build.verificationInput;
+      delete build.candidate;
+      return build;
+    }
+  }
+}

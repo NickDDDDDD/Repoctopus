@@ -24,7 +24,7 @@ function documentLink(document: PlanningReviewDocument, codearts = false): strin
 }
 
 export function presentPlanningReview(
-  phase: 'open' | 'design',
+  phase: 'shape' | 'open' | 'design',
   artifacts: readonly PlanningArtifactSnapshot[],
   current: readonly PlanningReviewDocument[],
   open?: OpenReviewReference,
@@ -36,7 +36,7 @@ export function presentPlanningReview(
   const documents = current.map((document) => {
     const previous = baseline?.get(document.path);
     const changeSinceOpen =
-      phase === 'open'
+      phase !== 'design'
         ? null
         : !baseline
           ? 'unknown'
@@ -84,7 +84,8 @@ export function presentPlanningReview(
 export function planningMessageMarkdown(
   planning: ReturnType<typeof presentPlanningReview>,
   input: {
-    phase: 'open' | 'design';
+    phase: 'shape' | 'open' | 'design';
+    scopeReview?: readonly string[];
     changeId: string;
     language: 'zh' | 'en';
     codearts: boolean;
@@ -98,7 +99,7 @@ export function planningMessageMarkdown(
   const zh = input.language === 'zh';
   const text = (value: string) => value.replace(/[\r\n]+/gu, ' ').replace(/[\\`*_[\]<>]/gu, '\\$&');
   const { documents, removedSinceOpen, clarification } = planning.materials;
-  const phase = input.phase === 'open' ? 'Open' : 'Design';
+  const phase = input.phase === 'shape' ? 'Shape' : input.phase === 'open' ? 'Open' : 'Design';
   const changes: Record<string, string> = {
     added: '新增',
     changed: '已变更',
@@ -149,6 +150,7 @@ export function planningMessageMarkdown(
           : 'This historical request did not record clarification evidence.',
       );
   }
+  if (input.scopeReview) lines.push('', ...input.scopeReview.map((line) => '- ' + text(line)));
   if (input.strategy)
     lines.push(
       '',

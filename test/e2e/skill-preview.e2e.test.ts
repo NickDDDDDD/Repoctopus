@@ -334,6 +334,8 @@ describe('public skill preview', () => {
     const { runId } = await cli(
       'run',
       'start',
+      '--protocol',
+      'legacy',
       '--change',
       'test-team-skill-preview',
       '--target',

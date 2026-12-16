@@ -2,6 +2,7 @@ import {
   assertVerificationReview,
   assertAttributableFailure,
 } from '../domains/change-lifecycle/verification-review.js';
+import { assertTaskProjection } from '../domains/change-lifecycle/task-flow.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -467,23 +468,7 @@ export class EvidenceCoordinator extends Service {
             'Specification Evidence projection does not match the bound Run authority',
           );
         }
-        for (const task of projection.tasks.tasks) {
-          const accepted = lifecycle.tasks?.find(
-            (entry) => entry.taskId === task.taskId && entry.taskRevision === task.taskRevision,
-          );
-          if (
-            !accepted ||
-            task.status !== accepted.status ||
-            (task.status === 'completed' &&
-              (task.completion?.source !== 'runtime-work' ||
-                accepted.completion?.source !== 'runtime-work' ||
-                task.completion.workId !== accepted.completion.workId))
-          ) {
-            throw new Error(
-              'Official Task completion is not backed by the current Run accepted facts',
-            );
-          }
-        }
+        assertTaskProjection(lifecycle, projection.tasks.tasks);
       }
     }
     const adapters = {

@@ -355,6 +355,10 @@ function initialize() {
   const started = cli('run-start', [
     'run',
     'start',
+    // Released 1.2 packages already use the legacy flow and predate --protocol.
+    ...(fs.existsSync(path.join(packageRoot, 'domains', 'change-lifecycle', 'task-flow.ts'))
+      ? ['--protocol', 'legacy']
+      : []),
     '--change',
     changeId,
     '--target',
