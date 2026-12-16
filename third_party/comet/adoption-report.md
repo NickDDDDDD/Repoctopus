@@ -42,7 +42,7 @@ Windows 在同一打开句柄上复核初读字节或流式摘要，再核对路
 | 竞态安全读取   | `platform/fs/race-safe-read.ts`                                       | `platform/filesystem/race-safe-read.ts`      | 原样采用 0.5.9 句柄复读、内容状态核对与流式摘要复算                                                        |
 | 短暂失败重试   | `platform/fs/transient-retry.ts`                                      | `platform/filesystem/transient-retry.ts`     | 采用 Windows 文件占用短退避，按 Repoctopus Lint 约束做无行为改动                                           |
 | 原子文件写入   | `domains/comet-native/native-atomic-file.ts`                          | `platform/filesystem/atomic-write.ts`        | 去除 Native 命名，保留父目录身份、临时文件身份、目录同步和 exclusive publish；Workspace 入口安装用请求专属临时名称识别中断留下的文件                               |
-| 资源 Lease     | `domains/comet-native/native-lock.ts`                                 | `platform/runtime/resource-lease.ts`         | 保留 Repoctopus resource key；采用 race-safe owner、文件身份和 rename 前后所有权核对                       |
+| 资源 Lease     | `domains/comet-native/native-lock.ts`                                 | `platform/runtime/resource-lease.ts`         | 按资源独占创建，遇到仍在写入的 owner 时限次重试。保留文件身份和 rename 前后所有权核对                       |
 | 仓库输入 Fence | `domains/comet-native/native-snapshot.ts`                             | `platform/git/evidence-fingerprint.ts`       | 抽取选择前后 Fence、两次内容复核和竞态安全哈希；在上层组合多仓、配置和 Adapter 指纹                        |
 
 机器可检查的上游和目标 SHA-256 记录在 `source-manifest.json`。

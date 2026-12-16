@@ -6,7 +6,7 @@ Repoctopus 通过唯一的 Cordis `specification` Service 读取、校验和关�
 
 - **Workspace** 是团队使用 Repoctopus 的入口，保存 `repoctopus.yaml`、四类 Change 产物和工作流文档，团队也在这里发起最终 Change MR。单仓项目以业务仓作为 Workspace。多仓项目使用与业务仓同级的独立 Git 仓库作为 Workspace。
 - **OpenSpec Store** 是 Workspace 中规格树的逻辑身份，不要求再建立第二个 Git 仓。`store: team-platform` 这类 ID 由团队自定义，但必须是 lowercase kebab-case。
-- **实现仓** 保存产品代码并产生 Business MR。它们的 `openspec/config.yaml` 只是可选 pointer，方便人在该目录直接运行 OpenSpec；Repoctopus Runtime 始终使用 Workspace 配置中的显式 Store identity，不依赖 pointer 猜测权威根。
+- **实现仓** 保存产品代码并交付业务分支。它们的 `openspec/config.yaml` 只是可选 pointer，方便人在该目录直接运行 OpenSpec；Repoctopus Runtime 始终使用 Workspace 配置中的显式 Store identity，不依赖 pointer 猜测权威根。
 
 Store registration 是每台机器的本地登记，不随 Git clone 同步。首次接入先判断 Workspace 是否已有健康 OpenSpec Root：缺失时由 `project review` 通过固定 OpenSpec `init` 创建最小根并重新验证；健康后才通过 `store register` 幂等登记当前 checkout。已有部分根、metadata 冲突或相同 Store ID 指向另一 checkout 时接入会阻断，不会自动覆盖。每位团队成员、CI 节点和开发机都要各自登记，并用下面的只读命令核对路径：
 
@@ -117,7 +117,7 @@ Specification 节点直接调用当前 Provider。验证失败会生成 `verifie
 
 ## 关闭与发布协议
 
-Archive 在任何远端 MR 发布前调用 `prepareClosure`，把以下事实绑定到不可变计划：
+Archive 在推送归档分支前调用 `prepareClosure`，把以下事实绑定到不可变计划：
 
 - change 语义摘要和 Specification Provider 身份；
 - 已通过的 Verify Evidence 与 Delivery plan 摘要；
@@ -127,7 +127,7 @@ Archive 在任何远端 MR 发布前调用 `prepareClosure`，把以下事实绑
 
 `close` 会在执行前重新生成计划并比较摘要。OpenSpec Provider 只通过官方 `archive --yes --json` 生命周期同步主规格并归档 change。成功结果写入 `.repoctopus/specification/closures/`；相同计划重放时返回原结果，不重复归档。
 
-随后 Delivery 发布全部 Business MR 和包含关闭结果的最终 Change MR。Specification Closure identity 与全部远端 publication item 一起进入 `PublicationReceipt`；Receipt 完整且可重算时原 Change Run 才完成。Repoctopus 不等待这些 MR 合入。发布后的语义偏差通过后续 consistency review 和普通新 Change 补偿，不修改已归档 change。
+随后 Delivery 推送业务分支和包含关闭结果的归档分支。Specification Closure identity 与全部远端 publication item 一起进入 `PublicationReceipt`；Receipt 完整且可重算时原 Change Run 才完成。团队手工核对、创建 MR 并合入。发布后的语义偏差通过后续 consistency review 和普通新 Change 补偿，不修改已归档 change。
 
 ## 替换 Provider
 

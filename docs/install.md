@@ -48,7 +48,7 @@ repoctopus.cmd --version
 ## 维护者发布版本
 
 1. 在发布 PR 同步 `package.json`、`package-lock.json` 和安装文档，并用候选包验证。合入后，从远端 `main` 选定已通过 `Continuous integration / verify` 的完整 SHA。使用该提交的包版本生成 Tag，例如 `1.0.0` 对应 `v1.0.0`。从 1.0.0 起，数字版本按 GitHub 正式版公开。0.x 继续使用预发布标记。
-2. 在 GitHub Actions 的 **Prepare or publish Repoctopus release** 选择 `main`，以 `prepare`、完整 SHA 和 Tag 启动。该操作验证提交、构建并验收 CLI 与桌面包。Windows 多仓验收使用同一个候选 `.tgz` 跑完 Init 到 Archive，检查首包后的冷恢复和规格 PR 响应丢失后的发布去重，封存核对通过收据和包摘要后生成草稿。
+2. 在 GitHub Actions 的 **Prepare or publish Repoctopus release** 选择 `main`，以 `prepare`、完整 SHA 和 Tag 启动。该操作验证提交、构建并验收 CLI 与桌面包。Windows 多仓验收使用同一个候选 `.tgz` 跑完 Init 到 Archive，检查首包后的冷恢复和规格分支推送响应丢失后的发布去重，封存核对通过收据和包摘要后生成草稿。
 3. 等 Prepare Run 成功，从候选作业的摘要抄取 **Candidate artifact ID**。在草稿中核对目标提交、CI Run 链接和三份文件。候选工件包含来源记录，可以用其中的摘要核对下载内容。
 4. 从 `main` 再次启动同一 workflow，选择 `publish`，填入同一个 SHA、Tag 和候选工件 ID。该操作核对草稿及远端摘要，再公开该版本。查看末尾的 **Verify public downloads and npx** 作业，确认公开 URL 的文件摘要、CLI 帮助和 JSON 响应都通过。
 5. 将固定版本的 Release 页面及命令交给团队。遇到公开下载验证失败，先核对该版本的公开状态和资产。修复临时网络问题后可用同一个候选重跑 Publish 的验证。需要更正已发布内容时使用新版本和 Tag。
@@ -68,7 +68,9 @@ $version = node -p "require('./package.json').version"
 npm.cmd run test:windows-multirepo-package-e2e -- "./repoctopus-$version.tgz"
 ```
 
-测试会安装该包的生产依赖，在三个临时 Git 仓中完成一条 Change。第一驱动进程完成首包后退出，第二进程恢复同一 Run。托管测试服务先创建规格 PR，再断开响应并暂时隐藏查询结果，随后核对 Runtime 采纳原 PR，且没有重复推送或创建。
+测试会安装该包的生产依赖，在三个临时 Git 仓中完成一条 Change。第一驱动进程完成首包后退出，第二进程恢复同一 Run。本地 Git 服务在写入归档分支后断开响应并暂时拒绝读取。恢复后逐仓核对远端提交，确认没有重复推送或访问 MR API。
+
+同一入口可追加 `--host-review` 验证免配置验收，或追加 `--hotfix` 验证精简流程。用 `--archive-upgrade <已发布的 v1.1.0.tgz 路径>` 验证升级。旧 CLI 冻结 MR 计划后切换候选包，先验证未确认时不产生写入，再明确转为 Git 分支交接。
 
 成功时输出 `PASSED Windows multirepo package acceptance` 和证据路径。默认在系统临时目录的 `repoctopus-workflow-evidence-<本次时间戳>/` 保存收据、CLI 原始输出、Skill 消费记录和服务请求账本。需要固定证据路径时，在本次终端设置 `REPOCTOPUS_WORKFLOW_E2E_EVIDENCE` 指向打包目录以外的目标 JSON 文件。失败时查看收据的 `failure.stage` 和同目录的 `driver.log`。测试退出会清理临时仓、安装目录和自己启动的服务。
 
@@ -88,7 +90,7 @@ npm.cmd run test:release-upgrade -- "./repoctopus-$version.tgz"
 | v1.0.1            | Build 完成第一个包后换进程              | 候选沿用原编号、审批、计划、已完成包与当前 Work            |
 | v0.1.10 与 v1.0.0 | Verify 后修订设计，先用 v1.0.0 对照阻断 | 新包预览、审核新增提交，仅重做受影响包，重新审批并完成归档 |
 
-两轮各用独立的临时三仓，均模拟规格 PR 成功后响应丢失，检查恢复和终态不重复发布。每轮流程执行上限 15 分钟。汇总回执默认写入系统临时目录，可用 `RELEASE_UPGRADE_EVIDENCE` 指定一个未占用的 JSON 路径。单轮回执保留在同目录。退出后清理临时安装和原始日志。
+两轮各用独立的临时三仓，均模拟规格分支推送成功后响应丢失，检查恢复和终态不重复发布。每轮流程执行上限 15 分钟。汇总回执默认写入系统临时目录，可用 `RELEASE_UPGRADE_EVIDENCE` 指定一个未占用的 JSON 路径。单轮回执保留在同目录。退出后清理临时安装和原始日志。
 
 Release Prepare 只打包一次 CLI。包安装与 npx、同版三仓、Build 升级和 Design 升级在独立的 Windows 任务中并行运行，各自下载并核对同一份 CLI 包的 SHA-256。桌面安装器从同一提交独立构建和验收。全部任务通过后，Seal 按场景收集回执并复核产物。发布时只使用 Seal 输出的 **Candidate artifact ID**，内部传输包和诊断工件均不能用于发布。缺少历史包、摘要不符、结果不完整或执行失败均阻止封装。草稿及发布时重新校验候选收据中的两轮升级结果，旧版收据需要重新 Prepare。
 

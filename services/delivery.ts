@@ -41,6 +41,7 @@ export interface ArchiveExecutionContext {
 }
 
 export interface ArchiveDeliveryPreparation extends DeliveryPreparation {
+  confirmGitHandoff?: boolean;
   runId: string;
   intent: DeliveryIntentV3;
   execution: ArchiveExecutionContext;

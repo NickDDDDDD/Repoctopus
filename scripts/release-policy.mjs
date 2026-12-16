@@ -22,7 +22,7 @@ export function assertWorkflowAcceptance(evidence, candidate) {
   const required = [
     'init-to-archive',
     'build-cold-recovery',
-    'publication-response-loss',
+    'git-push-response-loss',
     'terminal-recovery',
   ];
   if (

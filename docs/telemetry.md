@@ -139,6 +139,8 @@ Trajectory、Attempt、Receipt、Artifact、Bundle、Gate 和轻量 Archive 事�
 
 ### Change lifecycle 关联
 
+桌面端的完成详情还包含分支交付清单。仓库、源分支、目标分支和远端提交号只随本机桌面诊断发送，不作为团队遥测属性上报。
+
 每个 accepted Trajectory 事实只产生一个规范 envelope，再编码为标准 OTLP Trace、Log 和 Metric。Desktop Receiver 与远端 SigNoz 因而消费相同身份与语义，不扫描 Workspace、Git 或 MR 反推阶段。
 
 | 属性                                                | 含义                                   |

@@ -446,6 +446,7 @@ const definitions: readonly BuiltinDefinition[] = [
       'skills/lifecycle/repoctopus-build-check/SKILL.md',
       'skills/lifecycle/repoctopus-verify-change/SKILL.md',
       'skills/lifecycle/repoctopus-archive-change/SKILL.md',
+      'skills/lifecycle/repoctopus-publish-branches/SKILL.md',
     ],
   },
   {

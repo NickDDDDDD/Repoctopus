@@ -16,21 +16,22 @@ description: 批准前核对每个仓库的提交范围，发布后检查回执�
 ## 发布后检查回执
 
 ```text
-请只读核对这次 Repoctopus 交付的回执和远端状态。逐仓列出已推送的分支和提交号、合并请求链接、评审及合入状态。标明无法确认的结果，不要重新发布。
+请只读核对这次 Repoctopus 交付的回执和远端状态。区分业务仓与规格仓，逐仓列出实际源分支、目标分支和远端提交号。标明无法确认的结果，不要重新发布。
 ```
 
-- **仅推送分支**　核对远端提交号。回执中的 `mergeRequest` 为 `null` 时，按团队流程手工创建需要的合并请求。
-- **自动创建 PR 或 MR**　打开链接核对目标分支和最新提交。即使 Run 显示 `completed`，构建、评审和合入仍可能在进行。
+在桌面打开已完成的 Run，展开「分支交付清单」。规格源分支可能和开发时的 Change 分支不同。即使业务与规格在同一仓库，也要分别核对。
 
-## 团队手工创建 MR
+**完整流程和 Hotfix 都在远端提交核对成功后结束。** 按清单在托管平台查找已有 MR，缺少时再手工创建。Run 的 `completed` 不代表 CI、评审或合入已完成。
 
-维护者在新任务开始前配置仅推送模式。
+## 配置 Git 远端
 
 ```text
-请检查当前 Workspace 的 Repoctopus 交付配置，准备仅推送 Git 分支、由团队手工创建合并请求的方案。核对远端和归档分支前缀，保留现有检查点配置。逐仓预览交付动作，确认只推送，先给我看差异。
+请检查当前 Workspace 的 Repoctopus 交付配置，核对 Git 远端和归档分支前缀，保留已有的检查点策略。逐仓预览推送范围，先给我看差异。
 ```
 
-需要自动创建合并请求时，查看[平台配置与凭据说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#配置与-checkpoint)。
+保留 `delivery.checkpoint`，在 `delivery.publication` 中指定远端名，例如 `remote: origin`。无需配置平台 API、MR 模板或凭据。[完整配置和交付示例](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#配置与-checkpoint)
+
+升级前已冻结 MR 计划时，保留原配置与原 Run。核对已有交付并明确确认转人工交接，历史 MR 结果未知时先对账。[旧 Run 处理步骤](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#升级已有交付)
 
 ## 发布中断或部分仓库没有回执
 

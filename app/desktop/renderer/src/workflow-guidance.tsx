@@ -74,7 +74,9 @@ export function workflowGuidance(change: ProjectedChange): {
     case 'complete':
       return {
         title: '归档完成',
-        description: 'Runtime 已确认此 Run 完成。可展开详情查看交付与验证记录。',
+        description: change.branchHandoff?.length
+          ? '分支已推送。请按交付清单核对或手动创建 MR，合入进度以托管平台为准。'
+          : 'Runtime 已确认此 Run 完成。可展开详情查看交付与验证记录。',
       };
     case 'failed':
       return {

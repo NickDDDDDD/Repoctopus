@@ -155,7 +155,7 @@ Verify/Archive 恢复在通用启动 HEAD 检查前使用同一 Evidence authori
 | `transition.json` | 尚未完成的交付状态转换 Journal           |
 | `transition.lock` | 跨进程交付锁；进程退出后的陈旧锁可回收   |
 
-旧 Delivery 状态仍可只读诊断和迁移，但新写入已经并入同一 Change Run 的 Archive phase。Archive 关闭规格，发布全部 Business MR 与最终 Change MR，并核对完整 `PublicationReceipt`；Receipt 被同一 Run 接受后立即进入 `completed`，不等待 MR 合入。所有 MR 都由人或托管平台合入，Runtime 不执行 merge。
+旧 Delivery 状态仍可只读诊断和迁移，但新写入已经并入同一 Change Run 的 Archive phase。Archive 关闭规格，推送业务分支与归档规格分支，并核对完整 `PublicationReceipt`；Receipt 被同一 Run 接受后立即进入 `completed`，不等待 MR 合入。MR 由团队创建、审查和合入，Runtime 不执行 merge。
 
 Publication Receipt 是完成证明，不是第二套状态机。后续审查、流水线或人工修改造成的远端 head/state 变化由 `change reconcile` 或下一次 `run start` 有界拉取。Reconciler 不修改已完成 Run；需要规格补偿时创建普通后续 Change。
 
@@ -177,4 +177,4 @@ Publication Receipt 是完成证明，不是第二套状态机。后续审查、
 
 使用 v1.0.1、v1.0.2 或 v1.1.0 时，在原 Workspace 核对 Run 状态后显式执行 `repoctopus.cmd run recover-design --workspace . --run $runId --json`，成功后用同一 CLI 执行 `run resume`。支持 `run upgrade-check` 的版本可直接使用统一续跑流程。
 
-维护者在 Windows 用 `npm run test:windows-multirepo-package-e2e -- <候选包> --design-upgrade <公开0.1.10包> <公开1.0.0包>` 复验。默认按 `branch` 隔离验收。复测 #146 使用的 `current` 隔离时，在 PowerShell 中先运行 `$env:REPOCTOPUS_UPGRADE_ISOLATION = "current"`。脚本按发布摘要核实两个对照包，确认原 v1.0.0 无法接管后，使用候选包从预览、提交核实、续跑一直到终态。实验使用本机 Git 远端和隔离的 PR 服务。
+维护者在 Windows 用 `npm run test:windows-multirepo-package-e2e -- <候选包> --design-upgrade <公开0.1.10包> <公开1.0.0包>` 复验。默认按 `branch` 隔离验收。复测 #146 使用的 `current` 隔离时，在 PowerShell 中先运行 `$env:REPOCTOPUS_UPGRADE_ISOLATION = "current"`。脚本按发布摘要核实两个对照包，确认原 v1.0.0 无法接管后，使用候选包从预览、提交核实、续跑一直到终态。实验使用本机隔离的 Git 远端，验收期间不应访问 MR API。

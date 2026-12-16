@@ -350,7 +350,7 @@ export function projectLifecycleNextActions(
       {
         id: snapshot.currentWork.workId,
         kind: 'work',
-        label: 'Run the required Evidence profile',
+        label: 'Review the approved acceptance criteria and continue with run next',
       },
     ];
   }
@@ -368,7 +368,7 @@ export function projectLifecycleNextActions(
       {
         id: snapshot.currentWork.workId,
         kind: 'work',
-        label: 'Publish all merge requests and accept the Publication Receipt',
+        label: 'Push approved branches and confirm their remote commits',
       },
     ];
   }

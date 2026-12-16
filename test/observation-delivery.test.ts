@@ -61,7 +61,23 @@ describe('desktop observation delivery slice', () => {
     });
     try {
       const delivery = new ObservationDelivery(new Context(), { workspaceRoot: directory });
-      await delivery.append([{ ...envelope(), desktopDiagnostics: { runtimeVersion: '3.4.5' } }]);
+      await delivery.append([
+        {
+          ...envelope(),
+          desktopDiagnostics: {
+            runtimeVersion: '3.4.5',
+            branchHandoff: [
+              {
+                role: 'business',
+                repositoryId: 'front',
+                sourceBranch: 'private/topic',
+                targetBranch: 'main',
+                publishedOid: 'b'.repeat(40),
+              },
+            ],
+          },
+        },
+      ]);
       await delivery.replay({
         id: 'desktop',
         signalEndpoints: {
@@ -74,6 +90,7 @@ describe('desktop observation delivery slice', () => {
       );
       const local = requests.get('http://127.0.0.1:4318/v1/logs');
       expect(local?.body).toContain('desktopDiagnostics');
+      expect(local?.body).toContain('private/topic');
       expect(local?.redirect).toBe('error');
     } finally {
       send.mockRestore();

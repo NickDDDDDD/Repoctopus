@@ -12,6 +12,3 @@ businessDeliveries:
     sourceBranch: feat/example-change
     targetBranch: main
     commitMessage: 'feat(example): implement change'
-    actions:
-      - push
-      - merge_request

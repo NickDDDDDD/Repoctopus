@@ -63,6 +63,8 @@ const changeId = 'verify-package-workflow';
 const branch = (gitPublication ? 'TempBranch_' : 'change/') + changeId;
 const target = 'main';
 const remoteHost = 'github-fixture.localhost';
+const hostFor = (name) =>
+  name === workspaceId || upgrade || fixture.resumeRoot ? remoteHost : 'business-fixture.localhost';
 const markerPath = 'docs/acceptance.txt';
 const externalPath = 'external-team.txt';
 const markers = Object.fromEntries(business.map((name) => [name, 'Workflow acceptance ' + name]));
@@ -78,7 +80,9 @@ const env = {
   OPENSPEC_TELEMETRY: '0',
   OPENSPEC_NO_UPDATE_CHECK: '1',
   REPOCTOPUS_DESKTOP_OTLP_MODE: 'removed',
-  REPOCTOPUS_GITHUB_TOKEN: 'local-fixture-only',
+  ...(fixture.archiveRoot || upgrade || fixture.resumeRoot
+    ? { REPOCTOPUS_GITHUB_TOKEN: 'local-fixture-only' }
+    : {}),
 };
 for (const key of Object.keys(env)) {
   if (key.startsWith('OTEL_')) delete env[key];
@@ -203,7 +207,7 @@ function initialize() {
     run('git', ['init', '--initial-branch=main'], repository(name));
     git(name, 'config', 'user.name', 'Repoctopus Package Fixture');
     git(name, 'config', 'user.email', 'fixture@example.invalid');
-    git(name, 'config', 'http.curloptResolve', remoteHost + ':' + gitPort + ':127.0.0.1');
+    git(name, 'config', 'http.curloptResolve', hostFor(name) + ':' + gitPort + ':127.0.0.1');
     git(name, 'config', 'http.proxy', '');
     git(name, 'config', 'commit.gpgsign', 'false');
     fs.writeFileSync(path.join(repository(name), 'README.md'), '# ' + name + '\n');
@@ -218,7 +222,7 @@ function initialize() {
       'remote',
       'add',
       'origin',
-      'http://' + remoteHost + ':' + gitPort + '/acceptance/' + name + '.git',
+      'http://' + hostFor(name) + ':' + gitPort + '/acceptance/' + name + '.git',
     );
     git(name, 'push', '-u', 'origin', target);
   }
@@ -284,20 +288,26 @@ function initialize() {
       commitMessagePattern: '.+',
       quickChecks: {},
     },
-    publication: gitPublication
-      ? {
-          remote: 'origin',
-          provider: 'git',
-          archiveBranchPrefix: 'TempBranch_repoctopus-archive-',
-        }
-      : {
-          remote: 'origin',
-          provider: 'github',
-          githubApiBaseUrl: 'https://127.0.0.1:' + apiPort + '/api',
-          mrTitleTemplate: '[Package test] {{changeId}}',
-          mrBodyTemplate: '{{verificationReport}}',
-          apiCredential: { provider: 'environment', variable: 'REPOCTOPUS_GITHUB_TOKEN' },
-        },
+    publication:
+      !fixture.archiveRoot && !upgrade && !fixture.resumeRoot
+        ? {
+            remote: 'origin',
+            ...(gitPublication ? { archiveBranchPrefix: 'TempBranch_repoctopus-archive-' } : {}),
+          }
+        : gitPublication
+          ? {
+              remote: 'origin',
+              provider: 'git',
+              archiveBranchPrefix: 'TempBranch_repoctopus-archive-',
+            }
+          : {
+              remote: 'origin',
+              provider: 'github',
+              githubApiBaseUrl: 'https://127.0.0.1:' + apiPort + '/api',
+              mrTitleTemplate: '[Package test] {{changeId}}',
+              mrBodyTemplate: '{{verificationReport}}',
+              apiCredential: { provider: 'environment', variable: 'REPOCTOPUS_GITHUB_TOKEN' },
+            },
   };
   fs.writeFileSync(configFile, yaml.stringify(config));
   for (const name of names) {
@@ -446,9 +456,9 @@ function build(claim) {
       'proposal.md':
         '# Proposal\n\n## Why\n\nExercise the packaged Windows multi-repository workflow through isolated Git publication and a local GitHub-compatible API.\n\n## What Changes\n\n- Add independent diagnostic markers to web-front and backend in the isolated acceptance branches.\n\n## Capabilities\n\n### New Capabilities\n\n- ' +
         capability +
-        ': versioned acceptance markers used by the isolated Verify profile.\n\n## Impact\n\nTwo docs-only files in local experiment repositories. Publish three review requests against the isolated acceptance baseline. No production merges.\n',
+        ': versioned acceptance markers used by the isolated Verify profile.\n\n## Impact\n\nTwo docs-only files in local experiment repositories. Hand off three Git branches for manual review against the isolated acceptance baseline. No production merges.\n',
       'design.md':
-        '# Design\n\n## Context\n\nThree local experiment repositories use one newly initialized OpenSpec Store. Only web-front and backend need marker files.\n\n## Goals / Non-Goals\n\nVerify managed workflow behavior on the installed candidate. Keep changes and fixture PRs on isolated branches.\n\n## Decisions\n\nUse autonomous TDD and ' +
+        '# Design\n\n## Context\n\nThree local experiment repositories use one newly initialized OpenSpec Store. Only web-front and backend need marker files.\n\n## Goals / Non-Goals\n\nVerify managed workflow behavior on the installed candidate. Keep changes on isolated branches.\n\n## Decisions\n\nUse autonomous TDD and ' +
         isolation +
         ' isolation. Each repository can be implemented and verified independently.\n',
       'tasks.md':
@@ -542,7 +552,7 @@ function build(claim) {
     };
     const relative = 'openspec/changes/' + changeId + '/design.md';
     const text =
-      '\n## Verification and recovery\n\nUse independent marker packages with real RED/GREEN checks. Resume the same Run after the first completed package. Verify exact contents and recover a lost specification PR response.\n';
+      '\n## Verification and recovery\n\nUse independent marker packages with real RED/GREEN checks. Resume the same Run after the first completed package. Verify exact contents and recover a lost specification push response.\n';
     if (!exists('design-revision-start')) fs.appendFileSync(path.join(workspace, relative), text);
     cli('design-spec-validation', ['spec', 'validate', '--change', changeId]);
 
@@ -788,8 +798,34 @@ function build(claim) {
     message =
       kind === 'specification.close'
         ? 'Reviewed the accepted Verify evidence and current Archive packet. The Provider may close the approved Change in the isolated checkout using the frozen publication coordinates.'
-        : 'Reviewed the executed specification Closure and the published source OIDs. Deliver two business PRs and one specification PR on the approved isolated target branches.';
+        : 'Reviewed the executed specification Closure and the published source OIDs. Verify both business heads and the archived specification head. Hand off the approved branches for manual review.';
   } else throw new Error('Unsupported Work ' + kind);
+  if (kind === 'evidence.verify' && fixture.hostReview && !exists('review-correction')) {
+    assert(result.entries.length > 1);
+    const missing = result.entries.at(-1).acceptanceId;
+    submit(
+      claim,
+      { ...result, entries: result.entries.slice(0, -1) },
+      'First review omitted one criterion.',
+      'succeeded',
+      'incomplete',
+    );
+    const rejected = pull('next').result;
+    assert.equal(rejected.continuation.continuation, 'awaiting-correction');
+    assert.equal(
+      rejected.state.workExecution.hostInvocation.invocationId,
+      claim.invocation.invocationId,
+    );
+    assert.equal(lifecycle(rejected).checkEpoch, l.checkEpoch);
+    assert.equal(lifecycle(rejected).currentWork.workId, l.currentWork.workId);
+    assert(!exists('accepted-verify'));
+    write('review-correction', {
+      runId: state.runId,
+      missing,
+      workId: l.currentWork.workId,
+      invocationId: claim.invocation.invocationId,
+    });
+  }
   return submit(claim, result, message);
 }
 function checkPlanningReview(decision) {
@@ -926,7 +962,7 @@ function prepareArchive() {
       sourceBranch: branch,
       targetBranch: target,
       commitMessage: 'docs: acceptance marker',
-      actions: gitPublication ? ['push'] : ['push', 'merge_request'],
+      ...(fixture.archiveRoot ? { actions: ['push', 'merge_request'] } : {}),
     })),
     businessSplitReason: {
       kind: 'multi_repository',
@@ -987,6 +1023,9 @@ function prepareArchive() {
 function publish() {
   return pull(
     'archive-publish',
+    ...(fixture.archiveRoot && entry.startsWith(fixture.archiveRoot)
+      ? ['--confirm-git-handoff']
+      : []),
     '--work-attempt',
     '1',
     '--agent-host',
@@ -1018,44 +1057,43 @@ function recoverPublication() {
     return;
   }
   const baseline = writes();
-  const argv = [
-    entry,
-    'run',
-    'archive-publish',
-    '--run',
-    state.runId,
-    '--work-attempt',
-    '1',
-    '--workspace',
-    workspace,
-    '--json',
-  ];
-  const lost = run(process.execPath, argv, workspace, [0, 1, 2]);
-  write('lost-response', { exit: lost.status, stdout: lost.stdout, stderr: lost.stderr });
+  const args = ['run', 'archive-publish', '--run', state.runId, '--work-attempt', '1'];
+  if (fixture.archiveRoot) {
+    const old = cli('archive-legacy-failure', args, false);
+    assert.match(old.diagnostics[0].message, /Unsupported GitHub remote identity/u);
+    entry = path.join(fixture.archiveRoot, 'bin', 'repoctopus.js');
+    const denied = cli('archive-without-confirmation', args, false);
+    assert.match(denied.diagnostics[0].message, /confirm-git-handoff/u);
+    assert.deepEqual(writes(), baseline);
+    args.push('--confirm-git-handoff');
+  }
+  fs.writeFileSync(path.join(root, 'interrupt-push'), 'armed');
+  const lost = cli('lost-response', args, false);
+  assert.equal(lost.ok, false);
+  assert(
+    records('requests.jsonl').some(
+      (r) => r.service === 'fault' && r.route === 'response-disconnected-after-push',
+    ),
+  );
+  const afterCreate = writes();
+  assert.deepEqual(
+    afterCreate.slice(baseline.length).map((r) => r.repository),
+    [workspaceId],
+  );
+  fs.writeFileSync(path.join(root, 'reveal-ref'), 'visible');
   const unknown = status();
   assert.equal(unknown.state.workExecution.continuation, 'reconcile');
   assert.equal(unknown.hostStep.kind, 'archive-publish');
-  assert(unknown.hostStep.argv.includes(state.runId));
-  assert.equal(pulls().length, 3);
-  assert(records('requests.jsonl').some((item) => item.service === 'fault'));
-  const afterCreate = writes();
-  const created = pulls();
-  assert.equal(
-    afterCreate.slice(baseline.length).filter((item) => item.service === 'api').length,
-    3,
-  );
   for (const mode of ['resume', 'next']) {
     const view = pull(mode).result;
+    if (mode === 'resume') assert.equal(view.skillCompatibility.status, 'same');
     assert.equal(view.state.runId, state.runId);
-    assert.equal(view.state.workExecution.continuation, 'reconcile');
     assert.deepEqual(
       view.state.workExecution.hostInvocation,
       unknown.state.workExecution.hostInvocation,
     );
   }
-  run(process.execPath, argv, workspace, [0, 1, 2]);
   assert.deepEqual(writes(), afterCreate);
-  fs.writeFileSync(path.join(root, 'reveal-pr'), 'visible\n');
   if (fixture.worktree)
     run('git', ['worktree', 'lock', repository('backend')], path.join(primary, 'backend'));
   const accepted = publish();
@@ -1070,7 +1108,9 @@ function recoverPublication() {
     codeLines: { added: 0, deleted: 0, changed: 0 },
     totalTokens: 47,
   });
-  assert.deepEqual(pulls(), created);
+  assert.deepEqual(pulls(), []);
+  assert.deepEqual(accepted.branchHandoff, accepted.receipt.items);
+  assert.equal(records('requests.jsonl').filter((r) => r.service === 'api').length, 0);
   assert.deepEqual(writes(), afterCreate);
   // The Run keeps the entire history. Only the current gate authorizes publication.
   const authorized = lifecycle(unknown).archiveDeliveryInput.evidenceBundleId;
@@ -1082,7 +1122,7 @@ function recoverPublication() {
     assert.deepEqual(snapshot(unknown).bundleIds, [...prior, authorized]);
   }
   const spec = accepted.receipt.items.find((item) => item.role === 'specification');
-  assert.equal(spec.provenance, 'recovered');
+  assert.equal(spec.mergeRequest, null);
   write('published-receipt', accepted.receipt);
   write('publication-recovery', {
     runId: state.runId,
@@ -1090,8 +1130,7 @@ function recoverPublication() {
     writesBefore: baseline,
     writesAfterCreate: afterCreate,
     writesAfterRecovery: writes(),
-    adoptedPR: spec.mergeRequest,
-    createdPRs: created,
+    branchHandoff: accepted.branchHandoff,
   });
 }
 
@@ -1172,14 +1211,18 @@ function verifyTerminal() {
         pr.head.ref === item.sourceBranch &&
         pr.base.ref === item.targetBranch,
     );
-    if (gitPublication) {
-      assert.equal(matches.length, 0);
-      assert.equal(item.mergeRequest, null);
-    } else {
-      assert.equal(matches.length, 1);
-      assert.equal(matches[0].number, item.mergeRequest.number);
-      assert.equal(matches[0].head.sha, item.publishedOid);
-    }
+    assert.equal(matches.length, 0);
+    assert.equal(item.mergeRequest, null);
+    assert.equal(
+      git(
+        item.repositoryId,
+        'ls-remote',
+        '--heads',
+        'origin',
+        'refs/heads/' + item.sourceBranch,
+      ).split(/\s/u)[0],
+      item.publishedOid,
+    );
     if (driftScenario && item.role === 'business') {
       const base = git(
         item.repositoryId,
@@ -1226,6 +1269,7 @@ function verifyTerminal() {
     assert.deepEqual(response.result.state, before.state);
     assert.equal(response.result.continuation.continuation, 'done');
     assert.equal(response.result.hostStep.kind, 'done');
+    assert.deepEqual(response.result.hostStep.branchHandoff, receipt.items);
     assert.deepEqual(response.nextActions, []);
     assert.deepEqual(durable(), hashes);
     assert.deepEqual(writes(), effects);
@@ -1251,10 +1295,7 @@ function verifyTerminal() {
   );
   assert(tree.includes('openspec/specs/' + changeId + '-markers/spec.md'));
   const effectsAfterPrepare = effects.slice(read('archive-write-baseline').length);
-  assert.equal(
-    effectsAfterPrepare.filter((item) => item.service === 'api').length,
-    gitPublication ? 0 : 3,
-  );
+  assert.equal(effectsAfterPrepare.filter((item) => item.service === 'api').length, 0);
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),
     ['workspace'],
@@ -1276,6 +1317,10 @@ function inspectPacket(claim) {
     'build.execute': hotfix ? undefined : 'tdd',
     'evidence.verify': 'code-review',
   }[kind];
+  if (kind === 'delivery.publish' && !fixture.archiveRoot) {
+    assert(layers.some((layer) => layer.source === 'repoctopus-publish-branches'));
+    assert(!layers.some((layer) => layer.source === 'pr'));
+  }
   if (method) assert(layers.some((layer) => layer.source === method));
   log('skills.jsonl', {
     kind,
@@ -1344,6 +1389,7 @@ if (mode === 'first') {
   }
   const recoveredView = pull(action).result;
   if (fixture.resumeRoot) {
+    assert.equal(recoveredView.skillCompatibility.status, 'same');
     assert.deepEqual(records('decisions.jsonl'), read('upgrade-decisions'));
     const adopted = recordsAtTrajectory().filter((e) => e.type === 'composition.changed');
     assert.equal(adopted.length, upgradePreview.kind === 'compatible' ? 1 : 0);

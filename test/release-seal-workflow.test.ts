@@ -78,7 +78,7 @@ describe('release seal workflow evidence', () => {
             checks: [
               'init-to-archive',
               'build-cold-recovery',
-              'publication-response-loss',
+              'git-push-response-loss',
               'terminal-recovery',
             ].map((id) => ({ id, status: 'passed' })),
           }),

@@ -49,6 +49,18 @@ import {
   type OperationOwnership,
 } from '../../services/operation-ownership.js';
 
+// A lifecycle Archive never receives a hosted adapter, even with an old policy.
+function rejectHostedOperation(): Promise<never> {
+  return Promise.reject(new Error('Archive only delivers Git branches'));
+}
+const branchOnlyDelivery = {
+  capability: rejectHostedOperation,
+  find: rejectHostedOperation,
+  create: rejectHostedOperation,
+  update: rejectHostedOperation,
+  status: rejectHostedOperation,
+};
+
 export interface FileDeliveryConfig {
   workspaceRoot: string;
   environment?: NodeJS.ProcessEnv;
@@ -95,11 +107,11 @@ export class FileDeliveryProvider extends Delivery {
     );
   }
 
-  private domainV3(policy?: DeliveryPolicy): DeliveryServiceV3 {
+  private domainV3(policy?: DeliveryPolicy, archive = false): DeliveryServiceV3 {
     return new DeliveryServiceV3(
       new FileDeliveryV3Store(this.config.workspaceRoot),
       new GitDeliveryAdapter(),
-      this.createMergeRequestAdapter(policy),
+      archive ? branchOnlyDelivery : this.createMergeRequestAdapter(policy),
       new FileDeliveryEvidence(this.config.workspaceRoot),
       new FilePublicationJournalStore(this.config.workspaceRoot),
       this.ctx.compositionIdentity.current().compositionDigest,
@@ -297,17 +309,17 @@ export class FileDeliveryProvider extends Delivery {
         options.policy.publication.remote,
         options.execution.hotfixStrategyDigest,
       );
-      return this.domainV3(options.policy).publishArchive(options);
+      return this.domainV3(options.policy, true).publishArchive(options);
     });
   }
 
   override publishSpecification(
     request: SpecificationPublicationRequest,
-    policy: DeliveryPolicy,
+    _policy: DeliveryPolicy,
     signal?: AbortSignal,
   ): Promise<SpecificationPublicationResult> {
     return this.operations.run({ cancellable: false, signal }, () =>
-      new SpecificationPublicationAdapter(this.createMergeRequestAdapter(policy)).publish(request),
+      new SpecificationPublicationAdapter(branchOnlyDelivery).publish(request),
     );
   }
 

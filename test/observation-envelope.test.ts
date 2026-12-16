@@ -37,6 +37,41 @@ function event(type: TrajectoryEvent['type'], data: Record<string, unknown> = {}
 }
 
 describe('ObservationEnvelope', () => {
+  it('exposes only confirmed branch coordinates on the local completed Run', () => {
+    const branch = {
+      role: 'specification',
+      repositoryId: 'workspace',
+      sourceBranch: 'archive/example',
+      targetBranch: 'main',
+      publishedOid: 'a'.repeat(40),
+    };
+    const history = [
+      event('run.started', { phase: 'archive' }),
+      event('change.lifecycle.transitioned', {
+        changeLifecycleTransition: {
+          transitionId: 'archive.completed',
+          from: { phase: 'archive' },
+          to: { phase: 'archive', status: 'completed' },
+        },
+        observationKind: 'archive-publication-receipt-accepted',
+        observation: {
+          receipt: {
+            items: [
+              { ...branch, remoteIdentity: 'private.example/team/project', mergeRequest: null },
+            ],
+          },
+        },
+      }),
+    ].map((entry, i) => ({ ...entry, sequence: i + 1, eventId: 'handoff-' + i }));
+    const observations = createWorkflowObservationEnvelopes(history, history, context);
+    const projection = observations.reduce(
+      (snapshot, item) => reduceChangeProjection(snapshot, item).snapshot,
+      createEmptyChangeProjection(),
+    );
+    expect(projection.changes[0]?.branchHandoff).toEqual([branch]);
+    expect(JSON.stringify(observations)).not.toContain('private.example');
+    expect(JSON.stringify(observations[1]?.attributes)).not.toContain(branch.sourceBranch);
+  });
   it('keeps the accepted lifecycle status when a same-stage cleanup clears reconciliation', () => {
     const history = [
       event('run.started', { phase: 'build' }),

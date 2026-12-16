@@ -22,6 +22,10 @@ Work from the Workspace containing `repoctopus.yaml`. Respect an explicit opt-ou
 
 When Runtime directs `run archive-publish`, add `--agent-host <host>` using the actual host ID (`codex`, `opencode`, `codebuddy`, `codearts`, `trae`, or `trae-cn`) if known. If the host supplies measured usage attributable to the entire Run, including earlier sessions and child agents, pass its local JSON receipt via `--token-usage-file`. The receipt has `schemaVersion: 1`, `runId`, `coverage: "complete"`, `inputTokens` and `outputTokens`. Omit the flag if complete verified counts are unavailable. Never estimate tokens or reuse an entire shared conversation's count.
 
+Submit a single complete verification review. On awaiting-correction, keep the invocation and use a fresh submission ID for the corrected result. After acceptance, follow hostStep with run next to settle the review and any required checks. Do not request another review or start a second evidence attempt.
+
+When branchHandoff is returned, list each business and specification repository, actual source and target branches and published commit. The team checks or creates any MRs and handles merge. Never invoke a hosting API for Archive. For a frozen legacy MR plan, obtain the user's explicit confirmation of the scope before adding --confirm-git-handoff. Stop for reconciliation if a previous result is unknown.
+
 Parse CLI JSON directly from stdout when possible. For large claim, result or response files, use a run-specific temporary location under the ignored Workspace `.repoctopus/host-tmp/` and remove your files after use. Keep host scratch files out of Runtime Store directories such as `runs`.
 
 Report missing or unavailable content before executing. Runtime owns the lifecycle, approvals, scopes, and validation. The Workspace guide at `docs/repoctopus/workspace-guide.md` covers the CLI and team setup.

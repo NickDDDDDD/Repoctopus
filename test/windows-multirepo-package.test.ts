@@ -26,7 +26,7 @@ const passed = {
   checks: [
     { id: 'init-to-archive', status: 'passed' },
     { id: 'build-cold-recovery', status: 'passed' },
-    { id: 'publication-response-loss', status: 'passed' },
+    { id: 'git-push-response-loss', status: 'passed' },
     { id: 'terminal-recovery', status: 'passed' },
   ],
 };

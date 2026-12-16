@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { expect, it } from 'vitest';
+import { lifecycleContributorSnapshot } from '../domains/change-lifecycle/contributors.js';
 import { reviewRevision } from '../services/design-upgrade.js';
 import type { BuildProtocolState } from '../domains/change-lifecycle/build-protocol.js';
 import type { ProjectSnapshot } from '../domains/project/types.js';
@@ -107,6 +108,7 @@ it('retires a superseded Design claim only in the guarded upgrade candidate (#14
   const { state, history } = superseded();
   const original = structuredClone(state);
   const retirement = assertDesignRevision(state, history);
+  const contributors = lifecycleContributorSnapshot([]);
   const next = designUpgradeCommit(
     state,
     { ...state.composition, compositionDigest: 'sha256:new' },
@@ -116,7 +118,10 @@ it('retires a superseded Design claim only in the guarded upgrade candidate (#14
     [],
     'sha256:skills',
     retirement,
+    contributors,
   );
+  expect(next.state.lifecycleContributorSnapshot).toEqual(contributors);
+  expect(next.event.data.lifecycleContributorDigest).toBe(contributors.digest);
   expect(state).toEqual(original);
   expect(next.state.workExecution).toBeUndefined();
   expect(next.state.stateVersion).toBe(49);

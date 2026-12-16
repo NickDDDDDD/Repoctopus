@@ -164,8 +164,9 @@ describe('Delivery v3 Archive publication', () => {
         TEST_COMPOSITION_DIGEST,
       );
 
-      const publication = () =>
+      const publication = (confirmGitHandoff = true) =>
         service.publishArchive({
+          confirmGitHandoff,
           runId: 'run-archive-cleanliness',
           project,
           intent,
@@ -175,22 +176,24 @@ describe('Delivery v3 Archive publication', () => {
           expectedRepositoryHeads: { workspace: head },
           authorizeBusinessEffect: vi.fn(() => Promise.resolve()),
         });
+      await expect(publication(false)).rejects.toThrow(/confirm-git-handoff/);
+      expect(inspect).not.toHaveBeenCalled();
       if (observedHead !== head) {
         await expect(publication()).rejects.toThrow(/frozen/u);
         expect(publicationJournal).toBeNull();
         return;
       }
       if (moveSource) {
-        await expect(publication()).rejects.toMatchObject({ code: 'publication-not-applied' });
+        await expect(publication()).rejects.toThrow(/remote OID drifted/);
         expect(create).not.toHaveBeenCalled();
         peerChangedSource = false;
       }
       await expect(publication()).resolves.toMatchObject({
         receipts: [
-          { deliveryId: 'primary', type: 'git.push', remoteOid: head },
-          { deliveryId: 'primary', type: 'mr.create_or_update', mergeRequest: { number: 42 } },
+          { deliveryId: 'primary', type: 'git.push', remoteOid: head, manualHandoff: 'git' },
         ],
       });
+      expect(create).not.toHaveBeenCalled();
       expect(inspect).toHaveBeenCalledWith(
         project.repositories[0],
         expect.objectContaining({ sourceBranch: 'spec/archive-cleanliness' }),

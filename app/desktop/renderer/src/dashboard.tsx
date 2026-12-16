@@ -481,6 +481,22 @@ function SelectedChange({
       </header>
       <PhaseRail change={change} />
       <NextStep change={change} />
+      {change.displayState === 'complete' && Boolean(change.branchHandoff?.length) && (
+        <details className="secondary-panel run-details" open>
+          <summary>分支交付清单 · {change.branchHandoff?.length} 项</summary>
+          {change.branchHandoff?.map((item, i) => (
+            <MetadataList
+              key={i}
+              items={[
+                [item.role === 'specification' ? '规格仓' : '业务仓', item.repositoryId],
+                ['源分支', item.sourceBranch],
+                ['目标分支', item.targetBranch],
+                ['远端提交', item.publishedOid],
+              ]}
+            />
+          ))}
+        </details>
+      )}
       {multiAgent || agents.length > 0 ? <AgentList agents={agents} /> : null}
       <details className="secondary-panel run-details">
         <summary>运行与诊断详情</summary>

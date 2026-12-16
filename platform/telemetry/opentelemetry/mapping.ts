@@ -346,6 +346,7 @@ export function safeEventAttributes(batch: TelemetryBatch, event: TrajectoryEven
           'repoctopus-build-check',
           'repoctopus-verify-change',
           'repoctopus-archive-change',
+          'repoctopus-publish-branches',
           'grilling',
           'tdd',
           'codebase-design',

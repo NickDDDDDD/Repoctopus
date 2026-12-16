@@ -1,4 +1,9 @@
-import { projectRunDiagnostics, type ProjectedRunDiagnostics } from './diagnostic-facts.js';
+import {
+  handoffBranches,
+  type BranchHandoff,
+  projectRunDiagnostics,
+  type ProjectedRunDiagnostics,
+} from './diagnostic-facts.js';
 import {
   changeKey,
   observationReceptionKey,
@@ -243,6 +248,7 @@ export interface ProjectedHealth {
 }
 
 export interface ProjectedChange {
+  branchHandoff?: BranchHandoff[];
   diagnostics?: ProjectedRunDiagnostics;
   workspaceId: string;
   changeId: string;
@@ -1113,6 +1119,10 @@ function projectLifecycle(change: ProjectedChange, envelope: ObservationEnvelope
   if (!CHANGE_RUN_STATUSES.includes(status as RunStatus)) return;
   const from = changePhase(stringAttribute(envelope.attributes, 'fromPhase'));
   const previousPhase = change.lifecycle?.phase ?? change.phase;
+  if (phase === 'archive' && status === 'completed') {
+    const branches = handoffBranches(envelope.desktopDiagnostics?.branchHandoff);
+    if (branches.length) change.branchHandoff = branches;
+  }
   const waiting = status === 'waiting';
   change.lifecycle = {
     phase,

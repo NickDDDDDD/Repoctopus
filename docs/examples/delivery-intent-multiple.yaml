@@ -12,17 +12,11 @@ businessDeliveries:
     sourceBranch: feat/example-multi-repository-change
     targetBranch: main
     commitMessage: 'feat(app): implement multi-repository change'
-    actions:
-      - push
-      - merge_request
   - deliveryId: api
     repositoryId: replace-with-api-snapshot-id
     sourceBranch: feat/example-multi-repository-change
     targetBranch: main
     commitMessage: 'feat(api): implement multi-repository change'
-    actions:
-      - push
-      - merge_request
 businessSplitReason:
   kind: multi_repository
   summary: 'The app and API use separate repositories and require independent review.'

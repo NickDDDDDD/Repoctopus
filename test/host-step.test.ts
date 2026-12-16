@@ -57,6 +57,22 @@ describe('host next command', () => {
     expect(hostStep(observed('unknown', 'host-result'))?.kind).toBe('reconcile');
     expect(hostStep(observed('submitted'))?.kind).toBe('advance');
   });
+  it('continues an accepted Verify review through normal advancement', () => {
+    const view = observed('validated');
+    const changeLifecycle = {
+      ...view.changeLifecycle!,
+      phase: 'verify',
+      currentWork: { ...view.changeLifecycle!.currentWork!, kind: 'evidence.verify' },
+    } as NonNullable<typeof view.changeLifecycle>;
+    expect(hostStep({ ...view, changeLifecycle })?.argv).toEqual([
+      'repoctopus',
+      'run',
+      'next',
+      '--run',
+      'run-1',
+      '--json',
+    ]);
+  });
   it('asks to fix unavailable inputs instead of repeating verify', () => {
     const view = observed('validated');
     expect(

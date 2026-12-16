@@ -54,6 +54,13 @@ function gitRequest(request, response, url) {
   );
   if (!match || !repositories.has(match[1])) return json(response, {}, 404);
   if (request.method === 'POST') record('git', request, match[1], match[2]);
+  const dropped = path.join(root, 'push-response-dropped');
+  const fault =
+    match[1] === 'workspace' &&
+    fs.existsSync(path.join(root, 'interrupt-push')) &&
+    !fs.existsSync(path.join(root, 'reveal-ref'));
+  if (fault && fs.existsSync(dropped)) return json(response, {}, 503);
+  const disconnect = fault && request.method === 'POST' && match[2] === 'git-receive-pack';
   const child = spawn('git', ['http-backend'], {
     windowsHide: true,
     env: {
@@ -76,6 +83,7 @@ function gitRequest(request, response, url) {
   request.pipe(child.stdin);
   let header = Buffer.alloc(0);
   child.stdout.on('data', (chunk) => {
+    if (disconnect) return;
     if (response.headersSent) {
       if (!response.write(chunk)) child.stdout.pause();
       return;
@@ -107,6 +115,17 @@ function gitRequest(request, response, url) {
   });
   child.on('close', () => {
     children.delete(child);
+    if (disconnect) {
+      fs.writeFileSync(dropped, 'applied');
+      record('fault', request, match[1], 'response-disconnected-after-push');
+      // Send headers but lose the body. A bare TCP reset lets libcurl retry a reused socket.
+      response.writeHead(200, {
+        'Content-Type': 'application/x-git-receive-pack-result',
+        'Content-Length': '32',
+      });
+      response.write('00', () => response.destroy());
+      return;
+    }
     if (!response.headersSent) json(response, { message: 'Git returned no headers' }, 500);
     else if (!response.writableEnded) response.end();
   });

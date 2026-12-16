@@ -5,6 +5,7 @@ import {
   DIAGNOSTIC_REASONS,
   DIAGNOSTIC_ACTIONS,
   runtimeVersion,
+  handoffBranches,
   type DesktopDiagnosticDetails,
 } from './diagnostic-facts.js';
 
@@ -738,6 +739,10 @@ function desktopDetails(event: TrajectoryEvent): { desktopDiagnostics?: DesktopD
     (verifyObservation ? allowed(observation?.result, DIAGNOSTIC_REASONS) : null) ??
     (repair ? 'verify-repair' : null);
   const details: DesktopDiagnosticDetails = {};
+  if (kind === 'archive-publication-receipt-accepted') {
+    const branches = handoffBranches(record(observation?.receipt)?.items);
+    if (branches.length) details.branchHandoff = branches;
+  }
   const epoch = integer(transition?.from?.checkEpoch);
   if (epoch !== undefined && (reason || action || source)) details.sourceEpoch = epoch;
   if (action) details.action = action;

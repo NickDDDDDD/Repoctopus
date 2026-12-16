@@ -105,7 +105,11 @@ import {
   reviewSpecificationApproval,
   reviewVerifyRepairDecision,
 } from './specification-approval-decision.js';
-import { changeProjection, renderChangeProjection } from './change-run-view.js';
+import {
+  changeProjection,
+  renderBranchHandoff,
+  renderChangeProjection,
+} from './change-run-view.js';
 import {
   readHumanDecisionResponseJson,
   readLifecycleDecisionResponse,
@@ -251,6 +255,7 @@ const CLI_FLAGS = new Set([
   'attempt',
   'work-attempt',
   'agent-host',
+  'confirm-git-handoff',
   'token-usage-file',
   'policy',
   'intent',
@@ -360,6 +365,13 @@ function preflightCli(parsed: ParsedArguments): void {
   if (booleanFlag(parsed, 'help') || booleanFlag(parsed, 'version')) return;
   const command = parsed.command.join(' ');
   if (!COMMANDS.has(command)) throw new Error(USAGE);
+  if (
+    parsed.flags.has('confirm-git-handoff') &&
+    (command !== 'run archive-publish' || parsed.flags.get('confirm-git-handoff') !== true)
+  )
+    throw new Error(
+      'Use --confirm-git-handoff only with run archive-publish after reviewing a legacy publication',
+    );
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
   if (command === 'run start' && parsed.flags.has('change')) required.push('target');
   for (const flag of required) stringFlag(parsed, flag, { required: true });
@@ -1621,6 +1633,7 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
       project,
       policy,
       agentHost,
+      confirmGitHandoff: booleanFlag(parsed, 'confirm-git-handoff'),
       totalTokens,
       executor: {
         actorId: userInfo().username,
@@ -2500,6 +2513,14 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
     lines.push(`${diagnostic.level.toUpperCase()} ${diagnostic.code}: ${diagnostic.message}`);
   }
   const projection = changeProjection(envelope.result);
+  const handoff =
+    envelope.command === 'run archive-publish' && envelope.ok
+      ? (
+          envelope.result as
+            | { value?: { branchHandoff?: Parameters<typeof renderBranchHandoff>[0] } }
+            | undefined
+        )?.value?.branchHandoff
+      : undefined;
   if (envelope.command === 'skill preview' && envelope.ok && envelope.result) {
     lines.push(...renderWorkSkillPreview(envelope.result as WorkSkillPreview));
   } else if (envelope.command === 'run decision' && envelope.ok && envelope.result) {
@@ -2520,6 +2541,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
         lines.push(view.presentation.pauseWithoutSubmission);
     }
   } else if (projection) lines.push(...renderChangeProjection(projection));
+  else if (handoff) lines.push(...renderBranchHandoff(handoff));
   else if (
     envelope.command === 'run work-claim' &&
     envelope.result &&

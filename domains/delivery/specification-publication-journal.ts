@@ -43,6 +43,7 @@ export interface SpecificationPublicationJournal {
   intent: SpecificationPublicationIntent;
   publishedOid: string | null;
   result: PublicationReceiptItem | null;
+  manualHandoff?: 'git' | 'codehub';
   digest: `sha256:${string}`;
 }
 
@@ -121,6 +122,7 @@ function assertResult(
   intent: SpecificationPublicationIntent,
   oid: string,
   result: PublicationReceiptItem,
+  manualHandoff?: 'git' | 'codehub',
 ): void {
   if (
     result.publicationId !== `specification:${intent.runId}` ||
@@ -132,7 +134,7 @@ function assertResult(
     result.sourceBranch !== intent.sourceBranch ||
     result.targetBranch !== intent.targetBranch ||
     result.publishedOid !== oid ||
-    (result.mergeRequest === null) !== (intent.branchOnly === true)
+    (result.mergeRequest === null) !== (intent.branchOnly === true || Boolean(manualHandoff))
   ) {
     throw new Error('Specification publication result does not match its stable intent');
   }
@@ -193,8 +195,16 @@ export function assertSpecificationPublicationJournal(
   ) {
     throw new Error('Specification publication Journal state is incomplete');
   }
+  if (
+    journal.manualHandoff !== undefined &&
+    ((journal.manualHandoff !== 'codehub' && journal.manualHandoff !== 'git') ||
+      !needsResult ||
+      journal.intent.branchOnly)
+  ) {
+    throw new Error('Invalid Specification Git handoff');
+  }
   if (journal.result && journal.publishedOid) {
-    assertResult(journal.intent, journal.publishedOid, journal.result);
+    assertResult(journal.intent, journal.publishedOid, journal.result, journal.manualHandoff);
   }
   const { digest, ...unsigned } = journal;
   const normalized = stable(unsigned);
@@ -206,7 +216,11 @@ export function assertSpecificationPublicationJournal(
 function advance(
   current: SpecificationPublicationJournal,
   state: Exclude<SpecificationPublicationJournalState, 'prepared'>,
-  input: { publishedOid: string; result?: PublicationReceiptItem },
+  input: {
+    publishedOid: string;
+    result?: PublicationReceiptItem;
+    manualHandoff?: 'git' | 'codehub';
+  },
 ): SpecificationPublicationJournal {
   assertSpecificationPublicationJournal(current);
   const expected: Record<
@@ -233,7 +247,10 @@ function advance(
   }
   if (state === 'completed') {
     if (!input.result) throw new Error('Completed Specification publication requires a result');
-    assertResult(current.intent, input.publishedOid, input.result);
+    if (input.manualHandoff && (current.state !== 'pushed' || current.intent.branchOnly)) {
+      throw new Error('Manual Git handoff requires a pushed specification before MR invocation');
+    }
+    assertResult(current.intent, input.publishedOid, input.result, input.manualHandoff);
   } else if (input.result) {
     throw new Error('Specification publication result is only valid at completed');
   }
@@ -241,6 +258,7 @@ function advance(
   void previousDigest;
   const unsigned = stable({
     ...withoutDigest,
+    ...(input.manualHandoff ? { manualHandoff: input.manualHandoff } : {}),
     state,
     stateVersion: current.stateVersion + 1,
     publishedOid: input.publishedOid,
@@ -301,7 +319,12 @@ export function recordSpecificationMergeRequestNotApplied(
 export function recordSpecificationPublicationCompletion(
   current: SpecificationPublicationJournal,
   result: PublicationReceiptItem,
+  manualHandoff?: 'git' | 'codehub',
 ): SpecificationPublicationJournal {
   if (!current.publishedOid) throw new Error('Specification publication has no pushed OID');
-  return advance(current, 'completed', { publishedOid: current.publishedOid, result });
+  return advance(current, 'completed', {
+    publishedOid: current.publishedOid,
+    result,
+    ...(manualHandoff ? { manualHandoff } : {}),
+  });
 }

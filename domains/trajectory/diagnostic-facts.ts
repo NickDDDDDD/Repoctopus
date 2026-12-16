@@ -117,7 +117,40 @@ export const GATE_REASONS = [
   'evidence-drift',
   'evidence-unavailable',
 ] as const;
+export interface BranchHandoff {
+  role: 'business' | 'specification';
+  repositoryId: string;
+  sourceBranch: string;
+  targetBranch: string;
+  publishedOid: string;
+}
+
+// Desktop-only data. Select fields instead of forwarding policy, URLs or MR bodies.
+export function handoffBranches(value: unknown): BranchHandoff[] {
+  if (!Array.isArray(value)) return [];
+  const result: BranchHandoff[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return [];
+    const { role, repositoryId, sourceBranch, targetBranch, publishedOid } =
+      item as Partial<BranchHandoff>;
+    if (
+      (role !== 'business' && role !== 'specification') ||
+      !repositoryId ||
+      !sourceBranch ||
+      !targetBranch ||
+      [repositoryId, sourceBranch, targetBranch].some(
+        (x) => typeof x !== 'string' || x.length > 1024 || /[\s:]/u.test(x),
+      ) ||
+      typeof publishedOid !== 'string' ||
+      !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(publishedOid)
+    )
+      return [];
+    result.push({ role, repositoryId, sourceBranch, targetBranch, publishedOid });
+  }
+  return result;
+}
 export interface DesktopDiagnosticDetails {
+  branchHandoff?: BranchHandoff[];
   gateReason?: (typeof GATE_REASONS)[number];
   sourceEpoch?: number;
   runtimeVersion?: string;

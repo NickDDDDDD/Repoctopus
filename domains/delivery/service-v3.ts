@@ -44,10 +44,8 @@ import {
   type PublicationJournalItemIntent,
   type PublicationJournalStore,
 } from './publication-journal.js';
-import { observeMergeRequest, observeOrCreateMergeRequest } from './stable-publication.js';
 import { PublicationNotAppliedError } from './publication-not-applied.js';
-import type { PublicationSideEffectStage } from './publication-result-unknown.js';
-import type { PublicationProvenance, PublicationReceiptItem } from './publication-receipt.js';
+import type { PublicationProvenance } from './publication-receipt.js';
 
 export interface DeliveryV3Preparation {
   runId?: string;
@@ -60,6 +58,7 @@ export interface DeliveryV3Preparation {
 }
 
 export interface ArchivePublicationReceipt {
+  manualHandoff?: 'git' | 'codehub';
   actionId: string;
   deliveryId: string;
   type: 'git.push' | 'mr.create_or_update';
@@ -215,6 +214,7 @@ export class DeliveryServiceV3 {
 
   async publishArchive(
     options: DeliveryV3Preparation & {
+      confirmGitHandoff?: boolean;
       expectedRepositoryHeads: Readonly<Record<string, string>>;
       authorizeBusinessEffect?: (facts: {
         repositoryId: string;
@@ -225,6 +225,8 @@ export class DeliveryServiceV3 {
     },
   ): Promise<ArchivePublicationResult> {
     if (!options.runId?.trim()) throw new Error('Archive publication requires a stable Run id');
+    if (options.policy.publication.provider !== 'git' && !options.confirmGitHandoff)
+      throw new Error('Frozen MR plan requires --confirm-git-handoff before Archive publication');
     this.validate(options.intent, options.policy);
     await this.evidence.assertSatisfied(
       options.evidenceBundleIds,
@@ -311,49 +313,9 @@ export class DeliveryServiceV3 {
       if (!push || push.type !== 'git.push') {
         throw new Error(`Business delivery has no push action: ${delivery.deliveryId}`);
       }
-      const request = {
-        repositoryId: item.repositoryId,
-        remoteIdentity: item.remoteIdentity,
-        sourceBranch: item.sourceBranch,
-        targetBranch: item.targetBranch,
-        title: item.mergeRequestTitle,
-        body: item.mergeRequestBody,
-      };
-      const identity = {
-        changeId: options.intent.changeId,
-        runId: options.runId!,
-        repositoryId: item.repositoryId,
-        remoteIdentity: item.remoteIdentity,
-        sourceBranch: item.sourceBranch,
-        targetBranch: item.targetBranch,
-        publishedOid: item.expectedOid,
-      };
-      return { delivery, repository, push, request, identity };
+      return { delivery, repository, push };
     };
-    const receipt = (
-      item: PublicationJournalItemIntent,
-      observed: Awaited<ReturnType<typeof observeMergeRequest>>,
-    ): PublicationReceiptItem | null =>
-      observed
-        ? {
-            publicationId: item.publicationId,
-            role: item.role,
-            ...(item.deliveryId ? { deliveryId: item.deliveryId } : {}),
-            repositoryId: item.repositoryId,
-            remoteIdentity: item.remoteIdentity,
-            remote: item.remote,
-            sourceBranch: item.sourceBranch,
-            targetBranch: item.targetBranch,
-            publishedOid: item.expectedOid,
-            mergeRequest: observed.identity,
-            provenance: observed.provenance,
-            verifiedAt: this.clock().toISOString(),
-          }
-        : null;
-    const authorize = async (
-      item: PublicationJournalItemIntent,
-      stage: PublicationSideEffectStage,
-    ) => {
+    const authorize = async (item: PublicationJournalItemIntent) => {
       if (!options.authorizeBusinessEffect) return;
       const { delivery, repository } = resolve(item);
       try {
@@ -362,9 +324,6 @@ export class DeliveryServiceV3 {
           businessIntent(delivery),
           options.policy,
         );
-        if (stage === 'merge-request' && current.remoteSourceOid !== item.expectedOid) {
-          throw new Error('Remote source no longer points to the frozen Business OID');
-        }
         await options.authorizeBusinessEffect({
           repositoryId: repository.id,
           sourceBranch: item.sourceBranch,
@@ -374,13 +333,15 @@ export class DeliveryServiceV3 {
       } catch (error) {
         throw new PublicationNotAppliedError(
           item.publicationId,
-          stage,
+          'push',
           'request_rejected',
           error instanceof Error ? error.message : String(error),
           { cause: error },
         );
       }
     };
+    const hostingDisabled = (): Promise<never> =>
+      Promise.reject(new Error('Archive cannot access an MR API'));
     const adapter: PublicationItemExecutor = {
       observePush: async (item) => {
         const { delivery, repository } = resolve(item);
@@ -388,30 +349,22 @@ export class DeliveryServiceV3 {
           .remoteSourceOid;
       },
       push: async (item) => {
-        await authorize(item, 'push');
+        await authorize(item);
         const { repository, push } = resolve(item);
         return this.git.push(repository, push, options.policy);
       },
-      observeMergeRequest: async (item) => {
-        const { request, identity } = resolve(item);
-        return receipt(
-          item,
-          await observeMergeRequest({ port: this.mergeRequests, request, identity }),
-        );
-      },
-      createMergeRequest: async (item) => {
-        await authorize(item, 'merge-request');
-        const { request, identity } = resolve(item);
-        return receipt(
-          item,
-          await observeOrCreateMergeRequest({ port: this.mergeRequests, request, identity }),
-        )!;
-      },
+      observeMergeRequest: hostingDisabled,
+      createMergeRequest: hostingDisabled,
     };
     const journal = await new ResumablePublicationExecutor(
       this.publicationJournal,
       adapter,
-    ).publish({ changeId: options.intent.changeId, runId: options.runId, items });
+    ).publish({
+      changeId: options.intent.changeId,
+      runId: options.runId,
+      items,
+      confirmGitHandoff: options.confirmGitHandoff === true,
+    });
     const receipts: ArchivePublicationReceipt[] = [];
     for (const item of journal.items) {
       if (!item.result || !item.intent.deliveryId) {
@@ -431,6 +384,7 @@ export class DeliveryServiceV3 {
         status: 'succeeded',
         recovered: item.attempts === 0,
         remoteOid: item.intent.expectedOid,
+        ...(item.manualHandoff ? { manualHandoff: item.manualHandoff } : {}),
       });
       if (item.result.mergeRequest && mergeRequest)
         receipts.push({
@@ -441,7 +395,6 @@ export class DeliveryServiceV3 {
           recovered: item.result.provenance !== 'runtime-created',
           mergeRequest: item.result.mergeRequest,
           provenance: item.result.provenance,
-          verifiedStatus: await this.mergeRequests.status(item.result.mergeRequest),
         });
     }
     return { snapshot, receipts };

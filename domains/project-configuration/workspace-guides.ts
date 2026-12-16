@@ -335,7 +335,7 @@ export function renderWorkspaceGuides(
     '',
     '按团队流程提交获批配置后恢复原 Run，由 Runtime 执行正式 Verify。已有 Profile 时，可用 `repoctopus.cmd evidence plan --workspace . --profile verify --json` 预览命令和覆盖。',
     `配置字段与候选见 [共享配置 Schema](${releaseTree}/docs/schemas/project-config.schema.json)、[项目配置示例](${releaseTree}/docs/examples/repoctopus.yaml)和 [Evidence 指南](${releaseTree}/docs/evidence.md)。`,
-    `Verify 成功后，按 Runtime 派发的 Archive 步骤审查并交付。各仓实现和对应的 MR 落在所属仓库，规格归档通过 Workspace 交付。按团队约定在托管平台审查与合入。[交付指南](${releaseTree}/docs/delivery.md)`,
+    `Verify 成功后，按 Runtime 派发的 Archive 步骤审查并交付。核对业务仓与 Workspace 各自的源分支、目标分支和远端提交号。Run 在推送核实后完成。团队在托管平台检查已有 MR，按需手工创建、审查和合入。[交付指南](${releaseTree}/docs/delivery.md)`,
     '',
     '## 接入团队 SigNoz',
     '',

@@ -10,7 +10,43 @@ import type { RunState } from '../domains/engine/types.js';
 import { planRunUpgrade, executionOrigin } from '../domains/runtime/run-upgrade.js';
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
+import {
+  reviewedHandoffSkills,
+  reviewedDesignContributors,
+} from '../domains/runtime/design-upgrade.js';
+import {
+  lifecycleContributorSnapshot,
+  type LifecycleContributorSnapshot,
+} from '../domains/change-lifecycle/contributors.js';
+import { prepareChangeLifecycleDefinition } from '../domains/change-lifecycle/definition.js';
 import { DESIGN_TARGET } from '../domains/runtime/upgrade-targets.js';
+
+it('only upgrades the reviewed lifecycle definition, preserving the exact other contributors', async () => {
+  const old = JSON.parse(
+    await readFile(
+      path.join(import.meta.dirname, 'fixtures/run-upgrades/0.1.10-contributors.json'),
+      'utf8',
+    ),
+  ) as LifecycleContributorSnapshot;
+  const digest = prepareChangeLifecycleDefinition().snapshot.digest;
+  const next = lifecycleContributorSnapshot(
+    old.contributors.map((c) =>
+      c.kind === 'work' ? c : { ...c, codeDigest: digest, configDigest: digest },
+    ),
+  );
+  expect(reviewedDesignContributors(old, next)).toBe(true);
+  const tampered = structuredClone(old);
+  tampered.contributors[0]!.version = 'unknown';
+  expect(reviewedDesignContributors(tampered, next)).toBe(false);
+  expect(
+    reviewedDesignContributors(old, lifecycleContributorSnapshot(next.contributors.slice(1))),
+  ).toBe(false);
+  const source = 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e';
+  const target = 'sha256:fd7037ed9e5cf9ca652467843e8047a085d79f75bd391cff64fb98c3036389cb';
+  expect(reviewedHandoffSkills(source, target)).toBe(true);
+  expect(reviewedHandoffSkills(source, target + '0')).toBe(false);
+  expect(reviewedHandoffSkills(source + '0', target)).toBe(false);
+});
 
 const root = path.resolve(import.meta.dirname, '..');
 const sample = JSON.parse(

@@ -19,7 +19,7 @@ function fixture(kind: 'build' | 'design') {
     checks: [
       'init-to-archive',
       'build-cold-recovery',
-      'publication-response-loss',
+      'git-push-response-loss',
       'terminal-recovery',
       kind + '-upgrade',
     ].map((id) => ({ id, status: 'passed' })),

@@ -3,10 +3,11 @@ import type { BigIntStats, Stats } from 'node:fs';
 import { mkdir, open } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { atomicWriteJson } from '../filesystem/atomic-write.js';
 import { sameFileObject, type FileObjectIdentity } from '../filesystem/file-identity.js';
-import { readFileRaceSafe } from '../filesystem/race-safe-read.js';
+import { RaceSafeReadError, readFileRaceSafe } from '../filesystem/race-safe-read.js';
 import { renameWithRetry, unlinkWithRetry } from '../filesystem/transient-retry.js';
 import { inspectProcessLiveness, readProcessIdentity } from '../process/process-identity.js';
 
@@ -81,7 +82,8 @@ export class FileResourceLeaseManager {
   async acquire(resourceKey: string): Promise<ResourceLease> {
     const file = this.leasePath(resourceKey);
     await mkdir(path.dirname(file), { recursive: true });
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    const maxAttempts = 3;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const processIdentity = await readProcessIdentity(process.pid);
       const owner: ResourceLeaseOwner = {
         schemaVersion: 1,
@@ -103,7 +105,19 @@ export class FileResourceLeaseManager {
       } finally {
         await handle?.close();
       }
-      const existing = await readLease(file);
+      // The winning wx open is visible before its JSON is flushed. Retry the
+      // exclusive acquisition, never infer a stale owner from an unstable read.
+      let existing: ResourceLease | null;
+      try {
+        existing = await readLease(file);
+      } catch (error) {
+        const publishing =
+          (error instanceof RaceSafeReadError && error.reason === 'changed') ||
+          error instanceof SyntaxError;
+        if (!publishing || attempt + 1 === maxAttempts) throw error;
+        await delay(10 * (attempt + 1));
+        continue;
+      }
       if (!existing) continue;
       const liveness =
         existing.owner.hostname === os.hostname()

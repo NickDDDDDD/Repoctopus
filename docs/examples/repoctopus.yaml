@@ -39,13 +39,6 @@ delivery:
       '*': []
   publication:
     remote: origin
-    provider: github
-    githubApiBaseUrl: https://api.github.com
-    mrTitleTemplate: '{{changeId}}'
-    mrBodyTemplate: '{{verificationReport}}'
-    apiCredential:
-      provider: environment
-      variable: REPOCTOPUS_GITHUB_TOKEN
 # 使用默认 Skill Provider，包含工作流 Action、Matt Skills 和项目 Skill。
 # 可选。先创建 .agents/skills/team-api-review/SKILL.md，再启用对应绑定。
 # lifecycle:
