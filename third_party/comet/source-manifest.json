@@ -215,7 +215,7 @@
       "source": "domains/comet-native/native-lock.ts",
       "sourceSha256": "8fe4a70a635d1c2446dc41798e3a60843e2f26297c84e90ec1c14e017c50ff0a",
       "target": "platform/runtime/resource-lease.ts",
-      "sha256": "967e202fef2302e4a8125ee44d72ac8f000a214bf7c512c66acfdc9703859672",
+      "sha256": "b8fda6ee4f0c6916bb80f469a9cb3a9832816df451f240baf3037e4c71ff4d81",
       "adoption": "modified"
     },
     {
