@@ -3,7 +3,7 @@ title: 让 Agent 按团队规则审查
 description: 把团队约定写成 Skill，指定使用时机，核对加载顺序和审查结果。
 ---
 
-希望 Agent 在审查时遵循团队约定，可以把检查步骤写成项目 Skill。要强制运行测试，请[设置必检](../verify/)。如果工具里找不到 `repoctopus`，直接[补装入口](#更新已有-workspace-的宿主-skill)。
+希望 Agent 在审查时遵循团队约定，可以把检查步骤写成项目 Skill。要强制运行测试，请[设置必检](../verify/)。如果工具里找不到 `repoctopus`，直接[补装或更新内置 Skill](../refresh-guides/#更新内置-skill)。
 
 <span id="1-添加-skill"></span>
 
@@ -44,27 +44,7 @@ repoctopus.cmd skill preview --workspace .
 
 ## 更新已有 Workspace 的宿主 Skill
 
-更换编码工具或升级后需要更新 Skill 时，在原 Workspace 发送下面的提示词。此操作不会更新 README、AGENTS 或本地指南。要更新这些文件，请[刷新 Workspace 引导](../refresh-guides/)。
-
-```text
-请用 Repoctopus 为现有 Workspace 补装或更新当前编码工具的入口 Skill。无法确定工具或版本时先问我。展示安装目标和将更新的文件，等我批准后再应用，保留已有配置，不要重新初始化项目。
-```
-
-<details>
-<summary>命令行 · 更新选定宿主的 Skill</summary>
-
-在 Workspace 根目录输入[当前工具的宿主 ID](../../start/quickstart/#2-安装个人-init-skill)。检查目标和冲突后亲自答复。
-
-```powershell
-$entryHosts = Read-Host '宿主 ID，多个值用逗号分隔'
-$prepared = repoctopus.cmd project install-entry-skills --entry-hosts $entryHosts --json | ConvertFrom-Json
-if (-not $prepared.ok) { throw '准备失败，请先查看 CLI 诊断' }
-repoctopus.cmd project review --request $prepared.result.file
-```
-
-</details>
-
-把入口、资源和管理记录一起提交。重新打开会话，确认能选到 `repoctopus`。
+升级版本或更换编码工具后，前往[更新内置 Skill](../refresh-guides/#更新内置-skill) 复制提示词或命令。更新入口和工作流 Skill 无需重新配置团队审查规则。
 
 ## 用 Teach 学习一个主题
 

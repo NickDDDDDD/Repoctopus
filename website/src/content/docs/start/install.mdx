@@ -4,9 +4,10 @@ description: 让 Agent 检查开发环境、安装团队指定的 Repoctopus 版
 ---
 
 import { Code } from '@astrojs/starlight/components';
+import UpgradePrompt from '../../../components/UpgradePrompt.astro';
 import { version, release, download, cliPackage, desktopPackage } from '../../../lib/release';
 
-把提示词发给能在本机执行操作的编码 Agent，或展开「命令行」自行安装。团队指定了版本或提供了安装包时，优先使用团队版本。已有未完成的任务，先看[从旧版升级](#从旧版升级)。
+已有 Workspace 的维护者可以直接[复制完整升级提示词](#从旧版升级)，一次更新 CLI、Skill 和项目引导。首次安装或只更新本机 CLI 时，使用下面的安装步骤。团队指定了版本或提供了安装包时，优先使用团队版本。
 
 ## 安装 Repoctopus
 
@@ -71,11 +72,20 @@ macOS 和 Linux 使用 `npm`、`npx` 和 `repoctopus`，本地包路径用 `./` 
 
 ## 从旧版升级
 
-优先用原版本完成进行中的任务。需要中途升级时，先[检查原任务能否继续](../../workflow/recover/#升级后继续原任务)。旧版反复要求返修设计时，查看 [v0.1.10 恢复说明](../../workflow/recover/#从-v0110-恢复归档前的-design-返修)。
+**完整升级只需发一条提示词。** 团队维护者在有 `repoctopus.yaml` 的 Workspace 根目录打开 Agent，把下面的提示词和团队指定的版本或安装包一起发送。即使 CLI 已升级，Agent 也会继续检查 Skill 和文档。
 
-确认可以升级后，按[安装步骤](#安装-repoctopus)使用团队指定的版本。**升级 CLI 不会自动更新已有 Workspace 的指南和 Skill。**
+<UpgradePrompt />
 
-## 更新已有 Workspace 的引导
+在同一会话里分别审批 Skill 和引导更新。遇到进行中的任务，先[检查原任务能否继续](../../workflow/recover/#升级后继续原任务)。旧版反复要求返修设计时，查看 [v0.1.10 恢复说明](../../workflow/recover/#从-v0110-恢复归档前的-design-返修)。
 
-- **团队维护者**　每个 Workspace 检查一次。[打开维护者指南，复制更新提示词或命令](../../team/refresh-guides/)。
-- **其他成员**　维护者合入更新后，同步团队分支即可获取新指南。无需重复刷新。
+<span id="更新已有-workspace-的引导"></span>
+
+## 升级后检查清单
+
+**单独安装 CLI 不会更新 Skill 和文档。** 完整升级后用下表核对结果，无需重复执行。维护者合入前两项变更后，其他成员更新本机 CLI、同步团队分支并重新打开会话。第三项按个人需要执行。
+
+| 要更新的内容 | 操作指南 |
+| --- | --- |
+| 编码工具里的 `repoctopus` 入口、工作流 Skill 和资源 | [更新内置 Skill](../../team/refresh-guides/#更新内置-skill) |
+| `README.md`、`AGENTS.md` 和本地指南 | [更新项目引导](../../team/refresh-guides/#更新项目引导) |
+| 本机用于接入新项目的 `repoctopus-init` | [更新个人 Init Skill](../../team/refresh-guides/#更新个人-init-skill) |

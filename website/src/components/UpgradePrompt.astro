@@ -1,0 +1,18 @@
+---
+import { Code } from '@astrojs/starlight/components';
+import { cliPackage, download, version } from '../lib/release';
+
+const prompt = `请在当前 Workspace 完成 Repoctopus 升级，每次获批后继续执行，直到核验完所有项目。
+优先使用团队指定的版本或安装包，默认使用 v${version} 的 ${download}/${cliPackage}。
+1. 确认 Git 根目录有 repoctopus.yaml，检查本地改动、Git、Node.js、CLI 路径和版本。识别团队已使用的宿主和我的个人宿主，不确定时问我。自行替换下列命令中的参数。
+2. 检查未完成的 Run。如有，先用目标版 CLI 临时执行 repoctopus run upgrade-check --run <Run ID> --json 逐个检查。不兼容或需要转换时停下说明，不要自行恢复或转换。
+3. 按现有安装方式升级 CLI。npm 全局安装用 npm install --global --ignore-scripts --legacy-peer-deps <目标包>。不要自动降级。核对实际路径、repoctopus --version 和 repoctopus --help。版本已符合时跳过安装，继续检查 Skill 和文档。
+4. 执行 repoctopus project install-entry-skills --entry-hosts <团队宿主ID，英文逗号分隔> --json，更新入口、内置工作流 Skill、命令文件、资源及管理记录。
+5. 执行 repoctopus project refresh-guides --preview --json，检查 README.md、AGENTS.md 和 docs/repoctopus/workspace-guide.md。状态为 current 时跳过，有变化时去掉 --preview 准备请求。只更新受管区块，保留团队内容。
+第 4、5 步分别展示文件变更，用各自返回的 result.file 执行 repoctopus project review --request <请求文件>，由我在宿主或交互终端批准后再写入。
+6. 执行 repoctopus skill install-init --entry-hosts <个人宿主ID> --preview 检查本机 repoctopus-init。旧版去掉 --preview 更新，已是最新版则跳过，首次安装先问我。
+7. 复查 CLI 版本、Skill 文件和管理记录，重新预览引导和个人入口。汇报升级前后版本、已更新、已跳过及未完成的项目，区分团队应提交的文件和本机文件，提醒我重新打开 Agent 会话。
+遇到冲突或审批未通过时保留现场并说明原因。不要覆盖本地修改、重新初始化、改项目配置、提交或推送。`;
+---
+
+<Code lang="text" code={prompt} />
