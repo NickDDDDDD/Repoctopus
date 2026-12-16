@@ -1,0 +1,131 @@
+schema: comet.native.v4
+name: openspec-provider
+language: zh-CN
+phase: archive
+status: done
+state_version: 1
+brief: brief.md
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/supervisor/simplify-openspec-lifecycle/openspec-provider
+  target_branch: codex/native-lifecycle
+  finish: merge
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A1
+    source: brief.md
+    text: 在 Windows 安装包中用 OpenSpec 2.4.1 初始化和登记 Store，严格校验现有 15 份主规格并归档标准示例。两个
+      checkout 不串写，Node 不兼容时有明确提示。把 OpenSpec 纳入现有上游跟踪。
+    result: passed
+    reason:
+      text: 安装包生产依赖载入 OpenSpec 2.4.1，Store 初始化登记、严格校验与隔离归档用例通过。15 份主规格严格通过，错误 checkout
+        无写入。模拟 Node 22.19 返回升级提示，跟踪检查通过。
+      truncated: false
+  - id: A2
+    source: brief.md
+    text: Full 使用 spec-driven 四类工件。用户选择且不改变行为契约的 Hotfix 使用 quick-fix 两工件。Schema
+      决定材料和完成条件，保留原有 OpenSpec 项目、任务及归档。验证本地 Preset 和 Lifecycle Actions
+      的按需接入，普通指令不能替代团队必检。
+    result: passed
+    reason:
+      text: 核查 quick-fix 两项、默认 Full 四项、用户选择和无规格变化限制，验证本地 preset 与 lifecycle
+        指令按需读取，拒绝远程 preset，旧审批兼容及原团队检查保持。
+      truncated: false
+builder_handoff:
+  candidate_id: 6dbdda027e55a3996090403dad8ad19eb6165512
+  identity_provider: skill-coordinated
+  builder_execution_ref: 01a27ef7-a565-7181-b629-4b8bda7a5493
+  iteration: 1
+  summary:
+    text: 子会话完成 OpenSpec 2.4.1、Store 及双 Schema 接入，统一审批与任务材料，加入上游跟踪。子会话 Git
+      写权限受限，Supervisor 代提交已完成的工作树和检查结果。
+    truncated: false
+  addressed_acceptance_ids:
+    - A1
+    - A2
+  checks: []
+  checks_truncated: false
+  known_limits: []
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-16T21:54:16+08:00
+blockers: []
+verification:
+  candidate_id: 6dbdda027e55a3996090403dad8ad19eb6165512
+  identity_provider: skill-coordinated
+  verifier_execution_ref: 01a27e43-bdd2-7462-af3b-e8c664d26e66
+  iteration: 1
+  attempt: 1
+  assurance: skill-coordinated
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: OpenSpec regression
+        truncated: false
+      result: passed
+      note:
+        text: openspec-provider 子工作树 vitest 15 files 129 tests
+          passed，含规划、验证、Store、上游与项目初始化。
+        truncated: false
+    - name:
+        text: Build and typecheck
+        truncated: false
+      result: passed
+      note:
+        text: 子工作树 npm run build:cli、typecheck、修改文件 ESLint 和 git diff --check 通过。
+        truncated: false
+    - name:
+        text: Governance and strict validation
+        truncated: false
+      result: passed
+      note:
+        text: 子工作树 npm run check:provenance、check:architecture、spec:validate 通过，15
+          项规格严格校验。
+        truncated: false
+    - name:
+        text: npm run test:package-e2e
+        truncated: false
+      result: passed
+      note:
+        text: 独立复测子工作树构建后安装生产依赖，1 项通过，24.83s。
+        truncated: false
+    - name:
+        text: Node version guard
+        truncated: false
+      result: passed
+      note:
+        text: 模拟 process.versions.node 为 22.19.0，入口按预期拒绝并提示升级。
+        truncated: false
+  summary:
+    text: 6dbdda02 Windows 安装包、Store 隔离和双 Schema 校验通过。
+    truncated: false
+  risks: []
+  risks_truncated: false
+  completed_at: 2026-12-16T21:54:16+08:00
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-16T21:54:16+08:00
