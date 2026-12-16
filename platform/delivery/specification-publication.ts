@@ -313,7 +313,33 @@ export class SpecificationPublicationAdapter {
       return { expectedPublishedOid: item.publishedOid, item };
     }
 
-    const checkout = await checkouts.find(journal.intent.checkoutId);
+    const adopted = request.closure.candidate.adoptedFrom;
+    const archiveOid = request.closure.candidate.adoptedArchiveOid ?? journal.intent.baseOid;
+    if (
+      archiveOid !== journal.intent.baseOid &&
+      (!adopted ||
+        (await git(request.workspaceRoot, [
+          'rev-list',
+          '--parents',
+          '-n',
+          '1',
+          journal.intent.baseOid,
+        ])) !==
+          journal.intent.baseOid + ' ' + archiveOid ||
+        (await git(request.workspaceRoot, [
+          'diff',
+          '--no-renames',
+          '--name-only',
+          archiveOid,
+          journal.intent.baseOid,
+        ])) !== 'repoctopus.yaml')
+    )
+      throw new Error(
+        'Recovered archive no longer matches the approved configuration-only successor',
+      );
+    const checkout = adopted
+      ? await checkouts.create(journal.intent.checkoutId, archiveOid)
+      : await checkouts.find(journal.intent.checkoutId);
     if (!checkout) throw new Error('Specification publication candidate checkout is missing');
     const currentHead = await git(checkout.root, ['rev-parse', 'HEAD']);
     if (journal.state !== 'prepared' && journal.publishedOid !== currentHead) {
@@ -321,7 +347,15 @@ export class SpecificationPublicationAdapter {
     }
 
     if (journal.state === 'prepared') {
-      const committedOid = await this.adoptOrCommit(journal, checkout.root);
+      if (
+        adopted &&
+        (currentHead !== archiveOid ||
+          (await git(checkout.root, ['rev-list', '--parents', '-n', '1', 'HEAD'])) !==
+            currentHead + ' ' + adopted ||
+          (await changedPaths(checkout.root)).length)
+      )
+        throw new Error('Recovered Archive candidate changed');
+      const committedOid = adopted ? currentHead : await this.adoptOrCommit(journal, checkout.root);
       const committed = recordSpecificationPublicationCommit(journal, committedOid);
       await stores.compareAndSet(committed, journal.digest);
       journal = committed;

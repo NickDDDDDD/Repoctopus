@@ -227,6 +227,7 @@ function externalReplayHarness(
     ],
     completedAt: '2026-10-28T00:00:00.000Z',
   };
+  const assertSubmissionCompatible = vi.fn().mockResolvedValue(undefined);
   const markHostCompleted = vi.fn().mockResolvedValue({ status: 'submitted' });
   const rejectHostSubmission = vi.fn().mockResolvedValue({ status: 'invoking' });
   const acceptOutcome = vi.fn().mockResolvedValue({ accepted: true });
@@ -257,6 +258,7 @@ function externalReplayHarness(
           },
         }),
       },
+      actionDispatcher: { assertSubmissionCompatible },
       workExecutionAuthority: {
         loadIntent: vi.fn().mockResolvedValue({}),
         markHostCompleted,
@@ -287,6 +289,7 @@ function externalReplayHarness(
   };
   return {
     acceptOutcome,
+    assertSubmissionCompatible,
     input,
     markHostCompleted,
     persistedOutcome,
@@ -296,6 +299,16 @@ function externalReplayHarness(
 }
 
 describe('Managed Work Executor Build contract', () => {
+  it('rejects an incompatible external attempt before persisting a failed result (#146)', async () => {
+    const { input, service, markHostCompleted, assertSubmissionCompatible, acceptOutcome } =
+      externalReplayHarness(false);
+    assertSubmissionCompatible.mockRejectedValueOnce(new Error('migration_required'));
+    await expect(service.acceptExternalOutcome({ ...input, status: 'failed' })).rejects.toThrow(
+      /migration_required/,
+    );
+    expect(markHostCompleted).not.toHaveBeenCalled();
+    expect(acceptOutcome).not.toHaveBeenCalled();
+  });
   it.each([null, {}, [{ receiptId: 'bad-parent', parentInvocationId: 'other-invocation' }]])(
     'rejects malformed Design delegation receipts before accepting the submission: %j',
     async (receipts) => {

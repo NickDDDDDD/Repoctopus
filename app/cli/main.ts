@@ -1,5 +1,6 @@
 import { withManagedWorkspace } from './worktree.js';
 import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
+import { recoverArchive } from '../../services/archive-upgrade.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
@@ -200,6 +201,7 @@ const COMMANDS = new Set([
   'run present',
   'run record',
   'run resume',
+  'run recover-archive',
   'run recover-design',
   'run upgrade-check',
   'change reconcile',
@@ -312,8 +314,10 @@ const CLI_FLAGS = new Set([
   'scan-root',
   'skip-pointer',
   'entry-hosts',
+  'archive-commit',
   'reviewed-heads',
   'apply',
+  'reviewed-targets',
   'preview',
   'layout',
   'repositories',
@@ -328,6 +332,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec approval status', ['change']],
   ['spec approval review', ['change']],
   ['run status', ['run']],
+  ['run recover-archive', ['run', 'archive-commit']],
   ['run recover-design', ['run']],
   ['run upgrade-check', ['run']],
   ['run next', ['run']],
@@ -372,6 +377,13 @@ function preflightCli(parsed: ParsedArguments): void {
     throw new Error(
       'Use --confirm-git-handoff only with run archive-publish after reviewing a legacy publication',
     );
+  if (
+    parsed.flags.has('reviewed-targets') &&
+    !['run upgrade-check', 'run recover-design'].includes(command)
+  )
+    throw new Error('Use --reviewed-targets only with run upgrade-check or run recover-design');
+  if (parsed.flags.has('archive-commit') && command !== 'run recover-archive')
+    throw new Error('Use --archive-commit only with run recover-archive');
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
   if (command === 'run start' && parsed.flags.has('change')) required.push('target');
   for (const flag of required) stringFlag(parsed, flag, { required: true });
@@ -1737,7 +1749,18 @@ async function runWorkClaim(parsed: ParsedArguments): Promise<CliEnvelope<unknow
             packet: await workPacketReferenceView(workspace, result.packet, referenceHost),
           }
         : result;
-    return successEnvelope({ command: 'run work-claim', runId, result: delivery });
+    return successEnvelope({
+      command: 'run work-claim',
+      runId,
+      result: delivery,
+      ...(result.executionAcquired && result.packet.work.kind === 'specification.close'
+        ? {
+            nextActions: [
+              'Review the approved Archive inputs and submit the Work Outcome. Leave the active Change and Workspace HEAD intact. Only the Runtime archive-publish step may execute OpenSpec archive and publish the result.',
+            ],
+          }
+        : {}),
+    });
   } finally {
     await app.close();
   }
@@ -2461,6 +2484,23 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
+  if (command === 'run recover-archive') {
+    const { workspace, policy } = await archiveRuntimeInputs(parsed);
+    const runId = stringFlag(parsed, 'run', { required: true })!;
+    const head = stringFlag(parsed, 'archive-commit', { required: true })!;
+    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+    try {
+      const result = await recoverArchive(app.context, workspace, runId, head, policy);
+      return successEnvelope({
+        command,
+        runId,
+        result,
+        nextActions: ['repoctopus run resume --run ' + runId + ' --json'],
+      });
+    } finally {
+      await app.close();
+    }
+  }
   if (command === 'run recover-design' || command === 'run upgrade-check') {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
     const runId = stringFlag(parsed, 'run', { required: true })!;
@@ -2468,7 +2508,13 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     try {
       const reviewedHeads = stringFlag(parsed, 'reviewed-heads');
       if (command === 'run upgrade-check') {
-        const result = await inspectRunUpgrade(app.context, workspace, runId, reviewedHeads);
+        const result = await inspectRunUpgrade(
+          app.context,
+          workspace,
+          runId,
+          reviewedHeads,
+          stringFlag(parsed, 'reviewed-targets'),
+        );
         return successEnvelope({
           command,
           runId,
@@ -2479,7 +2525,14 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
               : ['repoctopus run resume --run ' + runId + ' --json'],
         });
       }
-      const result = await prepareRunUpgrade(app.context, workspace, runId, reviewedHeads, true);
+      const result = await prepareRunUpgrade(
+        app.context,
+        workspace,
+        runId,
+        reviewedHeads,
+        true,
+        stringFlag(parsed, 'reviewed-targets'),
+      );
       return successEnvelope({
         command,
         runId,

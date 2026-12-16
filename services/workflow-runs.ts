@@ -186,6 +186,7 @@ import {
 } from '../domains/change-lifecycle/archive-input.js';
 import { branchPolicy, validateDeliveryPolicy } from '../domains/delivery/validation.js';
 import { assertDeliveryIntentV3 } from '../domains/delivery/v3.js';
+import { remainingArchiveIntent, verifyIntegratedTargets } from './integrated-delivery.js';
 import type { DeliveryIntentV3, DeliveryPolicy } from '../domains/delivery/types.js';
 import {
   FileResourceLeaseManager,
@@ -3366,6 +3367,33 @@ export class WorkflowRuns extends Service {
         return complete();
       }
       const planning = await this.observeChangePlanning(latest, active, signal);
+      // A submitted close can already have moved the active spec. Do not destroy
+      // its preflight before the committed archive is proven or reconciled.
+      if (
+        active.phase === 'archive' &&
+        active.currentWork?.kind === 'specification.close' &&
+        latest.workExecution?.workId === active.currentWork.workId &&
+        latest.workExecution.hostOutcome?.status === 'succeeded' &&
+        planning.status === 'invalid' &&
+        planning.reasonCode === 'planning-incomplete' &&
+        !planning.snapshot
+      ) {
+        const reason =
+          'The active Change disappeared after a successful close Outcome. Check the published archive and use run recover-archive --run ' +
+          runId +
+          ' --archive-commit <full-oid> only for the exact pushed closure.';
+        const result = await this.planningObservationUnavailable(runId);
+        return {
+          ...result,
+          value: {
+            ...result.value,
+            continuation: { ...result.value.continuation!, workspaceCorrection: reason },
+          },
+          diagnostics: [
+            { level: 'warning', code: 'change.archive-reconciliation-required', message: reason },
+          ],
+        };
+      }
       if (planning.status === 'unavailable') {
         if (!paused) return this.planningObservationUnavailable(runId);
         throw new Error('Planning authority is unavailable for paused Verify');
@@ -4319,7 +4347,21 @@ export class WorkflowRuns extends Service {
     const operation = this.operations.run<RuntimeResult<RunStatusView>>(
       { cancellable: false, signal },
       async () => {
-        const state = await this.ctx.runStore.loadRun(runId);
+        let state = await this.ctx.runStore.loadRun(runId);
+        const design = state.changeLifecycle?.currentWork;
+        const pendingDesign = state.workExecution;
+        if (
+          state.status === 'running' &&
+          design?.kind === 'specification.plan' &&
+          pendingDesign?.status === 'submitted' &&
+          pendingDesign.workId === design.workId &&
+          pendingDesign.checkEpoch === design.checkEpoch &&
+          pendingDesign.pendingSubmission?.outcome.status === 'succeeded' &&
+          pendingDesign.pendingSubmission.rawPayload === undefined
+        ) {
+          await this.ctx.managedWorkExecutor.resumePendingDesign(runId, pendingDesign);
+          state = await this.ctx.runStore.loadRun(runId);
+        }
         if (state.changeLifecycle) {
           const work = state.changeLifecycle.currentWork;
           const execution = state.workExecution;
@@ -4391,8 +4433,16 @@ export class WorkflowRuns extends Service {
           }
           if (work && submission?.outcome.status === 'failed') {
             const intent = await this.ctx.workExecutionAuthority.loadIntent(runId);
+            // Bind failure to the original submission even when the previous process
+            // stopped between recording the Host result and accepting the Action.
             await this.ctx.workDispatcher.acceptOutcome(
-              this.ctx.workDispatcher.outcome(intent, 'failed', submission.outcome.summary),
+              this.ctx.workDispatcher.outcome(
+                intent,
+                'failed',
+                submission.outcome.summary,
+                submission.payloadDigest,
+              ),
+              submission,
             );
             return {
               value: await this.coordinator.status(runId),
@@ -8136,6 +8186,15 @@ export class WorkflowRuns extends Service {
     );
   }
 
+  private verifyIntegratedTargets(state: RunState) {
+    return verifyIntegratedTargets(
+      state.changeLifecycle?.buildProtocol?.workspaceCheckpoint,
+      () => this.ctx.project.snapshot(this.projectInput!),
+      this.ctx.project,
+      this.ctx.executionWorkspace,
+    );
+  }
+
   prepareArchiveDelivery(
     input: PrepareArchiveDeliveryInput,
     signal?: AbortSignal,
@@ -8240,16 +8299,22 @@ export class WorkflowRuns extends Service {
         this.archiveExecutionContext(state),
         signal,
       );
+      await this.verifyIntegratedTargets(state);
+      const intent = remainingArchiveIntent(
+        input.intent,
+        lifecycle.buildProtocol?.workspaceCheckpoint,
+        input.policy.publication.remote,
+      );
       const publicationCheckpoint = createArchivePublicationCheckpoint(
         await this.ctx.project.snapshot(this.projectInput!),
-        input.intent,
+        intent,
       );
       const businessHeads = new Map(
         publicationCheckpoint.repositories.map(({ repositoryId, head }) => [repositoryId, head]),
       );
       await this.inspectBusinessPublicationScopes(
         state,
-        input.intent.businessDeliveries,
+        intent.businessDeliveries,
         businessHeads,
         input.policy,
       );
@@ -8260,7 +8325,7 @@ export class WorkflowRuns extends Service {
         acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
         evidenceBundleId: evidence.bundle.bundleId,
         verificationReport: evidence.bundle.verificationReport,
-        intent: input.intent,
+        intent,
         policy: input.policy,
         planningCompositionDigest: state.composition.compositionDigest,
         evidenceCompositionDigest: lifecycle.verificationInput
@@ -8306,15 +8371,16 @@ export class WorkflowRuns extends Service {
               'same'
             )
               throw new Error('Archive Evidence changed before preflight commit');
+            await this.verifyIntegratedTargets(latest);
             const checkpoint = createArchivePublicationCheckpoint(
               await this.ctx.project.snapshot(this.projectInput!),
-              input.intent,
+              intent,
             );
             if (checkpoint.digest !== archiveInput.publicationCheckpoint.digest)
               throw new Error('Archive publication coordinates changed during preflight');
             await this.inspectBusinessPublicationScopes(
               latest,
-              input.intent.businessDeliveries,
+              intent.businessDeliveries,
               businessHeads,
               input.policy,
             );
@@ -8377,6 +8443,7 @@ export class WorkflowRuns extends Service {
     signal?: AbortSignal,
   ): Promise<T> {
     return this.coordinator.withArchiveEffectAuthority(state, async (latest) => {
+      await this.verifyIntegratedTargets(latest);
       await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, false);
       if (
         latest.changeLifecycle!.currentWork?.kind === 'specification.close' &&

@@ -393,6 +393,14 @@ export interface SpecificationClosurePlan {
   planDigest: `sha256:${string}`;
 }
 
+export interface ArchiveConfigEvidence {
+  startupDigest: string;
+  verificationDigest: string;
+  policyDigest: string;
+}
+export interface ArchiveRecoveryEvidence extends ArchiveConfigEvidence {
+  verifiedTasks: readonly Pick<SpecificationTask, 'taskId' | 'taskRevision'>[];
+}
 export interface SpecificationClosureResult {
   apiVersion: typeof SPECIFICATION_API_VERSION;
   kind: 'SpecificationClosureResult';
@@ -406,6 +414,10 @@ export interface SpecificationClosureResult {
   candidate: {
     checkoutId: string;
     baseOid: string;
+    /** Frozen parent of an exact, already pushed OpenSpec archive. */
+    adoptedFrom?: string;
+    /** The approved archive OID when the source has a subsequent configuration-only commit. */
+    adoptedArchiveOid?: string;
   };
 }
 

@@ -1274,6 +1274,7 @@ describe('Work execution epoch authority', () => {
       const staleSubmission = vi.fn();
       Object.defineProperty(replayExecutor, 'ctx', {
         value: {
+          actionDispatcher: { assertSubmissionCompatible: vi.fn().mockResolvedValue(undefined) },
           runStore: new FileRuntimeStore(workspace),
           workExecutionAuthority: {
             loadIntent: vi.fn().mockResolvedValue({ intentId: first.intentId }),

@@ -22,6 +22,36 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   const baseline = structuredClone(target);
   for (const [id, codeDigest, descriptorDigest] of [
     [
+      'action-dispatcher',
+      'sha256:a12c4b50d623b1182cf30377563676c1e51df9c614cec811a216d5fca5c6ec8a',
+      'sha256:e8ba3bcd6a5aa7e57dbe8d87bb6d911ac50fed49f3769388d665bdefce93aa32',
+    ],
+    [
+      'action-store-file',
+      'sha256:aaa73ecb266cab0c44726a697b76f0fbf24522267ad13b1dd6e44f827fca4fed',
+      'sha256:d15a77d80c984ddab1370f4b33ca13a845d9f83b2f1e7b93f5fb0b0b93f383e1',
+    ],
+    [
+      'managed-work-executor',
+      'sha256:d7d9ae5b1f05be253fa1fe633a5858a066513b78547c846abcd61b6d3dec71fe',
+      'sha256:3ef416cfe770b046c9e198223278764f1847360fe65908b1c0f386b0cc32ad8d',
+    ],
+    [
+      'specification-openspec',
+      'sha256:518b408be2694f6111188c144a1fd15b6a8d08ed8c7fb83a386c72a2982daedb',
+      'sha256:d441a9cb28c4154c1307f5d9225ca58b7eb1bf1f4542b9f15749ec002443c0c5',
+    ],
+    [
+      'work-context-assembler',
+      'sha256:a8f88582bb7f2ff5387014cf0d5b4a42775be94774d45efcc43953eeea50efec',
+      'sha256:8008682e55e6636d5890c271a5e0013516a43ef3e6ee4b91a57a8724f156cf77',
+    ],
+    [
+      'work-dispatcher',
+      'sha256:8562934ba62d07a3c9baa096ab0a4586905527b34afbc0e7d7ea88740a460303',
+      'sha256:63e4a78054bee0ce9ec2f4b423c620fe17656660554a0cea01baa3a3e38472c8',
+    ],
+    [
       'delivery-file',
       'sha256:96005ce053da1f1a4ed45e736a229ff3a6490bb354643843399a9939a3584ae2',
       'sha256:ab4068e2b0aed352ba1e78ae17a5e8ffb92bbea160ade6cd2bc216212c61aa61',

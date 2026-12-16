@@ -88,6 +88,18 @@ describe('CLI preflight', () => {
 
   it.each([
     { args: ['run', 'start', '--unknown'], message: 'Unknown option: --unknown' },
+    {
+      args: ['run', 'recover-archive', '--run', 'demo'],
+      message: 'Missing required option: --archive-commit',
+    },
+    {
+      args: ['run', 'resume', '--run', 'demo', '--reviewed-targets', 'other'],
+      message: 'Use --reviewed-targets only with run upgrade-check or run recover-design',
+    },
+    {
+      args: ['run', 'next', '--run', 'demo', '--archive-commit', 'other'],
+      message: 'Use --archive-commit only with run recover-archive',
+    },
     { args: ['spec', 'inspect'], message: 'Missing required option: --change' },
     { args: ['run', 'start', '--change', 'sample'], message: 'Missing required option: --target' },
     {

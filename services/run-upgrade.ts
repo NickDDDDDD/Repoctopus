@@ -13,6 +13,7 @@ export async function inspectRunUpgrade(
   root: string,
   runId: string,
   reviewedHeads?: string,
+  reviewedTargets?: string,
 ) {
   const { state, checkpoint, trajectory, pendingTransition } = await ctx.runStore.inspect(runId);
   if (
@@ -36,6 +37,7 @@ export async function inspectRunUpgrade(
       runId,
       { state, trajectory, workflow },
       reviewedHeads,
+      reviewedTargets,
     );
     return { runId, origin, ...plan, invalidatedPackages: event.data.invalidatedPackages ?? [] };
   } catch (error) {
@@ -56,13 +58,20 @@ export async function prepareRunUpgrade(
   runId: string,
   reviewedHeads?: string,
   explicit = false,
+  reviewedTargets?: string,
 ): Promise<Receipt | undefined> {
   const target = ctx.compositionIdentity.current();
   const initial = await ctx.runStore.loadRun(runId);
   const plan = planRunUpgrade(initial, target);
   // Unchanged and compatible patches follow the existing coordinator, including
   // terminal recovery and contributor checks. A conversion cannot skip these guards.
-  if (!explicit && plan.kind !== 'convert' && reviewedHeads === undefined) return;
+  if (
+    !explicit &&
+    plan.kind !== 'convert' &&
+    reviewedHeads === undefined &&
+    reviewedTargets === undefined
+  )
+    return;
   return ctx.runStore.commitGuarded<Receipt>(runId, async (current: UpgradeCheckpoint) => {
     const { state, trajectory } = current;
     if (state.runId !== runId) throw new Error('migration_required: Run identity changed.');
@@ -87,7 +96,15 @@ export async function prepareRunUpgrade(
       state.composition.compositionDigest !== initial.composition.compositionDigest
     )
       throw new Error('migration_required: Run changed while preparing upgrade. Inspect again.');
-    const update = await handlers[selected.adapter](ctx, root, runId, current, reviewedHeads);
+    const update = await handlers[selected.adapter](
+      ctx,
+      root,
+      runId,
+      current,
+      reviewedHeads,
+      reviewedTargets,
+      true,
+    );
     update.event.data.executionOrigin = executionOrigin(state);
     return { ...update, value: { adopted: true, runId, stateVersion: update.state.stateVersion } };
   });
