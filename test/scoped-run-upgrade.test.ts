@@ -22,6 +22,12 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   const baseline = structuredClone(target);
   for (const [id, codeDigest, descriptorDigest] of [
     // These plugins also changed after v1.2.0. Pin the original identities from the tagged catalog.
+    // The registry includes the DSH adoption manifest, even for a CLI-only Run.
+    [
+      'skill-registry',
+      'sha256:3af72da4067fc7ea68ad3fbde64b6f1c42fa4a15368a955d80dc6be2a16a517f',
+      'sha256:6e26f6de5ec24b7a7660f93f0fb7f7d5472ecf0dc597743caa7e309c5ea86a36',
+    ],
     [
       'action-manual',
       'sha256:1272b63d738fe89a81f05856b266e5fa2d9c5c6f7acd47dc65a4b5cf5eded5df',
