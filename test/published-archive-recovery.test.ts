@@ -295,13 +295,19 @@ describe('published OpenSpec archive proof', () => {
       }
       if (testCase === 'extra document')
         await writeFile(path.join(workspace, archive, 'extra.md'), 'unapproved');
-      if (testCase === 'file mode') {
-        await git('add', '--', 'openspec');
-        await git('update-index', '--chmod=+x', capability + '/spec.md');
-      }
       if (testCase === 'extra code')
         await writeFile(path.join(workspace, 'extra.ts'), 'export {};\n');
-      await commitGitRepository(workspace, 'archive');
+      if (testCase === 'file mode') {
+        // A second git add would copy the non-executable working file's mode back on Linux.
+        const file = capability + '/spec.md';
+        await git('add', '--', 'openspec');
+        await git('update-index', '--chmod=+x', file);
+        await git('commit', '-m', 'archive');
+        expect(await git('ls-tree', 'HEAD', '--', file)).toMatch(/^100755 blob /);
+        await git('restore', '--worktree', '--', file);
+      } else {
+        await commitGitRepository(workspace, 'archive');
+      }
       if (testCase !== 'local only') await git('push', 'origin', 'feature');
       const head = await git('rev-parse', 'HEAD');
       const before = await git('worktree', 'list', '--porcelain');
