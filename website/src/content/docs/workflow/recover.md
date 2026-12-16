@@ -1,129 +1,88 @@
 ---
 title: 中断后接着做
-description: 查明助手在等什么，找回原来的进度，避免重做已完成的工作。
+description: 找回原任务，查明等待原因，处理审批、升级、验证失败和诊断。
 ---
 
-昨天两个仓都改完了，今天会话却是空的。先回到昨天使用的 Workspace 和分支。**先查再继续**，这样才能沿用原来的审批和工作结果。
+回到原来的 Workspace 和分支，选择 `repoctopus`。先查进度，确认是同一项工作后再继续。
 
 ## 先找回编号
 
-在助手里选 `repoctopus`，告诉它「查找正在做的发布渠道需求，先告诉我停在哪里、在等谁」。也可以在 Workspace 终端只读查找。
-
-```powershell
-repoctopus.cmd run locate --json
+```text
+请只读查找当前 Workspace 的 Repoctopus 任务，列出需求名、Run ID、工作目录、目标分支、当前阶段和等待原因。有多个候选时让我选择。不要启动或推进任务。
 ```
 
-- 只有一个匹配项，核对需求名，记下 Run ID。
-- 同时有几项工作，按需求名、目录和目标分支确认。找不到时，先检查是否打开了另一个工作树。
-- 已经知道变更名，可以加 `--change 变更名` 查看这次任务，包括已经结束的结果。
+知道需求名或 Run ID 时可以一并发给 Agent。找不到任务时，核对是否打开了原来的工作树，是否需要查询已结束的记录。
 
 ## 确认停在哪一步
 
-知道 Run ID 后，运行下面两行。后面的命令都在同一窗口复用这个编号。
-
-```powershell
-$runId = Read-Host '原 Run ID'
-repoctopus.cmd run status --workspace . --run $runId --json
-```
-
-| 查到的情况 | 你现在该做什么 |
+| 当前情况 | 你该做什么 |
 | --- | --- |
-| Open 或 Design 在等人 | [打开当前材料再作决定](#等待你确认) |
-| 助手中断，任务还在进行 | [继续原来的工作](#恢复原-run) |
-| 已完成开发，检查没有通过 | [分清缺配置和真实失败](#verify-缺少配置或检查失败) |
-| 已经 `completed` | 查看交付记录，核对远端分支或合并请求即可 |
+| 正在等审批 | [打开当前材料](#等待你确认) |
+| 会话中断，任务尚未结束 | [恢复原 Run](#恢复原-run) |
+| 刚换了 Repoctopus 版本 | [检查升级兼容性](#升级后继续原任务) |
+| 验证受阻 | [区分配置问题和检查失败](#verify-缺少配置或检查失败) |
+| 发布中断或已完成 | [核对交付记录](../deliver/) |
 
 ## 恢复原 Run
 
-在助手里说「继续这个编号的 Run，保留已完成的工作」。从终端恢复时用下面的命令。
-
-```powershell
-repoctopus.cmd run resume --workspace . --run $runId --json
+```text
+请用 repoctopus 继续原来的 Run。先核对编号、工作目录和分支，无法唯一确定时问我。保留仍然有效的结果，遇到审批时展示材料并等我决定。发布结果不明确时先核对远端，不要重发或新建任务。
 ```
 
-**核对结果**　编号应当与中断前相同。提示目录或分支不符时，回到当初选择的检出再试。如果创建 PR 时断线，让原 Run 先核对远端结果，不要手工重复创建。
+确认恢复后的编号与中断前一致。目录或分支不符时，回到原来的工作目录再继续。
+
+## 等待你确认
+
+```text
+请打开当前 Repoctopus Run 的待审批请求，展示本次材料、相对上次的变化和可选操作，说明每个选择的影响。等我明确答复，不要代我批准。
+```
+
+[按阶段核对材料](../change/#在关键节点审阅)，只对当前有效的请求答复一次。工具要求交互确认时，按它展示的选项亲自选择。
+
+## Verify 缺少配置或检查失败
+
+```text
+请检查当前 Run 最近一次 Verify 的记录，区分配置缺失、环境问题和实际检查失败。列出受影响的验收条件、执行目录、失败原因和证据位置，提出修复与复验计划。
+```
+
+缺少配置时，先[补齐 Verify](../../team/verify/)。环境或实现有问题时，修复后在原 Run 复验。遇到 `migration_required` 时，保留现场并检查下方的版本要求。
 
 ## 升级后继续原任务
 
-回到原 Workspace，暂停其他正在处理这个 Run 的助手，保留运行记录和 Git 分支。先用 `repoctopus.cmd --help` 检查当前 CLI 是否列出 `run upgrade-check`。支持该命令时可先只读检查。
+先暂停其他正在处理这个 Run 的 Agent，备份本机运行记录和相关分支。用准备接续任务的版本检查兼容性。
 
-```powershell
-$runId = Read-Host '原 Run ID'
-repoctopus.cmd run upgrade-check --workspace . --run $runId --json
+```text
+请只读检查当前 Repoctopus 版本能否继续原 Run。先核对版本和 Run ID，再检查是否支持升级预检。告诉我兼容性结果、受影响的任务和需要复核的新提交。暂不转换记录或恢复执行。
 ```
 
 | 结果 | 下一步 |
 | --- | --- |
-| `same` 或 `compatible` | 按正常流程继续，仍需通过当前任务的检查 |
-| `convert` | 核对将重做的包，使用下方命令继续，Runtime 会再次检查并转换原 Run |
-| `blocked` | 按原因处理。未知协议请保留现场，用原版本排查 |
-| `terminal` | 已结束，查看原结果即可 |
+| `same` 或 `compatible` | [恢复原 Run](#恢复原-run) |
+| `convert` | 核对需要重做的工作，确认后恢复原 Run，系统会再次检查并转换 |
+| `blocked` | 按原因排查。协议未知时保留现场，用原版本检查 |
+| `terminal` | 查看原结果，无需恢复 |
 
-```powershell
-repoctopus.cmd run resume --workspace . --run $runId --json
-```
-
-遇到新增业务提交时，请按下节方法逐仓审核。确认全部属于本次需求后，把提示的 `--reviewed-heads` 参数附在 `run resume` 命令上。需要预览时也可把同一参数传给 `run upgrade-check`。不可跳过新的审批或重放结果未知的发布。
+出现新增提交时，要求 Agent 逐仓展示差异。仅在你核对整个范围后，才能用已审阅的完整提交号继续。混入无关改动或历史分叉时先停下，不要强推或重置分支。
 
 ## 从 v0.1.10 恢复归档前的 Design 返修
 
-从 v1.0.1 起，CLI 内置 `run recover-design`。如果 v0.1.10 的 Run 已通过 Verify，归档前改过规划，助手反复领取 `specification.plan`，请先暂停自动重试。v1.0.0 没有这条命令。如果使用 v1.0.1、v1.0.2 或 v1.1.0，需要按下列步骤显式交接。支持上方统一续跑入口的新版可直接使用上方流程。
+仅当 v0.1.10 的任务已通过 Verify、归档前修订过规划，且反复要求执行 `specification.plan` 时，才需要排查旧版交接。新版支持升级预检时，优先按[升级后继续原任务](#升级后继续原任务)处理。
 
-**先判断是否适用。** 普通中断按上面的 `run resume` 继续。此命令只处理已核验的内置组合，当前的 Design 返修工作必须尚未领取。已经有审批请求时直接审阅材料。有在途操作、发布结果未明或配置变化时保留现场，先排查原因。
-
-**旧的认领记录挡住交接时**，v1.0.1 仍会拒绝恢复。请先[升级到 v1.0.2](../../start/install/#从旧版升级)，再执行下方的交接命令。工具会核实旧任务确实已被新任务替换，并检查是否仍有未决结果。若仍提示 `migration_required`，请保留原记录，并提供脱敏后的状态、两份 Work ID 的末尾与检查轮次。不要删除认领、提交虚构的失败结果或分享令牌。
-
-1. 暂停其他操作该 Run 的助手。备份 Workspace 运行记录和涉及的 Git 分支，核对各仓根目录、分支、远端和未提交改动。
-2. [升级 CLI](../../start/install/#从旧版升级) 后，在原 Workspace 打开 PowerShell。确认版本支持恢复，并用原编号核对当前阶段和 Work。
-
-```powershell
-repoctopus.cmd --version
-$runId = Read-Host '原 Run ID'
-repoctopus.cmd run status --workspace . --run $runId --json
+```text
+请核对原 Run 是否符合 Repoctopus 旧版 Design 返修恢复条件。检查当前版本、待领取的工作、旧认领记录、未决结果和各仓改动。先说明是否能安全交接和需要备份的内容，等我确认后再处理。不要删除认领记录或伪造结果。
 ```
 
-确认符合上面的条件且各仓干净后，在同一窗口执行交接。
-
-```powershell
-repoctopus.cmd run recover-design --workspace . --run $runId --json
-```
-
-3. 如果提示业务仓有新提交，请逐仓用 `git log --stat` 和 `git diff` 核对提示中的提交范围。只有确认整个范围都属于本次需求时，才按提示附上 `--reviewed-heads` 重试。值为仓库 ID 和完整提交号，例如 `web-front=完整提交号`，多仓用逗号分隔并用引号包住。受影响的包及其依赖方会重新执行。混入他人提交、超出写入范围或历史分叉时停止，不要强推或重置分支。
-4. 若提示 `checked tasks without matching Runtime receipts`，核对列出的任务。编号误改时还原原编号。验收条件确实改过时，只把这些任务在 `tasks.md` 中的勾选从 `[x]` 改回 `[ ]`。提交并推送后重试，让 Runtime 根据重新执行的结果记录完成。保留其他有效任务的勾选。
-5. 看到 `adopted: true` 或重复执行得到的 `adopted: false` 后，使用同一版本的 CLI 在原 Workspace 继续同一个 Run。
-
-```powershell
-repoctopus.cmd run resume --workspace . --run $runId --json
-```
-
-让助手继续当前 Design。看到 `change.design-preflight-blocked` 时，按提示核对任务编号与 Verify 的 `covers`。例如同一任务误改编号时，保留实际需求并修正引用，提交、推送后让助手继续。若验收范围确实变了，请先核对新的验收要求。不要用通配符消除错误。
-
-重新审阅并批准修订后的设计。让助手完成必要的 Build、Verify 和 Archive。用原编号确认状态为 `completed`，核对归档规格、各仓提交和发布回执。中途断开时先恢复原 Run，避免手工重复发起合并请求。
-
-## 等待你确认
-
-如果助手只说「请批准」，却没展示文档，可以回复「先打开本次请求里的材料，说明和上次相比改了什么」。也可在终端读取请求。
-
-```powershell
-repoctopus.cmd run decision --workspace . --run $runId --json
-```
-
-[核对当前阶段该审的内容](../change/#在关键节点审阅)。助手支持交互选择时，直接在会话答复。必须用终端时，在真实交互窗口执行下面的命令，读完选项再选择。两个入口只需答复一次。
-
-```powershell
-repoctopus.cmd run decide --workspace . --run $runId
-```
-
-## Verify 缺少配置或检查失败
-
-- **找不到验证配置**　先让团队[补齐 Verify](../../team/verify/)，批准后恢复原 Run。
-- **检查命令失败**　打开失败项，对照命令、工作目录和结果。工具没装好就先修环境。页面实际显示错了，再让助手修实现并重新验证相关要求。
-- **提示 `migration_required`**　先核对上面的 v0.1.10 Design 返修条件。其他情况请保留现场，使用创建该 Run 的版本恢复。[恢复机制说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)
+- v1.0.0 不支持专用恢复。v1.0.1、v1.0.2 和 v1.1.0 需要显式交接。旧认领阻挡 v1.0.1 时，先[升级到 v1.0.2 或兼容的新版本](../../start/install/#从旧版升级)。
+- 已有审批请求时先审阅。返修工作已被领取、仍有操作在途、发布结果不明或配置变化时，先排查，保留原记录。
+- 已勾选任务缺少回执时，先核对任务编号和验收范围。编号误改就还原。确实改过验收条件时，只取消对应任务的勾选，按团队流程提交并推送后再试。设计预检受阻时，核对任务编号与 `covers` 的对应关系。
+- 交接成功后，用同一版本恢复原 Run，重新审阅设计并核对后续验收与交付。仍提示 `migration_required` 时，保留脱敏状态、相关 Work ID 末尾和检查轮次。[恢复机制说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)
 
 ## 提取诊断摘要
 
-在工作区手动调用 `repoctopus-dignos`，无需打开看板或输入 Run ID。目标明确时直接生成报告，否则在宿主的单选列表中选择任务。不支持单选的宿主可用对话编号。只有历史记录时，也能选择之前失败或已结束的任务。
+在 Workspace 主动选择 `repoctopus-dignos`。不知道 Run ID 也可以从候选任务中选择。
 
-生成后会返回 `.repoctopus/diagnostics/` 下新建的 Markdown 路径。若 Git 未忽略报告，命令会拒绝写入。
+```text
+请用 repoctopus-dignos 为我要排查的任务生成本地脱敏报告。任务不明确时让我选择。告诉我文件路径、首个已知异常和缺失的信息，不要上传报告。
+```
 
-打开文件，检查脱敏内容，填写复现步骤、预期和实际表现，避免包含凭据或私有信息。复制正文后，手动[提交问题](https://github.com/NickDDDDDD/Repoctopus/issues)。
+在 `.repoctopus/diagnostics/` 打开报告。如果 Git 没有忽略报告，工具会拒绝写入。分享前核对脱敏内容，补充复现步骤、预期和实际表现，去除凭据和私有信息，再手动[提交问题](https://github.com/NickDDDDDD/Repoctopus/issues)。

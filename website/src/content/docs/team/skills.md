@@ -1,81 +1,54 @@
 ---
-title: 让助手按团队规则审查
-description: 绑定一条 API 兼容性规则，确认何时加载，再按需补装助手入口。
+title: 让 Agent 按团队规则审查
+description: 把团队约定写成 Skill，指定使用时机，核对加载顺序和审查结果。
 ---
 
-团队希望每次改接口都有人检查旧客户端能否继续工作。你可以把这条规则写成一份 **Skill**，让助手在实现后的审查步骤读取它。
-
-如果你要的是「某条测试命令必须成功」，请[配置 Verify](../verify/)。如果只是编辑器里看不到 `repoctopus`，直接[补装入口](#更新已有-workspace-的宿主-skill)。
+希望 Agent 在审查时遵循团队约定，可以把检查步骤写成项目 Skill。要强制运行测试，请[设置必检](../verify/)。如果工具里找不到 `repoctopus`，直接[补装入口](#更新已有-workspace-的宿主-skill)。
 
 <span id="1-添加-skill"></span>
 
-## 1. 把团队经验写成能执行的要求
+## 1. 写清审查要求
 
-在 Workspace 新建 `.agents/skills/team-api-review/SKILL.md`。写清助手需要比较什么、遇到问题应当告诉你什么。
+打开 Workspace，把团队规范发给 Agent，或告诉它规范存放在哪里。
 
-```markdown
----
-name: team-api-review
-description: 检查本次接口改动对旧客户端的影响。
----
-
-对照旧版响应和客户端读取逻辑，检查字段删除、改名和类型变化。
-如果新增可选字段，检查客户端收到旧响应时的表现。
-发现不兼容时，指出端点、受影响的调用位置和可复现的输入。
+```text
+请根据团队现有规范整理一份代码审查 Skill。先确认规则来源、适用范围、检查步骤和发现问题时要提供的依据。没有明确约定的地方请问我。检查项目已有 Skill，优先复用，先让我审阅草稿。
 ```
 
 <span id="2-绑定-build-check"></span>
 
 ## 2. 指定什么时候使用
 
-在 Workspace 的 `repoctopus.yaml` 里合并下面的设置。已有 `bindings` 时只追加从 `- id` 开始的条目，保留原来的设置。
+确认草稿后，让 Agent 把规则添加到实现后的审查步骤。
 
-```yaml
-lifecycle:
-  skillBindings:
-    schemaVersion: 1
-    bindings:
-      - id: team-api-review
-        target: build.check
-        role: guidance
-        skill: team-api-review
-        order: 20
+```text
+请把我确认的审查规则保存为 Workspace 内的项目 Skill，在 repoctopus.yaml 中以 guidance 绑定到 build.check，保留内置审查和已有规则。预览加载顺序，展示文件差异、Skill 名称和来源，不要启动新任务。
 ```
-
-`target` 选中实现后的审查步骤。`guidance` 为这一步补充方法，原有审查仍会执行。`skill` 必须能找到刚才创建的同名 Skill。
 
 <span id="3-预览并提交"></span>
 
-## 3. 先预览，再看实际结果
+## 3. 核对规则是否生效
 
-在 Workspace 运行只读预览，无需为测试配置创建任务。
+确认 `build.check` 在内置 `code-review` 后加载团队 Skill。预览找不到规则时，核对目录、名称和绑定。遇到插件限制时，先检查项目插件配置。
 
-```powershell
-repoctopus.cmd skill preview --workspace .
-```
-
-找到 `build.check`。默认的 `code-review` 后应出现 `team-api-review`，来源为 `project-agents`。若预览提示不支持可执行插件，先检查项目的插件配置。若找不到 Skill，逐字核对目录名、`name` 和 `skill`。
-
-提交配置、Skill 及它用到的资源。**新 Run 启动时确定所用组合**，已经启动的任务不会中途换规则。
-
-预览只能证明能加载。下一次涉及渠道字段的真实改动，在审查结果中找旧响应的处理依据。例如，助手应能指出旧响应缺少 `channel` 时，哪个页面分支会显示「未知」。[更多绑定规则](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合)
+按团队流程提交配置、Skill 及其资源。**新 Run 启动时确定规则组合**，已有任务沿用原组合。下次审查时，核对 Agent 是否按规则给出结论和依据。[更多绑定规则](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合)
 
 ## 更新已有 Workspace 的宿主 Skill
 
-团队换了编辑器，或升级后缺少入口时，从 Workspace 准备安装请求。以 CodeArts 码道为例，使用其他工具时替换 [`codearts` 参数](../../start/quickstart/#2-安装个人-init-skill)。
+更换编码工具或升级后缺少入口时，在原 Workspace 发送下面的提示词。
 
-```powershell
-$prepared = repoctopus.cmd project install-entry-skills --entry-hosts codearts --json | ConvertFrom-Json
-if (-not $prepared.ok) { throw '准备失败，请先查看 CLI 诊断' }
-repoctopus.cmd project review --request $prepared.result.file
+```text
+请用 Repoctopus 为现有 Workspace 补装或更新当前编码工具的入口 Skill。无法确定工具或版本时先问我。展示安装目标和将更新的文件，等我批准后再应用，保留已有配置，不要重新初始化项目。
 ```
 
-看清将更新哪些文件再批准。把入口、资源和管理记录一起提交，在编辑器中打开新会话，确认能选到 `repoctopus`。
+把入口、资源和管理记录一起提交。重新打开会话，确认能选到 `repoctopus`。
 
 ## 用 Teach 学习一个主题
 
-反馈运行问题时，选用 `repoctopus-dignos`。无需提供 Run ID，有多个任务时按提示选择。Codex 用 `$repoctopus-dignos`，OpenCode 用 `@repoctopus-dignos`，CodeArts 码道用 `/repoctopus-dignos`。[生成本地脱敏报告](../../workflow/recover/#提取诊断摘要)
+主动选择 `teach`，发送下面的提示词。
 
-需要个人学习时，主动选择 `teach`，例如「教我怎样判断一个接口修改会不会破坏旧客户端」。Codex 用 `$teach`，OpenCode 用 `@teach`，CodeArts 码道重启后可在智能体模式用 `/teach`。
+```text
+请用 teach 帮我学习一个主题。先问我想掌握什么、目前会什么，再根据回答安排练习并检查我的理解。
+```
 
-工作流不会自动调用 Teach。课程、笔记和学习记录留在本机的 `.repoctopus/learning/<topic>/`。
+课程、笔记和学习记录保存在本机的 `.repoctopus/learning/`。排查运行问题时，使用 `repoctopus-dignos` [生成本地脱敏报告](../../workflow/recover/#提取诊断摘要)。

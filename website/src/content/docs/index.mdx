@@ -1,38 +1,40 @@
 ---
-title: 学会使用 Repoctopus
-description: 从安装到交付、从中断恢复到团队看板，按你想独立完成的工作选择教程。
+title: 开始使用 Repoctopus
+description: 选择你要做的事，复制提示词给 Agent，确认范围、验收结果和各仓交付记录。
 ---
 
-Repoctopus 帮团队用编码助手完成跨 Git 仓库的开发。你在一个工作入口描述需求、审阅计划，助手按同一份约定修改前端、后端和文档，逐仓验证并交付。单仓项目也能使用这套流程。
+Repoctopus 帮你和编码 Agent 在一个或多个 Git 仓库里完成同一项需求。你说明目标、审阅方案、确认交付，Agent 负责检查项目、修改代码和运行验证。
+
+**打开项目，复制对应的提示词发给 Agent。** 你可以直接发送，等 Agent 询问时再补充项目资料。已接入的项目请打开团队存放 `repoctopus.yaml` 的仓库，后文称为 **Workspace**。
 
 <span id="找到接下来要做的事"></span>
+
+## 准备项目
+
+1. [安装或升级 Repoctopus](./start/install/)，让 Agent 核对工具和版本。
+2. 团队已有 Workspace 时，[加入已有团队](./start/join-team/)。由你为团队建立 Workspace 时，[首次接入项目](./start/quickstart/)。
+
+## 开始或继续开发
+
+| 你要做什么 | 打开哪份指南 |
+| --- | --- |
+| 开发新需求，审阅范围和方案 | [完成一次 Change](./workflow/change/) |
+| 修复已明确的缺陷 | [判断是否适合 Hotfix](./workflow/hotfix/) |
+| 继续上次的工作，处理审批或失败 | [找回进度与排查](./workflow/recover/) |
+| 确认哪些分支已推送、哪些合并请求已创建 | [核对各仓交付](./workflow/deliver/) |
+
 <span id="维护团队工作流"></span>
 
-想理解助手如何领取工作、谁决定下一步，以及中断后怎样找回进度，可以先看[工作流架构](./reference/architecture/)。
+## 配置团队规则和看板
 
-## 使用指南
-
-### 准备好电脑和项目
-
-1. [安装或升级](./start/install/)，检查终端找到的版本。
-2. **已有团队**，按[加入指南](./start/join-team/)核对本机路径。**第一次接入**，按[单仓或多仓指南](./start/quickstart/)建立团队入口。两条路只选一条。
-
-### 开发者从这里工作
-
-- **拿到需求**　看[完整开发流程](./workflow/change/)里两次要审什么，只修已知缺陷时可以[选择 Hotfix](./workflow/hotfix/)。
-- **不知道助手在等谁**　打开[桌面看板](./team/dashboard/)，会话断了就[找回原来的进度](./workflow/recover/)。
-- **准备交付**　[逐仓核对分支和合并请求](./workflow/deliver/)，区分推送、发起评审和合入。
-
-### 团队维护者从这里设置规则
-
-- 让助手遵守项目约定，先[添加一条审查规则](./team/skills/)，再检查它有没有实际使用。
-- 团队要求每次都执行指定测试，去[设置必检](./team/verify/)并核对执行记录。
-- 想找出最常返工的环节，先[接通 SigNoz](./team/observability/)，再用示例算一遍看板上的数字。
+- [添加审查规则](./team/skills/)，指定 Agent 审查代码时需要核对的内容。
+- [设置必检](./team/verify/)，要求交付前通过团队指定的检查。
+- [用桌面看板查看当前进度](./team/dashboard/)，或[在 SigNoz 查看团队等待和返工情况](./team/observability/)。
 
 <span id="三个常用名词"></span>
 
 ## 查阅与演示
 
-[常用命令和名词](./reference/cli/) · [按问题查操作手册](./reference/guides/)
+[常用 Agent 提示词](./reference/cli/) · [按问题找手册](./reference/guides/) · [工作流架构](./reference/architecture/)
 
-标题旁的「演示」从当前章节开始投屏。用方向键翻页，按 F 全屏。要保存文字和示例，选择「下载 Markdown」，可以下载当前页或完整手册。
+标题旁的「演示」从当前主题开始。选择「下载 Markdown」可保存当前页或完整手册。

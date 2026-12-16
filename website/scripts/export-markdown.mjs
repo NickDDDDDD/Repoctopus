@@ -13,41 +13,36 @@ const output = join(dist, 'markdown');
 const load = (slug) => parse(readFileSync(join(dist, slug, 'index.html'), 'utf8'));
 const md = new NodeHtmlMarkdown({ bulletMarker: '-', blockElements: ['summary', 'details'] });
 
-// Export rendered content so the CLI version and all installation options
-// match the published pages without shipping MDX components or site navigation.
+// Export rendered prompts so dynamic package URLs match the published guides.
 function chapter(slug) {
   const page = load(slug);
   const title = page.querySelector('main h1').text;
   const root = page.querySelector('main .sl-markdown-content');
   const url = new URL(slug ? slug + '/' : '', base);
-  for (const tab of root.querySelectorAll('[role="tabpanel"]')) {
-    const label = root.querySelector('#' + tab.getAttribute('aria-labelledby')).rawText;
-    tab.replaceWith('<h3>' + label + '</h3>' + tab.innerHTML);
-  }
-  for (const el of root.querySelectorAll(
-    'script,style,svg,button,link,.sl-anchor-link,[role="tablist"],.sr-only',
-  ))
-    el.remove();
-  const examples = [];
+  const prompts = [];
   for (const pre of root.querySelectorAll('pre')) {
     const lines = parse(pre.innerHTML).querySelectorAll('.ec-line .code');
-    if (!lines.length) throw new Error('Unrecognized code block in ' + url);
-    examples.push(lines.map((line) => line.text).join('\n'));
-    const lang = pre.getAttribute('data-language') ?? '';
+    const prompt = lines.map((line) => line.text).join('\n');
+    const copied = pre.parentNode.querySelector('.copy button')?.getAttribute('data-code');
+    if (pre.getAttribute('data-language') !== 'text' || !prompt.trim())
+      throw new Error('Only plain-text Agent prompts can be copied: ' + url);
+    if (copied?.replaceAll('\x7f', '\n') !== prompt)
+      throw new Error('Copy button does not match the Agent prompt: ' + url);
+    prompts.push(prompt);
     pre.replaceWith(
-      '<pre><code class="language-' +
-        lang +
-        '">' +
+      '<pre><code class="language-text">' +
         lines.map((l) => l.rawText).join('\n') +
         '</code></pre>',
     );
   }
+  for (const el of root.querySelectorAll('script,style,svg,button,link,.sl-anchor-link,.sr-only'))
+    el.remove();
   for (const a of root.querySelectorAll('a[href]')) {
     a.setAttribute('href', new URL(a.getAttribute('href'), url).href);
   }
   const body = md.translate(root.innerHTML).trim();
-  if (examples.some((example) => !body.includes(example)))
-    throw new Error('Code changed during Markdown export: ' + url);
+  if (prompts.some((prompt) => !body.includes(prompt)))
+    throw new Error('Agent prompt changed during Markdown export: ' + url);
   if (!body || /^import .*from /mu.test(body)) throw new Error('Invalid export for ' + url);
   return { title, slug, text: '# ' + title + '\n\n' + body + '\n' };
 }
