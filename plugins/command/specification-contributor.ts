@@ -1,4 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis';
+import type { CreateSpecificationChangeInput } from '../../services/specification.js';
 
 import type {
   ChangeBranchReference,
@@ -22,6 +23,12 @@ interface Input {
 }
 
 const plugin = ((context: Context) => {
+  context.effect(() =>
+    context.commandRouter.register<CreateSpecificationChangeInput, unknown>({
+      name: 'specification.create',
+      execute: ({ input, signal }) => context.specification.createChange({ ...input, signal }),
+    }),
+  );
   context.effect(() =>
     context.commandRouter.register({
       name: 'specification.approval.prepare',

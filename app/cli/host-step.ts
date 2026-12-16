@@ -1,4 +1,5 @@
 import type { RunStatusView } from '../../domains/runtime/types.js';
+import { archiveTemplate, candidateTemplate, shapeTemplate } from './task-templates.js';
 
 // Present one action from the existing recovery decision. Never manufacture Host credentials or an approval.
 export function hostStep(status: RunStatusView) {
@@ -62,18 +63,37 @@ export function hostStep(status: RunStatusView) {
     return step('decision', c?.humanDecision?.readArgv ?? command('decision'));
   if (lifecycle.protocol === 'tasks-v1' && lifecycle.status === 'running') {
     if (lifecycle.phase === 'shape')
-      return step('shape', command('next', '--shape-file', '<shape.json>'), [
-        'isolation',
-        'writeScopes',
-        'constraints',
-        ...(lifecycle.mode === 'hotfix' ? ['specBehaviorChanged'] : []),
-      ]);
+      return {
+        ...step('shape', command('next', '--shape-file', 'shape.json', '--auto'), [
+          'isolation',
+          'writeScopes',
+          'constraints',
+          ...(lifecycle.mode === 'hotfix' ? ['specBehaviorChanged'] : []),
+        ]),
+        ...shapeTemplate(status),
+      };
     if (lifecycle.phase === 'build')
-      return step('candidate', command('next', '--candidate-file', '<candidate.json>'), [
-        'expectedRevision',
-        'candidate.taskIds',
-        'candidate.commits',
-      ]);
+      return {
+        ...step('candidate', command('next', '--candidate-file', 'candidate.json', '--auto'), [
+          'expectedRevision',
+          'candidate.taskIds',
+          'candidate.commits',
+          'candidate.checks',
+          ...(lifecycle.scope?.requireIndependentReview
+            ? ['candidate.implementationRunnerId']
+            : []),
+        ]),
+        ...candidateTemplate(status),
+      };
+    if (
+      lifecycle.phase === 'verify' &&
+      execution?.workId === lifecycle.currentWork?.workId &&
+      execution?.checkEpoch === lifecycle.checkEpoch &&
+      execution.actionOutcome?.status === 'failed' &&
+      execution.hostOutcome?.status === 'failed' &&
+      ['outcome', 'validated'].includes(execution.status)
+    )
+      return step('advance', command('next', '--auto'));
   }
   if (lifecycle.blocker?.code === 'verification-input-pending') return step('configure-verify');
   if (
@@ -87,11 +107,21 @@ export function hostStep(status: RunStatusView) {
     lifecycle.nextActions.some((a) => a.id === 'archive.prepare')
   )
     return {
-      ...step('archive-prepare', null, [
-        'intent',
-        ...(!lifecycle.evidence?.latestAttemptId ? ['evidence-attempt'] : []),
-      ]),
+      ...step(
+        'archive-prepare',
+        lifecycle.protocol === 'tasks-v1'
+          ? command(
+              'archive-prepare',
+              '--evidence-attempt',
+              lifecycle.evidence.latestAttemptId ?? '<evidence-attempt>',
+              '--intent',
+              'intent.json',
+            )
+          : null,
+        ['intent', ...(!lifecycle.evidence?.latestAttemptId ? ['evidence-attempt'] : [])],
+      ),
       evidenceAttempt: lifecycle.evidence?.latestAttemptId ?? null,
+      ...(lifecycle.protocol === 'tasks-v1' ? { resultTemplate: archiveTemplate(status) } : {}),
     };
   if (publishReady)
     return step(
@@ -99,18 +129,44 @@ export function hostStep(status: RunStatusView) {
       command('archive-publish', '--work-attempt', String(execution.attempt)),
     );
   const work = lifecycle.currentWork?.kind;
+  const next = lifecycle.protocol === 'tasks-v1' ? command('next', '--auto') : command('next');
   const retry = c?.reason === 'work-failed' || c?.reason === 'host-not-executed';
   const attempt = (c?.attempt ?? 1) + (retry ? 1 : 0);
   if (c?.reason === 'validator-pending' || c?.reason === 'outcome-processing-error')
-    return step('advance', command('next'));
+    return step('advance', next);
   if (
     work &&
     c?.continuation === 'execute' &&
     (retry || ['work-unclaimed', 'checkpoint-superseded', 'claim-redelivery'].includes(c.reason))
   ) {
-    return { ...step('claim', null, ['runner', 'host-capabilities']), work, attempt };
+    const claim =
+      lifecycle.protocol === 'tasks-v1'
+        ? command(
+            'work-claim',
+            '--adapter',
+            'manual',
+            '--attempt',
+            String(attempt),
+            '--runner',
+            '<runner>',
+            '--host-capabilities',
+            '<host-capabilities>',
+          )
+        : null;
+    return {
+      ...step('claim', claim, ['runner', 'host-capabilities']),
+      work,
+      attempt,
+      ...(claim
+        ? {
+            capabilities: lifecycle.currentWork!.capabilities,
+            requireIndependentReview:
+              work === 'evidence.verify' && !!lifecycle.scope?.requireIndependentReview,
+          }
+        : {}),
+    };
   }
-  if (work === 'evidence.verify') return step('advance', command('next'));
+  if (work === 'evidence.verify') return step('advance', next);
   if (archive) return step('wait');
   return lifecycle.nextActions.length ? step('advance', command('next')) : step('wait');
 }

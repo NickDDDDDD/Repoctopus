@@ -22,7 +22,7 @@ description: 把团队约定写成 Skill，指定使用时机，核对加载顺�
 确认草稿后，让 Agent 把规则添加到实现后的审查步骤。
 
 ```text
-请把我确认的审查规则保存为 Workspace 内的项目 Skill，在 repoctopus.yaml 中以 guidance 绑定到 build.check，保留内置审查和已有规则。预览加载顺序，展示文件差异、Skill 名称和来源，不要启动新任务。
+请把我确认的审查规则保存为 Workspace 内的项目 Skill，在 repoctopus.yaml 中以 guidance 绑定到 evidence.verify，保留内置审查和已有规则。预览加载顺序，展示文件差异、Skill 名称和来源，不要启动新任务。
 ```
 
 <details>
@@ -38,7 +38,7 @@ repoctopus.cmd skill preview --workspace .
 
 ## 3. 核对规则是否生效
 
-确认 `build.check` 在内置 `code-review` 后加载团队 Skill。预览找不到规则时，核对目录、名称和绑定。遇到插件限制时，先检查项目插件配置。
+确认 `evidence.verify` 在内置 `code-review` 后加载团队 Skill。预览找不到规则时，核对目录、名称和绑定。遇到插件限制时，先检查项目插件配置。
 
 按团队流程提交配置、Skill 及其资源。**新 Run 启动时确定规则组合**，已有任务沿用原组合。下次审查时，核对 Agent 是否按规则给出结论和依据。[更多绑定规则](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合)
 

@@ -4748,18 +4748,24 @@ export class WorkflowRuns extends Service {
       { cancellable: false, signal },
       async () => {
         let state = await this.ctx.runStore.loadRun(runId);
-        const design = state.changeLifecycle?.currentWork;
-        const pendingDesign = state.workExecution;
+        const active = state.changeLifecycle?.currentWork;
+        const pending = state.workExecution;
+        const taskOutcome =
+          state.changeLifecycle?.protocol === 'tasks-v1' &&
+          active &&
+          ['evidence.verify', 'specification.close', 'delivery.publish'].includes(active.kind);
         if (
           state.status === 'running' &&
-          design?.kind === 'specification.plan' &&
-          pendingDesign?.status === 'submitted' &&
-          pendingDesign.workId === design.workId &&
-          pendingDesign.checkEpoch === design.checkEpoch &&
-          pendingDesign.pendingSubmission?.outcome.status === 'succeeded' &&
-          pendingDesign.pendingSubmission.rawPayload === undefined
+          active &&
+          (active.kind === 'specification.plan' || taskOutcome) &&
+          pending?.status === 'submitted' &&
+          pending.workId === active.workId &&
+          pending.checkEpoch === active.checkEpoch &&
+          pending.pendingSubmission?.outcome.status === 'succeeded' &&
+          pending.pendingSubmission.rawPayload === undefined
         ) {
-          await this.ctx.managedWorkExecutor.resumePendingDesign(runId, pendingDesign);
+          await this.ctx.managedWorkExecutor.resumePendingOutcome(runId, pending);
+          if (taskOutcome) return { value: await this.coordinator.status(runId), diagnostics: [] };
           state = await this.ctx.runStore.loadRun(runId);
         }
         if (state.changeLifecycle) {

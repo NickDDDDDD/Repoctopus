@@ -2,7 +2,7 @@
 
 ## Change Run 是唯一生命周期权威
 
-一个 Workspace/change 只有一个由二者确定性派生的权威 Change Run。完整流程按 `Open → Design → Build → Verify → Archive` 推进。显式选择的 Hotfix 在 Open 获批后进入 Build，需要扩展范围时可在同一 Run 升级到完整流程。
+一个 Workspace/change 只有一个由二者确定性派生的权威 Change Run。新建 Change 默认使用 `tasks-v1`，按 `Shape → Build ⇄ Verify → Archive` 推进。未标记该协议的旧 Run 继续使用原 Open、Design 和 Build 协议，按原阶段查询。详见 [CLI 顺序与恢复](task-flow.md)。
 
 `phase`、`status`、`checkEpoch`、当前 Work、Task progress、wait、blocker、Evidence 和 next actions 都来自同一条 accepted trajectory。Specification、Delivery、CLI、Desktop 与 OTLP 只能提交事实或读取 `ChangeRunProjection`，不能维护另一套阶段状态。
 
@@ -77,7 +77,7 @@ claim、context delivery、Host invocation、Outcome、Validator 与 lifecycle t
 
 进程外 Host 的 Outcome 必须同时匹配原 invocation ID、Host ID 和 packet digest。受保护操作还必须携带活动 session identity；跨 Run/Work、过期 session、越仓或越 scope 操作全部 fail closed。Repoctopus 不是 OS 沙箱，旁路文件变化只能成为 drift，不能形成受管 Receipt。
 
-## Build 内部协议
+## 旧 Run 的 Build 内部协议
 
 Build phase 固定执行 `Configure → Plan → Plan Evidence → Execute → Check`。Runtime 选择当前 Action；Host 只能执行当前 Work 并返回结构化 Outcome。`auto_transition` 只决定 Runner 是否继续调用 `run next`，不允许 Host 跳过 Action 或直接进入 Verify。
 

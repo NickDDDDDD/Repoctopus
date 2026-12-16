@@ -97,7 +97,9 @@ Build Configure 在冻结 Binding 前按仓库输入策略检查所有登记 che
 4. Outcome 必须匹配 invocation、Host、packet 和原 claim；成功的 Build Host 回报先成为 pending submission。Runtime 按注册的 Configure、Plan、Execute、Check 处理器完成 result schema、领域语义与当前 Validator 后，使用一个 guarded commit 重新核对 Work、claim、attempt、checkEpoch、invocation、submission、candidate 和 stable input digest，并一次绑定 accepted submission、Host/Action Outcome、Receipt 与 validation record。Action Store 中提前幂等保存但未被该 commit 绑定的 Receipt 没有执行权，Agent 不能直接改 phase。
 5. Runtime 在同一响应选择下一 continuation。`auto_transition` 只决定客户端是否继续拉取下一项，不改变 transition 合法性。
 
-Build phase 在该执行链内固定使用 `Configure → Plan → Plan Evidence → Execute → Check`。Configure 冻结 Runner 提供的多仓 checkout binding、Host 能力、`autonomous|subagent-driven-development`、`tdd|direct` 和 standard review；Runtime 不创建 checkout。Plan 把 OpenSpec Tasks 投影为有界 Work Packages，但不建立第二套规格或 ticket 权威。Plan Evidence 可以按 definition 风险策略自动接受或建立 Human Decision。Execute 只处理当前 package；Check 汇总全部 completion、Task acceptance、测试、独立 review 和仓库事实后，Runtime 才能进入 Verify。
+`tasks-v1` 的 Shape 和 Build 消费 OpenSpec Tasks 与用户批准的范围，Agent 在约束内自行实施。CLI 从当前 Run 投影生成填写模板。`--auto` 只让 Runtime 在同一 Work 和 checkEpoch 内处理提交、验收和团队必检，遇到相同执行状态、授权边界或新 Work 时停止。这样进程中断后仍可从已保存的结果恢复，无需另存客户端阶段或调用脚本。详见 [新 Run 操作顺序](task-flow.md)。
+
+旧 Run 的 Build 为保留原有审批与执行回执，继续使用 `Configure → Plan → Plan Evidence → Execute → Check`。Configure 冻结 Runner 提供的多仓 checkout binding、Host 能力、`autonomous|subagent-driven-development`、`tdd|direct` 和 standard review；Runtime 不创建 checkout。Plan 把 OpenSpec Tasks 投影为有界 Work Packages，但不建立第二套规格或 ticket 权威。Plan Evidence 可以按 definition 风险策略自动接受或建立 Human Decision。Execute 只处理当前 package；Check 汇总全部 completion、Task acceptance、测试、独立 review 和仓库事实后，Runtime 才能进入 Verify。
 
 受管子代理不会创建并列 Run 或并行 `currentWork`。具有 `subagent.dispatch.attested` 的协调 Host 在父 invocation 下返回 package-bound delegation receipts；Runtime 校验 execution identity、role、结果和父调用，再把它们写入同一 Trajectory。Autonomous Host 返回 delegation receipt 会被拒绝。
 

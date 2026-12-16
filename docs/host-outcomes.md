@@ -1,5 +1,7 @@
 # Host Outcome 字段参考
 
+新 Run 按 [Shape、候选与验收模板](task-flow.md) 执行。`run work-claim` 在取得 Verify 执行权后返回 `result.hostStep.resultTemplate` 和绑定当前调用的提交参数。以下 Design 和 Build 包格式适用于旧 Run。
+
 调用 `run work-claim --json` 后，从当前 packet 和 invocation 取值。将本阶段的 JSON 结果保存为 UTF-8，通过 `run work-outcome --result-file <file>` 提交。`--consumed-layers` 使用当前 packet 各必需层的 `digest`。[Design 与 Build 结果 JSON Schema](schemas/work-execution-result.schema.json)
 
 ## Design

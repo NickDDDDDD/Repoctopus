@@ -24,11 +24,10 @@ delivery:
 
 ## Archive preflight 与批准
 
-`archive-prepare` 只接受已经通过 Design、Build 与 Verify 的 Change Run。验证报告必须被 Intent 选中的业务仓跟踪，相关工作树必须干净。以下命令在 Workspace 根运行，先把带尖括号的值替换为实际标识或路径，保留引号。
+`archive-prepare` 接受已通过 Verify 并进入 Archive 的 Change Run。新流程从 `result.hostStep.resultTemplate` 获取意图模板，检查每仓授权与当前候选，保持工作树干净。以下命令在 Workspace 根运行，先把带尖括号的值替换为实际标识或路径，保留引号。
 
 ```powershell
 repoctopus.cmd run archive-prepare --workspace . --run '<run-id>' --evidence-attempt '<attempt-id>' --intent '<intent.yaml>' --json
-repoctopus.cmd approval review --workspace . --change '<change-id>'
 ```
 
 `--evidence-attempt` 明确引用 Verify 的 Evidence Attempt。规格关闭在由 Closure Receipt 绑定的隔离 checkout 中执行；不会把归档 diff 复制回 Business source branch，也不会为业务发布放宽 clean worktree 条件。
@@ -39,7 +38,7 @@ repoctopus.cmd approval review --workspace . --change '<change-id>'
 
 ## Archive 发布协议
 
-按当前 Work 处理 `specification.close` 与 `delivery.publish`。使用 Runtime 给出的命令和实际 Work attempt，若 prepare 指定了独立策略文件，publish 必须沿用同一份 `--policy`。
+依次领取 `specification.close` 与 `delivery.publish`，按 [CLI 步骤](task-flow.md) 提交各自的审查结果。每次都需核对授权，再单独执行返回的发布命令。使用 Runtime 给出的命令和实际 Work attempt，若 prepare 指定了独立策略文件，publish 必须沿用同一份 `--policy`。
 
 ```powershell
 repoctopus.cmd run archive-publish --workspace . --run '<run-id>' --work-attempt 1 --json

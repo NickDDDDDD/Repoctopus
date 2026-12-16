@@ -29,7 +29,7 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 
 </details>
 
-选择 Hotfix 后，在 Open 一次审阅提案、规格、方案和任务。批准后由当前 Agent 直接实现，省去单独的 Design 审批。
+选择 Hotfix 且确认没有规格级行为变化后，使用 `quick-fix`，在 Shape 审阅 `proposal.md` 和 `tasks.md`，同时核对隔离方式、验收条件与写入范围。批准后直接进入 Build。
 
 ## 核对回归结果
 
@@ -40,17 +40,7 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 ## 修复范围扩大时
 
 ```text
-请在安全的位置暂停当前 Hotfix，说明新增范围和风险。等我确认后，在同一个 Run 升级到完整流程，展示新的 Design 供我审阅，不要另开任务。
+请在安全的位置暂停当前 Hotfix，说明新增范围和风险。先重新确认范围和契约，再按完整流程准备材料。保留本次 Run 和已有记录。
 ```
-
-<details>
-<summary>命令行 · 确认扩大范围后切换为完整流程</summary>
-
-```powershell
-$runId = Read-Host '原 Run ID'
-repoctopus.cmd run revise-strategy --run $runId --mode full --json
-```
-
-</details>
 
 如果只是会话中断，直接[恢复原 Run](../recover/)。

@@ -31,7 +31,7 @@ npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store unregister $st
 
 默认 Full 使用 `spec-driven`，包含 Proposal、Delta Specs、Design 和 Tasks。用户明确选择 Hotfix 且确认没有规格级行为变化时，使用 `quick-fix`，只需 `proposal.md` 和 `tasks.md`。范围、契约或架构变化时需重新确认。Provider 以 OpenSpec 的 Schema 和完成状态为准，缺文件不会触发模式切换。
 
-接入方调用 `specification.createChange({ changeId })` 创建 Full。Hotfix 还要传入 `mode: 'hotfix', userSelected: true, specBehaviorChanged: false`。首次使用时将随包的 Schema 写入 `openspec/schemas/quick-fix/`，请随变更一起提交。保留项目默认 Schema 与既有变更，遇到同名不同内容的模板会停止。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
+首次创建用 `repoctopus spec create --change <id> --json`，已确认的 Hotfix 追加 `--mode hotfix --no-spec-change`。已有 Change 直接检查并填写现有工件。接入方调用 `specification.createChange({ changeId })` 创建 Full。Hotfix 还要传入 `mode: 'hotfix', userSelected: true, specBehaviorChanged: false`。首次使用时将随包的 Schema 写入 `openspec/schemas/quick-fix/`，请随变更一起提交。保留项目默认 Schema 与既有变更，遇到同名不同内容的模板会停止。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
 
 Provider 把工件规范化为 `ready | skipped | missing`。`ready` 需要官方输出路径和内容摘要。`skipped` 只接受 OpenSpec 官方 status 明确声明的 Delta Specs，仍占 Full 的一个工件位置。`missing` 不能满足规划条件。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`。未知级别或 `valid=true` 同时包含 error 时校验失败。
 
@@ -48,11 +48,15 @@ repoctopus.cmd spec validate --workspace . --change '<change-id>' --json
 
 `spec inspect` 返回规范化的 change 身份、规划产物状态、受影响能力和语义摘要。结果不暴露 Provider 的绝对路径。
 
-Open 与 Design gate 不直接拼接 `inspect`、目录或 CLI 输出，而只消费版本化 `SpecificationPlanningManifest`。该契约由 Provider 映射 change、Specification Root、Provider/schema identity、Proposal、Delta Specs、Design、Tasks、会影响 Provider 行为的 Change-local 元数据与受影响能力，并计算稳定 `semanticDigest`；OpenSpec 的文件路径和命令结果不会进入 Engine 或持久 Run。Provider contract test 会验证四类工件完整、元数据语义变化会改变摘要、摘要可重算且序列化结果不泄露 checkout 路径。
+Shape 与旧版的 Open、Design gate 不直接拼接 `inspect`、目录或 CLI 输出，而只消费版本化 `SpecificationPlanningManifest`。该契约由 Provider 映射 change、Specification Root、Provider/schema identity、Proposal、Delta Specs、Design、Tasks、会影响 Provider 行为的 Change-local 元数据与受影响能力，并计算稳定 `semanticDigest`；OpenSpec 的文件路径和命令结果不会进入 Engine 或持久 Run。Provider contract test 会验证四类工件完整、元数据语义变化会改变摘要、摘要可重算且序列化结果不泄露 checkout 路径。
 
-`spec validate` 始终执行严格校验。传入 `--run <run-id>` 时，CLI 核对当前 Workspace、Run 和 Change 的归属，并返回本次严格校验的结果。Runtime 在接受 Open 或 Design 时记录该阶段的有效规格证据。恢复时继续核对已绑定的 Provider 身份和版本。
+`spec validate` 始终执行严格校验。传入 `--run <run-id>` 时，CLI 核对当前 Workspace、Run 和 Change 的归属，并返回本次严格校验的结果。Runtime 在接受 Shape 或旧版的 Open、Design 时记录该阶段的有效规格证据。恢复时继续核对已绑定的 Provider 身份和版本。
 
 ## 公开 Change 分支与规划批准
+
+新 Run 先将规划文件提交并在授权范围内推送到 Workspace Change 分支。每个 checkbox 下缩进填写 `**Acceptance:** 可观察条件`。用 `run next --run <id> --shape-file <file> --auto --json` 获取当前 Shape 决定。获批后直接按任务实施并提交 [候选与检查](task-flow.md)，无需构造计划或工作包。
+
+### 旧 Run 的 Open 和 Design
 
 规划完成后，将 Workspace 中当前的 Change 分支推送到远端。准备批准时，工作区必须检出该分支并保持干净，本地 HEAD 必须与远端 OID 一致。使用本次工作的真实 Run ID。
 

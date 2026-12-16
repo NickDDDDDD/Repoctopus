@@ -298,6 +298,73 @@ function externalReplayHarness(
   };
 }
 
+it.each(['evidence.verify', 'specification.close', 'delivery.publish'])(
+  'revalidates a persisted %s submission after interruption without invoking the Host again',
+  async (kind) => {
+    const packet = structuredClone(frozenPacket(kind));
+    packet.work = {
+      ...packet.work,
+      phase: kind === 'evidence.verify' ? 'verify' : 'archive',
+      inputDigest: digest('e'),
+    };
+    packet.context = {
+      ...packet.context,
+      layers: packet.context.layers.map((layer) =>
+        layer.kind === 'change-inputs'
+          ? {
+              ...layer,
+              content: JSON.stringify({
+                tasks: [{ acceptanceCriteria: [{ acceptanceId: 'a' }] }],
+                candidate: { checks: [{ name: 'unit', acceptanceIds: ['a'] }] },
+              }),
+            }
+          : layer,
+      ),
+    };
+    const { service, authority, invoke, workDispatcher } = executor();
+    Object.assign(authority, {
+      loadAuthoritativePacket: vi.fn().mockResolvedValue({ packet, intent: packet.claim }),
+    });
+    const checkpoint = {
+      intentId: packet.claim.intentId,
+      status: 'submitted',
+      hostInvocation: { invocationId: 'i', host: { id: 'host' }, packet: packet.identity },
+      pendingSubmission: {
+        submissionId: 's1',
+        payloadDigest: digest('d'),
+        outcome: {
+          schemaVersion: 1,
+          invocationId: 'i',
+          hostId: 'host',
+          packetDigest: packet.identity.packetDigest,
+          status: 'succeeded',
+          summary: 'Checked',
+          consumedLayerDigests: [digest('1'), digest('2')],
+          completedAt: '2026-11-01T00:00:00.000Z',
+          ...(kind === 'evidence.verify'
+            ? {
+                result: {
+                  schemaVersion: 1,
+                  kind: 'verification-review',
+                  inputDigest: digest('e'),
+                  entries: [{ acceptanceId: 'a', status: 'passed', evidenceRef: 'unit' }],
+                },
+              }
+            : {}),
+        },
+      },
+    } as unknown as Parameters<ManagedWorkExecutor['resumePendingOutcome']>[1];
+    await service.resumePendingOutcome('run-1', checkpoint);
+    expect(workDispatcher.acceptOutcome).toHaveBeenCalledWith({}, checkpoint.pendingSubmission);
+    expect(authority.markHostCompleted).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+    await expect(
+      service.resumePendingOutcome('run-1', { ...checkpoint, intentId: 'stale' }),
+    ).rejects.toThrow(/authoritative/);
+    expect(workDispatcher.acceptOutcome).toHaveBeenCalledTimes(1);
+  },
+);
+
 describe('Managed Work Executor Build contract', () => {
   it('rejects an incompatible external attempt before persisting a failed result (#146)', async () => {
     const { input, service, markHostCompleted, assertSubmissionCompatible, acceptOutcome } =
