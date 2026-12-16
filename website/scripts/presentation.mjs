@@ -5,8 +5,7 @@ const source = (file) => readFileSync(new URL('../src/' + file, import.meta.url)
 const escape = (value) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-function exhibit({ kind, command, rows }) {
-  if (command) return '<pre><code>' + escape(command) + '</code></pre>';
+function exhibit({ kind, rows }) {
   if (!rows) return '';
   if (kind === 'architecture') {
     return (
@@ -19,14 +18,10 @@ function exhibit({ kind, command, rows }) {
       '</ol>'
     );
   }
-  if (kind === 'case' || kind === 'evidence') {
-    return `<table><thead><tr><th>接口响应</th><th>设置页显示</th></tr></thead>
-      <tbody>${rows.map(([input, output]) => `<tr><td>${escape(input)}</td><td>${escape(output)}</td></tr>`).join('')}</tbody></table>`;
-  }
   return `<dl>${rows
     .map(
-      ([label, value, detail]) => `<div>
-    <dt>${escape(label)}</dt><dd>${escape(value)}${detail ? '<small>' + escape(detail) + '</small>' : ''}</dd>
+      ([label, value]) => `<div>
+    <dt>${escape(label)}</dt><dd>${escape(value)}</dd>
   </div>`,
     )
     .join('')}</dl>`;
@@ -64,6 +59,7 @@ export function presentation(chapters, base) {
   if (minutes !== 30) throw new Error('Check the presentation schedule: ' + minutes + ' minutes');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.ico">
 <title>Repoctopus 跨仓开发演示</title><style>${source('styles/workshop.css')}\n${source('styles/architecture.css')}</style></head>
 <body>
 <header><strong><img width="34" height="34" src="favicon.ico" alt=""> Repoctopus</strong>

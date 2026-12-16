@@ -134,14 +134,38 @@ main > .content-panel + .content-panel {
   text-decoration-thickness: 1px;
 }
 
-.sl-markdown-content .tablist-wrapper [role='tablist'] {
-  border-block-end-color: var(--docs-line);
+.sl-markdown-content .expressive-code pre[data-language='text'] code {
+  font-family: var(--sl-font);
+  font-size: 1rem;
+  line-height: 1.75;
 }
 
-.sl-markdown-content .tab > a {
-  min-height: 2.75rem;
-  font-size: 0.875rem;
-  padding-inline: clamp(0.5rem, 2vw, 1rem);
+.sl-markdown-content .expressive-code .frame.has-title .header {
+  min-height: 2.875rem;
+  align-items: center;
+}
+
+.sl-markdown-content .expressive-code .frame.has-title .copy {
+  inset-block-start: 0.25rem;
+  z-index: 2;
+}
+
+.sl-markdown-content .expressive-code .frame.has-title .copy button {
+  opacity: 1;
+  width: 6.5rem;
+  height: 2.375rem;
+  color: #a4ebd8;
+  background: transparent;
+}
+
+.sl-markdown-content .expressive-code .copy button::after {
+  content: '复制提示词';
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: none;
+  mask-image: none;
+  font: 600 0.875rem/1.4 var(--sl-font);
 }
 
 .overview-guides {

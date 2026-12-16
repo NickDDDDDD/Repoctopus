@@ -1,56 +1,45 @@
 ---
-title: 在 SigNoz 读懂团队工作流
-description: 接通数据、导入看板并用一组具体数据读懂四项指标。
+title: 在 SigNoz 查看团队工作流
+description: 配置数据接收地址，导入看板，核对任务数量、等待、失败与返工情况。
 ---
 
 import { version } from '../../../lib/release';
 
-想知道**现在该谁处理**，看[本机桌面](../dashboard/)。想知道**一周内大家常在哪一步返工**，用 SigNoz。下面假设团队已有可用的 SigNoz 服务。
-
-## 查看当前 Run
-
-排查某一次异常时，先按[桌面操作指南](../dashboard/#找到要处理的任务)核对任务和最后一次收到的进度。团队看板按时间范围统计，多条事件可能来自同一次工作。
+使用 SigNoz 查看一段时间内团队的等待和返工情况。开始前，向管理员索取 **OTLP/HTTP Collector 基础地址**，确认开发机和 CI 都能访问。这个地址通常与看板网址不同。
 
 ## 配置团队 SigNoz
 
-向管理员要 **OTLP/HTTP Collector 基础地址**。它负责接收数据，和你浏览看板的网页地址通常不同。把示例地址换成开发机和 CI 能访问的实际地址，合并到 Workspace 的 `repoctopus.yaml`。
-
-```yaml
-telemetry:
-  endpoint: https://signoz-collector.example.internal/otlp
+```text
+请帮我配置 Repoctopus 向团队 SigNoz 上报数据。先向我确认 OTLP/HTTP Collector 基础地址，检查现有设置，给我看 repoctopus.yaml 中 telemetry.endpoint 的改动。保留其他配置，不要把凭据写入仓库。
 ```
 
-自托管直连常用 HTTP 端口 `4318`。工具会追加 `/v1/logs` 等路径，配置时不要再拼一次。网关需要认证时，通过进程环境注入 `OTEL_EXPORTER_OTLP_HEADERS`。不要把凭据提交到 Git。
+基础地址无需附加 `/v1/logs`。需要认证时，通过进程环境提供 `OTEL_EXPORTER_OTLP_HEADERS`。
 
-**先用一条日志确认接收成功。** 在下次真实工作发生后，在 Logs Explorer 选中对应时间段，按 `service.name = 'repoctopus-runtime'` 查找 `change.lifecycle.transitioned`。若团队设置过 `OTEL_SERVICE_NAME`，用实际服务名。没有数据时，先核对时间范围、Collector 地址、网络和认证。[逐项排查](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#确认-signoz-已收到数据)
+下一次工作流进入新阶段后，在 **Logs Explorer** 选择对应时间段，找到服务 `repoctopus-runtime` 下的 `change.lifecycle.transitioned` 事件。团队设置过 `OTEL_SERVICE_NAME` 时，用实际服务名。没有数据时，依次核对时间范围、接收地址、网络和认证。[排查数据接收](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#确认-signoz-已收到数据)
 
 ## 导入工作流健康看板
 
-打开 <a href={`https://github.com/NickDDDDDD/Repoctopus/blob/v${version}/deploy/signoz/workflow-health.json`}>当前版本的看板文件</a>，下载原始 JSON。在 SigNoz 选择 **Dashboards → New dashboard → Import JSON**。全局安装的 Windows 用户也能这样定位文件。
+下载<a href={`https://github.com/NickDDDDDD/Repoctopus/blob/v${version}/deploy/signoz/workflow-health.json`}>当前版本的看板文件</a>原始 JSON。在 SigNoz 选择 **Dashboards → New dashboard → Import JSON**，导入文件并选定统计时段。
 
-```powershell
-Join-Path (npm.cmd root --global) 'repoctopus/deploy/signoz/workflow-health.json'
-```
+## 判断等待、失败和返工
 
-## 用四次任务读懂四个数字
+| 面板 | 你要核对什么 |
+| --- | --- |
+| 启动数与配置 | 按 Workspace 和 Run 去重后，比较不同执行、测试和隔离方式的使用情况 |
+| 终态失败率 | 查看已完成或最终失败的任务中有多少最终失败，过程中的检查失败另算 |
+| 未结束占比 | 查找统计时段内启动但尚未结束的任务，按阶段、原因和停留时间排查 |
+| 平均回退次数 | 查看每次完成平均退回 Build 或 Design 的次数，同阶段重试另算 |
 
-假设本周共启动四次任务。三次完成，其中第一次从 Verify 回到 Build 两次，第二次从 Build 回到 Design 一次，第三次没有回退。第四次还在等待审批。没有其他任务。
+## 查看当前 Run
 
-| 面板 | 例子里的结果 | 读数时要注意 |
-| --- | --- | --- |
-| 启动数与配置 | 4 次 | 按 Workspace 和 Run 去重，按执行、测试、隔离方式分组 |
-| 终态失败率 | 0 / 3 | 分母是窗口内完成或最终失败的任务，过程中的检查失败另算 |
-| 未结束占比 | 1 / 4 | 看窗口内启动的任务，按最后观测到的阶段、状态和原因找出等待 |
-| 平均回退次数 | 3 / 3 = 1 | 每次完成平均退到 Build 约 0.67 次，退到 Design 约 0.33 次，同阶段重试不计 |
-
-第四个任务还在等审批，没有进入统计终态。只看失败率会漏掉它，需要同时查看未结束任务的阶段和停留时间。
+排查单次任务时，按[桌面操作指南](../dashboard/#找到要处理的任务)核对编号和最近进度。同一次 Run 可能产生多条事件。
 
 ## 查看已归档 Change 的交付数据
 
-在 Logs 的 `change.lifecycle.transitioned` 中筛选 `repoctopus.observation.attribute.transition_id = archive.completed`，用 `repoctopus.event.id` 去重。以下字段都有 `repoctopus.observation.attribute.` 前缀。
+在 Logs 中筛选 `change.lifecycle.transitioned` 事件，将 `repoctopus.observation.attribute.transition_id` 限定为 `archive.completed`，用 `repoctopus.event.id` 去重。以下字段都有 `repoctopus.observation.attribute.` 前缀。
 
-- `archive_agent_host` 表示发起发布的助手来源。没有识别出来时可能显示 `unknown`。
-- `archive_code_lines_changed` 是业务代码新增和删除行数之和，排除文档、规格和二进制文件。
-- `archive_tokens_total` 依赖助手提供完整用量。缺值不能当成零。
+- `archive_agent_host` 表示发起发布的 Agent 来源，无法识别时可能显示 `unknown`。
+- `archive_code_lines_changed` 统计业务代码新增和删除行数，排除文档、规格和二进制文件。
+- `archive_tokens_total` 依赖 Agent 提供完整用量，缺值不能当作零。
 
 [完整字段与统计口径](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#归档成功后的-change-指标)

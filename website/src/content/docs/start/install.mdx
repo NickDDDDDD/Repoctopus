@@ -1,73 +1,36 @@
 ---
 title: 安装与升级
-description: 在终端装好 Repoctopus，验证版本，再决定是加入团队还是首次接入。
+description: 让 Agent 检查开发环境、安装团队指定的 Repoctopus 版本并验证结果。
 ---
 
-import { Code, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Code } from '@astrojs/starlight/components';
 import { version, release, download, cliPackage, desktopPackage } from '../../../lib/release';
 
-先让终端认得 `repoctopus` 这条命令。安装一次后，你可以在不同项目中使用它。让编码助手识别项目是下一步。
+打开能在本机执行操作的编码 Agent，发送下面的提示词。团队指定了版本或提供了安装包时，把版本号或文件路径一起发给它。已有未完成的任务，先看[从旧版升级](#从旧版升级)。
 
-**已经装过？** 先运行 `repoctopus.cmd --version`。版本符合团队要求就跳到[选择下一步](#选择下一步)。需要换版本时先看[升级注意事项](#从旧版升级)。
+## 安装 Repoctopus
 
-## 检查电脑上的工具
+默认使用 <a href={release}>v{version} 发布页</a>的 <a href={`${download}/${cliPackage}`}>{cliPackage}</a>。安装后可在多个项目使用。
 
-打开 Windows PowerShell，依次运行下面两行。
+<Code lang="text" code={`请帮我安装 Repoctopus CLI。先检查现有版本、Git 和 Node.js。Node.js 需要 22.16 或更新的 22.x 版本，或 24 及以上。优先用我提供的版本或安装包，默认使用 ${download}/${cliPackage}\n版本已符合要求时跳过安装。否则用 npm 全局安装，禁用安装脚本并启用 legacy-peer-deps。最后核对实际路径、版本和帮助输出。`} />
 
-```powershell
-git --version
-node --version
-```
+确认 Agent 报告的版本与选定的版本一致，且能打开帮助。缺少 [Git](https://git-scm.com/downloads) 或 [Node.js](https://nodejs.org/) 时，安装后重新打开 Agent。没有全局写入权限时，可让 Agent [安装到用户目录](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/install.md#安装到用户目录)。
 
-第一行应显示 Git 版本，第二行应显示 Node.js 22.16 或更新的 22.x，或 24 及以上。提示找不到命令时，先安装 [Git](https://git-scm.com/downloads) 和 [Node.js](https://nodejs.org/)，重开终端再试。
+### 只想临时试用
 
-## 安装 CLI
-
-下面的命令使用 <a href={release}>v{version} 发布包</a>。团队指定其他版本时，请用团队提供的文件。三种方式选一种。要每天在 Agent 里使用，选前两种之一。
-
-<Tabs syncKey="cli-install">
-  <TabItem label="直接安装">
-    在任意目录打开 PowerShell，复制这一行。
-    <Code lang="powershell" code={`npm.cmd install --global --ignore-scripts --legacy-peer-deps ${download}/${cliPackage}`} />
-  </TabItem>
-  <TabItem label="我有 .tgz 文件">
-    在 <a href={release}>发布页的 Assets</a> 下载 <code>{cliPackage}</code>，或取团队发给你的包。不用解压，在文件所在的目录执行。
-    <Code lang="powershell" code={`npm.cmd install --global --ignore-scripts --legacy-peer-deps .\\${cliPackage}`} />
-    npm 还要从软件源获取依赖。找不到文件时，用 `Get-ChildItem *.tgz` 核对目录和文件名。
-  </TabItem>
-  <TabItem label="只想试一下">
-    用 npx 在任意目录查看帮助。这条命令只对本次调用生效，后面的教程默认已经全局安装。
-    <Code lang="powershell" code={`npx.cmd --yes --ignore-scripts --legacy-peer-deps --package=${download}/${cliPackage} repoctopus --help`} />
-  </TabItem>
-</Tabs>
-
-macOS 或 Linux 用户把命令里的 `npm.cmd`、`npx.cmd`、`repoctopus.cmd` 分别换成 `npm`、`npx`、`repoctopus`。本地文件路径用 `./` 开头。
-
-## 检查 CLI 能运行
-
-全局安装后，新开终端。即使离开下载目录，下面两行也应该正常工作。
-
-```powershell
-repoctopus.cmd --version
-repoctopus.cmd --help
-```
-
-**通过标志**　版本与所装的包一致，第二行显示 `Usage: repoctopus ...`。
-
-- 找不到命令，运行 `npm.cmd prefix --global`，确认输出目录在用户 `Path` 中，重开终端。没有全局写权限可[安装到用户目录](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/install.md#安装到用户目录)。
-- 仍显示旧版本，运行 `where.exe repoctopus.cmd`，检查是否有另一个安装位置排在前面。
+<Code lang="text" code={`请用 npx 临时运行 ${download}/${cliPackage} 中的 Repoctopus，禁用安装脚本并启用 legacy-peer-deps。只显示版本和帮助，不做全局安装，也不初始化项目。`} />
 
 ## 选择下一步
 
-- 同事已经给了你项目入口，去[加入已有团队](../join-team/)。
-- 你要为团队建立入口，去[首次接入项目](../quickstart/)。
+- 团队已经建好 Workspace，去[加入已有团队](../join-team/)。
+- 你负责建立项目入口，去[首次接入项目](../quickstart/)。
 
 ## 安装可选桌面端
 
-想随时看到助手在做什么？Windows x64 用户可在同一发布页下载 <code>{desktopPackage}</code>，用 <a href={`${download}/SHA256SUMS`}>SHA256SUMS</a> 核对后安装。启动或恢复任务时，命令行工具会尝试打开[桌面看板](../../team/dashboard/)。不装看板也能开发和审批。
+使用 Windows x64 时，可下载 <a href={`${download}/${desktopPackage}`}>{desktopPackage}</a>。用 <a href={`${download}/SHA256SUMS`}>SHA256SUMS</a> 核对文件后安装。启动或恢复任务时，Repoctopus 会尝试打开[桌面看板](../../team/dashboard/)。开发和审批无需安装看板。
 
 ## 从旧版升级
 
-1. 还有没完成的任务时，优先用原版本交付。如果 v0.1.10 在归档前反复重派 Design，请先看[专用恢复步骤](../../workflow/recover/#从-v0110-恢复归档前的-design-返修)。
-2. 用上面的安装命令装新包，重新核对版本。使用 npx 时更新命令里的完整下载地址。
-3. 沿用原团队配置和规格库。需要新入口时，在已有项目中[更新宿主 Skill](../../team/skills/#更新已有-workspace-的宿主-skill)，再打开新会话。
+优先用原版本完成进行中的任务。需要中途升级时，先[检查原任务能否继续](../../workflow/recover/#升级后继续原任务)。旧版反复要求返修设计时，查看 [v0.1.10 恢复说明](../../workflow/recover/#从-v0110-恢复归档前的-design-返修)。
+
+确认可以升级后，把团队版本发给 Agent，使用[安装提示词](#安装-repoctopus)。保留原来的团队配置和规格库。升级后若缺少入口，[更新宿主 Skill](../../team/skills/#更新已有-workspace-的宿主-skill) 再打开新会话。

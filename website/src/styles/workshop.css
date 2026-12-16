@@ -131,8 +131,7 @@ h1,
 h2,
 p,
 dl,
-dd,
-pre {
+dd {
   margin: 0;
 }
 h1 {
@@ -175,9 +174,7 @@ section a:hover {
   color: var(--mint);
   text-decoration: underline;
 }
-dl,
-table,
-pre {
+dl {
   margin-top: clamp(1rem, 5vh, 4rem);
 }
 dl > div {
@@ -186,8 +183,7 @@ dl > div {
   gap: 3%;
   padding: 0.58em 0;
 }
-dl > div + div,
-tbody tr {
+dl > div + div {
   border-top: 1px solid var(--line);
 }
 dt {
@@ -198,8 +194,7 @@ dd {
   color: var(--paper);
 }
 .pair dl,
-.route dl,
-.stats dl {
+.route dl {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -209,14 +204,12 @@ dd {
   gap: 8%;
 }
 .pair dl > div,
-.route dl > div,
-.stats dl > div {
+.route dl > div {
   display: block;
   border: none;
 }
 .pair dt,
-.route dt,
-.stats dt {
+.route dt {
   font-size: 1.32em;
   margin-bottom: 0.42em;
 }
@@ -259,50 +252,6 @@ dd {
 }
 .route dl > div:nth-child(-n + 2) dd {
   color: var(--mint);
-}
-.stats dt {
-  font-size: 2.35em;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-.stats small {
-  display: block;
-  margin-top: 0.6em;
-  color: var(--soft);
-  font-size: 0.79em;
-}
-.close .lead {
-  color: var(--mint);
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-th {
-  font-size: 0.83em;
-  color: var(--soft);
-  font-weight: 500;
-}
-th,
-td {
-  width: 50%;
-  padding: 0.48em 0;
-}
-td:last-child {
-  color: var(--mint);
-  font-weight: 650;
-}
-.case td {
-  font-size: 1.3em;
-}
-pre {
-  white-space: pre-wrap;
-  color: var(--mint);
-  font-size: 1.24em;
-}
-code {
-  font-family: Consolas, monospace;
 }
 .takeaway {
   color: var(--soft);
@@ -401,13 +350,11 @@ dialog button span {
     gap: 0.2em;
   }
   .pair dl,
-  .stats dl,
   .route dl {
     display: block;
     margin-block: 1em;
   }
   .pair dl > div + div,
-  .stats dl > div + div,
   .route dl > div + div {
     border-top: 1px solid var(--line);
   }
@@ -423,13 +370,8 @@ dialog button span {
   .route dt::before {
     display: none;
   }
-  .pair dt,
-  .stats dt {
+  .pair dt {
     margin-bottom: 0.1em;
-  }
-  .case td,
-  pre {
-    font-size: 1em;
   }
   .speaker #schedule {
     font-size: 0.88em;

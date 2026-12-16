@@ -1,54 +1,32 @@
 ---
 title: 什么时候用 Hotfix
-description: 用一个已知缺陷判断能否缩短流程，并在范围扩大时保留原来的工作。
+description: 判断能否按已有约定修复缺陷，审阅修复范围，并在范围扩大时切回完整流程。
 ---
 
-原来的规格已经写清「没有渠道时显示未知」，上线后页面却显示 `undefined`。你能复现，而且只需要修正旧行为。这是适合 **Hotfix** 的例子。
-
-如果需求变成「让管理员能切换渠道」，团队需要确定权限、写接口和审计方式。即使只加一个按钮，也应走[完整流程](../change/)。
+已有明确的预期行为、能复现问题、修复范围局部且无需改变接口约定或架构时，可以选择 **Hotfix**。需要新增行为或重新确定需求时，走[完整流程](../change/)。
 
 <span id="开始一个-hotfix"></span>
 
-## 请助手复现已有缺陷
+## 确认修复范围
 
-在 Workspace 里选择 `repoctopus`，把下面的例子换成你遇到的问题。
+在 Workspace 选择 `repoctopus`。可以附上问题单、复现步骤或经过脱敏的错误信息。
 
-> 这次走 Hotfix。用不含 channel 字段的旧响应打开设置页，实际显示 undefined，按已有约定应显示「未知」。请先复现，再修正显示，并确认有渠道时仍显示原值。
+```text
+请用 repoctopus 帮我判断这个缺陷是否适合 Hotfix。先向我了解复现步骤、实际结果和预期结果，对照已有规格和代码，说明修复范围及回归检查。等我确认流程后再启动。
+```
 
-如果助手先推荐 Hotfix，你明确选择后才会启动。接着审阅 Open 里的提案、规格、方案和任务，确认修复边界足够小。
+选择 Hotfix 后，在 Open 一次审阅提案、规格、方案和任务。批准后由当前 Agent 直接实现，省去单独的 Design 审批。
 
-## 少了哪一步
+## 核对回归结果
 
-| 流程 | 批准 Open 后 |
-| --- | --- |
-| 完整流程 | 单独审阅并批准 Design，再实现 |
-| Hotfix | 按 Open 里已审阅的方案直接实现 |
-
-Hotfix 由当前助手直接修复（`autonomous + direct`）。看回归结果时，核对「旧响应显示未知」和「有值时照常显示」两项。仍然需要 Verify 和 Archive。
+确认原问题已解决，相关行为仍符合约定。Hotfix 仍需完成 Verify 验收和 [Archive 交付](../deliver/)。
 
 <span id="在同一-run-升级"></span>
 
-## 修着修着发现要改接口
+## 修复范围扩大时
 
-先停下来确认扩大的范围。让助手在**同一次 Run** 升级到完整流程，拿到新的 Design 并审阅后再继续。仅仅是会话中断时，[恢复原 Run](../recover/) 就够了。
-
-<details>
-<summary>在终端手动启动或升级</summary>
-
-只有确认要启动真实修复、目标分支和隔离方式已准备好时，才运行下面这段。
-
-```powershell
-$changeId = Read-Host '本次 Change ID'
-$target = Read-Host '目标分支'
-$isolation = Read-Host '隔离方式（current、branch 或 worktree）'
-repoctopus.cmd run start --change $changeId --target $target --isolation $isolation --mode hotfix --json
+```text
+请在安全的位置暂停当前 Hotfix，说明新增范围和风险。等我确认后，在同一个 Run 升级到完整流程，展示新的 Design 供我审阅，不要另开任务。
 ```
 
-已有 Hotfix 需要升级时，只运行下面这段。
-
-```powershell
-$runId = Read-Host '原 Run ID'
-repoctopus.cmd run revise-strategy --run $runId --mode full --json
-```
-
-</details>
+如果只是会话中断，直接[恢复原 Run](../recover/)。

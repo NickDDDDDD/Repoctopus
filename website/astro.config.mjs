@@ -18,7 +18,10 @@ export default defineConfig({
       customCss: ['./src/styles/docs.css'],
       expressiveCode: {
         themes: ['github-dark-dimmed'],
-        defaultProps: { wrap: true },
+        defaultProps: {
+          wrap: true,
+          overridesByLang: { text: { title: '发给 Agent' } },
+        },
         styleOverrides: {
           borderColor: '#344154',
           borderRadius: '0.625rem',
@@ -62,7 +65,7 @@ export default defineConfig({
         {
           label: '参考',
           items: [
-            { label: '常用 CLI 命令', slug: 'reference/cli' },
+            { label: '常用 Agent 提示词', slug: 'reference/cli' },
             { label: '按问题找手册', slug: 'reference/guides' },
           ],
         },
