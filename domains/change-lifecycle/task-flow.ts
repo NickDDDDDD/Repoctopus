@@ -1,3 +1,6 @@
+import { assertCandidateChecks, type TaskCandidate } from './task-acceptance.js';
+import { approvedAcceptanceSet } from './acceptance-coverage.js';
+import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import { isProtectedBranch } from '../delivery/branch-policy.js';
@@ -16,6 +19,7 @@ import { runtimeWritePathMatches } from './work-guard.js';
 
 type Digest = `sha256:${string}`;
 export interface TaskScope {
+  requireIndependentReview?: boolean;
   writeScopes: readonly { repositoryId: string; paths: readonly string[] }[];
   constraints: readonly string[];
 }
@@ -33,6 +37,8 @@ export function createShapeScope(
 ): ShapeScope {
   const { intent, binding, writeScopes, constraints } = input;
   if (
+    (input.requireIndependentReview !== undefined &&
+      typeof input.requireIndependentReview !== 'boolean') ||
     binding.intentDigest !== intent.semanticDigest ||
     !Array.isArray(input.writeScopes) ||
     !Array.isArray(input.constraints) ||
@@ -76,6 +82,7 @@ export function createShapeScope(
     },
     writeScopes: writeScopes.map(({ repositoryId, paths }) => ({ repositoryId, paths })),
     constraints,
+    ...(input.requireIndependentReview ? { requireIndependentReview: true } : {}),
   };
   const digest: Digest = `sha256:${createHash('sha256').update(canonicalJson(stable)).digest('hex')}`;
   return structuredClone({ ...stable, digest });
@@ -102,10 +109,7 @@ interface Proposal {
   proposalDigest: Digest;
   inputDigest: Digest;
 }
-export interface TaskCandidate {
-  commits: readonly { repositoryId: string; head: string }[];
-  taskIds: readonly string[];
-}
+export type { TaskCandidate } from './task-acceptance.js';
 export type TaskObservation =
   | (Proposal & {
       kind: 'shape-proposed';
@@ -122,7 +126,13 @@ export type TaskObservation =
       work: WorkDescriptor;
       verificationInput: VerificationInput;
     }
-  | { kind: 'tasks-rework'; expectedRevision: number; reason: string };
+  | {
+      kind: 'tasks-rework';
+      expectedRevision: number;
+      reason: string;
+      attemptId?: string;
+      affectedTaskIds?: readonly string[];
+    };
 
 export function completedTasks(tasks: readonly SpecificationTask[], candidate: TaskCandidate) {
   if (
@@ -219,6 +229,7 @@ export function reduceTasks(
       assertSpecificationTaskAcceptance(observation.tasks);
       const { scope, tasks, requestId, proposalDigest, inputDigest } = observation;
       const pending = next('shape', 'waiting');
+      delete pending.rework;
       delete pending.workspaceIntent;
       delete pending.planningDigest;
       return {
@@ -268,6 +279,7 @@ export function reduceTasks(
       delete revised.planningDigest;
       delete revised.verificationInput;
       delete revised.candidate;
+      delete revised.rework;
       revised.tasks = [];
       return revised;
     }
@@ -285,7 +297,18 @@ export function reduceTasks(
       )
         throw new Error('Candidate does not match current Build');
       const tasks = completedTasks(current.tasks, candidate);
+      assertCandidateChecks(
+        tasks,
+        candidate,
+        current.rework?.reusableChecks,
+        current.scope.requireIndependentReview,
+      );
+      const approved = approvedAcceptanceSet(tasks);
       if (
+        verificationInput.candidateDigest !== evidenceInputDigest(candidate) ||
+        verificationInput.acceptanceSetHash !== approved.acceptanceSetHash ||
+        canonicalJson(verificationInput.acceptanceCriteria) !==
+          canonicalJson(approved.acceptanceCriteria) ||
         verificationInput.taskRevisions.length !== tasks.length ||
         tasks.some(
           (task) =>
@@ -295,12 +318,34 @@ export function reduceTasks(
         )
       )
         throw new Error('Verification requires the original approved Tasks');
-      return { ...next('verify'), candidate, tasks, verificationInput, currentWork: work };
+      const verify = next('verify');
+      delete verify.rework;
+      return { ...verify, candidate, tasks, verificationInput, currentWork: work };
     }
     case 'tasks-rework': {
-      if (current.phase !== 'verify' || current.status !== 'running' || !observation.reason.trim())
+      if (
+        !current.candidate ||
+        current.phase !== 'verify' ||
+        current.status !== 'running' ||
+        !observation.reason.trim()
+      )
         throw new Error('Only Verify can return a candidate for rework');
       const build = next('build');
+      const affected = new Set<string>();
+      build.tasks = (current.tasks ?? []).map((task) => {
+        if (!observation.affectedTaskIds?.includes(task.taskId)) return task;
+        task.acceptanceCriteria.forEach((c) => affected.add(c.acceptanceId));
+        return { ...task, status: 'pending', completion: null };
+      });
+      build.rework = {
+        ...(observation.attemptId ? { attemptId: observation.attemptId } : {}),
+        reason: observation.reason,
+        commits: current.candidate.commits,
+        reusableChecks: current.candidate.checks.filter(
+          (check) =>
+            check.result === 'passed' && !check.acceptanceIds.some((id) => affected.has(id)),
+        ),
+      };
       delete build.verificationInput;
       delete build.candidate;
       return build;

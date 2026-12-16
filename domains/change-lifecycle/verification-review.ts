@@ -22,6 +22,7 @@ export function assertVerificationReview(
   value: unknown,
   digest: string,
   ids: readonly string[],
+  checks?: readonly { name: string; acceptanceIds: readonly string[] }[],
 ): asserts value is VerificationReview {
   const remaining = new Set(ids);
   if (
@@ -39,19 +40,26 @@ export function assertVerificationReview(
     throw new Error(
       'Verify received a stale inputDigest. Review the current change-inputs before resubmitting.',
     );
+  const errors: string[] = [];
   for (const entry of value.entries) {
     if (
       !record(entry, ['acceptanceId', 'status', 'evidenceRef']) ||
       typeof entry.acceptanceId !== 'string'
-    )
-      throw new Error('Verify entries require acceptanceId, status and evidenceRef');
+    ) {
+      errors.push('Verify entries require acceptanceId, status and evidenceRef');
+      continue;
+    }
     const id = entry.acceptanceId;
     if (!remaining.delete(id)) {
-      if (ids.includes(id)) throw new Error(`Verify duplicate acceptanceId: ${id}`);
-      throw new Error('Verify entry is outside the approved acceptance criteria');
+      errors.push(
+        ids.includes(id)
+          ? `Verify duplicate acceptanceId: ${id}`
+          : 'Verify entry is outside the approved acceptance criteria',
+      );
+      continue;
     }
     if (entry.status !== 'passed')
-      throw new Error(
+      errors.push(
         `Verify requires a passed result for ${id}. Report failures or unknowns as blockers.`,
       );
     if (
@@ -59,12 +67,18 @@ export function assertVerificationReview(
       !entry.evidenceRef.trim() ||
       entry.evidenceRef.length > 512
     )
-      throw new Error(`Verify requires a nonempty evidenceRef (max 512 characters) for ${id}`);
+      errors.push(`Verify requires a nonempty evidenceRef (max 512 characters) for ${id}`);
+    else if (
+      checks &&
+      !checks.some((c) => c.name === entry.evidenceRef && c.acceptanceIds.includes(id))
+    )
+      errors.push(`Verify evidenceRef must name a candidate check covering ${id}`);
   }
   if (remaining.size)
-    throw new Error(
-      `Verify missing acceptanceId: ${[...remaining].slice(0, 8).join(', ')}. Complete the review on the same invocation.`,
+    errors.push(
+      `Verify missing acceptanceId: ${[...remaining].join(', ')}. Complete the review on the same invocation.`,
     );
+  if (errors.length) throw new Error(errors.join(' '));
 }
 
 // A wildcard describes a gate on the entire candidate, not fault ownership.

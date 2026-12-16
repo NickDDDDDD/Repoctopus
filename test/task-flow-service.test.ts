@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import { it, expect, vi } from 'vitest';
+import { EvidenceCoordinator } from '../services/evidence-coordinator.js';
 import { WorkflowRuns } from '../services/workflow-runs.js';
 import { SpecificationPlanning } from '../services/specification-planning.js';
 import {
@@ -27,7 +28,7 @@ import { verificationInputFixture, evidenceNodeInputFixture } from './helpers/ev
 import { hostStep } from '../app/cli/host-step.js';
 
 it.each(['full', 'hotfix'] as const)(
-  'starts %s Shape and submits a read-only candidate through real approval and Run stores',
+  'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (mode) => {
     const root = await temporaryDirectory('rp-shape-service-');
     const context = new Context();
@@ -58,14 +59,22 @@ it.each(['full', 'hotfix'] as const)(
             {
               id: 'verify',
               nodes: [
-                {
-                  id: 'check',
-                  type: 'command',
-                  repository: repositoryId,
-                  covers: ['*'],
-                  executable: 'node',
-                  args: ['--version'],
-                },
+                mode === 'hotfix'
+                  ? {
+                      id: 'review',
+                      type: 'host-review',
+                      repository: repositoryId,
+                      covers: ['*'],
+                      required: true,
+                    }
+                  : {
+                      id: 'check',
+                      type: 'command',
+                      repository: repositoryId,
+                      covers: ['*'],
+                      executable: 'node',
+                      args: ['--version'],
+                    },
               ],
             },
           ],
@@ -132,7 +141,7 @@ it.each(['full', 'hotfix'] as const)(
       const contributors = { snapshot: () => ({ contributors: [] }) };
       const taskSet = parseSpecificationTasks(
         changeId,
-        '- [ ] 1.1 Read outputs\n  **Acceptance:** Outputs match.\n',
+        '- [ ] 1.1 Read outputs\n  **Acceptance:** Outputs match.\n- [ ] 1.2 Inspect logs\n  **Acceptance:** No warnings.\n',
       );
       const skill = verificationInputFixture('fixture').skills[0]!;
       const recordWorkCreated = vi.fn();
@@ -158,8 +167,13 @@ it.each(['full', 'hotfix'] as const)(
         adapters: {},
         inputArtifactDigests: [],
       });
+      const store = new FileRuntimeStore(root);
+      const machinePlan = vi.fn().mockResolvedValue({ plan, fingerprint });
+      const checkClean = vi.fn().mockResolvedValue(true);
       Object.assign(context, {
-        runStore: new FileRuntimeStore(root),
+        runStore: store,
+        evidenceAdapters: { create: () => ({}) },
+        delivery: { validateArchiveIntent: vi.fn() },
         compositionIdentity: { current: compositionFixture },
         workflowTelemetry: { async export() {} },
         workDispatcher: contributors,
@@ -187,7 +201,9 @@ it.each(['full', 'hotfix'] as const)(
                 },
               ],
             }),
-          isCheckoutClean: vi.fn().mockResolvedValue(true),
+          isCheckoutClean: checkClean,
+          isAncestor: vi.fn().mockResolvedValue(true),
+          commitPaths: vi.fn().mockResolvedValue(['src/demo.ts']),
           readTrackedInputs: vi.fn().mockResolvedValue([]),
         },
         specification: {
@@ -216,18 +232,38 @@ it.each(['full', 'hotfix'] as const)(
             })),
         },
         teamSkillComposition: {
-          resolveWork: vi.fn().mockResolvedValue({
-            effectiveComposition: { digest, works: [] },
-            actionSkill: { ...skill, name: 'repoctopus-verify-change' },
-            augmentationSkills: [{ ...skill, name: 'code-review' }],
-          }),
+          resolveWork: vi.fn((_definition, kind) =>
+            Promise.resolve(
+              kind === 'specification.close'
+                ? {
+                    effectiveComposition: { digest, works: [] },
+                    actionSkill: { ...skill, name: 'repoctopus-archive-change' },
+                    augmentationSkills: [],
+                  }
+                : {
+                    effectiveComposition: { digest, works: [] },
+                    actionSkill: { ...skill, name: 'repoctopus-verify-change' },
+                    augmentationSkills: [{ ...skill, name: 'code-review' }],
+                  },
+            ),
+          ),
         },
-        evidenceCoordinator: {
-          compile: vi.fn().mockResolvedValue(plan),
-          plan: vi.fn().mockResolvedValue({ plan, fingerprint }),
+        ...(mode === 'full'
+          ? {
+              evidenceCoordinator: {
+                compile: vi.fn().mockResolvedValue(plan),
+                plan: machinePlan,
+              },
+            }
+          : {}),
+        workExecutionAuthority: {
+          recordContinuation: vi.fn(),
+          recordSkillComposition: async () => {},
+          recordWorkCreated,
         },
-        workExecutionAuthority: { recordSkillComposition: async () => {}, recordWorkCreated },
       });
+      const evidence =
+        mode === 'hotfix' ? new EvidenceCoordinator(context, { workspaceRoot: root }) : null;
       new SpecificationPlanning(context, { workspaceRoot: root });
       const service = new WorkflowRuns(context, {
         workspaceRoot: root,
@@ -256,8 +292,9 @@ it.each(['full', 'hotfix'] as const)(
       const shape = {
         runId,
         isolation: 'branch' as const,
-        writeScopes: [],
-        constraints: ['Read only'],
+        requireIndependentReview: mode === 'full',
+        writeScopes: mode === 'hotfix' ? [{ repositoryId, paths: ['src/**'] }] : [],
+        constraints: ['Read only outside authorized paths'],
         specBehaviorChanged: false,
       };
       if (mode === 'hotfix')
@@ -323,7 +360,17 @@ it.each(['full', 'hotfix'] as const)(
       const submission = {
         runId,
         expectedRevision: 4,
-        candidate: { taskIds: ['1.1'], commits: [{ repositoryId, head }] },
+        candidate: {
+          implementationRunnerId: 'builder',
+          checks: taskSet.tasks.map((task) => ({
+            name: 'read-' + task.taskId,
+            result: 'passed' as const,
+            note: task.taskId === '1.1' ? 'Outputs match' : 'No warnings',
+            acceptanceIds: task.acceptanceCriteria.map((c) => c.acceptanceId),
+          })),
+          taskIds: ['1.1', '1.2'],
+          commits: [{ repositoryId, head }],
+        },
       };
       await expect(
         service.submitCandidate({
@@ -331,6 +378,12 @@ it.each(['full', 'hotfix'] as const)(
           candidate: { ...submission.candidate, commits: [{ repositoryId, head: 'c'.repeat(40) }] },
         }),
       ).rejects.toThrow(/HEAD/);
+      await expect(
+        service.submitCandidate({
+          ...submission,
+          candidate: { ...submission.candidate, checks: [] },
+        }),
+      ).rejects.toThrow(/Missing acceptanceIds/);
       const result = await service.submitCandidate(submission);
       expect(result.value.changeLifecycle).toMatchObject({
         phase: 'verify',
@@ -339,6 +392,200 @@ it.each(['full', 'hotfix'] as const)(
       });
       await service.submitCandidate(submission);
       expect(recordWorkCreated).toHaveBeenCalledTimes(1);
+      if (!evidence) {
+        expect(machinePlan).toHaveBeenCalledTimes(2);
+        expect(view.presentation?.messageMarkdown).toContain('Independent Verify runner required');
+        await expect(
+          service.claimWork({
+            runId,
+            adapter: 'process',
+            executor: { actorId: 'test', runnerId: 'builder', authenticated: true, source: 'cli' },
+          }),
+        ).rejects.toThrow(/independent/);
+        return;
+      }
+      // Supply a managed host checkpoint. Use the real Evidence and Run stores
+      // through Archive preflight, keeping Git and publication outside this test.
+      const seedReview = async (status: 'succeeded' | 'failed') =>
+        store.commitGuarded(runId, ({ state, trajectory }) => {
+          const work = state.changeLifecycle!.currentWork!;
+          const { workId, checkEpoch, inputDigest } = work;
+          const packet = {
+            schemaVersion: 1 as const,
+            packetDigest: digest,
+            packetId: digest,
+            contextDigest: digest,
+          };
+          const stateVersion = state.stateVersion + 1;
+          const timestamp = new Date().toISOString();
+          const claim = { runId, workId, checkEpoch, inputDigest, attempt: 1, claimToken: digest };
+          return {
+            value: undefined,
+            state: {
+              ...state,
+              stateVersion,
+              workExecution: {
+                ...claim,
+                schemaVersion: 3,
+                packet,
+                updatedAt: timestamp,
+                intentId: 'intent',
+                status: 'validated',
+                validatorId: work.validatorProfile.id,
+                receiptId: 'host-' + checkEpoch,
+                continuation: 'wait',
+                actionOutcome: {
+                  ...claim,
+                  schemaVersion: 2,
+                  outcomeId: digest,
+                  status,
+                  summary: status,
+                },
+                hostOutcome: {
+                  schemaVersion: 1,
+                  hostId: 'builder',
+                  invocationId: 'test',
+                  packetDigest: digest,
+                  status,
+                  summary: status,
+                  completedAt: timestamp,
+                  consumedLayerDigests: [],
+                  ...(status === 'succeeded'
+                    ? {
+                        result: {
+                          kind: 'verification-review' as const,
+                          schemaVersion: 1 as const,
+                          inputDigest,
+                          entries: submission.candidate.checks.flatMap((c) =>
+                            c.acceptanceIds.map((acceptanceId) => ({
+                              acceptanceId,
+                              status: 'passed' as const,
+                              evidenceRef: c.name,
+                            })),
+                          ),
+                        },
+                      }
+                    : {
+                        findings: [
+                          {
+                            kind: 'implementation_failure' as const,
+                            code: 'warning',
+                            taskIds: ['1.2'],
+                            summary: 'Found warnings',
+                          },
+                        ],
+                      }),
+                },
+              },
+            },
+            event: {
+              schemaVersion: 1,
+              type: 'work.outcome-accepted',
+              eventId: 'host-' + checkEpoch,
+              runId,
+              stateVersion,
+              sequence: trajectory.length + 1,
+              timestamp,
+              compositionDigest: state.composition.compositionDigest,
+              data: {},
+            },
+          };
+        });
+      await seedReview('failed');
+      const failed = await service.verifyChange({ runId });
+      expect(failed.value).toMatchObject({
+        gate: 'blocked',
+        run: {
+          changeLifecycle: {
+            phase: 'build',
+            evidence: { gateStatus: 'failed' },
+            taskProgress: { completed: 1, total: 2 },
+            rework: { reason: 'failed', reusableChecks: [submission.candidate.checks[0]] },
+          },
+        },
+      });
+      const retry = {
+        ...submission,
+        expectedRevision: 6,
+        candidate: {
+          ...submission.candidate,
+          checks: submission.candidate.checks.map((c) => ({
+            ...c,
+            reuseReason: 'Only logs changed',
+          })),
+        },
+      };
+      await expect(service.submitCandidate(retry)).rejects.toThrow(/reuseReason/);
+      const corrected = await service.submitCandidate({
+        ...retry,
+        candidate: {
+          ...retry.candidate,
+          checks: [retry.candidate.checks[0]!, submission.candidate.checks[1]!],
+        },
+      });
+      expect(corrected.value.changeLifecycle?.evidence.gateStatus).toBe('pending');
+      expect(corrected.value.changeLifecycle?.verificationInput?.digest).not.toBe(
+        result.value.changeLifecycle?.verificationInput?.digest,
+      );
+      await seedReview('succeeded');
+      const accepted = await service.verifyChange({ runId });
+      expect(accepted.value.gate, JSON.stringify(accepted.diagnostics)).toBe('satisfied');
+      expect(accepted.value.run.changeLifecycle?.phase).toBe('archive');
+      const attemptId = accepted.value.attemptId;
+      const report = await evidence.status(attemptId);
+      expect(report.context.fingerprint.manifest.repositories).toEqual([]);
+      expect(report.bundle?.verificationReport?.artifactType).toBe('verification-report');
+      const archive = {
+        runId,
+        attemptId,
+        intent: {
+          schemaVersion: 3 as const,
+          changeId,
+          changeBranch: {
+            repositoryId,
+            remoteIdentity,
+            sourceBranch: branch,
+            targetBranch: 'main',
+            remoteOid: head,
+          },
+          businessDeliveries: [
+            {
+              deliveryId: 'app',
+              repositoryId,
+              sourceBranch: branch,
+              targetBranch: 'main',
+              commitMessage: 'feat: change',
+              actions: ['push' as const],
+            },
+          ],
+        },
+        policy: {
+          apiVersion: 'repoctopus/v1alpha1' as const,
+          kind: 'DeliveryPolicy' as const,
+          checkpoint: {
+            automatic: false,
+            protectedBranches: ['main'],
+            commitMessagePattern: '.+',
+            quickChecks: {},
+          },
+          publication: {
+            provider: 'git' as const,
+            remote: 'origin',
+            archiveBranchPrefix: 'archive/',
+          },
+        },
+      };
+      checkClean.mockResolvedValue(false);
+      await expect(service.prepareArchiveDelivery(archive)).rejects.toThrow(/clean candidate/);
+      checkClean.mockResolvedValue(true);
+      const prepared = await service.prepareArchiveDelivery(archive);
+      expect(prepared.value.changeLifecycle).toMatchObject({
+        currentWork: { kind: 'specification.close' },
+        archiveDeliveryInput: {
+          evidenceBundleId: accepted.value.bundleId,
+          verificationReport: report.bundle?.verificationReport,
+        },
+      });
     } finally {
       await context.fiber.dispose();
       await removeTemporaryDirectory(root);

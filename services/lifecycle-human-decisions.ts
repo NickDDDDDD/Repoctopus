@@ -333,6 +333,7 @@ export class LifecycleHumanDecisions {
               task.taskId + ' ' + task.title,
               ...task.acceptanceCriteria.map((criterion) => 'Acceptance: ' + criterion.text),
             ]),
+            ...(scope.requireIndependentReview ? ['Independent Verify runner required.'] : []),
             ...scope.constraints,
             ...scope.binding.repositories.map(
               (repo) =>

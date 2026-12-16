@@ -16,6 +16,7 @@ export function verificationInputFixture(
   runId: string,
   checkEpoch = 0,
   options: {
+    candidateDigest?: `sha256:${string}`;
     profileId?: string;
     fingerprintDigest?: string;
     projectConfigDigest?: `sha256:${string}`;
@@ -66,6 +67,7 @@ export function verificationInputFixture(
   });
   return createVerificationInput({
     runId,
+    ...(options.candidateDigest ? { candidateDigest: options.candidateDigest } : {}),
     checkEpoch,
     tasks:
       options.tasks ??
