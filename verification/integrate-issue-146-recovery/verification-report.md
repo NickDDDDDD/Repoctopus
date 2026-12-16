@@ -1,6 +1,6 @@
 # 合并 #146 恢复能力后的 Windows 实包验证
 
-Tested implementation commit: `aad87a10a4d5f9a67a15ed8720148431bc8f96ed`
+Tested implementation commit: `fcda40d4d6d7335d181e0ff9330fadf7fd980d75`
 
 Package content SHA-256: `e1b8e86fcf148d88c5a5c78ec5ff37293a2a7ccb4c4bf55046cd8f190b9f657b`
 
@@ -11,6 +11,8 @@ Package content bytes: `7613848`
 从 v1.2.0 源码打包，压缩文件 SHA-256 为 `0ee89b0a6759fac891c829c49932db29e2490fae0d22ddadeeb60618bc7db292`。此处是本地安装包测试。公开发布还需使用 main 对应的 Release Prepare 工件完成独立校验。
 
 首轮实包早于 CLI 参数限制和恢复文档的最后修改，包摘要检查拦截了该轮证据。下方为重新打包并从头执行的七轮结果。
+
+Linux CI 发现文件权限负例的测试辅助函数重复暂存文件，导致可执行位被还原。改为直接提交已设置权限的索引，并检查提交确为 100755。测试修订后重新打包，压缩文件与七轮验收使用的包逐字节相同。
 
 ## 合并取舍
 
