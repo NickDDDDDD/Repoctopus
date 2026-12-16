@@ -1,3 +1,4 @@
+import { createSpecificationPhaseContext } from './specification.js';
 import { Service, type Context } from '@deepseek-ai/cordis';
 import { isModelInvocable, type SkillDefinition } from '@deepseek-ai/dsh-skill';
 
@@ -73,11 +74,18 @@ export class WorkContextAssembler extends Service {
     const planningKinds = input.work.outputContract.artifactKinds.filter(
       (kind) => kind !== 'verification',
     );
-    const phaseContext = await this.ctx.specification.phaseContext(
-      input.work.phase,
-      input.changeId,
-      input.signal,
-    );
+    // Publication consumes a closed Change. Only the Provider protocol is needed,
+    // and an active planning directory may no longer exist.
+    const phaseContext =
+      input.work.kind === 'delivery.publish' &&
+      input.work.phase === 'archive' &&
+      !planningKinds.length
+        ? createSpecificationPhaseContext({
+            phase: 'archive',
+            provider: this.ctx.specification.identity(),
+            artifacts: [],
+          })
+        : await this.ctx.specification.phaseContext(input.work.phase, input.changeId, input.signal);
     const specificationArtifacts = planningKinds.map((kind) => {
       const artifact = phaseContext.artifacts.find((candidate) => candidate.kind === kind);
       if (!artifact) throw new Error(`Work context is missing OpenSpec ${kind} instructions`);

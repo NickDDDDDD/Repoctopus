@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createRequire } from 'node:module';
+import { URL } from 'node:url';
 
 const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -28,6 +29,7 @@ let project = primary;
 const workspaceId = 'workspace';
 let workspace = path.join(project, workspaceId);
 const driftScenario = process.env.REPOCTOPUS_WORKFLOW_E2E_DRIFT;
+const externalArchive = process.env.REPOCTOPUS_EXTERNAL_ARCHIVE === '1';
 assert(
   [
     undefined,
@@ -137,7 +139,26 @@ const git = (name, ...argv) =>
       ? path.join(primary, name)
       : repository(name),
   ).stdout.trim();
+let interruptSubmission = false;
 function cli(label, argv, expectOk = true) {
+  if (interruptSubmission && argv[1] === 'work-outcome') {
+    interruptSubmission = false;
+    run(
+      process.execPath,
+      [
+        '--import',
+        new URL('./interrupt-design-submission.mjs', import.meta.url).href,
+        entry,
+        ...argv,
+        '--workspace',
+        workspace,
+        '--json',
+      ],
+      workspace,
+      [86],
+    );
+    return;
+  }
   const result = run(
     process.execPath,
     [entry, ...argv, '--workspace', workspace, '--json'],
@@ -793,7 +814,11 @@ function build(claim) {
         (delivery) => delivery.sourceBranch === branch && delivery.targetBranch === target,
       ),
     );
-    assert.equal(archive.changeBranch.remoteOid, git(workspaceId, 'rev-parse', 'HEAD'));
+    const externalClose = externalArchive && kind === 'specification.close';
+    assert.equal(
+      archive.changeBranch.remoteOid,
+      git(workspaceId, 'rev-parse', externalClose ? 'HEAD^' : 'HEAD'),
+    );
     for (const name of names) assert.equal(git(name, 'status', '--porcelain'), '');
     message =
       kind === 'specification.close'
@@ -1298,7 +1323,7 @@ function verifyTerminal() {
   assert.equal(effectsAfterPrepare.filter((item) => item.service === 'api').length, 0);
   assert.deepEqual(
     effectsAfterPrepare.filter((item) => item.service === 'git').map((item) => item.repository),
-    ['workspace'],
+    externalArchive ? ['workspace', 'workspace'] : ['workspace'],
   );
   return write('terminal', { runId: state.runId, status: 'completed', hashes, receipt });
 }
@@ -1570,7 +1595,8 @@ for (let step = 0; step < 40; step++) {
         selectPackage(dir) {
           entry = path.join(dir, 'bin', 'repoctopus.js');
         },
-        executeDesign() {
+        executeDesign(interrupt = false) {
+          interruptSubmission = interrupt;
           const claim = claimCurrent();
           inspectPacket(claim);
           build(claim);
@@ -1658,6 +1684,48 @@ for (let step = 0; step < 40; step++) {
   }
   const claim = claimCurrent();
   inspectPacket(claim);
+  if (current.currentWork.kind === 'specification.close' && externalArchive) {
+    const original = status().state;
+    const openspec = path.join(
+      path.dirname(fixture.bridgeRoot ?? fixture.packageRoot),
+      '@fission-ai',
+      'openspec',
+      'bin',
+      'openspec.js',
+    );
+    run(
+      process.execPath,
+      [openspec, 'archive', changeId, '--yes', '--store', 'package-workflow', '--json'],
+      workspace,
+    );
+    const head = commit(workspaceId, 'docs: archive externally before reporting closure', [
+      'openspec',
+    ]);
+    assert.equal(head, git(workspaceId, 'rev-parse', 'HEAD'));
+    build(claim);
+    const accepted = status().state;
+    const recover = (oid, ok = true) =>
+      cli(
+        'external-' + oid,
+        ['run', 'recover-archive', '--run', state.runId, '--archive-commit', oid],
+        ok,
+      );
+    const before = writes();
+    recover(git(workspaceId, 'rev-parse', head + '^'), false);
+    assert.deepEqual(status().state, accepted);
+    assert.equal(recover(head).result.adopted, true);
+    assert.equal(recover(head).result.adopted, false);
+    const resumed = pull('resume').result;
+    assert.equal(resumed.state.runId, state.runId);
+    assert.equal(lifecycle(resumed).currentWork.kind, 'delivery.publish');
+    assert.equal(
+      lifecycle(resumed).archiveDeliveryInput.evidenceBundleId,
+      original.changeLifecycle.archiveDeliveryInput.evidenceBundleId,
+    );
+    assert.deepEqual(writes(), before);
+    write('external-close', { head, workId: current.currentWork.workId });
+    continue;
+  }
   build(claim);
   if (current.currentWork.kind === 'specification.plan' && !exists('design-revision-start')) {
     const accepted = status().state;

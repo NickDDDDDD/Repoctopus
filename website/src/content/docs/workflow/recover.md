@@ -134,6 +134,18 @@ repoctopus.cmd run upgrade-check --workspace . --run $runId --json
 
 出现新增提交时，要求 Agent 逐仓展示差异。仅在你核对整个范围后，才能用已审阅的完整提交号继续。混入无关改动或历史分叉时先停下，不要强推或重置分支。
 
+## 归档已经推送，Run 仍在等待
+
+仅在 Runtime 提示 `run recover-archive` 时使用。先备份原 Run，确认关闭结果已被接受，检查归档提交与原分支。查不到真实远端提交或有操作在途时，请保留现场。
+
+```powershell
+$runId = Read-Host '原 Run ID'
+$archiveCommit = Read-Host '已核对的归档提交完整哈希'
+repoctopus.cmd run recover-archive --workspace . --run $runId --archive-commit $archiveCommit --json
+```
+
+成功后[恢复原 Run](#恢复原-run)。仓库、配置或归档内容核对失败时，先按诊断定位差异，不要手动改运行记录或再次归档。
+
 ## 从 v0.1.10 恢复归档前的 Design 返修
 
 仅当 v0.1.10 的任务已通过 Verify、归档前修订过规划，且反复要求执行 `specification.plan` 时，才需要排查旧版交接。新版支持升级预检时，优先按[升级后继续原任务](#升级后继续原任务)处理。
@@ -162,6 +174,7 @@ repoctopus.cmd run recover-design --workspace . --run $runId --json
 </details>
 
 - v1.0.0 不支持专用恢复。v1.0.1、v1.0.2 和 v1.1.0 需要显式交接。旧认领阻挡 v1.0.1 时，先[升级到 v1.0.2 或兼容的新版本](../../start/install/#从旧版升级)。
+- v1.2.0 可以核对中断前已提交的 Design 结果，保留原提交继续校验，无需重新录入。业务分支变基或已经合入时，先核对提交和目标分支，再按[恢复机制说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)显式提交已审阅的范围。
 - 已有审批请求时先审阅。返修工作已被领取、仍有操作在途、发布结果不明或配置变化时，先排查，保留原记录。
 - 已勾选任务缺少回执时，先核对任务编号和验收范围。编号误改就还原。确实改过验收条件时，只取消对应任务的勾选，按团队流程提交并推送后再试。设计预检受阻时，核对任务编号与 `covers` 的对应关系。
 - 交接成功后，用同一版本恢复原 Run，重新审阅设计并核对后续验收与交付。仍提示 `migration_required` 时，保留脱敏状态、相关 Work ID 末尾和检查轮次。[恢复机制说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)

@@ -33,6 +33,37 @@ const intent = {
 };
 
 describe('Specification publication Journal', () => {
+  it('never converts an in-flight or unknown CodeHub specification MR to manual completion', () => {
+    const regional = { ...intent, remoteIdentity: 'codehub-dg-y.huawei.com/team/workspace' };
+    const prepared = createSpecificationPublicationJournal(regional);
+    const pushed = recordSpecificationPublicationPush(
+      recordSpecificationPublicationCommit(prepared, oid),
+    );
+    const invoking = recordSpecificationMergeRequestInvocation(pushed);
+    const unknown = recordSpecificationMergeRequestUnknown(invoking);
+    for (const current of [invoking, unknown]) {
+      expect(() =>
+        recordSpecificationPublicationCompletion(
+          current,
+          {
+            publicationId: 'specification:' + regional.runId,
+            role: 'specification',
+            repositoryId: regional.repositoryId,
+            remoteIdentity: regional.remoteIdentity,
+            remote: regional.remote,
+            sourceBranch: regional.sourceBranch,
+            targetBranch: regional.targetBranch,
+            publishedOid: oid,
+            mergeRequest: null,
+            provenance: 'runtime-created',
+            verifiedAt: '2026-10-25T00:00:00.000Z',
+          },
+          'codehub',
+        ),
+      ).toThrow(/before MR invocation/);
+    }
+  });
+
   it('persists merge-request invocation and uncertainty before completion', () => {
     const prepared = createSpecificationPublicationJournal(intent);
     const committed = recordSpecificationPublicationCommit(prepared, oid);

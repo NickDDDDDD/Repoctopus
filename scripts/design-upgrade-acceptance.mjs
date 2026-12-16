@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 
 // Only public CLI processes and Git commits mutate the test Workspace.
 export function recoverDesignRevision({
@@ -49,6 +50,19 @@ export function recoverDesignRevision({
     assert.notEqual(repeated.workId, stalled.workId);
     assert.equal(repeated.checkEpoch, stalled.checkEpoch + 1);
     stalled = repeated;
+  }
+  const pendingDesign = process.env.REPOCTOPUS_UPGRADE_PENDING_DESIGN === '1';
+  if (pendingDesign) {
+    executeDesign(true);
+    const execution = status().state.workExecution;
+    assert.equal(execution.status, 'submitted');
+    assert.equal(execution.workId, stalled.workId);
+    assert.equal(execution.checkEpoch, stalled.checkEpoch);
+    assert(execution.pendingSubmission);
+    write('interrupted-design', {
+      workId: execution.workId,
+      digest: execution.pendingSubmission.payloadDigest,
+    });
   }
   selectPackage(fixture.releaseRoot);
   const denied = cli('stock-resume', ['run', 'resume', '--run', runId], false);
@@ -110,7 +124,12 @@ export function recoverDesignRevision({
   assert.equal(current.runId, stalled.runId);
   assert.deepEqual(current.completions, retained);
   assert.deepEqual(stalled.completions, original.completions);
-  executeDesign();
+  if (pendingDesign) {
+    assert.equal(
+      changes[0].data.preservedSubmission.submissionDigest,
+      before.workExecution.pendingSubmission.payloadDigest,
+    );
+  } else executeDesign();
   for (let n = 0; n < 2; n++) {
     const deferred = pull('next');
     assert(

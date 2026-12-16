@@ -99,6 +99,84 @@ function adapter(input: {
 }
 
 describe('resumable multi-repository publication', () => {
+  it('hands off the exact pushed CodeHub branch without inventing an MR or repeating a push', async () => {
+    const item = {
+      ...intent('app', 'app', 'business'),
+      remoteIdentity: 'szv-y.codehub.huawei.com/org/team/app',
+    };
+    const store = new MemoryStore();
+    const remoteOids = new Map<string, string>();
+    const port = adapter({ remoteOids, mergeRequests: new Map() });
+    const push = vi.spyOn(port, 'push');
+    const lookup = vi
+      .spyOn(port, 'observeMergeRequest')
+      .mockRejectedValue(new Error('Unsupported GitHub remote identity'));
+    const run = (confirmGitHandoff = false) =>
+      new ResumablePublicationExecutor(store, port).publish({
+        runId: 'run',
+        changeId: 'change',
+        items: [item],
+        confirmGitHandoff,
+      });
+    await expect(run()).rejects.toThrow('Unsupported GitHub remote identity');
+    expect(store.journal?.items[0]?.status).toBe('pushed');
+    remoteOids.set('app', 'b'.repeat(40));
+    await expect(run(true)).rejects.toThrow('OID drifted');
+    remoteOids.set('app', item.expectedOid);
+    const first = await run(true);
+    expect(first.items[0]).toMatchObject({
+      status: 'published',
+      manualHandoff: 'git',
+      result: { mergeRequest: null, publishedOid: item.expectedOid },
+    });
+    expect(await run(true)).toEqual(first);
+    await expect(run()).rejects.toThrow(/--confirm-git-handoff/);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'github.com/org/app',
+    'codehub.huawei.com.fake/org/app',
+    'codehub-dg-y.huawei.com.fake/org/app',
+    'codehub-dg-y.huawei.com@evil.example/org/app',
+    'codehub-.huawei.com/org/app',
+    'other.example/org/app',
+  ])('confirms a Git handoff independently of hostname for %s', async (remoteIdentity) => {
+    const item = { ...intent('app', 'app', 'business'), remoteIdentity };
+    const port = adapter({ remoteOids: new Map(), mergeRequests: new Map() });
+    const result = await new ResumablePublicationExecutor(new MemoryStore(), port).publish({
+      runId: 'run',
+      changeId: 'change',
+      items: [item],
+      confirmGitHandoff: true,
+    });
+    expect(result.items[0]?.result?.mergeRequest).toBeNull();
+    expect(result.items[0]?.manualHandoff).toBe('git');
+  });
+
+  it('never converts an unknown create result into a manual handoff', async () => {
+    const item = {
+      ...intent('app', 'app', 'business'),
+      remoteIdentity: 'szv-y.codehub.huawei.com/org/team/app',
+    };
+    const store = new MemoryStore();
+    const port = adapter({
+      remoteOids: new Map(),
+      mergeRequests: new Map(),
+      createMergeRequest: () => Promise.reject(new Error('lost')),
+    });
+    const run = (confirmGitHandoff = false) =>
+      new ResumablePublicationExecutor(store, port).publish({
+        runId: 'run',
+        changeId: 'change',
+        items: [item],
+        confirmGitHandoff,
+      });
+    await expect(run()).rejects.toThrow(PublicationResultUnknownError);
+    await expect(run(true)).rejects.toThrow();
+    expect(store.journal?.items[0]?.status).toBe('mr-unknown');
+  });
   it('continues by observation without repeating an uncertain push', async () => {
     const items = [
       intent('app', 'app', 'business'),

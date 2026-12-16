@@ -222,6 +222,45 @@ export function parseSpecificationTasks(changeId: string, document: string): Spe
   };
 }
 
+// A satisfied Verify input is created only after every frozen task is complete.
+// Reconstruct the forward projection exactly. A semantic digest alone would
+// also admit edits to whitespace, examples, or other text outside the tasks.
+export function matchesVerifiedTaskProjection(
+  changeId: string,
+  replay: string,
+  published: string,
+  verified: readonly Pick<SpecificationTask, 'taskId' | 'taskRevision'>[],
+): boolean {
+  const revisions = new Map(verified.map(({ taskId, taskRevision }) => [taskId, taskRevision]));
+  if (!revisions.size || revisions.size !== verified.length) return false;
+  let tasks: SpecificationTaskSet;
+  try {
+    tasks = parseSpecificationTasks(changeId, replay);
+  } catch {
+    return false;
+  }
+  if (
+    tasks.tasks.length !== revisions.size ||
+    tasks.tasks.some((t) => revisions.get(t.taskId) !== t.taskRevision)
+  )
+    return false;
+
+  const lines = replay.split('\n');
+  const actual = published.split('\n');
+  return (
+    lines.length === actual.length &&
+    lines.every((line, index) => {
+      if (line === actual[index]) return true;
+      const match = line.match(TASK);
+      return (
+        match?.[2] === ' ' &&
+        revisions.has(match[3]!) &&
+        line.replace('[ ]', '[x]') === actual[index]
+      );
+    })
+  );
+}
+
 export function readySpecificationTasks(tasks: readonly SpecificationTask[]): SpecificationTask[] {
   const completed = new Set(
     tasks.filter((task) => task.status === 'completed').map((task) => task.taskId),

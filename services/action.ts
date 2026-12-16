@@ -11,6 +11,7 @@ import type {
   ManualActionResult,
 } from '../domains/action/types.js';
 import type { EngineAction } from '../domains/engine/types.js';
+import { matchesPreservedDesign } from '../domains/runtime/design-upgrade.js';
 import { compareCompositions } from '../domains/composition/compatibility.js';
 import type { CompositionIdentitySnapshot } from '../domains/composition/types.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
@@ -48,7 +49,7 @@ export abstract class ActionStore extends Service implements ActionStorePort {
 }
 
 export class ActionDispatcher extends Service {
-  static inject = ['actionStore', 'compositionIdentity'];
+  static inject = ['actionStore', 'compositionIdentity', 'runStore'];
 
   private readonly adapters = new Map<string, ActionAdapter>();
 
@@ -92,7 +93,7 @@ export class ActionDispatcher extends Service {
   }
 
   async claim(input: ActionClaimInput): Promise<ActionIntent> {
-    this.assertCompatibleComposition(input.composition);
+    await this.assertCompatibleComposition(input.composition);
     if (!input.runId.trim() || !input.workId.trim()) {
       throw new Error('Action claim requires Run and Work identities');
     }
@@ -166,7 +167,7 @@ export class ActionDispatcher extends Service {
       throw new Error('Action Outcome does not match its claimed Work');
     }
     const current = this.ctx.compositionIdentity.current();
-    this.assertCompatibleComposition(intent.composition);
+    await this.assertCompatibleComposition(intent.composition, { intent, outcome: input });
     const adapter = this.adapters.get(intent.adapter);
     if (!adapter) throw new Error(`Action adapter is not active: ${intent.adapter}`);
     const receiptId = identity('receipt', intent.intentId, input.outcomeId);
@@ -196,10 +197,35 @@ export class ActionDispatcher extends Service {
     return this.ctx.actionStore.saveReceipt(receipt);
   }
 
-  private assertCompatibleComposition(expected: CompositionIdentitySnapshot): void {
+  // A new Host submission cannot consume an adoption receipt. Only complete()
+  // may finish a result that was explicitly preserved during the handoff.
+  assertSubmissionCompatible(intent: ActionIntent): Promise<void> {
+    return this.assertCompatibleComposition(intent.composition);
+  }
+
+  private async assertCompatibleComposition(
+    expected: CompositionIdentitySnapshot,
+    completion?: { intent: ActionIntent; outcome: ClaimedActionOutcome },
+  ): Promise<void> {
     const current = this.ctx.compositionIdentity.current();
     const compatibility = compareCompositions(expected, current);
     if (compatibility.status === 'migration_required') {
+      if (completion && this.ctx.runStore) {
+        const { intent, outcome } = completion;
+        const state = await this.ctx.runStore.loadRun(intent.runId);
+        if (
+          state.changeLifecycle?.currentWork?.kind === 'specification.plan' &&
+          state.workExecution?.status === 'submitted' &&
+          matchesPreservedDesign(
+            state,
+            await this.ctx.runStore.loadTrajectory(intent.runId),
+            intent,
+            outcome,
+            current.compositionDigest,
+          )
+        )
+          return;
+      }
       throw new Error(
         `Action requires composition ${expected.compositionDigest}; current composition ${current.compositionDigest} is migration_required: ${compatibility.reason}`,
       );
