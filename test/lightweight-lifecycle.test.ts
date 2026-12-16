@@ -1,3 +1,4 @@
+import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
 import { WorkflowRunCoordinator } from '../domains/runtime/workflow-runs.js';
 import { FileRuntimeStore } from '../platform/runtime/file-runtime-store.js';
 import {
@@ -190,6 +191,14 @@ it.each(['full', 'hotfix'])(
         },
       });
       const candidate = {
+        checks: [
+          {
+            name: 'read',
+            result: 'passed' as const,
+            note: 'Outputs match',
+            acceptanceIds: tasks[0]!.acceptanceCriteria.map((c) => c.acceptanceId),
+          },
+        ],
         taskIds: ['1.1'],
         commits: binding.repositories.map(({ repositoryId, head }) => ({ repositoryId, head })),
       };
@@ -204,6 +213,7 @@ it.each(['full', 'hotfix'])(
         expect(build).toMatchObject({ phase: 'build', currentWork: null, build: null });
         const checkEpoch = build.checkEpoch + 1;
         const verificationInput = verificationInputFixture(runId, checkEpoch, {
+          candidateDigest: evidenceInputDigest(candidate),
           tasks: completedTasks(tasks, candidate),
         });
         const skill = verificationInput.skills[0]!;
@@ -251,6 +261,10 @@ it.each(['full', 'hotfix'])(
         kind: 'tasks-rework',
         expectedRevision: 3,
         reason: 'Test failed',
+      });
+      expect((await runtime().status(runId)).changeLifecycle?.rework).toMatchObject({
+        reason: 'Test failed',
+        reusableChecks: candidate.checks,
       });
       const { work, verificationInput } = await submit();
       await runtime().acceptChangeObservation(runId, {

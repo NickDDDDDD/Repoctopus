@@ -156,6 +156,11 @@ import {
 } from '../domains/change-lifecycle/acceptance-coverage.js';
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 import { observeVerifyProfilePublication } from '../platform/project-configuration/onboarding.js';
+import {
+  assertCandidateChecks,
+  assertTaskReviewer,
+} from '../domains/change-lifecycle/task-acceptance.js';
+import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
 import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
 import {
   acceptVerifyGate,
@@ -986,6 +991,12 @@ export class WorkflowRuns extends Service {
   async claimWork(input: WorkClaimRequest) {
     const state = await this.ctx.runStore.loadRun(input.runId);
     const lifecycle = state.changeLifecycle;
+    if (lifecycle?.phase === 'verify' && lifecycle.candidate)
+      assertTaskReviewer(
+        !!lifecycle.scope?.requireIndependentReview,
+        lifecycle.candidate,
+        input.executor.runnerId,
+      );
     if (
       (lifecycle?.mode === 'hotfix' || lifecycle?.protocol === 'tasks-v1') &&
       ['build', 'verify'].includes(lifecycle.phase)
@@ -2632,7 +2643,15 @@ export class WorkflowRuns extends Service {
       const intent = createExecutionWorkspaceIntent({ workspaceId, changeId, isolation });
       const binding = await this.taskBinding(state, intent);
       const scope = createShapeScope(
-        { intent, binding, writeScopes: input.writeScopes, constraints: input.constraints },
+        {
+          intent,
+          binding,
+          writeScopes: input.writeScopes,
+          constraints: input.constraints,
+          ...(input.requireIndependentReview !== undefined
+            ? { requireIndependentReview: input.requireIndependentReview }
+            : {}),
+        },
         frozenProtectedBranches(state),
       );
       const schema = selectPlanningSchema({
@@ -2878,6 +2897,12 @@ export class WorkflowRuns extends Service {
           reason: planning.reason,
         });
       const tasks = completedTasks(lifecycle.tasks, candidate);
+      assertCandidateChecks(
+        tasks,
+        candidate,
+        lifecycle.rework?.reusableChecks,
+        lifecycle.scope?.requireIndependentReview,
+      );
       await this.assertTaskCandidate(state, candidate);
       return this.prepareChangeVerification(
         { ...state, changeLifecycle: { ...lifecycle, tasks } },
@@ -2983,6 +3008,7 @@ export class WorkflowRuns extends Service {
         runId,
         checkEpoch: lifecycle.checkEpoch + 1,
         tasks: lifecycle.tasks ?? [],
+        ...(candidate ? { candidateDigest: evidenceInputDigest(candidate) } : {}),
         fingerprint: plan.fingerprint,
         plan: plan.plan,
         projectConfigDigest: `sha256:${plan.plan.configDigest}`,
@@ -3001,7 +3027,7 @@ export class WorkflowRuns extends Service {
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
       workspaceRepositoryId,
-      repositoryIds: evidencePlan.fingerprint.manifest.repositories.map(
+      repositoryIds: (candidate?.commits ?? evidencePlan.fingerprint.manifest.repositories).map(
         (repository) => repository.repositoryId,
       ),
     });
@@ -3553,6 +3579,11 @@ export class WorkflowRuns extends Service {
       )
         throw new Error('Missing or changed Shape workspace');
       assertCandidateHeads(lifecycle.scope, lifecycle.candidate, observed);
+      if (checkPlanning && !lifecycle.specificationClosure) {
+        for (const repo of observed.repositories)
+          if (!(await this.ctx.executionWorkspace.isCheckoutClean(repo.checkoutPath)))
+            throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
+      }
     } else {
       const authority = classifyEvidenceWorkspaceRecovery({ state, previous, current, observed });
       if (authority.conflicts.length)
@@ -4691,7 +4722,10 @@ export class WorkflowRuns extends Service {
       preflight.workExecution.checkEpoch === preflightLifecycle.checkEpoch &&
       (preflight.workExecution?.status === 'outcome' ||
         preflight.workExecution?.status === 'validated') &&
-      preflight.workExecution.actionOutcome?.status === 'succeeded'
+      (preflight.workExecution.actionOutcome?.status === 'succeeded' ||
+        (preflightLifecycle.protocol === 'tasks-v1' &&
+          preflight.workExecution.hostOutcome?.status === 'failed' &&
+          preflight.workExecution.actionOutcome?.status === 'failed'))
     ) {
       const verified = await this.settleVerify({ runId }, signal, {
         stateVersion: preflight.stateVersion,
@@ -7938,6 +7972,48 @@ export class WorkflowRuns extends Service {
         throw new Error(`Change Run has no active Verify Work: ${input.runId}`);
       }
       const execution = state.workExecution;
+      if (
+        current.candidate &&
+        execution?.workId === current.currentWork.workId &&
+        execution.checkEpoch === current.checkEpoch &&
+        execution.inputDigest === current.verificationInput.digest &&
+        (execution.status === 'outcome' || execution.status === 'validated') &&
+        execution.receiptId &&
+        execution.actionOutcome?.status === 'failed' &&
+        execution.hostOutcome?.status === 'failed'
+      ) {
+        const findings = execution.hostOutcome.findings ?? [];
+        if (
+          findings.some((f) => f.kind === 'external_result_unknown') ||
+          (await this.ctx.evidenceCoordinator.hasUnsettledWorkAttempt(
+            input.runId,
+            current.currentWork.workId,
+          ))
+        )
+          return this.preserveUnsettledVerify(
+            state,
+            input.attemptId ?? '',
+            null,
+            'Resolve unknown Verify effects before rework',
+          );
+        const affected = findings.flatMap((f) => f.taskIds ?? []);
+        const known = new Set(current.tasks?.map((t) => t.taskId));
+        const updated = await this.coordinator.acceptChangeObservation(input.runId, {
+          kind: 'tasks-rework',
+          expectedRevision: current.revision,
+          reason: execution.hostOutcome.summary,
+          affectedTaskIds:
+            findings.length &&
+            findings.every((f) => f.taskIds?.length) &&
+            affected.every((id) => known.has(id))
+              ? affected
+              : [...known],
+        });
+        return {
+          value: { attemptId: '', bundleId: null, gate: 'blocked', run: updated.value },
+          diagnostics: updated.diagnostics,
+        };
+      }
       const reviewOutcomeIsReusable =
         execution?.workId === current.currentWork.workId &&
         (execution.status === 'outcome' ||
@@ -7947,6 +8023,13 @@ export class WorkflowRuns extends Service {
         Boolean(execution.receiptId);
       if (!reviewOutcomeIsReusable || !execution?.receiptId) {
         throw new Error('Verify Evidence requires a succeeded managed Host review Outcome');
+      }
+      if (current.candidate) {
+        assertTaskReviewer(
+          !!current.scope?.requireIndependentReview,
+          current.candidate,
+          execution.hostInvocation?.executor?.runnerId ?? execution.hostInvocation?.host.id,
+        );
       }
       if (execution.status === 'outcome') {
         const validator = this.ctx.lifecycleValidators.resolve(
@@ -8212,6 +8295,7 @@ export class WorkflowRuns extends Service {
             kind: 'tasks-rework',
             expectedRevision: lifecycle.revision,
             reason: rejected.reason,
+            attemptId,
           });
           return {
             value: { attemptId, bundleId: gate.bundleId, gate: 'blocked', run: updated.value },
@@ -8405,6 +8489,7 @@ export class WorkflowRuns extends Service {
     const skills = await this.resolveLifecycleWorkSkills('evidence.verify', signal, [], runId);
     const verificationInput = createVerificationInput({
       runId,
+      ...(lifecycle.candidate ? { candidateDigest: evidenceInputDigest(lifecycle.candidate) } : {}),
       checkEpoch: lifecycle.checkEpoch + 1,
       tasks: lifecycle.tasks ?? [],
       fingerprint: refreshed.fingerprint,
@@ -8430,9 +8515,9 @@ export class WorkflowRuns extends Service {
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
       workspaceRepositoryId: specificationRoot.repositoryId,
-      repositoryIds: refreshed.fingerprint.manifest.repositories.map(
-        (repository) => repository.repositoryId,
-      ),
+      repositoryIds: (
+        lifecycle.candidate?.commits ?? refreshed.fingerprint.manifest.repositories
+      ).map((repository) => repository.repositoryId),
     });
     for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
       await this.coordinator.bindSkill(runId, skill);

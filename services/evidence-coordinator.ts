@@ -2,6 +2,7 @@ import {
   assertVerificationReview,
   assertAttributableFailure,
 } from '../domains/change-lifecycle/verification-review.js';
+import { assertTaskReviewer } from '../domains/change-lifecycle/task-acceptance.js';
 import { assertTaskProjection } from '../domains/change-lifecycle/task-flow.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -21,7 +22,10 @@ import {
   type RepositoryFingerprint,
 } from '../domains/evidence/fingerprint.js';
 import { projectEvidenceGate } from '../domains/evidence/gate.js';
-import { assertEvidenceNodeInputSnapshot } from '../domains/evidence/input-snapshot.js';
+import {
+  assertEvidenceNodeInputSnapshot,
+  createEvidenceNodeInputSnapshot,
+} from '../domains/evidence/input-snapshot.js';
 import { createAcceptanceTrace } from '../domains/evidence/acceptance-trace.js';
 import { recoverEvidenceAttempt } from '../domains/evidence/recovery.js';
 import { EvidenceService, type EvidenceRunResult } from '../domains/evidence/service.js';
@@ -346,6 +350,25 @@ export class EvidenceCoordinator extends Service {
       throw new VerifyEvidenceCheckpointError(
         'Evidence requires the exact active Verify Work and succeeded Host review',
       );
+    if (lifecycle.candidate) {
+      assertTaskReviewer(
+        !!lifecycle.scope?.requireIndependentReview,
+        lifecycle.candidate,
+        execution.hostInvocation?.executor?.runnerId ?? execution.hostInvocation?.host.id,
+      );
+      const verification = lifecycle.verificationInput;
+      if (
+        !verification ||
+        verification.candidateDigest !== evidenceInputDigest(lifecycle.candidate)
+      )
+        throw new VerifyEvidenceCheckpointError('Verify candidate changed');
+      assertVerificationReview(
+        execution.hostOutcome?.result,
+        verification.digest,
+        verification.acceptanceCriteria.map((c) => c.acceptanceId),
+        lifecycle.candidate.checks,
+      );
+    }
     return execution.receiptId;
   }
 
@@ -403,9 +426,61 @@ export class EvidenceCoordinator extends Service {
     workflowRunId: string | null = null,
     selected?: { nodeIds: readonly string[]; priorRepositories: readonly RepositoryFingerprint[] },
   ): Promise<EvidenceFingerprint> {
+    const executionPlan = compileEvidenceProfile(config, profileId);
+    const state = workflowRunId ? await this.ctx.runStore.loadRun(workflowRunId) : null;
+    const lifecycle = state?.changeLifecycle;
+    const hostOnly =
+      executionPlan.nodes.length === 1 && executionPlan.nodes[0]?.type === 'host-review';
+    if (
+      (hostOnly || lifecycle?.protocol === 'tasks-v1') &&
+      lifecycle &&
+      (state?.trigger?.facts.projectConfigDigest !== 'sha256:' + config.effectiveDigest ||
+        (lifecycle.verificationInput &&
+          lifecycle.verificationInput.projectConfigDigest !== 'sha256:' + config.effectiveDigest))
+    )
+      throw new VerifyEvidenceCheckpointError(
+        hostOnly
+          ? 'host-review cannot replace the Verify policy bound to this Run. Restore the approved configuration'
+          : 'Restore the approved Verify policy before continuing Tasks',
+      );
+    // Host review has no machine inputs. The Work separately freezes the candidate
+    // and its checks. Keep the normal receipt, trace and Archive report pipeline.
+    if (hostOnly && lifecycle?.protocol === 'tasks-v1') {
+      if (
+        !lifecycle.scope ||
+        !lifecycle.planningDigest ||
+        state?.trigger?.facts.verificationProfileId !== profileId
+      )
+        throw new VerifyEvidenceCheckpointError('Host review requires approved Shape and profile');
+      const node = executionPlan.nodes[0]!;
+      return createEvidenceFingerprint({
+        schemaVersion: 3,
+        profileId,
+        sharedConfigDigest: config.sharedDigest,
+        localConfigDigest: config.localDigest,
+        repositories: [],
+        planningProjection: null,
+        tools: {},
+        adapters: {},
+        inputArtifactDigests: [],
+        nodeInputs: [
+          createEvidenceNodeInputSnapshot({
+            node,
+            repositories: [],
+            derivedFrom: [],
+            outputs: [],
+            executionIdentity: {
+              workflowRunId,
+              shape: lifecycle.scope.digest,
+              planning: lifecycle.planningDigest,
+            },
+            environmentDigest: evidenceInputDigest({}),
+          }),
+        ],
+      });
+    }
     const hasVisualAdapter = this.ctx.evidenceAdapters.has('visual') && !!config.local?.visual;
     const inputPolicy = this.ctx.repositoryInputPolicies.current();
-    const executionPlan = compileEvidenceProfile(config, profileId);
     const gitRepositories = selected
       ? new Set(
           executionPlan.nodes
@@ -436,40 +511,23 @@ export class EvidenceCoordinator extends Service {
       ),
     );
     let projection;
-    if (workflowRunId) {
-      const state = await this.ctx.runStore.loadRun(workflowRunId);
-      const lifecycle = state.changeLifecycle;
-      if (lifecycle) {
-        if (
-          executionPlan.nodes.some((n) => n.type === 'host-review') &&
-          (state.trigger?.facts.projectConfigDigest !== 'sha256:' + config.effectiveDigest ||
-            (lifecycle.verificationInput &&
-              lifecycle.verificationInput.projectConfigDigest !==
-                'sha256:' + config.effectiveDigest))
-        ) {
-          throw new VerifyEvidenceCheckpointError(
-            'host-review cannot replace the Verify policy bound to this Run. Restore the approved configuration',
-          );
-        }
-        const specification = this.ctx.get('specification');
-        if (!specification) throw new Error('Evidence requires the bound Specification Provider');
-        projection = await specification.evidenceProjection(lifecycle.identity.changeId);
-        const { digest: projectionDigest, ...projectionFacts } = projection;
-        if (
-          projection.schemaVersion !== 1 ||
-          projection.changeId !== lifecycle.identity.changeId ||
-          projectionDigest !== evidenceInputDigest(projectionFacts) ||
-          evidenceInputDigest(projection.provider) !==
-            evidenceInputDigest(specification.identity()) ||
-          evidenceInputDigest(projection.root) !== evidenceInputDigest(specification.root()) ||
-          projection.tasks.tasks.length !== (lifecycle.tasks ?? []).length
-        ) {
-          throw new Error(
-            'Specification Evidence projection does not match the bound Run authority',
-          );
-        }
-        assertTaskProjection(lifecycle, projection.tasks.tasks);
+    if (lifecycle) {
+      const specification = this.ctx.get('specification');
+      if (!specification) throw new Error('Evidence requires the bound Specification Provider');
+      projection = await specification.evidenceProjection(lifecycle.identity.changeId);
+      const { digest: projectionDigest, ...projectionFacts } = projection;
+      if (
+        projection.schemaVersion !== 1 ||
+        projection.changeId !== lifecycle.identity.changeId ||
+        projectionDigest !== evidenceInputDigest(projectionFacts) ||
+        evidenceInputDigest(projection.provider) !==
+          evidenceInputDigest(specification.identity()) ||
+        evidenceInputDigest(projection.root) !== evidenceInputDigest(specification.root()) ||
+        projection.tasks.tasks.length !== (lifecycle.tasks ?? []).length
+      ) {
+        throw new Error('Specification Evidence projection does not match the bound Run authority');
       }
+      assertTaskProjection(lifecycle, projection.tasks.tasks);
     }
     const adapters = {
       command: 'local/v3',
@@ -701,11 +759,12 @@ export class EvidenceCoordinator extends Service {
         inputDigest: verification.digest,
         reviewReceiptId: binding.reviewReceiptId,
       });
-      assertVerificationReview(
-        state.workExecution?.hostOutcome?.result,
-        verification.digest,
-        verification.acceptanceCriteria.map((c) => c.acceptanceId),
-      );
+      if (!state.changeLifecycle?.candidate)
+        assertVerificationReview(
+          state.workExecution?.hostOutcome?.result,
+          verification.digest,
+          verification.acceptanceCriteria.map((c) => c.acceptanceId),
+        );
     }
     const artifacts = new FileArtifactStore(this.workspace);
     const adapters = this.ctx.evidenceAdapters.create(config, artifacts);

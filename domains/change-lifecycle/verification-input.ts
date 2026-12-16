@@ -19,6 +19,7 @@ import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 
 export interface VerificationInput {
   schemaVersion: 4;
+  candidateDigest?: `sha256:${string}`;
   runId: string;
   checkEpoch: number;
   taskRevisions: readonly { taskId: string; taskRevision: `sha256:${string}` }[];
@@ -104,6 +105,7 @@ export function assertVerificationInput(value: unknown): asserts value is Verifi
 export function createVerificationInput(input: {
   runId: string;
   checkEpoch: number;
+  candidateDigest?: `sha256:${string}`;
   tasks: readonly SpecificationTask[];
   fingerprint: EvidenceFingerprint;
   plan: EvidenceExecutionPlan;
@@ -133,7 +135,14 @@ export function createVerificationInput(input: {
   if (input.plan.nodes.length === 0) {
     throw new Error(`Verification Evidence Profile has no nodes: ${input.plan.profileId}`);
   }
-  if (input.fingerprint.manifest.repositories.length === 0) {
+  if (
+    input.fingerprint.manifest.repositories.length === 0 &&
+    !(
+      input.candidateDigest &&
+      input.plan.nodes.length === 1 &&
+      input.plan.nodes[0]?.type === 'host-review'
+    )
+  ) {
     throw new Error('Verification input requires at least one repository fingerprint');
   }
   if (input.skills.length === 0) throw new Error('Verification input requires bound Skills');
@@ -144,6 +153,7 @@ export function createVerificationInput(input: {
   const acceptance = resolveAcceptanceCoverage(input.tasks, input.plan);
   const stable = {
     schemaVersion: 4 as const,
+    ...(input.candidateDigest ? { candidateDigest: input.candidateDigest } : {}),
     runId: input.runId,
     checkEpoch: input.checkEpoch,
     taskRevisions: input.tasks

@@ -114,6 +114,7 @@ function lifecycleState(snapshot: ChangeLifecycleSnapshot): ChangeLifecycleState
     schemaVersion: snapshot.schemaVersion,
     ...(snapshot.protocol ? { protocol: snapshot.protocol } : {}),
     ...(snapshot.scope ? { scope: structuredClone(snapshot.scope) } : {}),
+    ...(snapshot.rework ? { rework: structuredClone(snapshot.rework) } : {}),
     ...(snapshot.candidate ? { candidate: structuredClone(snapshot.candidate) } : {}),
     identity: structuredClone(snapshot.identity),
     definition: structuredClone(snapshot.definition),
@@ -457,13 +458,19 @@ export class WorkflowRunCoordinator {
         : undefined;
     const verifyWait = state.changeLifecycle?.waitCondition;
     const pausedVerify = verifyWait?.kind === 'human-decision' ? verifyWait.verifyRepair : null;
-    const latestVerifyObservation = [...trajectory]
-      .reverse()
-      .find(
-        (entry) =>
-          entry.data.observationKind === 'verify-gate-satisfied' ||
-          entry.data.observationKind === 'verify-gate-rejected',
-      )?.data.observation as { kind?: string; attemptId?: string } | undefined;
+    // In Tasks, only Archive owns a satisfied gate. A new candidate must never
+    // inherit a previous attempt's verdict after rework or re-verification.
+    const lifecycle = state.changeLifecycle;
+    const latestVerifyObservation =
+      lifecycle?.protocol === 'tasks-v1' && lifecycle.phase !== 'archive'
+        ? lifecycle.rework && { kind: 'tasks-rework', attemptId: lifecycle.rework.attemptId }
+        : ([...trajectory]
+            .reverse()
+            .find(
+              (entry) =>
+                entry.data.observationKind === 'verify-gate-satisfied' ||
+                entry.data.observationKind === 'verify-gate-rejected',
+            )?.data.observation as { kind?: string; attemptId?: string } | undefined);
     const persistedContinuation = state.changeLifecycle
       ? projectCommittedContinuation(checkpoint, pausedVerify ? [] : trajectory)
       : undefined;
@@ -490,15 +497,16 @@ export class WorkflowRunCoordinator {
               currentTaskId: state.changeLifecycle.currentWork?.taskId ?? null,
             },
             evidence: {
-              gateStatus: pausedVerify
-                ? 'failed'
-                : latestVerifyObservation?.kind === 'verify-gate-satisfied'
-                  ? 'satisfied'
-                  : latestVerifyObservation?.kind === 'verify-gate-rejected'
-                    ? 'failed'
-                    : state.changeLifecycle.phase === 'verify'
-                      ? 'pending'
-                      : 'not-evaluated',
+              gateStatus:
+                pausedVerify || state.changeLifecycle.rework
+                  ? 'failed'
+                  : latestVerifyObservation?.kind === 'verify-gate-satisfied'
+                    ? 'satisfied'
+                    : latestVerifyObservation?.kind === 'verify-gate-rejected'
+                      ? 'failed'
+                      : state.changeLifecycle.phase === 'verify'
+                        ? 'pending'
+                        : 'not-evaluated',
               acceptedBundleIds: [...state.acceptedEvidenceBundleIds],
               latestAttemptId:
                 pausedVerify?.attemptId ?? latestVerifyObservation?.attemptId ?? null,

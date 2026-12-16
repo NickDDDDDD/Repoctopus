@@ -1,3 +1,5 @@
+import type { TaskRework } from './task-acceptance.js';
+import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 import type { SkillUsageSnapshot } from '../skill/types.js';
 import type { ArchiveChangeMetrics } from '../telemetry/archive-change-metrics.js';
 import type { OpenReviewReference } from './planning-review.js';
@@ -306,6 +308,7 @@ export interface ChangeLifecycleState {
   protocol?: 'tasks-v1';
   scope?: ShapeScope;
   candidate?: TaskCandidate;
+  rework?: TaskRework;
   schemaVersion: 2;
   identity: ChangeRunIdentity;
   definition: ChangeLifecycleDefinitionSnapshot;
@@ -756,13 +759,19 @@ export function assertChangeLifecycleSnapshot(
     if (['verify', 'archive'].includes(snapshot.phase) && !snapshot.candidate)
       throw new Error('Missing Tasks candidate');
     if (
+      snapshot.candidate &&
+      snapshot.verificationInput?.candidateDigest !== evidenceInputDigest(snapshot.candidate)
+    )
+      throw new Error('Verify input no longer matches the Tasks candidate');
+    if (snapshot.rework && snapshot.phase !== 'build') throw new Error('Rework requires Build');
+    if (
       snapshot.phase !== 'shape' &&
       (!snapshot.scope ||
         !snapshot.planningDigest ||
         snapshot.workspaceIntent?.semanticDigest !== snapshot.scope.intent.semanticDigest)
     )
       throw new Error('Tasks lifecycle requires approved Shape authority');
-  } else if (snapshot.phase === 'shape' || snapshot.scope || snapshot.candidate)
+  } else if (snapshot.phase === 'shape' || snapshot.scope || snapshot.candidate || snapshot.rework)
     throw new Error('Legacy lifecycle cannot carry Shape authority');
   if (snapshot.mode !== undefined && (snapshot.mode !== 'hotfix' || snapshot.phase === 'design'))
     throw new Error('Hotfix must be explicitly upgraded before entering Design');
