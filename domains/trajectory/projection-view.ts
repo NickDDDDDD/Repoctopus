@@ -8,7 +8,7 @@ export function activeDelegations(change: ProjectedChange, now: number): Project
   if (
     change.phase !== 'build' ||
     change.lifecycle?.status !== 'running' ||
-    change.buildAction !== 'execute' ||
+    (change.buildAction !== 'execute' && !change.phases.some(({ phase }) => phase === 'shape')) ||
     (change.displayState !== 'live' && change.displayState !== 'rework') ||
     !work?.activeInvocationId ||
     work.state !== 'running'
