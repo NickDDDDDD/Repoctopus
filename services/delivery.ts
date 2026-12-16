@@ -41,6 +41,7 @@ export interface ArchiveExecutionContext {
 }
 
 export interface ArchiveDeliveryPreparation extends DeliveryPreparation {
+  assertRecoveryReview?: (reviewId: string) => Promise<void>;
   confirmGitHandoff?: boolean;
   runId: string;
   intent: DeliveryIntentV3;

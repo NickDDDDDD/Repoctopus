@@ -1737,6 +1737,15 @@ export class WorkflowRuns extends Service {
     };
   }
 
+  // Recovery narrows the write scope, but the original approval still binds the old strategy.
+  private approvedStrategyDigest(state: RunState, lifecycle: ChangeLifecycleState) {
+    return (
+      lifecycle.legacyHandoff?.strategyDigest ??
+      lifecycle.scope?.digest ??
+      this.buildStrategy(state, lifecycle).semanticDigest
+    );
+  }
+
   private async observeChangePlanning(
     state: RunState,
     lifecycle: ChangeLifecycleState,
@@ -1758,10 +1767,7 @@ export class WorkflowRuns extends Service {
       projectConfigDigest: base.projectConfigDigest,
       workspaceRepositoryId: base.workspaceRepositoryId,
     };
-    const buildStrategyDigest =
-      lifecycle.legacyHandoff?.strategyDigest ??
-      lifecycle.scope?.digest ??
-      this.buildStrategy(state, lifecycle).semanticDigest;
+    const buildStrategyDigest = this.approvedStrategyDigest(state, lifecycle);
     try {
       const observation = await this.ctx.specificationPlanning.observeAuthority({
         changeId: lifecycle.identity.changeId,
@@ -9041,8 +9047,7 @@ export class WorkflowRuns extends Service {
       compositionDigest: state.composition.compositionDigest,
       ...(lifecycle.mode === 'hotfix'
         ? {
-            hotfixStrategyDigest:
-              lifecycle.scope?.digest ?? this.buildStrategy(state, lifecycle).semanticDigest,
+            hotfixStrategyDigest: this.approvedStrategyDigest(state, lifecycle),
           }
         : {}),
     };
@@ -9578,6 +9583,13 @@ export class WorkflowRuns extends Service {
                   confirmGitHandoff: legacyPublication,
                   reportContents: `verification-report:sha256:${archive.verificationReport.sha256}`,
                   evidenceBundleIds: [archive.evidenceBundleId],
+                  ...(lifecycle.legacyHandoff?.archiveReview
+                    ? {
+                        assertRecoveryReview: async (id: string) => {
+                          await this.assertRecoveryReview(state, id);
+                        },
+                      }
+                    : {}),
                   expectedRepositoryHeads: Object.fromEntries(
                     archive.publicationCheckpoint.repositories.map((repo) => [
                       repo.repositoryId,

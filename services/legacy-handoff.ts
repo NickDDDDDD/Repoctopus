@@ -195,10 +195,17 @@ export async function recoverLegacy(
         approvedAcceptanceSet(tasks).acceptanceCriteria.map((c) => c.acceptanceId),
         candidate.checks,
       );
-    const skills = await ctx.teamSkillComposition.resolveWork(
-      BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      'evidence.verify',
-    );
+    // Archive reuses bindings from the original Run. Dropping them here would
+    // emit the same skill.bound event a second time when publishing.
+    const resolveWork = (kind: string) =>
+      ctx.teamSkillComposition.resolveWork(BUILTIN_CHANGE_LIFECYCLE_DEFINITION, kind);
+    const skills = await resolveWork('evidence.verify');
+    const remaining = [
+      skills,
+      await resolveWork('specification.close'),
+      await resolveWork('delivery.publish'),
+    ];
+    const bindings = remaining.flatMap((work) => [work.actionSkill, ...work.augmentationSkills]);
     const next: ChangeLifecycleState = {
       schemaVersion: 2,
       identity: lifecycle.identity,
@@ -224,7 +231,7 @@ export async function recoverLegacy(
       status: 'running',
       composition,
       changeLifecycle: next,
-      skillUsageSnapshots: [skills.actionSkill, ...skills.augmentationSkills],
+      skillUsageSnapshots: [...new Map(bindings.map((skill) => [skill.name, skill])).values()],
     };
     delete pending.workExecution;
     await authority.checkCandidate(pending, candidate);

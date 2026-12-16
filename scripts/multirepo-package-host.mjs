@@ -1,3 +1,4 @@
+import { measureWorkflow } from './measure-package-workflow.mjs';
 import { recoverDesignRevision } from './design-upgrade-acceptance.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -12,7 +13,9 @@ const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const { root, evidence, gitPort, apiPort } = fixture;
 const packageRoot =
-  mode === 'finish' && fixture.resumeRoot ? fixture.resumeRoot : fixture.packageRoot;
+  mode === 'finish'
+    ? (fixture.candidateRoot ?? fixture.resumeRoot ?? fixture.packageRoot)
+    : fixture.packageRoot;
 const hotfix = fixture.hotfix === true;
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
@@ -61,7 +64,17 @@ const expectedDecisions = [
   ...(readConsumer ? ['build-plan-risk'] : []),
 ];
 const names = [workspaceId, ...participants];
-const changeId = 'verify-package-workflow';
+// The Run ID derives from workspace and change. Isolate repeated runs on shared OTLP sinks.
+const comparison = fixture.tasks
+  ? hotfix
+    ? 'tasks-hotfix'
+    : 'tasks-full'
+  : fixture.recover
+    ? 'recover-' + fixture.recover
+    : null;
+const changeId = comparison
+  ? comparison + '-' + createHash('sha256').update(root).digest('hex').slice(0, 8)
+  : 'verify-package-workflow';
 const branch = (gitPublication ? 'TempBranch_' : 'change/') + changeId;
 const target = 'main';
 const remoteHost = 'github-fixture.localhost';
@@ -89,6 +102,12 @@ const env = {
 for (const key of Object.keys(env)) {
   if (key.startsWith('OTEL_')) delete env[key];
 }
+if (env.FIXTURE_COLLECTOR) {
+  assert(env.FIXTURE_HEADER, 'FIXTURE_COLLECTOR requires FIXTURE_HEADER');
+  env.OTEL_EXPORTER_OTLP_ENDPOINT = env.FIXTURE_COLLECTOR;
+  env.OTEL_EXPORTER_OTLP_HEADERS = 'x-fixture=' + env.FIXTURE_HEADER;
+  env.REPOCTOPUS_DESKTOP_OTLP_MODE = 'enabled';
+}
 const file = (name) => path.join(evidence, name + '.json');
 const read = (name) => JSON.parse(fs.readFileSync(file(name), 'utf8'));
 const exists = (name) => fs.existsSync(file(name));
@@ -107,6 +126,7 @@ const log = (name, value) =>
 const repository = (name) => path.join(project, name);
 
 function run(command, argv, cwd, expected = [0]) {
+  const startedAt = Date.now();
   const result = spawnSync(process.execPath, [supervisor, '90000', command, ...argv], {
     cwd,
     env,
@@ -115,6 +135,8 @@ function run(command, argv, cwd, expected = [0]) {
     maxBuffer: 16 * 1024 * 1024,
   });
   log('commands.jsonl', {
+    startedAt,
+    elapsedMs: Date.now() - startedAt,
     command,
     argv,
     cwd,
@@ -356,7 +378,9 @@ function initialize() {
     'run',
     'start',
     // Released 1.2 packages already use the legacy flow and predate --protocol.
-    ...(fs.existsSync(path.join(packageRoot, 'domains', 'change-lifecycle', 'task-flow.ts'))
+    ...(!fixture.tasks &&
+    !fixture.recover &&
+    fs.existsSync(path.join(packageRoot, 'domains', 'change-lifecycle', 'task-flow.ts'))
       ? ['--protocol', 'legacy']
       : []),
     '--change',
@@ -366,16 +390,17 @@ function initialize() {
     ...(fixture.worktree ? ['--isolation', 'worktree'] : []),
     ...(hotfix
       ? ['--mode', 'hotfix', '--isolation', 'branch']
-      : ['--execution-mode', 'autonomous', '--tdd-mode', 'tdd']),
+      : fixture.tasks
+        ? ['--isolation', 'branch']
+        : ['--execution-mode', 'autonomous', '--tdd-mode', 'tdd']),
   ]);
   state.runId = started.runId;
   assert.equal(typeof state.runId, 'string');
   write('operator', state);
 }
 
-function claimCurrent() {
-  const view = status();
-  const l = lifecycle(view);
+function claimCurrent(view = status()) {
+  const l = view.state?.changeLifecycle ?? view.changeLifecycle;
   assert(l.currentWork, 'No current Work');
   const key = 'claim-' + l.checkEpoch + '-' + l.currentWork.kind;
   let claim;
@@ -449,8 +474,132 @@ function submit(claim, structured, message, outcomeStatus = 'succeeded', submiss
     '--consumed-layers',
     layers.map((x) => x.digest).join(','),
     ...(filename ? ['--result-file', filename] : []),
+    ...(comparison && mode === 'finish' ? ['--auto'] : []),
   );
 }
+function markerDocuments(capability) {
+  return {
+    'proposal.md':
+      '# Proposal\n\n## Why\n\nExercise the packaged Windows multi-repository workflow through isolated Git publication and a local GitHub-compatible API.\n\n## What Changes\n\n- Add independent diagnostic markers to web-front and backend in the isolated acceptance branches.\n\n## Capabilities\n\n### New Capabilities\n\n- ' +
+      capability +
+      ': versioned acceptance markers used by the isolated Verify profile.\n\n## Impact\n\nTwo docs-only files in local experiment repositories. Hand off three Git branches for manual review against the isolated acceptance baseline. No production merges.\n',
+    'design.md':
+      '# Design\n\n## Context\n\nThree local experiment repositories use one newly initialized OpenSpec Store. Only web-front and backend need marker files.\n\n## Goals / Non-Goals\n\nVerify managed workflow behavior on the installed candidate. Keep changes on isolated branches.\n\n## Decisions\n\nUse autonomous TDD and ' +
+      isolation +
+      ' isolation. Each repository can be implemented and verified independently.\n',
+    'tasks.md':
+      '# Tasks\n\n## 1. Acceptance markers\n\n' +
+      business
+        .map(
+          (name, i) =>
+            '- [ ] 1.' +
+            (i + 1) +
+            ' Add the ' +
+            name +
+            ' acceptance marker.\n  **Acceptance:** ' +
+            name +
+            ' contains the exact approved marker followed by one newline.\n  **Requirements:** ' +
+            capability +
+            '#exact-markers\n',
+        )
+        .join('\n'),
+    ['specs/' + capability + '/spec.md']:
+      '# Acceptance markers\n\n## Purpose\n\nProvide machine-verifiable workflow acceptance markers in isolated repositories.\n\n## ADDED Requirements\n\n### Requirement: Exact markers\nEach selected repository MUST expose its approved diagnostic marker as exactly one line.\n\n#### Scenario: Evaluate acceptance markers\n- **WHEN** the Verify profile reads both selected repositories\n- **THEN** each marker file exactly matches the approved repository-specific line followed by a newline\n',
+  };
+}
+
+function implementMarker(name) {
+  const red = check(name, 1);
+  const absolute = path.join(repository(name), markerPath);
+  fs.mkdirSync(path.dirname(absolute), { recursive: true });
+  fs.writeFileSync(absolute, markers[name] + '\n');
+  const green = check(name, 0);
+  const regression = check(name, 0);
+  const after = commit(name, 'docs: add isolated acceptance marker', [markerPath]);
+  return { red, green, regression, after, absolute };
+}
+
+function inspectMarkers(records) {
+  return business.map((name) => {
+    const entry = records.findLast((record) => record.repository === name);
+    assert.equal(git(name, 'rev-parse', 'HEAD'), entry.after);
+    assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
+    assert.equal(git(name, 'diff', '--check', entry.before, entry.after), '');
+    assert.equal(git(name, 'status', '--porcelain'), '');
+    const content = fs.readFileSync(path.join(repository(name), markerPath), 'utf8');
+    assert(content.startsWith(markers[name] + '\n'));
+    assert.equal(content, markers[name] + '\n');
+    return { name, head: entry.after, digest: hash(content) };
+  });
+}
+
+function reviewArchive(input, kind) {
+  const archive = input.archiveDeliveryInput;
+  assert(archive && archive.changeId === changeId);
+  assert.equal(archive.changeBranch.targetBranch, target);
+  assert.deepEqual(
+    archive.businessDeliveries.map((delivery) => delivery.repositoryId).sort(),
+    [...business].sort(),
+  );
+  assert(
+    archive.businessDeliveries.every(
+      (delivery) => delivery.sourceBranch === branch && delivery.targetBranch === target,
+    ),
+  );
+  const externalClose = externalArchive && kind === 'specification.close';
+  assert.equal(
+    archive.changeBranch.remoteOid,
+    git(workspaceId, 'rev-parse', externalClose ? 'HEAD^' : 'HEAD'),
+  );
+  for (const name of names) assert.equal(git(name, 'status', '--porcelain'), '');
+  return kind === 'specification.close'
+    ? 'Reviewed the accepted Verify evidence and current Archive packet. The Provider may close the approved Change in the isolated checkout using the frozen publication coordinates.'
+    : 'Reviewed the executed specification Closure and the published source OIDs. Verify both business heads and the archived specification head. Hand off the approved branches for manual review.';
+}
+
+function commitTaskProgress() {
+  const task = 'openspec/changes/' + changeId + '/tasks.md';
+  if (git(workspaceId, 'diff', '--name-only') === task) {
+    const normalize = (text) =>
+      text
+        .trim()
+        .replaceAll('\r\n', '\n')
+        .replace(/^(\s*-\s*)\[[xX ]\]/gmu, '$1[ ]');
+    assert.equal(
+      normalize(git(workspaceId, 'show', 'HEAD:' + task)),
+      normalize(fs.readFileSync(path.join(workspace, task), 'utf8')),
+    );
+    commit(workspaceId, 'docs: record task completion', [task]);
+  }
+}
+
+function archiveIntent() {
+  const oid = git(workspaceId, 'rev-parse', 'HEAD');
+  return {
+    schemaVersion: 3,
+    changeId,
+    changeBranch: {
+      repositoryId: workspaceId,
+      remoteIdentity: remoteHost + '/acceptance/' + workspaceId,
+      sourceBranch: branch,
+      targetBranch: target,
+      remoteOid: oid,
+    },
+    businessDeliveries: business.map((repositoryId) => ({
+      deliveryId: repositoryId,
+      repositoryId,
+      sourceBranch: branch,
+      targetBranch: target,
+      commitMessage: 'docs: acceptance marker',
+      ...(fixture.archiveRoot ? { actions: ['push', 'merge_request'] } : {}),
+    })),
+    businessSplitReason: {
+      kind: 'multi_repository',
+      summary: 'Independent markers in two repositories.',
+    },
+  };
+}
+
 function build(claim) {
   const input = inputFor(claim);
   const l = lifecycle(status());
@@ -477,34 +626,7 @@ function build(claim) {
       })),
     };
     fs.mkdirSync(path.join(spec, 'specs', capability), { recursive: true });
-    const draft = {
-      'proposal.md':
-        '# Proposal\n\n## Why\n\nExercise the packaged Windows multi-repository workflow through isolated Git publication and a local GitHub-compatible API.\n\n## What Changes\n\n- Add independent diagnostic markers to web-front and backend in the isolated acceptance branches.\n\n## Capabilities\n\n### New Capabilities\n\n- ' +
-        capability +
-        ': versioned acceptance markers used by the isolated Verify profile.\n\n## Impact\n\nTwo docs-only files in local experiment repositories. Hand off three Git branches for manual review against the isolated acceptance baseline. No production merges.\n',
-      'design.md':
-        '# Design\n\n## Context\n\nThree local experiment repositories use one newly initialized OpenSpec Store. Only web-front and backend need marker files.\n\n## Goals / Non-Goals\n\nVerify managed workflow behavior on the installed candidate. Keep changes on isolated branches.\n\n## Decisions\n\nUse autonomous TDD and ' +
-        isolation +
-        ' isolation. Each repository can be implemented and verified independently.\n',
-      'tasks.md':
-        '# Tasks\n\n## 1. Acceptance markers\n\n' +
-        business
-          .map(
-            (name, i) =>
-              '- [ ] 1.' +
-              (i + 1) +
-              ' Add the ' +
-              name +
-              ' acceptance marker.\n  **Acceptance:** ' +
-              name +
-              ' contains the exact approved marker followed by one newline.\n  **Requirements:** ' +
-              capability +
-              '#exact-markers\n',
-          )
-          .join('\n'),
-      ['specs/' + capability + '/spec.md']:
-        '# Acceptance markers\n\n## Purpose\n\nProvide machine-verifiable workflow acceptance markers in isolated repositories.\n\n## ADDED Requirements\n\n### Requirement: Exact markers\nEach selected repository MUST expose its approved diagnostic marker as exactly one line.\n\n#### Scenario: Evaluate acceptance markers\n- **WHEN** the Verify profile reads both selected repositories\n- **THEN** each marker file exactly matches the approved repository-specific line followed by a newline\n',
-    };
+    const draft = markerDocuments(capability);
     if (l.currentWork.openRepair) {
       assert.equal(l.currentWork.openRepair.source, 'strict-validation');
       assert.equal(l.currentWork.openRepair.reasonCode, 'strict-validation-invalid');
@@ -606,7 +728,12 @@ function build(claim) {
           packageKey: name,
           taskIds: [task.taskId],
           repositoryIds: name === readConsumer ? [name, observer] : [name],
-          writeScopes: [{ repositoryId: name, paths: [markerPath] }],
+          writeScopes: [
+            {
+              repositoryId: name,
+              paths: fixture.recover === 'submitted' && i === 1 ? [] : [markerPath],
+            },
+          ],
           acceptanceRefs: task.acceptanceCriteria.map((x) => x.acceptanceId),
           expectedOutcomes: [name + ' diagnostic marker'],
           validatorProfile: 'build.package-valid',
@@ -715,13 +842,7 @@ function build(claim) {
         'Revalidated the affected package with fresh GREEN and regression on the new read input.',
       );
     }
-    const red = check(name, 1);
-    const absolute = path.join(repository(name), markerPath);
-    fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    fs.writeFileSync(absolute, markers[name] + '\n');
-    const green = check(name, 0);
-    const regression = check(name, 0);
-    const after = commit(name, 'docs: add isolated acceptance marker', [markerPath]);
+    const { red, green, regression, after, absolute } = implementMarker(name);
     const invocation = claim.invocation.invocationId;
     const recorded = {
       repository: name,
@@ -760,17 +881,7 @@ function build(claim) {
       .trim()
       .split('\n')
       .map(JSON.parse);
-    const inspected = business.map((name) => {
-      const entry = records.findLast((record) => record.repository === name);
-      assert.equal(git(name, 'rev-parse', 'HEAD'), entry.after);
-      assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
-      assert.equal(git(name, 'diff', '--check', entry.before, entry.after), '');
-      assert.equal(git(name, 'status', '--porcelain'), '');
-      const content = fs.readFileSync(path.join(repository(name), markerPath), 'utf8');
-      assert(content.startsWith(markers[name] + '\n'));
-      assert.equal(content, markers[name] + '\n');
-      return { name, head: entry.after, digest: hash(content) };
-    });
+    const inspected = inspectMarkers(records);
     write('review-' + l.checkEpoch, {
       inspected,
       invocationId: claim.invocation.invocationId,
@@ -806,28 +917,7 @@ function build(claim) {
       'Reviewed actual Git diffs, exact scopes, clean heads, and current task/completion identities. ' +
       'Machine evidence remains the authority for acceptance.';
   } else if (kind === 'specification.close' || kind === 'delivery.publish') {
-    const archive = input.archiveDeliveryInput;
-    assert(archive && archive.changeId === changeId);
-    assert.equal(archive.changeBranch.targetBranch, target);
-    assert.deepEqual(
-      archive.businessDeliveries.map((delivery) => delivery.repositoryId).sort(),
-      [...business].sort(),
-    );
-    assert(
-      archive.businessDeliveries.every(
-        (delivery) => delivery.sourceBranch === branch && delivery.targetBranch === target,
-      ),
-    );
-    const externalClose = externalArchive && kind === 'specification.close';
-    assert.equal(
-      archive.changeBranch.remoteOid,
-      git(workspaceId, 'rev-parse', externalClose ? 'HEAD^' : 'HEAD'),
-    );
-    for (const name of names) assert.equal(git(name, 'status', '--porcelain'), '');
-    message =
-      kind === 'specification.close'
-        ? 'Reviewed the accepted Verify evidence and current Archive packet. The Provider may close the approved Change in the isolated checkout using the frozen publication coordinates.'
-        : 'Reviewed the executed specification Closure and the published source OIDs. Verify both business heads and the archived specification head. Hand off the approved branches for manual review.';
+    message = reviewArchive(input, kind);
   } else throw new Error('Unsupported Work ' + kind);
   if (kind === 'evidence.verify' && fixture.hostReview && !exists('review-correction')) {
     assert(result.entries.length > 1);
@@ -948,19 +1038,7 @@ function prepareArchive() {
     assert.notDeepEqual(accepted.bundleIds, previous.bundleIds);
   }
   write('accepted-verify', accepted);
-  const task = 'openspec/changes/' + changeId + '/tasks.md';
-  if (git(workspaceId, 'diff', '--name-only') === task) {
-    const normalize = (text) =>
-      text
-        .trim()
-        .replaceAll('\r\n', '\n')
-        .replace(/^(\s*-\s*)\[[xX ]\]/gmu, '$1[ ]');
-    assert.equal(
-      normalize(git(workspaceId, 'show', 'HEAD:' + task)),
-      normalize(fs.readFileSync(path.join(workspace, task), 'utf8')),
-    );
-    commit(workspaceId, 'docs: record task completion', [task]);
-  }
+  commitTaskProgress();
   const resumed = snapshot(pull('resume').result);
   for (const key of [
     'runId',
@@ -974,30 +1052,7 @@ function prepareArchive() {
   ]) {
     assert.deepEqual(resumed[key], accepted[key], key);
   }
-  const oid = git(workspaceId, 'rev-parse', 'HEAD');
-  const intent = {
-    schemaVersion: 3,
-    changeId,
-    changeBranch: {
-      repositoryId: workspaceId,
-      remoteIdentity: remoteHost + '/acceptance/' + workspaceId,
-      sourceBranch: branch,
-      targetBranch: target,
-      remoteOid: oid,
-    },
-    businessDeliveries: business.map((repositoryId) => ({
-      deliveryId: repositoryId,
-      repositoryId,
-      sourceBranch: branch,
-      targetBranch: target,
-      commitMessage: 'docs: acceptance marker',
-      ...(fixture.archiveRoot ? { actions: ['push', 'merge_request'] } : {}),
-    })),
-    businessSplitReason: {
-      kind: 'multi_repository',
-      summary: 'Independent markers in two repositories.',
-    },
-  };
+  const intent = archiveIntent();
   if (driftScenario === 'external-commit') {
     const before = writes();
     const unauthorized = {
@@ -1036,20 +1091,28 @@ function prepareArchive() {
     );
     assert.equal(lifecycle(status()).currentWork, null);
   }
-  cli('archive-prepare', [
-    'run',
+  // Simulate an operator with a stale, formerly valid workspace OID on the original CLI.
+  const blocked = fixture.recover === 'end';
+  if (blocked) intent.changeBranch.remoteOid = git(workspaceId, 'rev-parse', 'HEAD^');
+  const response = cli(
     'archive-prepare',
-    '--run',
-    state.runId,
-    '--evidence-attempt',
-    accepted.attempt,
-    '--intent',
-    write('intent', intent),
-  ]);
+    [
+      'run',
+      'archive-prepare',
+      '--run',
+      state.runId,
+      '--evidence-attempt',
+      accepted.attempt,
+      '--intent',
+      write('intent', intent),
+    ],
+    !blocked,
+  );
+  if (blocked) assert.match(JSON.stringify(response.diagnostics), /remoteOid|remote OID/iu);
   write('archive-write-baseline', writes());
 }
 
-function publish() {
+function publishStep() {
   return pull(
     'archive-publish',
     ...(fixture.archiveRoot && entry.startsWith(fixture.archiveRoot)
@@ -1067,8 +1130,9 @@ function publish() {
       inputTokens: 35,
       outputTokens: 12,
     }),
-  ).result.value;
+  ).result;
 }
+const publish = () => publishStep().value;
 function recoverPublication() {
   if (gitPublication) {
     const accepted = publish();
@@ -1384,9 +1448,403 @@ function observeOutsideChange() {
   });
 }
 
+function implementTasks() {
+  for (const name of business) {
+    const before = git(name, 'rev-parse', 'HEAD');
+    const { after, red, green, regression } = implementMarker(name);
+    log('package-executions.jsonl', {
+      repository: name,
+      before,
+      after,
+      red: red.status,
+      green: green.status,
+      regression: regression.status,
+    });
+  }
+}
+
+function startTasks() {
+  const { hostStep, changeLifecycle } = read('run-start').result;
+  assert.equal(changeLifecycle.protocol, 'tasks-v1');
+  assert.equal(hostStep.kind, 'shape');
+  assert.equal(hostStep.schema, hotfix ? 'quick-fix' : 'spec-driven');
+  const created = cli('spec-create', hostStep.createSpecArgv.slice(1, -1)).result;
+  assert.equal(created.schemaName, hostStep.schema);
+  assert.deepEqual(
+    created.artifacts.map(({ id }) => id).sort(),
+    hotfix ? ['proposal', 'tasks'] : ['design', 'proposal', 'specs', 'tasks'],
+  );
+  const directory = path.join(workspace, 'openspec', 'changes', changeId);
+  const capability = changeId + '-markers';
+  const draft = markerDocuments(capability);
+  if (hotfix) {
+    draft['proposal.md'] =
+      '# Restore acceptance markers\n\n## Why\nThe diagnostic files are missing.\n\n## What Changes\n- Restore the two expected one-line markers without changing any contract.\n\n## Impact\n- Only docs/acceptance.txt in web-front and backend.\n';
+    draft['tasks.md'] = draft['tasks.md'].replace(/^ {2}\*\*Requirements:\*\* .+\n/gmu, '');
+    delete draft['design.md'];
+    delete draft['specs/' + capability + '/spec.md'];
+  }
+  for (const [file, text] of Object.entries(draft)) {
+    const destination = path.join(directory, file);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, text);
+  }
+  commit(workspaceId, 'docs: define isolated workflow acceptance', ['openspec']);
+  const shape = {
+    ...hostStep.resultTemplate,
+    isolation,
+    writeScopes: business.map((repositoryId) => ({ repositoryId, paths: [markerPath] })),
+    constraints: ['仅修复两个仓库的标记文件，保持现有接口。'],
+    ...(hotfix ? { specBehaviorChanged: false } : {}),
+  };
+  const proposed = pull('next', '--shape-file', write('范围 确认', shape), '--auto').result;
+  assert.equal(proposed.hostStep.kind, 'decision');
+  const { decision } = proposed;
+  assert.equal(decision.decisionKind, 'specification-shape');
+  assert(decision.presentation.messageMarkdown.trim());
+  const approved = pull(
+    'decide',
+    '--response-file',
+    write('decision-response', {
+      ...decision.responseTemplate,
+      decision: 'approve',
+      interaction: {
+        channel: 'conversation',
+        authorization: 'delegated',
+        reference: 'Isolated automated package acceptance fixture',
+      },
+    }),
+  ).result;
+  assert.equal(approved.hostStep.kind, 'candidate');
+  assert.equal(approved.changeLifecycle.phase, 'build');
+  assert(!approved.changeLifecycle.buildProtocol);
+  log('decisions.jsonl', { kind: decision.decisionKind, requestId: decision.requestId });
+  write('cold-before', {
+    runId: state.runId,
+    phase: 'build',
+    template: approved.hostStep.resultTemplate,
+  });
+  implementTasks();
+}
+
+function fillCandidate(template) {
+  const { candidate, review } = template;
+  const implemented = records('package-executions.jsonl');
+  assert.deepEqual(
+    implemented.map((item) => item.repository),
+    business,
+  );
+  assert.deepEqual(candidate.taskIds, ['1.1', '1.2']);
+  assert.equal(candidate.checks.length, business.length);
+  for (const commit of candidate.commits) {
+    const head = git(commit.repositoryId, 'rev-parse', 'HEAD');
+    if (commit.head) assert.equal(commit.head, head);
+    commit.head = head;
+  }
+  const inspected = inspectMarkers(implemented);
+  for (const [i, { name, head }] of inspected.entries()) {
+    assert(candidate.commits.some((c) => c.repositoryId === name && c.head === head));
+    Object.assign(candidate.checks[i], {
+      name: name + '-marker-regression',
+      result: 'passed',
+      note:
+        name +
+        '/' +
+        markerPath +
+        ' matches the approved line at ' +
+        head +
+        ' after RED, GREEN and regression.',
+    });
+  }
+  if (review) {
+    for (const item of review) {
+      item.evidenceRef = candidate.checks.find((c) =>
+        c.acceptanceIds.includes(item.acceptanceId),
+      ).name;
+      item.status = 'passed';
+    }
+  }
+  return { ...template, candidate, ...(review ? { review } : {}) };
+}
+
+function confirmRecovery(to, args, preview) {
+  assert.equal(preview.runId, state.runId);
+  assert.equal(preview.status, 'preview', JSON.stringify(preview.missing));
+  assert(preview.confirmation);
+  const confirm = [
+    '--to',
+    to,
+    ...args,
+    '--confirm',
+    preview.confirmation,
+    '--reason',
+    fixture.recover === 'submitted'
+      ? '已复核首包，仅结束无效计划的本地测试。'
+      : to === 'end'
+        ? '归档远端提交不匹配，仅结束本地流程。'
+        : '已核对两仓标记、提交和实际回归结果，跳过剩余旧编排。',
+  ];
+  const before = writes();
+  const applied = pull('recover', ...confirm).result;
+  assert.equal(applied.status, 'applied');
+  const replay = pull('recover', ...confirm).result;
+  assert.equal(replay.status, 'replayed');
+  assert.equal(replay.stateVersion, applied.stateVersion);
+  assert.deepEqual(writes(), before);
+  write('recovery', { preview, applied, replay });
+  return applied;
+}
+
+function handoff(to) {
+  if (to === 'verify') {
+    const denied = pull('recover', '--to', 'archive').result;
+    assert.equal(denied.status, 'blocked');
+    for (const name of business) assert(denied.missing.some((m) => m.includes(name + '-marker')));
+  }
+  const initial = pull('recover', '--to', to).result;
+  assert.equal(initial.phase, 'build');
+  assert.deepEqual(initial.missing, [
+    'Supply the current commits and checks with --evidence-file.',
+  ]);
+  assert.equal(initial.status, 'blocked');
+  assert.deepEqual(
+    initial.paths.map(({ repositoryId }) => repositoryId).sort(),
+    [...business].sort(),
+  );
+  for (const item of initial.paths) assert.deepEqual(item.paths, [markerPath]);
+  const args = ['--evidence-file', write('恢复 依据', fillCandidate(initial.resultTemplate))];
+  const preview = pull('recover', '--to', to, ...args).result;
+  assert.equal(preview.stateVersion, initial.stateVersion);
+  assert.deepEqual(preview.missing, []);
+  const applied = confirmRecovery(to, args, preview);
+  const view = status();
+  assert.equal(view.state.runId, state.runId);
+  assert.equal(lifecycle(view).phase, to);
+  assert.equal(lifecycle(view).protocol, 'tasks-v1');
+  assert.deepEqual(view.state.acceptedEvidenceBundleIds, initial.acceptedEvidenceBundleIds);
+  if (to === 'archive') {
+    assert(applied.reviewId);
+    assert.equal(lifecycle(view).legacyHandoff.archiveReview.id, applied.reviewId);
+    return applied.reviewId;
+  }
+  return verifyTasks(view);
+}
+
+function performWork(view, kind, review) {
+  assert.equal(view.hostStep.kind, 'claim');
+  assert.equal(view.hostStep.work, kind);
+  const claim = claimCurrent(view);
+  assert.equal(claim.packet.work.kind, kind);
+  inspectPacket(claim);
+  assert.equal(claim.hostStep.kind, 'outcome');
+  assert(claim.hostStep.argv.includes('--auto'));
+  const { structured, message } = review(claim);
+  return submit(claim, structured, message).result;
+}
+
+function verifyTasks(view) {
+  const verified = performWork(view, 'evidence.verify', (claim) => {
+    const { candidate } = inputFor(claim);
+    const structured = claim.hostStep.resultTemplate;
+    const inspected = inspectMarkers(records('package-executions.jsonl'));
+    assert.equal(structured.entries.length, business.length);
+    for (const [i, item] of structured.entries.entries()) {
+      const check = candidate.checks.find((c) => c.acceptanceIds.includes(item.acceptanceId));
+      assert.equal(check.name, inspected[i].name + '-marker-regression');
+      assert.equal(item.evidenceRef, check.name);
+      assert.equal(check.result, 'passed');
+      item.status = 'passed';
+    }
+    write('review', { inspected, structured });
+    return { structured, message: '逐项核对两个仓库的提交、文件范围、内容与回归结果。' };
+  });
+  assert.equal(verified.hostStep.kind, 'archive-prepare');
+  assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
+  assert(verified.hostStep.evidenceAttempt);
+  return verified.hostStep.evidenceAttempt;
+}
+
+function resumeTasks() {
+  const view = pull('resume').result;
+  assert.equal(view.state.runId, state.runId);
+  assert.equal(view.hostStep.kind, 'candidate');
+  assert.deepEqual(view.hostStep.resultTemplate, read('cold-before').template);
+  const candidate = fillCandidate(view.hostStep.resultTemplate);
+  const submitted = pull(
+    'next',
+    '--candidate-file',
+    write('候选 结果', candidate),
+    '--auto',
+  ).result;
+  return verifyTasks(submitted);
+}
+
+function publishTasks(attempt) {
+  commitTaskProgress();
+  const prepared = pull(
+    'archive-prepare',
+    '--evidence-attempt',
+    attempt,
+    '--intent',
+    write('intent', archiveIntent()),
+  ).result;
+  let view = { ...prepared.value, hostStep: prepared.hostStep };
+  for (const kind of ['specification.close', 'delivery.publish']) {
+    const accepted = performWork(view, kind, (claim) => ({
+      message: reviewArchive(inputFor(claim), kind),
+    }));
+    assert.equal(accepted.hostStep.kind, 'archive-publish');
+    const published = publishStep();
+    view = { ...published.value.run, hostStep: published.hostStep };
+    if (kind === 'specification.close') assert.equal(published.value.stage, 'specification-closed');
+    else write('published-receipt', published.value.receipt);
+  }
+  assert.equal(view.state.status, 'completed');
+  const receipt = read('published-receipt');
+  assert.deepEqual(receipt.items.map((item) => item.repositoryId).sort(), [...names].sort());
+  for (const item of receipt.items) {
+    assert.equal(item.mergeRequest, null);
+    assert.equal(
+      git(
+        item.repositoryId,
+        'ls-remote',
+        '--heads',
+        'origin',
+        'refs/heads/' + item.sourceBranch,
+      ).split(/\s/u)[0],
+      item.publishedOid,
+    );
+    if (item.role === 'business')
+      assert.equal(
+        git(item.repositoryId, 'diff', '--name-only', target + '...' + item.publishedOid),
+        markerPath,
+      );
+  }
+  const spec = receipt.items.find((item) => item.role === 'specification');
+  const archived = git(workspaceId, 'ls-tree', '-r', '--name-only', spec.publishedOid)
+    .split(/\r?\n/u)
+    .filter(
+      (file) =>
+        file.startsWith('openspec/changes/archive/') &&
+        file.includes(changeId) &&
+        file.endsWith('.md'),
+    );
+  assert.equal(archived.length, fixture.tasks && hotfix ? 2 : 4);
+  const before = writes();
+  const terminal = pull('resume').result;
+  assert.deepEqual(terminal.hostStep.branchHandoff, receipt.items);
+  assert.deepEqual(writes(), before);
+  return terminal;
+}
+
+function endBlockedArchive() {
+  assert.equal(read('archive-prepare').ok, false);
+  const preview = pull('recover', '--to', 'end').result;
+  assert.equal(preview.phase, 'archive');
+  assert.equal(preview.archive.unarchived, true);
+  assert.equal(preview.archive.publicationReceipt, null);
+  assert(preview.pending.length > 0);
+  const applied = confirmRecovery('end', [], preview);
+  const terminal = status();
+  assert.equal(terminal.state.stateVersion, applied.stateVersion);
+  assert.equal(terminal.state.status, 'manually_ended');
+  assert.equal(lifecycle(terminal).currentWork, null);
+  assert(!lifecycle(terminal).publicationReceipt);
+  assert.deepEqual(writes(), read('archive-write-baseline'));
+  assert(fs.existsSync(path.join(workspace, 'openspec', 'changes', changeId, 'tasks.md')));
+  inspectMarkers(records('package-executions.jsonl'));
+  return terminal;
+}
+
+function finishSubmittedPackage() {
+  const before = read('submitted-boundary');
+  assert.notEqual(process.pid, read('first-driver').pid);
+  assert.notEqual(fixture.packageRoot, packageRoot);
+  const first = pull('next').result;
+  const settled = lifecycle(first).buildProtocol;
+  assert.equal(first.state.runId, before.runId);
+  assert.equal(settled.currentAction, 'plan');
+  assert.equal(settled.packageCompletions.length, 1);
+  assert.equal(settled.packageCompletions[0].packageId, before.packageId);
+  const retried = pull('next').result;
+  assert.deepEqual(lifecycle(retried).buildProtocol.packageCompletions, settled.packageCompletions);
+  assert.equal(records('package-executions.jsonl').length, 1);
+  assert.deepEqual(writes(), before.effects);
+  confirmRecovery('end', [], pull('recover', '--to', 'end').result);
+  const final = status().state;
+  assert.equal(final.status, 'manually_ended');
+  write('comparison', {
+    scenario: comparison,
+    runId: final.runId,
+    finalStatus: final.status,
+    checks: ['legacy-empty-paths', 'submitted-settled-once', 'manual-end'].map((id) => ({
+      id,
+      status: 'passed',
+    })),
+  });
+}
+
+function finishComparison() {
+  if (fixture.recover === 'submitted') return finishSubmittedPackage();
+  const first = read('first-driver');
+  const before = read('cold-before');
+  assert.equal(before.phase, fixture.recover === 'end' ? 'archive' : 'build');
+  assert.notEqual(process.pid, first.pid);
+  assert.equal(first.runId, state.runId);
+  assert.equal(before.runId, state.runId);
+  if (fixture.recover) assert.notEqual(fixture.packageRoot, packageRoot);
+  write('cold-recovery', { before, firstPID: first.pid, secondPID: process.pid, packageRoot });
+  const scenario = comparison;
+  const ended = fixture.recover === 'end';
+  const terminal = ended
+    ? endBlockedArchive()
+    : publishTasks(fixture.tasks ? resumeTasks() : handoff(fixture.recover));
+  assert.equal(terminal.state.runId, state.runId);
+  assert.equal(terminal.hostStep.kind, 'done');
+  const teamChecks = records('verify-commands.jsonl')
+    .map((item) => item.repository)
+    .sort();
+  assert.deepEqual(teamChecks, fixture.hostReview ? [] : [...business].sort());
+  const transitions = recordsAtTrajectory()
+    .map((event) => event.data.changeLifecycleTransition?.transitionId)
+    .filter(Boolean);
+  const count = (id) => transitions.filter((transition) => transition === id).length;
+  assert.equal(count('archive.completed'), ended ? 0 : 1);
+  assert.equal(count('run.manually-ended'), ended ? 1 : 0);
+  assert.equal(count('verify.satisfied'), fixture.hostReview ? 0 : 1);
+  for (const to of ['verify', 'archive']) {
+    assert.equal(count('recovery.to-' + to), fixture.recover === to ? 1 : 0);
+  }
+  write('transitions', transitions);
+  write('terminal', { runId: state.runId, status: terminal.state.status });
+  const measurement = fixture.tasks ? measureWorkflow(records('commands.jsonl')) : null;
+  if (measurement) assert.equal(measurement.failedCliCalls, 0);
+  write('comparison', {
+    scenario,
+    runId: state.runId,
+    finalStatus: terminal.state.status,
+    checks: [
+      scenario,
+      'cold-recovery',
+      fixture.hostReview ? 'host-review' : 'required-team-checks',
+      ended ? 'archive-blocked-no-publication' : 'remote-oids',
+    ].map((id) => ({ id, status: 'passed' })),
+    ...(measurement ? { measurement } : {}),
+  });
+}
+
+let reachedBoundary = false;
 if (mode === 'first') {
   initialize();
   write('first-driver', { pid: process.pid, runId: state.runId });
+  if (fixture.tasks) {
+    startTasks();
+    reachedBoundary = true;
+  }
+} else if (fixture.tasks || fixture.recover) {
+  assert.equal(mode, 'finish');
+  finishComparison();
+  reachedBoundary = true;
 } else {
   assert.equal(mode, 'finish');
   const before = read('cold-before');
@@ -1463,8 +1921,28 @@ if (mode === 'first') {
     secondPID: process.pid,
   });
 }
-let reachedBoundary = false;
-for (let step = 0; step < 40; step++) {
+for (let step = 0; !reachedBoundary && step < 40; step++) {
+  if (
+    fixture.recover === 'submitted' &&
+    fs.existsSync(path.join(evidence, 'package-executions.jsonl'))
+  ) {
+    const failed = cli('legacy-invalid-dispatch', ['run', 'next', '--run', state.runId], false);
+    assert.match(
+      failed.diagnostics[0].message,
+      /Build Work write scope exceeds registered repositories/u,
+    );
+    const view = status();
+    assert.equal(view.state.workExecution.status, 'submitted');
+    const protocol = lifecycle(view).buildProtocol;
+    assert.equal(protocol.packageCompletions.length, 0);
+    write('submitted-boundary', {
+      runId: state.runId,
+      packageId: protocol.plan.packages[0].packageId,
+      effects: writes(),
+    });
+    reachedBoundary = true;
+    break;
+  }
   const view = pull('next').result;
   const current = lifecycle(view);
   if (hotfix) {
@@ -1660,6 +2138,11 @@ for (let step = 0; step < 40; step++) {
       write('advanced-target', { repositoryId: name, oldHead, targetOid });
     }
     prepareArchive();
+    if (fixture.recover === 'end') {
+      write('cold-before', snapshot(status()));
+      reachedBoundary = true;
+      break;
+    }
     if (gitPublication) {
       const { repositoryId, oldHead, targetOid } = read('advanced-target');
       assert.equal(git(repositoryId, 'rev-parse', 'HEAD'), oldHead);
@@ -1669,10 +2152,17 @@ for (let step = 0; step < 40; step++) {
   }
   if (
     mode === 'first' &&
+    fixture.recover !== 'end' &&
+    fixture.recover !== 'submitted' &&
     current.currentWork?.kind === 'build.execute' &&
-    current.buildProtocol.packageCompletions.length === 1
+    current.buildProtocol.packageCompletions.length === (fixture.recover ? 0 : 1)
   ) {
     const boundary = snapshot(view);
+    if (fixture.recover) {
+      assert.equal(current.protocol, undefined);
+      assert.equal(current.buildProtocol.plan.packages.length, business.length);
+      implementTasks();
+    }
     if (driftScenario === 'future-backend') {
       const external = read('future-backend-drift');
       const accepted = boundary.checkpoint.repositories.find(

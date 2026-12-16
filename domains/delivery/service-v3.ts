@@ -214,6 +214,7 @@ export class DeliveryServiceV3 {
 
   async publishArchive(
     options: DeliveryV3Preparation & {
+      assertRecoveryReview?: (reviewId: string) => Promise<void>;
       confirmGitHandoff?: boolean;
       expectedRepositoryHeads: Readonly<Record<string, string>>;
       authorizeBusinessEffect?: (facts: {
@@ -228,10 +229,22 @@ export class DeliveryServiceV3 {
     if (options.policy.publication.provider !== 'git' && !options.confirmGitHandoff)
       throw new Error('Frozen MR plan requires --confirm-git-handoff before Archive publication');
     this.validate(options.intent, options.policy);
-    await this.evidence.assertSatisfied(
-      options.evidenceBundleIds,
-      options.evidenceCompositionDigest ?? this.compositionDigest,
-    );
+    // A recovery review is a separate, Run-bound report. Never look it up
+    // as an ordinary Verify bundle or accept a caller-supplied ID by itself.
+    if (options.assertRecoveryReview) {
+      const [reviewId] = options.evidenceBundleIds;
+      if (
+        options.evidenceBundleIds.length !== 1 ||
+        !/^recovery-[a-f0-9]{64}$/u.test(reviewId ?? '')
+      )
+        throw new Error('Archive requires exactly one recovery review');
+      await options.assertRecoveryReview(reviewId!);
+    } else {
+      await this.evidence.assertSatisfied(
+        options.evidenceBundleIds,
+        options.evidenceCompositionDigest ?? this.compositionDigest,
+      );
+    }
     const repositories = selectedRepositories(options.project, options.intent);
     const priorJournal = await this.publicationJournal.load(options.runId);
     const facts: BusinessDeliveryFactsV3[] = [];

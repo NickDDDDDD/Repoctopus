@@ -1,4 +1,7 @@
 import type { RunState } from '../engine/types.js';
+import { buildValidatedOutcomeId, buildWorkCandidateDigest } from '../work-execution/acceptance.js';
+import type { ActionIntent, ClaimedActionOutcome } from '../action/types.js';
+import type { TrajectoryEvent } from '../trajectory/types.js';
 import type { CompositionIdentitySnapshot } from '../composition/types.js';
 import { compareCompositions } from '../composition/compatibility.js';
 import { DESIGN_TARGET } from './upgrade-targets.js';
@@ -31,8 +34,9 @@ export function compositionDependencyClosure(state: RunState): {
 // The scoped-skills release shipped alongside the older direct predecessor.
 // Recognize only reviewed full catalogs. Never broaden a plugin's
 // predecessor declaration or waive a configuration or authority change.
+const LEGACY_BUILD = '163213e96b384fa178f82e26c71f0cc6afe7980e66c530b7bc7f6cdb8ad2447d';
 const REVIEWED_COORDINATORS = new Set([
-  '163213e96b384fa178f82e26c71f0cc6afe7980e66c530b7bc7f6cdb8ad2447d', // v1.2.0 legacy Build
+  LEGACY_BUILD,
   'd6343957a60caf23c6e51d92911afe28f3c52e80fcb77fc1d228a435c47c1b6a', // v1.0.1 (Windows upgrade fixture)
   'c8a766c5ad43f48a3809211810a9567ac6cf8d64cfc17e0f4e838444bc40a5d8', // previous Archive catalog
   'ee8f4ddf153eb5dbcb48d646f4a7e0a5496494b5f69a85d7d09ee64540ed46d5', // main with Dignos support
@@ -66,6 +70,74 @@ export function compareRunCompositions(state: RunState, target: CompositionIdent
     status: 'compatible' as const,
     reason: 'reviewed Git delivery and lifecycle catalog update',
   };
+}
+
+// Only finish the already validated submission. The exception cannot issue a
+// new claim or authorize a replacement outcome under the old catalog.
+export function matchesSubmittedBuild(
+  state: RunState,
+  history: readonly TrajectoryEvent[],
+  intent: ActionIntent,
+  outcome: ClaimedActionOutcome,
+  target: CompositionIdentitySnapshot,
+): boolean {
+  const work = state.changeLifecycle?.currentWork;
+  const execution = state.workExecution;
+  const pending = execution?.pendingSubmission;
+  if (
+    state.status !== 'running' ||
+    state.changeLifecycle?.phase !== 'build' ||
+    state.changeLifecycle.protocol ||
+    work?.kind !== 'build.execute' ||
+    work.workId !== intent.workId ||
+    work.inputDigest !== intent.inputDigest ||
+    work.checkEpoch !== intent.checkEpoch ||
+    execution?.status !== 'submitted' ||
+    execution.intentId !== intent.intentId ||
+    execution.workId !== work.workId ||
+    execution.attempt !== intent.attempt ||
+    execution.checkEpoch !== intent.checkEpoch ||
+    execution.claimToken !== intent.claimToken ||
+    execution.inputDigest !== intent.inputDigest ||
+    state.runId !== intent.runId ||
+    !pending ||
+    pending.outcome.status !== 'succeeded' ||
+    outcome.status !== pending.outcome.status ||
+    !pending.outcome.result ||
+    outcome.outcomeId !==
+      buildValidatedOutcomeId({
+        work,
+        submission: pending,
+        candidateDigest: buildWorkCandidateDigest(pending.outcome.result),
+      }) ||
+    outcome.summary !== pending.outcome.summary ||
+    intent.compositionDigest !== intent.composition.compositionDigest ||
+    catalogFingerprint(intent.composition) !== LEGACY_BUILD ||
+    catalogFingerprint(target) !== DESIGN_TARGET ||
+    compareRunCompositions({ ...state, composition: intent.composition }, target).status !==
+      'compatible'
+  )
+    return false;
+  const submitted = history.findLast((event) => event.type === 'work.outcome-submitted');
+  if (
+    !submitted ||
+    submitted.runId !== state.runId ||
+    submitted.compositionDigest !== intent.compositionDigest ||
+    submitted.data.workId !== work.workId ||
+    submitted.data.attempt !== intent.attempt ||
+    submitted.data.checkEpoch !== intent.checkEpoch ||
+    submitted.data.submissionId !== pending.submissionId ||
+    submitted.data.submissionDigest !== pending.payloadDigest
+  )
+    return false;
+  if (state.composition.compositionDigest === intent.compositionDigest) return true;
+  const adopted = history.findLast((event) => event.type === 'composition.changed');
+  return (
+    state.composition.compositionDigest === target.compositionDigest &&
+    adopted?.compositionDigest === target.compositionDigest &&
+    adopted.data.previousCompositionDigest === intent.compositionDigest &&
+    adopted.sequence > submitted.sequence
+  );
 }
 
 // Match persisted protocols, never the package version supplied by a caller.

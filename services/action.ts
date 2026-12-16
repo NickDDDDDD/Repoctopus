@@ -12,6 +12,7 @@ import type {
 } from '../domains/action/types.js';
 import type { EngineAction } from '../domains/engine/types.js';
 import { matchesPreservedDesign } from '../domains/runtime/design-upgrade.js';
+import { matchesSubmittedBuild } from '../domains/runtime/run-upgrade.js';
 import { compareCompositions } from '../domains/composition/compatibility.js';
 import type { CompositionIdentitySnapshot } from '../domains/composition/types.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
@@ -213,6 +214,17 @@ export class ActionDispatcher extends Service {
       if (completion && this.ctx.runStore) {
         const { intent, outcome } = completion;
         const state = await this.ctx.runStore.loadRun(intent.runId);
+        if (
+          state.changeLifecycle?.currentWork?.kind === 'build.execute' &&
+          matchesSubmittedBuild(
+            state,
+            await this.ctx.runStore.loadTrajectory(intent.runId),
+            intent,
+            outcome,
+            current,
+          )
+        )
+          return;
         if (
           state.changeLifecycle?.currentWork?.kind === 'specification.plan' &&
           state.workExecution?.status === 'submitted' &&

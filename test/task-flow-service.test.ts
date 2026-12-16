@@ -246,7 +246,13 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
                   }
                 : {
                     effectiveComposition: { digest, works: [] },
-                    actionSkill: { ...skill, name: 'repoctopus-verify-change' },
+                    actionSkill: {
+                      ...skill,
+                      name:
+                        kind === 'delivery.publish'
+                          ? 'repoctopus-publish-branches'
+                          : 'repoctopus-verify-change',
+                    },
                     augmentationSkills: [{ ...skill, name: 'code-review' }],
                   },
             ),
@@ -495,6 +501,9 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
         expect(saved.acceptedEvidenceBundleIds).toEqual([]);
         expect(saved.changeLifecycle?.phase).toBe(to);
         expect(saved.changeLifecycle?.buildProtocol).toBeUndefined();
+        expect(saved.skillUsageSnapshots?.map((skill) => skill.name)).toEqual(
+          expect.arrayContaining(['repoctopus-archive-change', 'repoctopus-publish-branches']),
+        );
         expect(
           (await store.loadTrajectory(runId)).at(-1)?.data.changeLifecycleTransition?.transitionId,
         ).toBe('recovery.to-' + to);
