@@ -17,7 +17,54 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
       await createRepoctopusBuiltinCatalog(root),
     ),
   );
-  const source = structuredClone(target);
+  // Reconstruct the actual pre-handoff catalog (80675e2a). Never mix today's
+  // Git-only delivery and lifecycle descriptors into a historical source.
+  const baseline = structuredClone(target);
+  for (const [id, codeDigest, descriptorDigest] of [
+    [
+      'delivery-file',
+      'sha256:96005ce053da1f1a4ed45e736a229ff3a6490bb354643843399a9939a3584ae2',
+      'sha256:ab4068e2b0aed352ba1e78ae17a5e8ffb92bbea160ade6cd2bc216212c61aa61',
+    ],
+    [
+      'lifecycle-definition-builtin',
+      'sha256:70ae2beaae779762fa0a4a5ba02ada34ffb105ce746e77c17f7e9fee97f629b0',
+      'sha256:059bbef82d8676992cb8fbdcc9f738065bfbb65b2e5ad8730a71b316aadcd76d',
+    ],
+    [
+      'lifecycle-extension-builtin',
+      'sha256:c1335bb8857efcfca3c9fd3d84a3de6e6b0394f2590e9b43df87b83a1309e5bd',
+      'sha256:439dea1c035ba11ce0cd7e9ebf5cab988a0b1f5c5bb9fadda598c4c66eac24fa',
+    ],
+    [
+      'lifecycle-validator-builtin',
+      'sha256:f50912f9c57d85c43c9c2373b227a60dd44a6849bc35540070df468484155bc4',
+      'sha256:5ef9ef744c25ea2936c17a5e2ff65d2ef30efbf315ff8e79c104e5da24f4f4fe',
+    ],
+    [
+      'observation-delivery',
+      'sha256:63ca70755ca394e960690f496dbd45cdc022dbc1291de8a43011787d95aaea61',
+      'sha256:98bde106d20941e465458ec141890582c5cfcba0328394c05a5bc3acf32322b0',
+    ],
+    [
+      'project-onboarding',
+      'sha256:ef66d78dfd37c27f18623ee4ddd967f2b3dd81c4b9c1a089247acc87658ab13d',
+      'sha256:2fd25391fdb8f6faddc5fdb37220e0fd428dec920ecdbade6462c51b0693beae',
+    ],
+    [
+      'skill-provider-lifecycle',
+      'sha256:34f98679e6f7a0d12b6b51b45e3d0441c8864875f43c2404449613df392bcd67',
+      'sha256:e742da8ad3d8577edb531b40338bfe6c10932a9203fcd8e0d290624cc920f268',
+    ],
+    [
+      'workflow-runs',
+      'sha256:b53716f4ab3eff05ad9fb5ddcf62ddba88e762cb62b47a90495338735dcd58da',
+      'sha256:03b9c9d8da1187b117c7e576bc914481143423199e5079dbc5be2caac428ae32',
+    ],
+  ] as const) {
+    Object.assign(baseline.plugins.find((p) => p.id === id)!, { codeDigest, descriptorDigest });
+  }
+  const source = structuredClone(baseline);
   source.compositionDigest = ('sha256:' + '1'.repeat(64)) as `sha256:${string}`;
   // The optional Dignos command added support files to these two catalogs.
   Object.assign(source.plugins.find((p) => p.id === 'project-onboarding')!, {
@@ -33,7 +80,7 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
     codeDigest: 'sha256:b39fc9b509cc01e266ff380fa3fb4cc25716166a80c7bfa2694d163cf4576a3f',
     descriptorDigest: 'sha256:99973557b9d3653d0688532686503a4ce9a7450fa81c2ca813509517a9e0dc76',
   });
-  const main = structuredClone(target);
+  const main = structuredClone(baseline);
   Object.assign(
     main.plugins.find((p) => p.id === 'workflow-runs')!,
     previous.plugins.find((p) => p.id === 'workflow-runs'),

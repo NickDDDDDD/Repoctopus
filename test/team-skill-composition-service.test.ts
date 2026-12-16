@@ -180,7 +180,7 @@ describe('TeamSkillComposition service', () => {
     ]);
     expect(resolved.effectiveComposition.digest).toMatch(/^sha256:[a-f0-9]{64}$/u);
     expect(resolved.effectiveComposition.digest).toBe(
-      'sha256:194c4a68dbf6b9d62c29a1f8b3e4bf02aa7f88930e7db5ad834c29f80531438f',
+      'sha256:b8af47476d767f08d8f5a90feff66b6d6fcf3d0bdfe0b02077037aced43f7540',
     );
   });
 

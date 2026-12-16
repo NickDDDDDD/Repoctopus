@@ -46,15 +46,11 @@ Archive 在确认远端提交后结束。团队检查已有 MR 或手工创建�
 - `delivery.publication` 声明 Git 远端及可选归档分支前缀；
 - Evidence profile 覆盖所有需要验证的业务仓。
 
-`repoctopus.yaml` 可以提交 Git。它只保存环境变量名，不保存 Credential 值。旧 `platformEvents` 与 `postMerge` 字段会 fail-fast，并提示迁移到 `delivery.publication.apiCredential` 和 `change reconcile`，不会被静默忽略。
+`repoctopus.yaml` 可以提交 Git。不要把凭据值写进配置、日志或规格。旧 `platformEvents` 与 `postMerge` 字段不再使用。
 
-## 2. 注入 Credential
+## 2. 检查 Git 访问
 
-```powershell
-$env:REPOCTOPUS_GITHUB_TOKEN = '<github-token>'
-```
-
-GitHub Token 只由 Delivery/Consistency 平台 Adapter 读取。不要把值放进 YAML、命令行、日志、OTLP 属性、规格或 MR 正文。缺少变量时，涉及远端 API 的命令 fail closed；只读 help/version 在 composition 启动前返回，不读取 Credential 或写持久状态。
+用 Git 的凭据管理器配置各仓远端访问。在每个仓用 `git ls-remote --heads origin` 确认能读取远端分支，并另行确认有权限推送计划内分支。新 Run 的 Archive 不需要 GitHub Token。只有核对历史 MR 时才可能需要托管平台凭据。
 
 ## 3. 运行与恢复
 

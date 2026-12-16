@@ -24,6 +24,16 @@ describe('resource lease', () => {
     await manager.release(second);
   });
 
+  it('fails closed on an incomplete owner record without replacing the file', async () => {
+    const root = await temporaryDirectory('repoctopus-incomplete-lease-');
+    cleanup.push(root);
+    const manager = new FileResourceLeaseManager(root);
+    const first = await manager.acquire('attempt:shared');
+    await writeFile(first.file, '{');
+    await expect(manager.acquire('attempt:shared')).rejects.toThrow(SyntaxError);
+    expect(await readFile(first.file, 'utf8')).toBe('{');
+  });
+
   it('takes over a lease only after its owner is proven dead', async () => {
     const workspace = await temporaryDirectory('repoctopus-stale-lease-');
     cleanup.push(workspace);

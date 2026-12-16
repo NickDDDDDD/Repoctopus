@@ -88,7 +88,8 @@ describe('specification approval CLI', () => {
     expect(documentation).toContain("run decision --workspace . --run '<run-id>' --json");
     const selfHosting = await readFile(path.join(packageRoot, 'docs', 'self-hosting.md'), 'utf8');
     expect(selfHosting).toContain('先公开 Change 分支，再启动 Run。');
-    expect(selfHosting).toContain('Archive 在规格关闭后发布最终 Change MR');
+    expect(selfHosting).toContain('Archive 在规格关闭后推送归档分支');
+    expect(selfHosting).toContain('团队检查已有 MR 或手工创建需要的 MR');
 
     const root = await temporaryDirectory('repoctopus-specification-approval-cli-');
     cleanup.push(root);
