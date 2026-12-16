@@ -1,0 +1,242 @@
+{
+  "candidate": {
+    "sha256": "d788b813d3ad37d381bb107a28889fdca35533aa72a21f674fd1578c4f99515a",
+    "files": 530,
+    "bytes": 7493821,
+    "digest": "0c78bc08dd9d11866e14652ca6597cec64d52422963baa2b12d37736217c6423",
+    "commit": "8e68e37a28401ce4b8a7b02dfd34bb425a183562"
+  },
+  "scenarios": [
+    {
+      "name": "ready-build",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "startedAt": "2026-12-16T00:56:13.949Z",
+      "durationMs": 361211,
+      "checks": [
+        "init-to-archive",
+        "build-cold-recovery",
+        "git-push-response-loss",
+        "terminal-recovery",
+        "build-upgrade"
+      ],
+      "commands": 2,
+      "archivePushes": 1,
+      "mrRequests": 0,
+      "branches": [
+        {
+          "repositoryId": "backend",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "c9be891afb8e52fdf08d2764c6ae3153f390a824"
+        },
+        {
+          "repositoryId": "web-front",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "91a9cf74b9929f2292053e2aaa6cfae099e0b1df"
+        },
+        {
+          "repositoryId": "workspace",
+          "role": "specification",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-a41e80756d4b",
+          "targetBranch": "main",
+          "publishedOid": "73ef248964778a077e227f4c9e8109d151003d2a"
+        }
+      ]
+    },
+    {
+      "name": "ready-design",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "startedAt": "2026-12-16T00:56:13.635Z",
+      "durationMs": 526715,
+      "checks": [
+        "init-to-archive",
+        "build-cold-recovery",
+        "git-push-response-loss",
+        "terminal-recovery",
+        "design-upgrade"
+      ],
+      "commands": 4,
+      "archivePushes": 1,
+      "mrRequests": 0,
+      "branches": [
+        {
+          "repositoryId": "backend",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "7e860c043f24353a03426e7b14e60e36d93c4b46"
+        },
+        {
+          "repositoryId": "web-front",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "8fd849c91b0b90dfaf9f861b13bd08491fa27b5b"
+        },
+        {
+          "repositoryId": "workspace",
+          "role": "specification",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-aaebdbda73a2",
+          "targetBranch": "main",
+          "publishedOid": "de85e276f1a28c1ad5b327c632133e0342fab137"
+        }
+      ]
+    },
+    {
+      "name": "ready-host",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "startedAt": "2026-12-16T00:56:22.849Z",
+      "durationMs": 350052,
+      "checks": [
+        "init-to-archive",
+        "build-cold-recovery",
+        "git-push-response-loss",
+        "terminal-recovery"
+      ],
+      "commands": 0,
+      "archivePushes": 1,
+      "mrRequests": 0,
+      "branches": [
+        {
+          "repositoryId": "backend",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "c9be891afb8e52fdf08d2764c6ae3153f390a824"
+        },
+        {
+          "repositoryId": "web-front",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "91a9cf74b9929f2292053e2aaa6cfae099e0b1df"
+        },
+        {
+          "repositoryId": "workspace",
+          "role": "specification",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-6246495163c6",
+          "targetBranch": "main",
+          "publishedOid": "c434a51167f14e1606a57f72ed8c9c62c80a9392"
+        }
+      ]
+    },
+    {
+      "name": "ready-hot",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "startedAt": "2026-12-16T01:02:22.023Z",
+      "durationMs": 266605,
+      "checks": [
+        "init-to-archive",
+        "build-cold-recovery",
+        "git-push-response-loss",
+        "terminal-recovery"
+      ],
+      "commands": 2,
+      "archivePushes": 1,
+      "mrRequests": 0,
+      "branches": [
+        {
+          "repositoryId": "backend",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "123244b8acb75623fb35d497a0d35a2d7e4b7e6c"
+        },
+        {
+          "repositoryId": "web-front",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "1d43dd2de703ba956e2cb8a1394c42194d129e89"
+        },
+        {
+          "repositoryId": "workspace",
+          "role": "specification",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-c727cc25e7db",
+          "targetBranch": "main",
+          "publishedOid": "30600783d98a31564b3639b3e4a20a310e6680e1"
+        }
+      ]
+    },
+    {
+      "name": "ready-normal",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "startedAt": "2026-12-16T00:57:10.251Z",
+      "durationMs": 358721,
+      "checks": [
+        "init-to-archive",
+        "build-cold-recovery",
+        "git-push-response-loss",
+        "terminal-recovery"
+      ],
+      "commands": 2,
+      "archivePushes": 1,
+      "mrRequests": 0,
+      "branches": [
+        {
+          "repositoryId": "backend",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "07048174e2f68451cb4175c741328d93fcfb1af0"
+        },
+        {
+          "repositoryId": "web-front",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "d1cfb38f8aeb9c5e2809315362e05986925dc181"
+        },
+        {
+          "repositoryId": "workspace",
+          "role": "specification",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-e6b09ec1176e",
+          "targetBranch": "main",
+          "publishedOid": "213e11f55a8eea6df58a09a21754fe60a13acdd9"
+        }
+      ]
+    },
+    {
+      "name": "ready-old",
+      "runId": "change-workspace-verify-package-workflow-1084f1a8861b28e9",
+      "startedAt": "2026-12-16T00:56:14.303Z",
+      "durationMs": 370846,
+      "checks": [
+        "init-to-archive",
+        "build-cold-recovery",
+        "git-push-response-loss",
+        "terminal-recovery",
+        "archive-upgrade"
+      ],
+      "commands": 2,
+      "archivePushes": 1,
+      "mrRequests": 0,
+      "branches": [
+        {
+          "repositoryId": "backend",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "5d101fd41940ee3cc59bf2b380b9e4888fb22a08"
+        },
+        {
+          "repositoryId": "web-front",
+          "role": "business",
+          "sourceBranch": "change/verify-package-workflow",
+          "targetBranch": "main",
+          "publishedOid": "f765b145d03fcc3665e3678eff0e348daecaa660"
+        },
+        {
+          "repositoryId": "workspace",
+          "role": "specification",
+          "sourceBranch": "repoctopus/archive/verify-package-workflow-d4fdce8a14e2",
+          "targetBranch": "main",
+          "publishedOid": "7c0aae4cd72bd7224e82d62608be26321216da3e"
+        }
+      ]
+    }
+  ]
+}
