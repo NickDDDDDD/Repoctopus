@@ -32,6 +32,41 @@ const passed = {
 };
 
 describe('Windows multirepository release acceptance', () => {
+  it('times start through the first archive preparation and counts failed legacy calls', async () => {
+    const { measureWorkflow } = (await import(
+      new URL('../scripts/measure-package-workflow.mjs', import.meta.url).href
+    )) as { measureWorkflow: (commands: unknown[]) => unknown };
+    const cli = (startedAt: number, action: string) => ({
+      argv: ['C:\\test env\\bin\\repoctopus.js', 'run', action],
+      startedAt,
+      elapsedMs: 10,
+      exit: 0,
+    });
+    const commands = [
+      cli(0, 'isolation'),
+      cli(20, 'start'),
+      cli(40, 'status'),
+      { ...cli(60, 'validate'), argv: ['bin/repoctopus.js', 'spec', 'validate'], exit: 1 },
+      { command: 'git', argv: ['commit'], elapsedMs: 11 },
+      { command: 'node', argv: ['-e', 'check'], elapsedMs: 7, exit: 1 },
+      cli(100, 'archive-prepare'),
+      cli(150, 'archive-prepare'),
+      cli(180, 'archive-publish'),
+    ];
+    expect(measureWorkflow(commands)).toEqual({
+      cliCalls: 4,
+      statusCalls: 1,
+      failedCliCalls: 1,
+      cliMs: 40,
+      gitMs: 11,
+      nodeCheckMs: 7,
+      engineeringMs: 18,
+      wallMs: 90,
+      humanWaitMs: null,
+    });
+    expect(() => measureWorkflow(commands.slice(0, 6))).toThrow(/boundary/);
+  });
+
   it('keeps default diagnostics outside the packaged source tree', async () => {
     const environment = { ...process.env };
     delete environment.REPOCTOPUS_WORKFLOW_E2E_EVIDENCE;

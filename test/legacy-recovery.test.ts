@@ -79,6 +79,15 @@ function fixture(phase: 'build' | 'verify' | 'archive') {
   return state;
 }
 
+it('only offers local termination to legacy Runs, including those already handed off', () => {
+  const state = fixture('archive');
+  const lifecycle = state.changeLifecycle!;
+  lifecycle.protocol = 'tasks-v1';
+  expect(() => recoveryPreview(state, request)).toThrow(/legacy/);
+  lifecycle.legacyHandoff = { strategyDigest: `sha256:${'a'.repeat(64)}` };
+  expect(recoveryPreview(state, request).phase).toBe('archive');
+});
+
 it.each(['build', 'verify', 'archive'] as const)(
   'ends %s locally, retains unknowns and refuses late writes',
   async (phase) => {

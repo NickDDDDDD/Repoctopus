@@ -803,7 +803,11 @@ describe('project configuration onboarding', () => {
     expect(await readFile(path.join(workspace, 'README.md'), 'utf8')).toContain(
       '(docs/repoctopus/workspace-guide.md)',
     );
-    expect(await readFile(path.join(workspace, 'AGENTS.md'), 'utf8')).toContain('run next');
+    const instructions = await readFile(path.join(workspace, 'AGENTS.md'), 'utf8');
+    expect(instructions).toContain('result.hostStep');
+    expect(instructions).toContain('resultTemplate');
+    expect(guide).toContain('run next --run <run-id> --shape-file <file> --auto --json');
+    expect(guide).toContain('run next --run <run-id> --candidate-file <file> --auto --json');
     expect(guide).toContain('web-front');
     expect(guide).toContain('telemetry.endpoint');
     expect(guide).not.toContain(workspace);

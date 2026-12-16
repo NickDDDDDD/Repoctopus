@@ -94,7 +94,7 @@ export function recoveryPreview(state: RunState, input: RecoveryRequest, facts: 
   if (
     !['running', 'waiting', 'blocked'].includes(state.status) ||
     !['build', 'verify', ...(end ? ['archive'] : [])].includes(phase) ||
-    (!end && lifecycle.protocol !== undefined)
+    (lifecycle.protocol !== undefined && !(end && lifecycle.legacyHandoff))
   )
     throw new Error(
       'Recovery requires an active Build or Verify legacy Run. Only end also supports Archive.',
