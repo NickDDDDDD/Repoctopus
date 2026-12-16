@@ -1,0 +1,23 @@
+schema: comet.native.children.v2
+children:
+  - name: openspec-provider
+    depends_on: []
+    covers: [A1, A2]
+  - name: lightweight-lifecycle
+    depends_on: [openspec-provider]
+    covers: [A3]
+  - name: acceptance-review
+    depends_on: [lightweight-lifecycle]
+    covers: [A4]
+  - name: agent-interface
+    depends_on: [acceptance-review]
+    covers: [A5]
+  - name: telemetry-dashboards
+    depends_on: [lightweight-lifecycle]
+    covers: [A6, A7]
+  - name: legacy-recovery
+    depends_on: [agent-interface, telemetry-dashboards]
+    covers: [A8, A9, A10, A13]
+  - name: package-comparison
+    depends_on: [legacy-recovery]
+    covers: [A11]
