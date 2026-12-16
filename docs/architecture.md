@@ -140,7 +140,7 @@ App Boot 关闭时先把 Loader composition 更新为空并等待子 Fiber 的�
 - `.repoctopus/` 是工作区本机的持久权威，包含 Run、Journal、Evidence、Action、Delivery、Publication Receipt、一致性审查和规格关闭 Receipt；应限制访问、备份并按保留策略清理。
 - Change 是团队共享工作单元，不由 MR author、Git author、Bot 或某台机器独占。公开 Change 分支的精确远端 OID、非强制 push、Publication Journal 和发布后核对是最终副作用栅栏。
 - 业务仓只由受保护 Adapter 在已核对的精确提交和允许路径上读取或写入。Consistency Reconciler 只按已完成 Receipt 查询平台事实，不回退原 Run，也不直接写 RunStore、Evidence Store、规格文件或 Git。
-- OpenSpec Provider 是唯一执行规格工具关闭命令的边界；Delivery Action Adapter 是唯一执行 commit、push 与 MR 创建/更新的边界。
+- OpenSpec Provider 是唯一执行规格工具关闭命令的边界；Delivery Action Adapter 是唯一执行 commit 和 push 的边界。
 - 遥测只导出允许列表中的稳定身份和低基数结果；秘密、原始 Header、payload、绝对路径、自由文本与规格正文不进入 OTel。
 
 这些约束同时由 composition authority、路径限定的架构检查和违规 fixture 保护。配置与目录权限建议见[短生命周期自举](self-hosting.md)。

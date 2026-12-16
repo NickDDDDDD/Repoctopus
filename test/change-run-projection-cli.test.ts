@@ -2,7 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import { createChangeLifecycleSnapshot } from '../domains/change-lifecycle/definition.js';
 import { projectChangeRun } from '../domains/change-lifecycle/transition.js';
-import { renderChangeProjection } from '../app/cli/change-run-view.js';
+import { renderBranchHandoff, renderChangeProjection } from '../app/cli/change-run-view.js';
+
+it('shows the published specification branch and remote commit for manual review', () => {
+  const oid = 'b'.repeat(40);
+  const text = renderBranchHandoff([
+    {
+      role: 'specification',
+      repositoryId: 'team-spec',
+      sourceBranch: 'archive/example',
+      targetBranch: 'main',
+      publishedOid: oid,
+    },
+  ]).join('\n');
+  expect(text).toContain('[specification] team-spec  archive/example -> main  ' + oid);
+  expect(text).toContain('create them manually');
+});
 
 describe('Change Run CLI projection', () => {
   it('renders the canonical projection without dumping internal Run state', () => {

@@ -31,7 +31,7 @@ repoctopus.cmd run status --workspace . --run $runId --json
 | Open 或 Design 在等人 | [打开当前材料再作决定](#等待你确认) |
 | 助手中断，任务还在进行 | [继续原来的工作](#恢复原-run) |
 | 已完成开发，检查没有通过 | [分清缺配置和真实失败](#verify-缺少配置或检查失败) |
-| 已经 `completed` | 查看交付记录，核对远端分支或合并请求即可 |
+| 已经 `completed` | 查看交付记录，核对远端分支和提交号即可 |
 
 ## 恢复原 Run
 
@@ -41,7 +41,7 @@ repoctopus.cmd run status --workspace . --run $runId --json
 repoctopus.cmd run resume --workspace . --run $runId --json
 ```
 
-**核对结果**　编号应当与中断前相同。提示目录或分支不符时，回到当初选择的检出再试。如果创建 PR 时断线，让原 Run 先核对远端结果，不要手工重复创建。
+**核对结果**　编号应当与中断前相同。提示目录或分支不符时，回到当初选择的检出再试。推送时断线，让原 Run 先核对远端提交，不要重复推送。
 
 ## 升级后继续原任务
 
@@ -98,7 +98,7 @@ repoctopus.cmd run resume --workspace . --run $runId --json
 
 让助手继续当前 Design。看到 `change.design-preflight-blocked` 时，按提示核对任务编号与 Verify 的 `covers`。例如同一任务误改编号时，保留实际需求并修正引用，提交、推送后让助手继续。若验收范围确实变了，请先核对新的验收要求。不要用通配符消除错误。
 
-重新审阅并批准修订后的设计。让助手完成必要的 Build、Verify 和 Archive。用原编号确认状态为 `completed`，核对归档规格、各仓提交和发布回执。中途断开时先恢复原 Run，避免手工重复发起合并请求。
+重新审阅并批准修订后的设计。让助手完成必要的 Build、Verify 和 Archive。用原编号确认状态为 `completed`，核对归档规格、各仓提交和发布回执。中途断开时先恢复原 Run，避免重复推送。
 
 ## 等待你确认
 

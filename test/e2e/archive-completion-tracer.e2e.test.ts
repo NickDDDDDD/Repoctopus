@@ -175,7 +175,7 @@ describe('single-repository Archive production tracer', () => {
         archive,
         prSkill: {
           schemaVersion: 1,
-          name: 'pr',
+          name: 'repoctopus-archive-change',
           provider: 'matt-builtins',
           invocation: { modelInvocable: true, userInvocable: true },
           contentDigest: digest('7'),

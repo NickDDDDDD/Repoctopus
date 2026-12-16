@@ -150,8 +150,20 @@ export function parseDeliveryIntentV3(value: unknown): DeliveryIntentV3 {
     throw new Error('Unsupported Delivery Intent schemaVersion; schemaVersion 3 is required');
   }
   try {
-    assertDeliveryIntentV3(candidate as unknown as DeliveryIntentV3);
-    return normalizeDeliveryIntentV3(candidate as unknown as DeliveryIntentV3);
+    const parsed = {
+      ...candidate,
+      businessDeliveries: Array.isArray(candidate.businessDeliveries)
+        ? candidate.businessDeliveries.map((item: unknown) =>
+            item &&
+            typeof item === 'object' &&
+            (item as { actions?: unknown }).actions === undefined
+              ? { ...item, actions: ['push'] }
+              : item,
+          )
+        : candidate.businessDeliveries,
+    } as unknown as DeliveryIntentV3;
+    assertDeliveryIntentV3(parsed);
+    return normalizeDeliveryIntentV3(parsed);
   } catch (error) {
     throw new Error(
       `Invalid Delivery Intent v3: ${error instanceof Error ? error.message : String(error)}`,

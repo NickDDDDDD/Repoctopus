@@ -28,29 +28,43 @@ export function assertVerificationReview(
     !record(value, ['schemaVersion', 'kind', 'inputDigest', 'entries']) ||
     value.schemaVersion !== 1 ||
     value.kind !== 'verification-review' ||
-    value.inputDigest !== digest ||
     !Array.isArray(value.entries) ||
     !remaining.size ||
-    remaining.size !== ids.length ||
-    value.entries.length !== ids.length
+    remaining.size !== ids.length
   )
     throw new Error(
       'Verify requires a verification-review for the current inputDigest with exactly one entry per approved acceptanceId',
     );
+  if (value.inputDigest !== digest)
+    throw new Error(
+      'Verify received a stale inputDigest. Review the current change-inputs before resubmitting.',
+    );
   for (const entry of value.entries) {
     if (
       !record(entry, ['acceptanceId', 'status', 'evidenceRef']) ||
-      typeof entry.acceptanceId !== 'string' ||
-      !remaining.delete(entry.acceptanceId) ||
-      entry.status !== 'passed' ||
+      typeof entry.acceptanceId !== 'string'
+    )
+      throw new Error('Verify entries require acceptanceId, status and evidenceRef');
+    const id = entry.acceptanceId;
+    if (!remaining.delete(id)) {
+      if (ids.includes(id)) throw new Error(`Verify duplicate acceptanceId: ${id}`);
+      throw new Error('Verify entry is outside the approved acceptance criteria');
+    }
+    if (entry.status !== 'passed')
+      throw new Error(
+        `Verify requires a passed result for ${id}. Report failures or unknowns as blockers.`,
+      );
+    if (
       typeof entry.evidenceRef !== 'string' ||
       !entry.evidenceRef.trim() ||
       entry.evidenceRef.length > 512
     )
-      throw new Error(
-        'Verify requires unique approved acceptanceId, passed status and nonempty evidenceRef (max 512 characters) for every entry',
-      );
+      throw new Error(`Verify requires a nonempty evidenceRef (max 512 characters) for ${id}`);
   }
+  if (remaining.size)
+    throw new Error(
+      `Verify missing acceptanceId: ${[...remaining].slice(0, 8).join(', ')}. Complete the review on the same invocation.`,
+    );
 }
 
 // A wildcard describes a gate on the entire candidate, not fault ownership.

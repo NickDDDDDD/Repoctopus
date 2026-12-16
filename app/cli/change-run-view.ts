@@ -9,6 +9,20 @@ export function changeProjection(value: unknown): ChangeRunProjection | null {
   return candidate.changeLifecycle as ChangeRunProjection;
 }
 
+type Handoff = Pick<
+  NonNullable<ChangeRunProjection['publicationReceipt']>['items'][number],
+  'role' | 'repositoryId' | 'sourceBranch' | 'targetBranch' | 'publishedOid'
+>;
+export function renderBranchHandoff(items: readonly Handoff[]): string[] {
+  return [
+    'Branches delivered. Check existing MRs or create them manually. Merge status is managed by your team.',
+    ...items.map(
+      (i) =>
+        `- [${i.role}] ${i.repositoryId}  ${i.sourceBranch} -> ${i.targetBranch}  ${i.publishedOid}`,
+    ),
+  ];
+}
+
 export function renderChangeProjection(projection: ChangeRunProjection): string[] {
   const lines = [
     `Change: ${projection.identity.changeId} [${projection.identity.runId}]`,
@@ -56,5 +70,7 @@ export function renderChangeProjection(projection: ChangeRunProjection): string[
       ...projection.nextActions.map((action) => `- ${action.label} [${action.id}]`),
     );
   }
+  if (projection.publicationReceipt)
+    lines.push(...renderBranchHandoff(projection.publicationReceipt.items));
   return lines;
 }

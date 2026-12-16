@@ -24,7 +24,13 @@ export function hostStep(status: RunStatusView) {
     ['completed', 'failed', 'migration_required'].includes(lifecycle.status) ||
     c?.continuation === 'done'
   )
-    return step('done');
+    return lifecycle.publicationReceipt
+      ? {
+          ...step('done'),
+          branchHandoff: lifecycle.publicationReceipt.items,
+          review: 'Check or create MRs manually. Merge status is managed by the team.',
+        }
+      : step('done');
   if (status.state.reconciliationRequired) return step('reconcile');
   if (c?.continuation === 'reobserve' && c.reason !== 'open-gate-pending')
     return { ...step('reobserve'), reason: c.reason };
@@ -89,7 +95,7 @@ export function hostStep(status: RunStatusView) {
   ) {
     return { ...step('claim', null, ['runner', 'host-capabilities']), work, attempt };
   }
-  if (work === 'evidence.verify') return step('verify', command('verify'));
+  if (work === 'evidence.verify') return step('advance', command('next'));
   if (archive) return step('wait');
   return lifecycle.nextActions.length ? step('advance', command('next')) : step('wait');
 }

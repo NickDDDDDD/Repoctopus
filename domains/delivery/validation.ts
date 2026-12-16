@@ -10,6 +10,33 @@ function nonEmptyStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.length > 0);
 }
 
+/** Missing provider means Git. Never infer a platform from the repository hostname. */
+export function defaultPublication(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const { publication } = value as Partial<DeliveryPolicy>;
+  if (
+    !publication ||
+    typeof publication !== 'object' ||
+    Array.isArray(publication) ||
+    publication.provider !== undefined
+  )
+    return value;
+  return { ...value, publication: { ...publication, provider: 'git' } };
+}
+
+/** Project legacy configuration only when creating a new plan. Frozen plans retain their digest. */
+export function branchPolicy(policy: DeliveryPolicy): DeliveryPolicy {
+  const { remote, archiveBranchPrefix } = policy.publication;
+  return {
+    ...policy,
+    publication: {
+      provider: 'git',
+      remote,
+      ...(archiveBranchPrefix ? { archiveBranchPrefix } : {}),
+    },
+  };
+}
+
 export function assertDeliveryPolicyForIntent(
   intent: DeliveryIntentV3,
   policy: DeliveryPolicy,

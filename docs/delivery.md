@@ -1,38 +1,26 @@
-# 交付治理与失败恢复
+# 验收、分支交付与中断恢复
 
-Repoctopus 把交付分成两个边界：Build 期间的远端 checkpoint，以及 Archive 中受人工授权保护的完整发布。Delivery 提供受保护的 Git/平台 Adapter；Change Run 是唯一生命周期权威。
+完整流程和 Hotfix 使用同一个交付终点。Runtime 核实获批的业务分支和归档规格分支都已推送到指定远端后，Run 进入 `completed`。团队按回执自行创建或核对 MR、审查和合入。完成状态不代表 CI 或合入结果。
+
+## 普通验收与团队检查
+
+普通项目使用默认 `host-review`。Host 针对当前候选一次提交逐项依据，按 `hostStep` 调用 `run next`。缺项、重复、依据为空或候选过期时，在当前 Work 按提示更正提交，无需再领取一次审查。已接受的结果可在重启后继续结算。
+
+团队配置了必检命令时，Runtime 自动执行并按策略复用输入完全一致的有效证据。Host 的结论不能代替机器回执。先恢复在途检查，设施或配置故障先修复原条件。真实实现变化按依赖重验，重复相同失败会暂停。详见 [Evidence](evidence.md)。
 
 ## 配置与 checkpoint
 
-共享策略位于 `repoctopus.yaml` 的 `delivery` 段，示例见 [repoctopus.yaml](examples/repoctopus.yaml)。自动 checkpoint 只有在当前分支不受保护、commit message 合规且快速检查通过时执行。它普通 push 当前 HEAD、建立 upstream 并核对远端 OID；从不 force-push 或 rebase。
-
-在启动 Run 前配置团队共享策略。已有 Run 尚未配置交付策略时，可把本次策略保存为独立 YAML，在 Archive 的 prepare 和 publish 都显式传入同一个 `--policy` 文件。发布一旦开始，Run 会继续使用已冻结的策略摘要。
-
-GitHub Credential 使用 `delivery.publication.apiCredential` 引用环境变量。Credential 值不进入 YAML、digest、日志或遥测。
-
-每个 Change 通过 Delivery Intent v3 声明：
-
-- 唯一 Change 分支，位于 Workspace Repository；
-- 至少一个 Business Delivery；默认且通常只有 `primary` 一个；
-- 每个业务仓的 source/base、commit message 和 MR 动作；
-- 多 MR 时不可省略的 `businessSplitReason`。
-
-完整字段见 [Delivery Intent schema](schemas/delivery-intent.schema.json)，默认单 MR 示例见 [delivery-intent.yaml](examples/delivery-intent.yaml)。扫描到但未选择的脏仓库只产生警告，不会被自动提交。
-
-### 通过 Git 交付，团队在托管平台创建 MR
-
-如果团队使用 CodeHub 或其他需要手工创建 MR 的平台，在 `delivery` 中保留团队的 `checkpoint` 策略，按下例填写 `publication`。然后将本次 Intent 的每个业务交付 `actions` 设为 `[push]`。
+参照 [repoctopus.yaml](examples/repoctopus.yaml) 配置团队的 `delivery.checkpoint`。开发期间的 checkpoint 仅在分支和快速检查符合策略时推送当前 HEAD。Archive 另行核对获批范围。两者都使用 Git 凭据，不需要平台 Token、MR 模板或 API 地址。保留原有 checkpoint 配置，发布段最少只需远端名。
 
 ```yaml
-publication:
-  remote: origin
-  provider: git
-  archiveBranchPrefix: TempBranch_repoctopus-archive-
+delivery:
+  publication:
+    remote: origin
+    # 可选。按团队规则设置归档分支前缀
+    # archiveBranchPrefix: TempBranch_repoctopus-archive-
 ```
 
-按远端规则选择 `archiveBranchPrefix`。省略时使用 `repoctopus/archive/`。Runtime 在核对业务分支和规格归档分支的远端 OID 后关闭 Run。发布回执包含可供创建 MR 的源分支、目标分支和 OID，`mergeRequest` 为 `null`。团队可随后打开托管平台完成审查和合入。
-
-按团队的命名规则预先创建并推送 Change 分支。Workspace 的示例分支名只是示例。Runtime 核对当前分支、批准的 Git 路由与远端 OID。团队的远端命名规则拒绝 push 时，应在启动 Run 前选用符合规则的分支。
+[单仓交付意图](examples/delivery-intent.yaml)和[多仓交付意图](examples/delivery-intent-multiple.yaml)指定 Workspace 的 Change 分支、实际远端 OID 和每个业务仓的源分支、目标分支与提交说明。多项交付需填写拆分理由。省略 `actions` 时默认只推送。新计划遇到旧的 GitHub 配置或 MR 动作会提示改用人工交接。新项目可直接省略这些字段。
 
 ## Archive preflight 与批准
 
@@ -51,73 +39,29 @@ repoctopus.cmd approval review --workspace . --change '<change-id>'
 
 ## Archive 发布协议
 
-批准后执行：
+按当前 Work 处理 `specification.close` 与 `delivery.publish`。使用 Runtime 给出的命令和实际 Work attempt，若 prepare 指定了独立策略文件，publish 必须沿用同一份 `--policy`。
 
 ```powershell
 repoctopus.cmd run archive-publish --workspace . --run '<run-id>' --work-attempt 1 --json
 ```
 
-协议按固定顺序执行：
-
-1. 重新核对 frozen Delivery plan、Evidence 和远端基线。
-2. 通过 Specification Provider 在隔离 checkout 关闭 OpenSpec change，同步主规格并归档四类规划产物。
-3. 对每个 Business Delivery 普通 push 精确 source OID，并创建或恢复同 head/base 的 MR。
-4. 在隔离 checkout 形成唯一规格归档 commit，发布专用 archive branch，并创建或恢复唯一最终 Change MR。
-5. 逐项核对 repository、remote、base branch、head branch、published OID 和 MR identity。
-6. 形成包含全部业务项、最终规格项与 Specification Closure 的 `PublicationReceipt`。
-7. 同一 Change Run 接受 Receipt 后进入 `completed`。
-
-Archive 以发布回执为完成条件。回执证明所有已批准交付都已可供平台评审，且远端身份经过核对。团队随后在托管平台处理 Business MR 和 Change MR 的评审与合入。完整流程和 Hotfix 都以 Archive 作为交付阶段。
-
-如果预检报告目标缺少外部基线，先核对远端目标 OID、Build 接受的源 HEAD 及诊断标记的提交。归档保护的是本次交付范围。已接受的变更分支可以发布为待审查 MR。
+关闭规格后仍需完成交付。最终查看 `result.value.branchHandoff` 或通过 `run status` 查看 `changeLifecycle.publicationReceipt.items`。按角色、仓库、源分支、目标分支和远端 OID 核对，特别注意规格的实际源分支可能不同于开发时的 Change 分支。同一仓的业务分支和规格分支仍分开列出。
 
 ## 多仓原子性与重试
 
-多仓远端没有跨仓事务。Business Publication Journal 保存每个远端动作；Specification Publication Journal 以 `prepared → committed → pushed → completed` 保存隔离候选、commit OID、远端 branch 和 MR。命令中断或响应丢失时，对同一 Run 和递增的 `--work-attempt` 重试 `archive-publish`：
+不同 Git 远端无法一起提交。回到同一 Workspace 和同一个 Run，执行 `run resume`，按 `hostStep` 继续。已成功的仓只核对，缺少的动作才补做。推送响应丢失时先读远端。提交匹配即可恢复，结果未知时保留现场。若目标、权限、分支或提交范围不符，先查明变化。不要强推、改写运行记录或创建并列 Run。
 
-- 已完成项先查询远端，等价则复用，并稳定返回原 Publication item；
-- 未完成项从第一个 pending intent 继续；
-- head/base/OID 或 MR identity 漂移时 fail closed；
-- 不自动删除分支、关闭 MR、force-push、rebase 或回滚其他仓。
+### 升级已有交付
 
-隔离 checkout 是非终态恢复资产：commit、push 或 MR 响应窗口失败时保留，只有 Journal 到达 `completed` 且远端事实复核通过后才清理。终态重放不依赖 checkout，也不建立通用 daemon GC。
-
-### 外部副作用确定性
-
-Repoctopus 采用 Comet 0.5.1 的恢复原则：外部调用与本地 checkpoint 不能组成原子事务；结果未知时绝不自动重放，只有平台证据明确证明操作未执行时才允许下一次显式 pull 重试。GitHub MR 创建按实际副作用边界分类：
-
-| 失败位置                                | 确定性        | Journal 与操作者动作                                                                |
-| --------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
-| create 返回明确 HTTP 4xx                | `not-applied` | 当前 pull 结束，item 原子回到 `pushed`；修正凭据、权限或请求后重拉同一 Archive Work |
-| create 返回 HTTP 5xx 或传输失败         | `unknown`     | 保留 `mr-unknown`，只观察或采用精确 head/base/OID 的 MR，不盲目再次 create          |
-| create 返回 2xx 但响应 JSON 无效        | `unknown`     | 与 lost response 相同，只做观察恢复                                                 |
-| create 已返回 identity，status 核验失败 | `unknown`     | 创建可能已经生效；即使 status 失败表现为 4xx，也不能倒推 create 未执行              |
-
-`not-applied` 不建立新 Run、不更换 publication/operation identity，也不在同一次调用内循环重试。`unknown` 只有在观察到唯一精确 MR 后才能以 `recovered` 完成；零匹配、歧义或 OID mismatch 都继续 fail closed。不要手改 Store、创建并列 Run，或用手工 create 猜测结果；若平台无法观察，必须提供权威的“未执行”证明后再走正式 reconciliation。
+- 已完成的 Run 保留原回执。人工操作前先核对已有 MR。
+- 发布意图已冻结且包含 MR 动作时，沿用原配置和 Run。先核对仓库、源分支、目标分支、已推送提交和已有 MR。确认同意将剩余 MR 交给团队后，在当前 `delivery.publish` 的 `run archive-publish` 命令上增加 `--confirm-git-handoff`。重试时仍使用该参数。不要为旧 Run 改写策略或凭据配置。
+- 若历史记录显示 MR 调用仍在执行或结果未知，确认参数也不能跳过。先在原平台核实并按原流程对账，保留原记录。缺少可靠结果时停下，不能靠创建另一个 MR 恢复。
+- 更早的 v2 格式见[迁移指南](delivery-v2-migration.md)。
 
 ## 最终一致性检查
 
-MR 合入、代码审查或 CI 修复可能发生在 Publication Receipt 之后。显式命令和下一次正常 `run start` 都可以执行有界检查：
+交付后由团队处理评审、CI 和合入。检查实现变更是否影响规格。公开行为有变化时，新建关联 Change 更新约定。历史 MR 回执的 `change reconcile` 诊断独立于新 Run 的完成条件。
 
-```powershell
-repoctopus.cmd change reconcile --workspace . --json
-repoctopus.cmd change reconcile --workspace . --change '<change-id>' --json
-```
+## 设计依据
 
-Reconciler 按已完成 Change 的 Receipt 查询业务 MR 当前 head/state，并与发布事实比较。它不监听 Webhook、不轮询、不创建 wait，也不把已完成 Run 回退到 Archive。平台暂时不可用只产生诊断。
-
-发现变化后，受保护影响审查只能得出：
-
-- `no-spec-impact`：实现或流水线修正不改变规格；记录审查回执即可。
-- `spec-update-required`：建立普通后续 OpenSpec change，引用原 Change、Receipt 和受影响 MR。
-- `uncertain`：等待可信用户判断，不能由 Agent 默认为无影响。
-
-后续 Change 重新走 Open、Design、Build、Verify、Archive；不得编辑原归档目录或重开原 Run。这样以语义补偿实现最终一致，而不是把远端平台变成第二套生命周期权威。
-
-## 旧 Delivery 迁移
-
-v2/旧 v3 状态仍可只读诊断，但写入口返回 `migration_required`。使用 [Delivery v2 迁移指南](delivery-v2-migration.md)生成只读计划并重新取得 Planning、Evidence 与 Delivery approval；旧批准和 Evidence 不能复用。
-
-## 平台能力降级
-
-GitHub Adapter 区分认证失败、权限不足、套餐功能不可用、配置错误、限流和暂时故障。私有仓库因套餐不支持服务端分支保护时只记录非阻断警告；本地检查或 CI 不能被描述成服务端保护。
+参考 Comet 的[一次验收与证据补正](https://github.com/rpamis/comet/blob/0c779fb0c283e74ecc1cf995a0152787f70a42c6/assets/skills-zh/comet-native/reference/commands.md#L51-L61)和[推送与后续评审分开记账](https://github.com/rpamis/comet/blob/0c779fb0c283e74ecc1cf995a0152787f70a42c6/domains/comet-native/native-workspace-finish.ts#L1310-L1329)。Repoctopus 保留团队必检和逐仓交付授权，将每个已确认的 Git 提交作为恢复依据。[#146 的现场报告](https://github.com/NickDDDDDD/Repoctopus/issues/146#issuecomment-7754109827)说明，同一 Run 的多个仓可能使用不同域名或已经分别进入评审。统一按 Git 事实交接可避免靠域名推断平台，也能保留已完成的结果。

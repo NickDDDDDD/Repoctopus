@@ -191,8 +191,8 @@
         "publication": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["remote", "provider"],
-          "if": { "properties": { "provider": { "const": "github" } } },
+          "required": ["remote"],
+          "if": { "required": ["provider"], "properties": { "provider": { "const": "github" } } },
           "then": { "required": ["githubApiBaseUrl", "mrTitleTemplate", "mrBodyTemplate"] },
           "else": {
             "not": {

@@ -15,4 +15,4 @@ Perform the single final integration review. Reuse current package-level review 
 
 Review the implementation against the approved specification, tasks, repository state, and the code-review augmentation in the packet. Report concrete findings and whether the Change is ready for automated evidence.
 
-Do not treat command success as review completion, fabricate evidence, or advance Archive. A succeeded Host Outcome is only the prerequisite for Repoctopus Evidence and Validator gates.
+Do not treat command success as review completion, fabricate evidence, or advance Archive. After submission follow hostStep on the same Run. For awaiting-correction keep the original invocation and submit the corrected complete review with a new submission ID. After acceptance, run next settles the review and any required machine checks. Do not request a second review or start another evidence attempt.

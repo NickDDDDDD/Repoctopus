@@ -141,7 +141,7 @@ const intent: DeliveryIntentV3 = {
 
 const prSkill: SkillUsageSnapshot = {
   schemaVersion: 1,
-  name: 'pr',
+  name: 'repoctopus-archive-change',
   provider: 'matt-builtins',
   invocation: { modelInvocable: true, userInvocable: true },
   contentDigest: digest('1'),
@@ -1757,7 +1757,9 @@ describe('Archive publication terminal lifecycle', () => {
         },
         'assertEvidenceWorkspaceAuthorityCurrent',
       ).mockResolvedValue();
-      const prDefinition = await app.context.skills.get('pr', { cwd: workspace });
+      const prDefinition = await app.context.skills.get('repoctopus-archive-change', {
+        cwd: workspace,
+      });
       if (!prDefinition) throw new Error('Expected the pr Skill in the production composition');
       const actionSkill = await snapshotSkillDefinition(prDefinition);
       const { closed, closure, receipt } = archiveState(actionSkill);
@@ -1865,6 +1867,7 @@ describe('Archive publication terminal lifecycle', () => {
 
       await expect(
         app.context.workflowRuns.executeArchiveDelivery({
+          confirmGitHandoff: true,
           runId: closed.identity.runId,
           project,
           policy,
@@ -1886,6 +1889,7 @@ describe('Archive publication terminal lifecycle', () => {
       });
 
       const recovered = await app.context.workflowRuns.executeArchiveDelivery({
+        confirmGitHandoff: true,
         runId: closed.identity.runId,
         project,
         policy,

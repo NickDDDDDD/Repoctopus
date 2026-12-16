@@ -256,11 +256,21 @@ describe('Specification publication adapter', () => {
     ).rejects.toBeInstanceOf(PublicationResultUnknownError);
     expect(create).toHaveBeenCalledOnce();
 
+    const handoff = { ...setup.request, confirmGitHandoff: true, branchOnly: true } as const;
+    await expect(
+      new SpecificationPublicationAdapter(setup.mergeRequests).publish(handoff),
+    ).rejects.toThrow(/unresolved specification MR/i);
     observable = true;
     const recovered = await new SpecificationPublicationAdapter(setup.mergeRequests).publish(
       setup.request,
     );
     await expectPublished(setup, recovered, 'recovered');
+    const forbiddenLookup = vi.fn().mockRejectedValue(new Error('MR API unavailable'));
+    setup.mergeRequests.findAll = forbiddenLookup;
+    expect(await new SpecificationPublicationAdapter(setup.mergeRequests).publish(handoff)).toEqual(
+      recovered,
+    );
+    expect(forbiddenLookup).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledOnce();
   });
 

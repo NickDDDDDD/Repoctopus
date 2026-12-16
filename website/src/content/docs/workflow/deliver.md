@@ -1,53 +1,32 @@
 ---
-title: 核对交付和处理发布中断
-description: 分清分支已推送、合并请求已创建和代码已合入，避免重复交付。
+title: 核对分支交付，发起评审
+description: 查看每个业务仓和规格仓的远端提交，处理部分成功与中断。
 ---
 
-前端的分支已经能在远端看到了。后端也完成了吗？规格变更发到哪里了？先把每个仓的事实分开看。
+**看到 completed 后，下一步是团队评审。** 完整流程和 Hotfix 都在获批的分支完成推送并核实远端提交后结束。Repoctopus 不替团队创建 MR 或合入代码。
 
-## 给各仓列一份交付清单
+## 按清单核对每个仓
 
-开发期间，助手可能已经把阶段性提交推到远端。在 Archive 中，你仍要审阅本次要交付的完整范围。假设团队选择在 GitHub 创建 PR，可以用这张表逐仓核对。
+让助手列出本次交付清单，或在桌面的已完成 Run 中展开「分支交付清单」。在托管平台找到对应仓库，逐行确认源分支的最新提交号，再核对目标分支。例如，一次前后端联动可能产生三行记录。
 
-| 仓 | 批准前查什么 | 发布后查什么 |
-| --- | --- | --- |
-| web | 源分支到目标分支只有这次页面修改和相关测试吗？ | 打开前端 PR，看最新提交和目标分支 |
-| backend | 包含约定的接口行为和回归测试吗？ | 逐项核对接口 PR 的提交 |
-| Workspace | 归档的需求、验收依据和实际交付一致吗？ | 找到规格归档分支和对应的审阅入口 |
+| 角色和仓库 | 源分支示例 | 目标分支 | 评审内容 |
+| --- | --- | --- | --- |
+| 业务 · web | feat/order-search | main | 页面与测试 |
+| 业务 · backend | feat/order-search | main | 接口与测试 |
+| 规格 · Workspace | repoctopus/archive/order-search | main | 归档记录、规格与验收结果 |
 
-一个仓里同时放规格和实现时，也要分清两类改动。分支按实际团队约定填写。**出现别人未纳入本次范围的提交时先停下**，让助手列出差异并核对基线，不要为继续流程直接批准。
+以回执中的实际分支名和提交号为准。规格源分支可能和开始开发时不同。即使规格和代码在同一仓，也要分别核对。已有对应 MR 时打开它，缺少时再手工创建。评审、CI 和最终合入进度以托管平台为准。
 
-## 我们团队手工创建 MR
+## 配置远端
 
-团队可以只让工具推送分支。维护者在新任务开始前确认 `repoctopus.yaml` 的 `delivery` 设置。下面只展示发布部分，保留已有的 `checkpoint` 等配置。
+保留 `repoctopus.yaml` 中的 `delivery.checkpoint`。在 `delivery.publication` 指定 Git 远端，例如 `remote: origin`。无需配置平台 API 或 MR 凭据。团队有分支命名限制时可设置 `archiveBranchPrefix`。[查看完整配置和交付示例](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#配置与-checkpoint)
 
-```yaml
-delivery:
-  publication:
-    remote: origin
-    provider: git
-    archiveBranchPrefix: repoctopus/archive/
-```
+## 一个仓成功，另一个仓没收到响应
 
-先确认前缀符合团队的远端命名规则。让助手把每个业务交付的 `actions` 设为 `[push]`，预览时检查没有创建 MR 的动作。需要 GitHub 自动建立 PR 时，请使用[平台配置与凭据说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#配置与-checkpoint)。
+[恢复原 Run](../recover/#恢复原-run)。助手按仓核对远端提交，只补做缺失的操作。若远端不可达，先恢复访问。若提交号不符或夹带未授权提交，先查明差异。不要强推或新开任务重发。
 
-**核对结果**　仅推送时，回执中可以找到源分支、目标分支和提交号，`mergeRequest` 为 `null`。在托管平台用这些分支手工创建 MR。代码是否已经合入，以平台的评审和合入结果为准。
+升级前已经批准了自动创建 MR 的旧计划时，保留原配置，核对已有交付，并明确确认改为人工交接。历史 MR 操作结果未知时先对账。[查看旧 Run 的处理步骤](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#升级已有交付)
 
-## 前端成功，后端没收到响应
+## 评审又要求改代码
 
-各仓可以分别成功。先看原来的交付记录，再[恢复原 Run](../recover/#恢复原-run)。让助手核对已经成功的操作，避免为了补一个仓而重新提交所有仓。
-
-远端结果未知时，请根据源分支、目标分支和提交号查找唯一匹配项。没有找到、找到多个或提交号不符，都要先查明差异。不要另开任务重发。
-
-## 合入前评审又要求改代码
-
-对已有合并请求，可以在 Workspace 核对发布后远端的变化。
-
-```powershell
-$changeId = Read-Host '已经交付的 Change ID'
-repoctopus.cmd change reconcile --workspace . --change $changeId --json
-```
-
-如果修正只改变实现，按检查提示记录无规格影响。若公开行为已经变化，例如原本允许缺字段，现在要求必填，建立关联原交付的后续 Change 更新约定。原 Run 保留已完成的记录。
-
-**交付与合入**　PR 已经创建而 CI 仍在运行时，Run 可以显示已完成。完成表示获批的交付动作已经有了回执，托管平台继续处理构建、评审和合入。
+原 Run 保留已交付事实。若改动影响公开行为，例如原本允许缺字段，现在要求必填，建立关联原交付的新 Change 更新规格。

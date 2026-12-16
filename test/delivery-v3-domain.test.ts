@@ -7,6 +7,7 @@ import {
   deliveryIntentDigestV3,
   initialDeliveryStateV3,
   normalizeDeliveryIntentV3,
+  parseDeliveryIntentV3,
   recordHumanDecisionV3,
   requestDeliveryApprovalV3,
 } from '../domains/delivery/v3.js';
@@ -15,6 +16,7 @@ import type {
   DeliveryIntentV3,
   DeliveryPolicy,
 } from '../domains/delivery/types.js';
+import { parseDeliveryPolicy } from '../platform/delivery/config.js';
 import { TEST_COMPOSITION_DIGEST } from './helpers/fixtures.js';
 
 const policy: DeliveryPolicy = {
@@ -53,6 +55,24 @@ const intent = createDefaultDeliveryIntentV3({
     commitMessage: 'feat: implement delivery v3',
     actions: ['merge_request', 'push'],
   },
+});
+
+it('defaults new Archive input to Git without platform credentials or MR actions', () => {
+  const parsed = parseDeliveryPolicy(
+    JSON.stringify({ ...policy, publication: { remote: 'origin' } }),
+  );
+  expect(parsed.publication).toEqual({ remote: 'origin', provider: 'git' });
+  const input = {
+    ...intent,
+    businessDeliveries: [{ ...intent.businessDeliveries[0], actions: undefined }],
+  };
+  expect(parseDeliveryIntentV3(input).businessDeliveries[0]?.actions).toEqual(['push']);
+  expect(() =>
+    parseDeliveryIntentV3({
+      ...input,
+      businessDeliveries: [{ ...input.businessDeliveries[0], actions: [] }],
+    }),
+  ).toThrow();
 });
 
 function facts(overrides: Partial<BusinessDeliveryFactsV3> = {}): BusinessDeliveryFactsV3 {

@@ -80,7 +80,7 @@ repoctopus.cmd project review --workspace . --request '<request-file>'
 
 ## 交付发布
 
-开发 checkpoint 将当前 HEAD 推送到策略远端并核对精确 OID。发布 MR 前，先将验证报告绑定到当前多仓快照并取得本次发布批准。合入由团队成员或托管平台在发布后处理。[交付治理](delivery.md)
+开发 checkpoint 将当前 HEAD 推送到策略远端并核对精确 OID。推送归档分支前，先将验证报告绑定到当前多仓快照并取得本次发布批准。合入由团队成员或托管平台在发布后处理。[交付治理](delivery.md)
 
 ```powershell
 repoctopus.cmd approval review --workspace . --change '<change-id>'

@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
 
 import type { DeliveryPolicy } from '../../domains/delivery/types.js';
-import { validateDeliveryPolicy } from '../../domains/delivery/validation.js';
+import { defaultPublication, validateDeliveryPolicy } from '../../domains/delivery/validation.js';
 import { parseSharedProjectConfig } from '../../domains/project-configuration/config.js';
 
 function validate(value: unknown): DeliveryPolicy {
+  value = defaultPublication(value);
   const findings = validateDeliveryPolicy(value);
   if (findings.length > 0) {
     throw new Error(

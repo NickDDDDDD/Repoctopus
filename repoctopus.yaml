@@ -96,10 +96,3 @@ delivery:
       '*': []
   publication:
     remote: origin
-    provider: github
-    githubApiBaseUrl: https://api.github.com
-    mrTitleTemplate: '{{changeId}}'
-    mrBodyTemplate: '{{verificationReport}}'
-    apiCredential:
-      provider: environment
-      variable: REPOCTOPUS_GITHUB_TOKEN

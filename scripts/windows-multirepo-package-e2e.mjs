@@ -72,13 +72,14 @@ try {
   const input = process.argv[2];
   const hotfixUpgrade = process.argv[3] === '--hotfix-upgrade';
   const hotfix = process.argv[3] === '--hotfix' || hotfixUpgrade;
+  const archiveUpgrade = process.argv[3] === '--archive-upgrade';
   const gitPublication = process.argv[3] === '--git-publication';
   const upgrade = process.argv[3] === '--design-upgrade';
   const buildUpgrade = process.argv[3] === '--build-upgrade';
   const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--worktree|--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--archive-upgrade <v1.1.0.tgz>|--worktree|--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -112,6 +113,16 @@ try {
   const bridgeRoot = await installPackage('installation', archive);
   let packageRoot = bridgeRoot;
   let releaseRoot;
+  if (archiveUpgrade) {
+    const old = path.resolve(process.argv[4]);
+    const source = await describeFile(path.dirname(old), path.basename(old));
+    assert.equal(
+      source.digest,
+      'sha256:79b6146e968dec758ace79c71e82e726b6a8e537864a99499d5bde5cf85ace7b',
+    );
+    packageRoot = await installPackage('archived-cli', old);
+    receipt.releases = [source];
+  }
   if (upgrade || buildUpgrade) {
     const versions = upgradeCases.find((c) => c.id === process.argv[3].slice(2)).versions;
     const releases = await Promise.all(
@@ -173,6 +184,7 @@ try {
       evidence: path.join(root, 'evidence'),
       packageRoot,
       ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
+      ...(archiveUpgrade ? { archiveRoot: bridgeRoot } : {}),
       ...(buildUpgrade ? { resumeRoot: bridgeRoot } : {}),
       worktree: process.argv[3] === '--worktree',
       hotfix,
@@ -229,7 +241,7 @@ try {
       receipt.checks = [
         'init-to-archive',
         'build-cold-recovery',
-        gitPublication ? 'git-branch-handoff' : 'publication-response-loss',
+        gitPublication ? 'git-branch-handoff' : 'git-push-response-loss',
         'terminal-recovery',
       ].map((id) => ({ id, status: 'passed' }));
       assert.deepEqual(
@@ -243,6 +255,7 @@ try {
         receipt.checks.push({ id: 'worktree-recovery', status: 'passed' });
       } else if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
       else if (buildUpgrade) receipt.checks.push({ id: 'build-upgrade', status: 'passed' });
+      else if (archiveUpgrade) receipt.checks.push({ id: 'archive-upgrade', status: 'passed' });
       else if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
     }
   }

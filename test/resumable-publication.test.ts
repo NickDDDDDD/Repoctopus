@@ -176,6 +176,20 @@ describe('resumable multi-repository publication', () => {
     ).rejects.toBeInstanceOf(PublicationResultUnknownError);
     expect(forbiddenCreate).not.toHaveBeenCalled();
 
+    const manual = {
+      changeId: 'unknown-mr',
+      runId: 'run-unknown-mr',
+      items: [item],
+      confirmGitHandoff: true,
+    };
+    const transfer = new ResumablePublicationExecutor(
+      store,
+      adapter({ remoteOids, mergeRequests, createMergeRequest: forbiddenCreate }),
+    );
+    const prior = structuredClone(store.journal);
+    await expect(transfer.publish(manual)).rejects.toThrow(/unresolved merge request/);
+    expect(store.journal).toEqual(prior);
+
     mergeRequests.set(item.publicationId, result(item));
     await expect(
       new ResumablePublicationExecutor(
@@ -185,6 +199,12 @@ describe('resumable multi-repository publication', () => {
     ).resolves.toMatchObject({
       items: [{ status: 'published', result: { provenance: 'recovered' } }],
     });
+    mergeRequests.clear();
+    const recorded = structuredClone(store.journal);
+    await expect(transfer.publish(manual)).resolves.toEqual(recorded);
+    remoteOids.set(item.publicationId, '0'.repeat(40));
+    await expect(transfer.publish(manual)).rejects.toThrow();
+    expect(store.journal).toEqual(recorded);
     expect(forbiddenCreate).not.toHaveBeenCalled();
   });
 

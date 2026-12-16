@@ -183,6 +183,8 @@ import {
   createDeliveryPublishWork,
   createSpecificationCloseWork,
 } from '../domains/change-lifecycle/archive-input.js';
+import { branchPolicy, validateDeliveryPolicy } from '../domains/delivery/validation.js';
+import { assertDeliveryIntentV3 } from '../domains/delivery/v3.js';
 import type { DeliveryIntentV3, DeliveryPolicy } from '../domains/delivery/types.js';
 import {
   FileResourceLeaseManager,
@@ -288,6 +290,7 @@ export interface PrepareArchiveDeliveryInput {
 }
 
 export interface ExecuteArchiveDeliveryInput {
+  confirmGitHandoff?: boolean;
   runId: string;
   project: ProjectSnapshot;
   policy: DeliveryPolicy;
@@ -300,6 +303,7 @@ export interface ExecuteArchiveDeliveryInput {
 export interface ExecuteArchiveDeliveryResult {
   /** The host checks creation proof after the Runtime closes and releases its leases. */
   worktreeCleanupRunId?: string;
+  branchHandoff?: PublicationReceiptItem[];
   stage:
     | 'specification-closed'
     | 'reverify-required'
@@ -4294,7 +4298,10 @@ export class WorkflowRuns extends Service {
         preflight.workExecution?.status === 'validated') &&
       preflight.workExecution.actionOutcome?.status === 'succeeded'
     ) {
-      const verified = await this.verifyChange({ runId }, signal);
+      const verified = await this.settleVerify({ runId }, signal, {
+        stateVersion: preflight.stateVersion,
+        observed: evidenceRecovery,
+      });
       const continuation =
         verified.value.run.continuation ?? (await this.ctx.workExecutionAuthority.recovery(runId));
       if (!verified.value.run.continuation)
@@ -7448,8 +7455,23 @@ export class WorkflowRuns extends Service {
     input: VerifyChangeRunInput,
     signal?: AbortSignal,
   ): Promise<RuntimeResult<VerifyChangeRunResult>> {
+    return this.settleVerify(input, signal);
+  }
+
+  // next already observed these checkouts. Reuse only this pull's observation,
+  // never a previous process's view, and re-observe after a concurrent transition.
+  private settleVerify(
+    input: VerifyChangeRunInput,
+    signal?: AbortSignal,
+    preflight?: { stateVersion: number; observed: RuntimeResult<ResumeView> | null },
+  ): Promise<RuntimeResult<VerifyChangeRunResult>> {
     return this.operations.run({ cancellable: false, signal }, async () => {
-      const observed = await this.recoverEvidenceWorkspace(input.runId, signal);
+      const observed =
+        preflight &&
+        preflight.observed?.value.state.stateVersion === preflight.stateVersion &&
+        (await this.ctx.runStore.loadRun(input.runId)).stateVersion === preflight.stateVersion
+          ? preflight.observed
+          : await this.recoverEvidenceWorkspace(input.runId, signal);
       if (
         observed &&
         (observed.value.state.reconciliationRequired ||
@@ -8119,6 +8141,23 @@ export class WorkflowRuns extends Service {
   ): Promise<RuntimeResult<RunStatusView>> {
     return this.archiveOperation<RuntimeResult<RunStatusView>>(input.runId, signal, async () => {
       await this.assertSpecificationChange(input.runId, input.intent.changeId);
+      assertDeliveryIntentV3(input.intent);
+      if (validateDeliveryPolicy(input.policy).length)
+        throw new Error('Invalid Archive delivery policy');
+      const legacySettings =
+        input.policy.publication.provider === 'github' ||
+        input.intent.businessDeliveries.some((d) => d.actions.includes('merge_request'));
+      input = {
+        ...input,
+        policy: branchPolicy(input.policy),
+        intent: {
+          ...input.intent,
+          businessDeliveries: input.intent.businessDeliveries.map((d) => ({
+            ...d,
+            actions: ['push'],
+          })),
+        },
+      };
       const recovery = await this.recoverEvidenceWorkspace(input.runId, signal);
       if (
         recovery &&
@@ -8289,7 +8328,21 @@ export class WorkflowRuns extends Service {
         },
       );
       await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, work);
-      return { ...created, value: await this.coordinator.status(input.runId) };
+      return {
+        ...created,
+        value: await this.coordinator.status(input.runId),
+        diagnostics: legacySettings
+          ? [
+              ...created.diagnostics,
+              {
+                level: 'warning',
+                code: 'archive.git-handoff',
+                message:
+                  'Archive now delivers Git branches only. Remove legacy provider, MR actions, templates and API credentials for new Runs. Create MRs manually.',
+              },
+            ]
+          : created.diagnostics,
+      };
     }).catch((error: unknown) => {
       if (!planningObservationUnavailableError(error)) throw error;
       return this.planningObservationUnavailable(input.runId);
@@ -8505,9 +8558,17 @@ export class WorkflowRuns extends Service {
             }
           }
         }
+        const legacyPublication = archive.businessDeliveries.some((d) =>
+          d.actions.includes('merge_request'),
+        );
+        if (!legacyPublication) input = { ...input, policy: branchPolicy(input.policy) };
         if (deliveryPolicyDigest(input.policy) !== archive.publicationPolicyDigest) {
           throw new Error('Archive Delivery policy changed after Work planning');
         }
+        if (legacyPublication && workKind === 'delivery.publish' && !input.confirmGitHandoff)
+          throw new Error(
+            'Frozen MR publication: review the original branches and policy, then explicitly confirm Git-only delivery with run archive-publish --confirm-git-handoff. Existing MR records are retained. No MR API will be called.',
+          );
         const currentWork = lifecycle.currentWork!;
         const execution = state.workExecution;
         const reconcilingExternalPublication =
@@ -8832,6 +8893,7 @@ export class WorkflowRuns extends Service {
                   project: input.project,
                   intent,
                   policy: input.policy,
+                  confirmGitHandoff: legacyPublication,
                   reportContents: `verification-report:sha256:${archive.verificationReport.sha256}`,
                   evidenceBundleIds: [archive.evidenceBundleId],
                   expectedRepositoryHeads: Object.fromEntries(
@@ -8880,7 +8942,9 @@ export class WorkflowRuns extends Service {
               );
               if (
                 !pushReceipt?.remoteOid ||
-                (delivery.actions.includes('merge_request') && !mergeRequestReceipt?.mergeRequest)
+                (legacyPublication &&
+                  !mergeRequestReceipt?.mergeRequest &&
+                  !pushReceipt.manualHandoff)
               ) {
                 throw new Error(
                   `Business publication Receipt is incomplete: ${delivery.deliveryId}`,
@@ -8923,7 +8987,8 @@ export class WorkflowRuns extends Service {
                   changeBranch: archive.changeBranch,
                   closure,
                   remote: input.policy.publication.remote,
-                  ...(input.policy.publication.provider === 'git' ? { branchOnly: true } : {}),
+                  branchOnly: true,
+                  ...(legacyPublication ? { confirmGitHandoff: true } : {}),
                   ...(input.policy.publication.archiveBranchPrefix
                     ? { archiveBranchPrefix: input.policy.publication.archiveBranchPrefix }
                     : {}),
@@ -8982,6 +9047,7 @@ export class WorkflowRuns extends Service {
         return {
           value: {
             stage: 'published',
+            branchHandoff: receipt.items,
             ...(advanced.value.state.status === 'completed' &&
             advanced.value.state.changeLifecycle?.workspaceIntent?.isolation === 'worktree'
               ? { worktreeCleanupRunId: input.runId }

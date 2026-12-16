@@ -16,7 +16,7 @@ Repoctopus 使用自己的 Project composition 执行开发、Archive 发布和�
   → Build Check
   → Verify Evidence
   → Archive preflight
-  → 关闭规格并发布全部 Business MR + 最终 Change MR
+  → 关闭规格并核对业务分支与规格归档分支的远端提交
   → 完整 Publication Receipt
   → 原 Change Run completed
 
@@ -27,23 +27,23 @@ Repoctopus 使用自己的 Project composition 执行开发、Archive 发布和�
   → 需要修正时建立普通后续 Change
 ```
 
-Archive 不等待任何 MR 合入，也不执行 merge。最终 Change MR 是 Workspace Repository 中对已归档规格的评审入口；Business MR 是业务仓的实现评审入口。两者可以位于同一物理仓库，但不是同一个 MR。
+Archive 在确认远端提交后结束。团队检查已有 MR 或手工创建需要的 MR。即使业务与规格在同一个仓库，也要按交付清单分别核对。
 
 公开分支、Planning approval、Delivery approval 与 MR merge 是不同授权边界。Change 是团队共享工作单元，不归 MR author、Git author、某台机器或某个 Agent 独占；具备相同 Workspace、持久状态和凭据的成员都可以安全恢复命令。
 
-先公开 Change 分支，再启动 Run。规划审批核对当前分支与远端的 OID，并绑定实际审批的规划内容。Archive 在规格关闭后发布最终 Change MR，供团队评审归档结果。
+先公开 Change 分支，再启动 Run。规划审批核对当前分支与远端的 OID，并绑定实际审批的规划内容。Archive 在规格关闭后推送归档分支，供团队评审归档结果。
 
 ## 1. 准备共享配置
 
 从[完整项目配置示例](examples/repoctopus.yaml)开始，至少确认：
 
 - `repositories` 使用稳定逻辑 ID，路径都相对 Workspace；
-- `workspace.repositoryId` 指向保存 OpenSpec change 和最终 Change MR 的仓库；
+- `workspace.repositoryId` 指向保存 OpenSpec change 和归档分支 的仓库；
 - `skillProviders` 与 `specificationProvider` 是团队准入的插件；
 - [全局、阶段与工作配置](skills.md#全局阶段与工作配置)可按范围追加 Skill 和声明宿主 MCP 工具，连接和凭据由宿主管理；
 - `lifecycle.skillBindings` 只引用项目 Provider 中受评审的逻辑 Skill，并只使用允许的 guidance/replacement slot；
 - `specificationProvider.store` 声明唯一 OpenSpec Store identity；
-- `delivery.publication` 声明 GitHub remote、API 地址、模板和 Credential 引用；
+- `delivery.publication` 声明 Git 远端及可选归档分支前缀；
 - Evidence profile 覆盖所有需要验证的业务仓。
 
 `repoctopus.yaml` 可以提交 Git。它只保存环境变量名，不保存 Credential 值。旧 `platformEvents` 与 `postMerge` 字段会 fail-fast，并提示迁移到 `delivery.publication.apiCredential` 和 `change reconcile`，不会被静默忽略。
@@ -151,7 +151,7 @@ node bin/repoctopus.js run archive-prepare --workspace . --run '<run-id>' --evid
 node bin/repoctopus.js run archive-publish --workspace . --run '<run-id>' --work-attempt 1 --json
 ```
 
-`archive-prepare` 冻结已经验证的代码、报告、Delivery Intent、远端基线与人工授权请求。批准后，`archive-publish` 在隔离 checkout 关闭规格，依次发布业务分支/MR 和专用规格 archive branch/MR，并在接受完整 Publication Receipt 后完成 Run。响应丢失时递增 `--work-attempt` 重跑；Publication Journal 会观察 commit、远端 branch 与 MR，复用已经完成的项，不推进或污染当前开发分支。
+`archive-prepare` 冻结已经验证的代码、报告、Delivery Intent、远端基线与人工授权请求。批准后，`archive-publish` 在隔离 checkout 关闭规格，核对业务分支和规格归档分支。收到完整交付回执后结束。响应丢失时恢复原 Run，按当前 `hostStep` 重试。Runtime 先读远端，只补齐尚未完成的动作。
 
 后续远端变化使用短生命周期命令：
 

@@ -6,7 +6,7 @@ import { parseEvidenceInputPolicy } from '../evidence/input-policy.js';
 
 import { canonicalJson, canonicalValue } from '../workflow-contract/canonical.js';
 import type { DeliveryPolicy } from '../delivery/types.js';
-import { validateDeliveryPolicy } from '../delivery/validation.js';
+import { defaultPublication, validateDeliveryPolicy } from '../delivery/validation.js';
 import {
   BROWSER_JOURNEY_API_VERSION,
   compileBrowserJourney,
@@ -563,11 +563,11 @@ function parseEvidenceNode(value: unknown, field: string): EvidenceNodeConfig {
 function parseDeliveryConfig(value: unknown): NonNullable<SharedProjectConfig['delivery']> {
   const raw = object(value, 'delivery');
   exactKeys(raw, ['checkpoint', 'publication'], 'delivery');
-  const policy: unknown = {
+  const policy = defaultPublication({
     apiVersion: PROJECT_CONFIG_API_VERSION,
     kind: 'DeliveryPolicy',
     ...raw,
-  };
+  });
   const findings = validateDeliveryPolicy(policy);
   if (findings.length > 0) {
     throw new ProjectConfigError(

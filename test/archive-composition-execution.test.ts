@@ -20,7 +20,6 @@ import { createEvidenceBundle } from '../domains/evidence/gate.js';
 import { FileEvidenceStore } from '../platform/evidence/file-evidence-store.js';
 import { FilePublicationJournalStore } from '../platform/delivery/file-publication-journal-store.js';
 import { GitSpecificationCheckoutManager } from '../platform/git/specification-checkout.js';
-import { PublicationResultUnknownError } from '../domains/delivery/publication-result-unknown.js';
 import { snapshotSkillDefinition } from '../platform/skill/snapshot.js';
 import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
 import {
@@ -372,7 +371,7 @@ describe('Archive current execution composition', () => {
         if (!skill) throw new Error(`Missing fixture Skill: ${name}`);
         return snapshotSkillDefinition(skill);
       };
-      const actionSkill = await getSkill('pr');
+      const actionSkill = await getSkill('repoctopus-archive-change');
       const verifyWork = createVerifyWork({
         definition,
         checkEpoch: 0,
@@ -529,77 +528,9 @@ describe('Archive current execution composition', () => {
       await runtime.bindSkill(runId, actionSkill);
       const frozen = await app.context.runStore.loadRun(runId);
 
-      // Stub HTTP at the transport boundary so the adapter still chooses its API base.
-      const requests = new Map<
-        number,
-        {
-          number: number;
-          html_url: string;
-          title: string;
-          body: string;
-          state: 'open';
-          merged_at: null;
-          merge_commit_sha: null;
-          head: { ref: string; sha: string };
-          base: { ref: string };
-        }
-      >();
-      let loseResponse = true;
-      let observable = false;
-      const fetchUrl = (input: Parameters<typeof fetch>[0]) =>
-        new URL(input instanceof Request ? input.url : input);
-      const fetchFixture = vi.fn<typeof fetch>(async (input, init) => {
-        const url = fetchUrl(input);
-        const [owner, repositoryId, route, number, detail] = url.pathname
-          .slice(url.pathname.indexOf('/repos/') + '/repos/'.length)
-          .split('/');
-        expect(owner).toBe('team');
-        if (route === 'commits') return Response.json({ state: 'success' });
-        if (detail === 'reviews') return Response.json([{ state: 'APPROVED' }]);
-        if (number) return Response.json(requests.get(Number(number)));
-        const existing = (observable ? [...requests.values()] : []).filter((entry) =>
-          new URL(entry.html_url).pathname.startsWith(`/team/${repositoryId}/`),
-        );
-        if (init?.method !== 'POST') {
-          return Response.json(
-            existing.filter(
-              (entry) =>
-                url.searchParams.get('head') === `team:${entry.head.ref}` &&
-                url.searchParams.get('base') === entry.base.ref,
-            ),
-          );
-        }
-        if (typeof init.body !== 'string') throw new Error('Expected a JSON PR creation request');
-        const payload = JSON.parse(init.body) as {
-          head: string;
-          base: string;
-          title: string;
-          body: string;
-        };
-        const repository = project.repositories.find((entry) => entry.id === repositoryId)!;
-        const result = await git(
-          'git',
-          ['ls-remote', '--heads', 'origin', `refs/heads/${payload.head}`],
-          { cwd: repository.path },
-        );
-        const pullNumber = requests.size + 1;
-        const pull = {
-          number: pullNumber,
-          html_url: `https://github.com/team/${repositoryId}/pull/${pullNumber}`,
-          title: payload.title,
-          body: payload.body,
-          state: 'open' as const,
-          merged_at: null,
-          merge_commit_sha: null,
-          head: { ref: payload.head, sha: result.stdout.trim().split(/\s/u)[0]! },
-          base: { ref: payload.base },
-        };
-        requests.set(pullNumber, pull);
-        if (loseResponse) {
-          loseResponse = false;
-          throw new Error('External MR response lost after application');
-        }
-        return Response.json(pull, { status: 201 });
+      // No hosted API request may escape during an explicitly confirmed handoff.
+      const fetchFixture = vi.fn<typeof fetch>(() => {
+        throw new Error('Hosted API called during handoff');
       });
       vi.stubGlobal('fetch', fetchFixture);
       const remoteRefs = () =>
@@ -608,7 +539,6 @@ describe('Archive current execution composition', () => {
             async (cwd) => (await git('git', ['ls-remote', '--heads', 'origin'], { cwd })).stdout,
           ),
         );
-      const created = () => fetchFixture.mock.calls.filter(([, init]) => init?.method === 'POST');
       const executor = {
         actorId: 'contract-operator',
         runnerId: 'contract-runner',
@@ -619,12 +549,7 @@ describe('Archive current execution composition', () => {
       const claim = await app.context.managedWorkExecutor.claimExternal({
         runId,
         adapter: 'manual',
-        hostCapabilities: [
-          'git.publish',
-          'platform.mutate',
-          'repository.read',
-          'specification.write',
-        ],
+        hostCapabilities: ['git.publish', 'repository.read', 'specification.write'],
         executor,
       });
       await app.context.managedWorkExecutor.acceptExternalOutcome({
@@ -669,24 +594,22 @@ describe('Archive current execution composition', () => {
           executor,
           attempt: 1,
         }),
-      ).rejects.toBeInstanceOf(PublicationResultUnknownError);
-      const journal = await new FilePublicationJournalStore(workspace).load(runId);
-      expect(journal?.items[0]?.status).toBe('mr-unknown');
-      const interrupted = await app.context.runStore.loadRun(runId);
-      expect(interrupted.workExecution?.continuation).toBe('reconcile');
-      const originalInvocation = interrupted.workExecution?.hostInvocation;
+      ).rejects.toThrow(/confirm-git-handoff/);
+      expect(await remoteRefs()).toEqual(beforeDrift);
+      expect(await new FilePublicationJournalStore(workspace).load(runId)).toBeNull();
+      const originalInvocation = adopted.workExecution?.hostInvocation;
       await app.close();
-      observable = true;
       app = await bootProjectComposition(path.resolve(import.meta.dirname, '..'), workspace);
       expect((await app.context.runStore.loadRun(runId)).workExecution?.hostInvocation).toEqual(
         originalInvocation,
       );
       const recovered = await app.context.workflowRuns.executeArchiveDelivery({
+        confirmGitHandoff: true,
         runId,
         project,
         policy: approvedPolicy,
         executor,
-        attempt: 2,
+        attempt: 1,
       });
       expect(recovered.value.run.state.status).toBe('completed');
       expect(recovered.value.receipt?.items).toHaveLength(2);
@@ -697,37 +620,20 @@ describe('Archive current execution composition', () => {
       expect(completed.workExecution).toBeUndefined(); // completion retires the active Work
       expect(await store.load(intent.changeId)).toEqual(approved);
       const settledJournal = await new FilePublicationJournalStore(workspace).load(runId);
-      expect(settledJournal?.items[0]?.operationId).toBe(journal?.items[0]?.operationId);
-      expect(settledJournal?.items[0]?.status).toBe('published');
-      const expectedPaths = ['business', 'workspace'].map(
-        (repositoryId) => `${githubApiBaseUrl}/repos/team/${repositoryId}/pulls`,
-      );
-      const expectedAuthorization = custom
-        ? 'Bearer policy-fixture-token'
-        : 'Bearer default-fixture-token';
-      const authorizations = fetchFixture.mock.calls.map(([, init]) =>
-        new Headers(init?.headers).get('Authorization'),
-      );
-      expect([...new Set(authorizations)]).toEqual([expectedAuthorization]);
-      expect(created().map(([input]) => fetchUrl(input).href)).toEqual(expectedPaths);
-      const requestUrls = fetchFixture.mock.calls.map(([input]) => fetchUrl(input).href);
-      for (const endpoint of expectedPaths) {
-        expect(requestUrls.some((url) => url.startsWith(`${endpoint}?state=all&`))).toBe(true);
-      }
-      expect(
-        requestUrls.filter((url) => !url.startsWith(`${githubApiBaseUrl}/repos/team/`)),
-      ).toEqual([]);
+      expect(settledJournal?.items[0]).toMatchObject({ status: 'published', manualHandoff: 'git' });
+      expect(recovered.value.branchHandoff?.map((item) => item.mergeRequest)).toEqual([null, null]);
+      expect(fetchFixture).not.toHaveBeenCalled();
       const terminal = await app.context.workflowRuns.resume({ runId });
       expect(terminal.value.state).toEqual(completed);
       expect(await new FilePublicationJournalStore(workspace).load(runId)).toEqual(settledJournal);
-      expect(created()).toHaveLength(2);
+      expect(fetchFixture).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }
   }
 
   it.each(['https://ghe.example.test/api/v3', 'https://api.github.com'])(
-    'adopts A into B and resumes publication on the approved API %s after a lost MR response',
+    'adopts A into B and confirms Git handoff without calling the old API %s',
     resumePublicationOnApi,
     60_000,
   );

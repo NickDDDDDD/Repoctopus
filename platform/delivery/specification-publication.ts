@@ -148,7 +148,8 @@ export class SpecificationPublicationAdapter {
     if (observedRemote !== journal.publishedOid) {
       throw new Error('Completed Specification publication remote OID drifted');
     }
-    if (journal.intent.branchOnly && result.mergeRequest === null) return structuredClone(result);
+    if ((journal.intent.branchOnly && result.mergeRequest === null) || request.confirmGitHandoff)
+      return structuredClone(result);
     if (!result.mergeRequest)
       throw new Error('Completed Specification publication has no merge request identity');
     const exact = await this.exactMergeRequests(mergeRequestInput(request), journal.publishedOid);
@@ -256,6 +257,14 @@ export class SpecificationPublicationAdapter {
     const stores: SpecificationPublicationJournalStore =
       new FileSpecificationPublicationJournalStore(request.workspaceRoot);
     let journal = await stores.load(request.runId);
+    // A confirmed legacy handoff keeps the exact frozen intent. An unobserved MR
+    // call cannot be turned into branch completion by a new CLI or retry.
+    const legacy =
+      request.confirmGitHandoff && request.branchOnly && journal && !journal.intent.branchOnly;
+    if (legacy && (journal?.state === 'mr-unknown' || journal?.state === 'mr-invoking'))
+      throw new Error(
+        'Unresolved specification MR creation. Reconcile the original operation before Git handoff.',
+      );
     if (!journal) {
       journal = createSpecificationPublicationJournal({
         changeId: request.changeId,
@@ -290,7 +299,7 @@ export class SpecificationPublicationAdapter {
       });
       if (
         expected.journalId !== journal.journalId ||
-        journal.intent.branchOnly !== request.branchOnly
+        (!legacy && (journal.manualHandoff || journal.intent.branchOnly !== request.branchOnly))
       ) {
         throw new Error('Specification publication request drifted from its Journal');
       }
@@ -420,10 +429,20 @@ export class SpecificationPublicationAdapter {
       publishedOid: journal!.publishedOid!,
     });
 
-    if (journal.state === 'pushed' && journal.intent.branchOnly) {
+    if (journal.state === 'pushed' && (journal.intent.branchOnly || legacy)) {
+      if (
+        legacy &&
+        (await this.publicationGit.observeRemoteOid(
+          request.workspaceRoot,
+          journal.intent.remote,
+          journal.intent.sourceBranch,
+        )) !== journal.publishedOid
+      )
+        throw new Error('Specification manual handoff remote OID drifted');
       const completed = recordSpecificationPublicationCompletion(
         journal,
         this.publicationItem(journal, null),
+        legacy ? 'git' : undefined,
       );
       await stores.compareAndSet(completed, journal.digest);
       journal = completed;

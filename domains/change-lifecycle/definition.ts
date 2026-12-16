@@ -56,6 +56,7 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
   id: 'repoctopus-change',
   version: '4.12.0',
   compatibleDigests: [
+    'sha256:7eebe322d5319097e2cf854bdc5ffad58dbf5937ea191b8aee157ad568cb959a',
     'sha256:b4dfa220d486e64b691c4e3e54eade9050e7946a696112bd5cc4ae8b2971fa04',
     'sha256:7ed98c7cc6de17182839e862c8ca8c2ec2b213e891209a2ac9b5176574d9d925',
     'sha256:86d4ec7c229b56bee77334004b70a63759fb228ed06d3736f0c8132d7af693b1',
@@ -265,11 +266,11 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
     {
       kind: 'delivery.publish',
       phase: 'archive',
-      actionSkill: { name: 'pr' },
+      actionSkill: { name: 'repoctopus-archive-change' },
       augmentationSkills: [],
       methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.archive', '1.0.0'),
-      capabilities: ['git.publish', 'platform.mutate', 'repository.read'],
-      sideEffectClass: 'platform-mutation',
+      capabilities: ['git.publish', 'repository.read'],
+      sideEffectClass: 'git-publish',
       writeScopes: [],
       outputContract: { artifactKinds: [], trackerPublish: false },
       validatorProfile: validatorProfile('archive.publication-complete'),
