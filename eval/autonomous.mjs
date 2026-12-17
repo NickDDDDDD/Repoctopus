@@ -15,8 +15,14 @@ fs.mkdirSync(out);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-skill-'));
 const project = path.join(work, 'project'),
   workspace = path.join(project, 'workspace');
+// The host and every nested CLI must resolve the same private OpenSpec registry.
+const isolated = {
+  XDG_DATA_HOME: path.join(project, '.state', 'data'),
+  XDG_CONFIG_HOME: path.join(project, '.state', 'config'),
+};
 const env = {
   ...process.env,
+  ...isolated,
   OPENSPEC_TELEMETRY: '0',
   OPENSPEC_NO_UPDATE_CHECK: '1',
   REPOCTOPUS_DESKTOP_OTLP_MODE: 'removed',
@@ -94,7 +100,7 @@ try {
     '--entry-hosts',
     'codex',
     '--store',
-    'eval',
+    'trial-' + Buffer.from(path.basename(work)).toString('hex'),
   );
   const { apiVersion, requestId, snapshotDigest } = p.request;
   const file = path.join(work, 'reply.json');
@@ -106,6 +112,10 @@ try {
     decision: 'approve',
   });
   command('project', 'review', '--request', p.file, '--response-file', file);
+  assert(
+    fs.existsSync(path.join(isolated.XDG_DATA_HOME, 'openspec', 'stores', 'registry.yaml')),
+    'OpenSpec registration missing from the isolated data directory',
+  );
   git(workspace, 'add', '.');
   git(workspace, 'commit', '-m', 'test: configure workspace');
   git(workspace, 'push');
@@ -131,6 +141,10 @@ try {
       '--ephemeral',
       '--ignore-user-config',
       ...(process.platform === 'win32' ? ['-c', 'windows.sandbox="unelevated"'] : []),
+      ...Object.entries(isolated).flatMap(([key, value]) => [
+        '-c',
+        'shell_environment_policy.set.' + key + '=' + JSON.stringify(value),
+      ]),
       '--sandbox',
       'workspace-write',
       '--skip-git-repo-check',
@@ -149,6 +163,7 @@ try {
       timeout: 720000,
     },
   );
+  if (trial.error) throw trial.error;
   const events = trial.stdout
     .trim()
     .split(/\r?\n/)
