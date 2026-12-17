@@ -7,7 +7,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import { parse as parseYaml } from 'yaml';
 
 import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
-import { planningArtifactsForSchema } from '../../domains/specification/artifacts.js';
+import { PLANNING_ARTIFACTS } from '../../domains/specification/artifacts.js';
 import { assertLocalPreset } from './openspec-schema.js';
 import { listOpenSpecStores } from './openspec-store-registration.js';
 import { provePublishedArchive } from './prove-published-archive.js';
@@ -525,8 +525,6 @@ export class OpenSpecProvider extends Specification {
 
   private async createChangeAt(workspace: string, input: CreateSpecificationChangeInput) {
     const { changeId, localPreset, signal } = input;
-    if (input.mode === 'hotfix')
-      throw new Error('New changes use spec-driven. Resume an existing quick-fix by ID.');
     const schema = 'spec-driven';
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(changeId))
       throw new Error('Invalid OpenSpec change id');
@@ -973,7 +971,7 @@ export class OpenSpecProvider extends Specification {
       ) {
         throw error;
       }
-      const bootstrapArtifacts = planningArtifactsForSchema();
+      const bootstrapArtifacts = PLANNING_ARTIFACTS;
       return createSpecificationPhaseContext({
         phase,
         provider: this.identity(),
@@ -1023,7 +1021,7 @@ export class OpenSpecProvider extends Specification {
     const id = changeId.trim();
     if (!id) throw new Error('Specification change id is required');
     const status = await this.json<StatusResult>(workspace, ['status', '--change', id], signal);
-    const definitions = planningArtifactsForSchema(status.schemaName);
+    const definitions = PLANNING_ARTIFACTS;
     const results = await Promise.all(
       definitions.map(({ id: artifactId }) =>
         this.json<InstructionsResult>(

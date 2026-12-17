@@ -12,7 +12,7 @@
 
 2026-12-16 用 `git ls-remote` 核对 main 的初始观察值和 v2.4.1 解引用后的提交。审查范围为 npm 发布的 MIT 包 `@fission-ai/openspec@2.4.1`，不包含发布后 main 的未发布实现。版本、完整性和传递依赖见锁文件。后续跟踪同时检查 main 漂移及固定标签移动。
 
-2.4.1 优先选取当前目录所属的同名 Store。Repoctopus 对主工作区同时核对注册路径及实际解析路径，避免错误登记在本机被掩盖。保留现有初始化参数和隔离归档，不安装宿主 Skill。OpenSpec 只内置 spec-driven。新建变更统一使用该 Schema，避免激活首个 Preset。既有 quick-fix 随原工程读取。spec-driven 的官方跳过标记仍占一项。仅显式使用已链接的本地 Preset，Lifecycle Actions 作为按需读取的指令，不产生团队必检结果。
+2.4.1 优先选取当前目录所属的同名 Store。Repoctopus 对主工作区同时核对注册路径及实际解析路径，避免错误登记在本机被掩盖。保留现有初始化参数和隔离归档，不安装宿主 Skill。OpenSpec 只内置 spec-driven。新建变更统一使用该 Schema，避免激活首个 Preset。spec-driven 的官方跳过标记仍占一项。仅显式使用已链接的本地 Preset，Lifecycle Actions 作为按需读取的指令，不产生团队必检结果。
 
 ## DSH 与 Comet 取证范围
 
@@ -28,14 +28,15 @@
 
 | 路径 | 上一版实际行为和代码位置 | 本次处理与后续判断 |
 | --- | --- | --- |
-| Shape 入口 | `app/cli/task-templates.ts` 和 OpenSpec Provider 对新修复支持单独模式、两个确认参数与额外模板，审批可能看不到设计 | 已统一为 spec-driven，优先展示设计决策，缺陷修复无需单选模式。旧 Run 仍按已有协议核对 |
+| Shape 入口 | `app/cli/task-templates.ts` 和 OpenSpec Provider 对新修复支持单独模式、两个确认参数与额外模板，审批可能看不到设计 | 已统一为 spec-driven，优先展示设计决策，缺陷修复无需单选模式。1.2.0 旧 Run 按已发布协议核对 |
+| 版本边界 | 1.2.0 发布包和源代码保留旧 Hotfix 的四类工件，双工件只出现在未发布的开发分支 | 删除双工件模板、选择参数、审批例外和开发版升级来源。保留已发布版本的恢复和手动结束 |
 | 任务解析 | `domains/specification/tasks.ts` 与 `platform/specification/openspec-provider.ts` 在官方格式之外强制自定义验收和需求标签 | 已允许按官方格式写完整的任务和验证方法。声明过的验收和需求仍严格校验。Agent 判断验收是否充分，不能根据勾选推断成功 |
 | 规划授权 | `services/specification-planning.ts` 使用工件、配置、批准和分支身份，Shape 还要核对远端规划分支 | 保留对授权与内容漂移的核对。普通本地变更也需要事先发布规划分支，这是独立的减负候选，改动前需设计本地批准如何转为团队交付授权 |
 | 候选与检查 | `domains/change-lifecycle/task-acceptance.ts` 要求所有检查 passed、非空观察、逐项引用，复用时校验名称、内容及原因。提交者要列全仓 HEAD。WorkflowRuns 在准备和提交边界重复读取候选 | 仍比 Native 更严格。可由 Runtime 收集 HEAD，在宿主展示时隐藏稳定 ID，把“记录失败检查”和“判定验收通过”分开。不得省掉最终写入范围核对 |
 | 普通 Verify | `services/evidence-coordinator.ts` 的单 host-review 路径使用空仓库列表。仍有 Shape、配置、计划和结果摘要，内部继续生成 Input、Attempt、Bundle 与报告 | 没有普通全仓输入指纹，也不要求宿主为普通检查补机器执行证明。保留内部记录以兼容交付。优先收起手工填报的协议字段 |
 | 宿主交接 | `app/cli/host-step.ts` 和 `docs/task-flow.md` 仍要求 work-claim、work-outcome、调用身份、packet 摘要和实际消费的 Skill 层。Archive 关闭与发布分别领取 | 后续优先把同一会话的认领与结果关联交给 Runtime。不能伪造读取、代答真实验收或静默发布 |
 | 团队必检 | 非单 host-review 的 Verify 会收集实际输入，按 Profile 和节点判定机器证据有效性 | 明确配置的必检、独立复核保留。混合 Profile 不能按普通单节点路径跳过 |
-| 历史升级 | `domains/runtime/run-upgrade.ts` 和 `upgrade-targets.ts` 用完整插件目录指纹匹配已审阅的升级组合 | 维护成本真实存在。改动设计摘要就会影响目录摘要。此次保留旧版来源和配置约束，仅更新核对过的目标。后续宜缩小到与当前未决操作相关的权限与依赖，不能接受任意目录 |
+| 历史升级 | `domains/runtime/run-upgrade.ts` 和 `upgrade-targets.ts` 用完整插件目录指纹匹配已审阅的升级组合 | 维护成本真实存在。改动设计摘要就会影响目录摘要。此次保留旧版来源和配置约束，更新已核对的目标。后续宜缩小到与当前未决操作相关的权限与依赖，不能接受任意目录 |
 | Git 交付 | 候选仓库、路径、受保护分支、逐仓授权、远端 OID 和未知写入结果均重新检查 | 保留。它们决定是否有权写入，或远端写入是否已经发生。普通测试通过不能替代这些事实 |
 
 改动前在该分支运行 `task-flow-service`、`cli-task-flow`、`archive-dashboards`、`historical-run-upgrade` 和 `scoped-run-upgrade` 共 24 项通过。普通 Verify 用例实际断言 `fingerprint.manifest.repositories` 为空且存在验证报告。上表其余结论来自调用路径核对，未把代码中的哈希出现次数作为运行成本。

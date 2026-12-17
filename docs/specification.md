@@ -31,7 +31,7 @@ npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store unregister $st
 
 所有新 Change 使用 OpenSpec 自带的 `spec-driven`。提案说明动机和影响，规格增量记录行为，设计列出改法和取舍，任务描述可验证的工作。修复和功能使用同一个入口。用户只需在 Shape 审阅一次。
 
-首次创建用 `repoctopus spec create --change <id> --json` 或 `specification.createChange({ changeId })`。已有 Change 保留原材料。曾经使用 `quick-fix` 的工作区请保留项目里的 Schema 和已审批文件，按原 Run ID 恢复。CLI 不再安装该模板。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
+首次创建用 `repoctopus spec create --change <id> --json` 或 `specification.createChange({ changeId })`。已有 Change 使用同一套四类工件校验。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
 
 Provider 把工件规范化为 `ready | skipped | missing`。`ready` 需要官方输出路径和内容摘要。`skipped` 只接受 OpenSpec 官方 status 明确声明的 Delta Specs，仍占四类工件中的一个位置。`missing` 不能满足规划条件。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`。未知级别或 `valid=true` 同时包含 error 时校验失败。
 

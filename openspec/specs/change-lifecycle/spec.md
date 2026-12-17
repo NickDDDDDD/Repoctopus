@@ -445,7 +445,7 @@ Runtime MUST 根据当前权威身份、持久化失败事实、输入依赖和�
 
 ### Requirement: 新 Change 的统一 Shape
 
-新建任务协议的 Change MUST 使用 OpenSpec spec-driven 工件并在一次 Shape 审批中展示改法、范围、验收、隔离和授权。Agent 应补充摘要未包含的重要决定和非目标。新建入口不得安装 quick-fix 模板，已存在的 Run 沿用原审批和 Schema。
+新建任务协议的 Change MUST 使用 OpenSpec spec-driven 工件并在一次 Shape 审批中展示改法、范围、验收、隔离和授权。Agent 应补充摘要未包含的重要决定和非目标。规划和批准都必须核对四类工件。
 
 #### Scenario: 修复已有行为
 
@@ -453,10 +453,10 @@ Runtime MUST 根据当前权威身份、持久化失败事实、输入依赖和�
 - **THEN** Agent 使用与功能开发相同的提案、规格增量、设计和任务，展示具体改法后等待一次批准
 - **AND** 批准后直接按 Tasks 进行 Build
 
-#### Scenario: 恢复历史双工件 Change
+#### Scenario: 缺少设计和规格的变更
 
-- **WHEN** 已有 Run 使用先前登记的 quick-fix Schema
-- **THEN** Runtime 使用原审批上下文和原材料继续，不增加伪造的工件
+- **WHEN** Change 只提供 proposal 和 tasks
+- **THEN** Runtime 拒绝生成有效审批，修复与新功能使用相同的工件要求。按官方规则跳过规格增量时仍保留该工件的跳过状态
 
 ### Requirement: 显式选择已有行为缺陷的 Hotfix 流程
 

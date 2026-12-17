@@ -26,8 +26,6 @@ export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', va
           writeScopes: z.array(z.strictObject({ repositoryId: text, paths: strings })),
           constraints: z.array(text),
           requireIndependentReview: z.boolean().optional(),
-          specBehaviorChanged:
-            lifecycle.mode === 'hotfix' ? z.literal(false) : z.boolean().optional(),
         })
       : z.strictObject({
           runId,

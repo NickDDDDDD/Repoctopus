@@ -68,7 +68,6 @@ export function hostStep(status: RunStatusView) {
           'isolation',
           'writeScopes',
           'constraints',
-          ...(lifecycle.mode === 'hotfix' ? ['specBehaviorChanged'] : []),
         ]),
         ...shapeTemplate(status),
       };

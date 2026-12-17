@@ -5,25 +5,19 @@ import type { TaskCandidate } from '../../domains/change-lifecycle/task-acceptan
 import type { ExternalWorkClaimResult } from '../../services/managed-work-executor.js';
 
 export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
-  const hotfix = changeLifecycle?.mode === 'hotfix';
   const preferences = state.trigger?.facts.buildStrategyPreference as
     | { executionMode?: string; tddMode?: string }
     | undefined;
   return {
-    // A previously started quick-fix must keep its own schema and documents.
-    ...(!hotfix
-      ? {
-          createSpecArgv: [
-            'repoctopus',
-            'spec',
-            'create',
-            '--change',
-            changeLifecycle!.identity.changeId,
-            '--json',
-          ],
-        }
-      : {}),
-    schema: hotfix ? 'quick-fix' : 'spec-driven',
+    createSpecArgv: [
+      'repoctopus',
+      'spec',
+      'create',
+      '--change',
+      changeLifecycle!.identity.changeId,
+      '--json',
+    ],
+    schema: 'spec-driven',
     repositoryIds: state.trigger?.facts.repositoryIds,
     preferences,
     resultTemplate: {
@@ -35,7 +29,6 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
         ...(preferences?.tddMode ? ['tddMode=' + preferences.tddMode] : []),
       ],
       requireIndependentReview: false,
-      ...(hotfix ? { specBehaviorChanged: null } : {}),
     },
   };
 }

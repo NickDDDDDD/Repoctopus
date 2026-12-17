@@ -35,15 +35,7 @@
         "templateDigest": { "$ref": "#/$defs/digest" }
       }
     },
-    "quickFixArtifacts": {
-      "minItems": 2,
-      "maxItems": 2,
-      "allOf": [
-        { "contains": { "properties": { "kind": { "const": "proposal" } } } },
-        { "contains": { "properties": { "kind": { "const": "tasks" } } } }
-      ]
-    },
-    "fullArtifacts": {
+    "planningArtifacts": {
       "minItems": 4,
       "allOf": [
         { "contains": { "properties": { "kind": { "const": "proposal" } } } },
@@ -61,6 +53,7 @@
         "schemaName": { "type": "string", "minLength": 1 },
         "provider": { "$ref": "#/$defs/provider" },
         "artifacts": {
+          "$ref": "#/$defs/planningArtifacts",
           "type": "array",
           "maxItems": 4,
           "items": { "$ref": "#/$defs/schemaArtifact" }
@@ -165,6 +158,7 @@
         "provider": { "$ref": "#/$defs/provider" },
         "schema": { "$ref": "#/$defs/schemaInstructions" },
         "artifacts": {
+          "$ref": "#/$defs/planningArtifacts",
           "type": "array",
           "maxItems": 4,
           "items": { "$ref": "#/$defs/artifact" }
@@ -176,22 +170,6 @@
         },
         "changeBranch": { "$ref": "#/$defs/changeBranch" },
         "options": { "const": ["approve", "revise", "reject"] }
-      },
-      "if": {
-        "properties": { "schema": { "properties": { "schemaName": { "const": "quick-fix" } } } }
-      },
-      "then": {
-        "properties": {
-          "artifacts": { "$ref": "#/$defs/quickFixArtifacts" },
-          "schema": { "properties": { "artifacts": { "$ref": "#/$defs/quickFixArtifacts" } } },
-          "affectedCapabilities": { "maxItems": 0 }
-        }
-      },
-      "else": {
-        "properties": {
-          "artifacts": { "$ref": "#/$defs/fullArtifacts" },
-          "schema": { "properties": { "artifacts": { "$ref": "#/$defs/fullArtifacts" } } }
-        }
       }
     },
     {

@@ -27,9 +27,9 @@ import type {
 import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { createSpecificationPlanningGuidance } from '../domains/specification/planning-guidance.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
-import { assertPlanningArtifacts, type PlanningMode } from '../domains/specification/artifacts.js';
+import { assertPlanningArtifacts } from '../domains/specification/artifacts.js';
 
-export interface CreateSpecificationChangeInput extends PlanningMode {
+export interface CreateSpecificationChangeInput {
   changeId: string;
   localPreset?: string;
   signal?: AbortSignal;

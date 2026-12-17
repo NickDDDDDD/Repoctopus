@@ -5,45 +5,18 @@ import type {
   SpecificationValidation,
 } from './types.js';
 
-export interface PlanningMode {
-  mode?: 'full' | 'hotfix';
-  userSelected?: boolean;
-  specBehaviorChanged?: boolean;
-}
-
-// Persisted two-artifact Runs keep their original Shape. Creation uses spec-driven only.
-export function selectPlanningSchema(input: PlanningMode = {}) {
-  if (input.mode === 'hotfix') {
-    if (input.userSelected !== true || input.specBehaviorChanged !== false) {
-      throw new Error(
-        'Hotfix requires explicit user selection and confirmation of no spec-level behavior changes. Reconfirm scope before continuing the historical Run.',
-      );
-    }
-    return 'quick-fix';
-  }
-  return 'spec-driven';
-}
-
-const proposal = { id: 'proposal', kind: 'proposal' } as const;
-const tasks = { id: 'tasks', kind: 'tasks' } as const;
-const full = [
-  proposal,
+export const PLANNING_ARTIFACTS = [
+  { id: 'proposal', kind: 'proposal' },
   { id: 'specs', kind: 'delta-specs' },
   { id: 'design', kind: 'design' },
-  tasks,
+  { id: 'tasks', kind: 'tasks' },
 ] as const;
-const quickFix = [proposal, tasks] as const;
-
-export function planningArtifactsForSchema(schemaName: string = 'spec-driven') {
-  // Preserve four-artifact custom schemas. Only quick-fix opts into two.
-  return schemaName === 'quick-fix' ? quickFix : full;
-}
 
 export function assertPlanningArtifacts(
   schemaName: string | undefined,
   artifacts: readonly Pick<SpecificationArtifact, 'id' | 'kind'>[],
 ): void {
-  const required = planningArtifactsForSchema(schemaName);
+  const required = PLANNING_ARTIFACTS;
   if (
     artifacts.length !== required.length ||
     required.some(
@@ -51,7 +24,7 @@ export function assertPlanningArtifacts(
     )
   ) {
     throw new Error(
-      `Specification planning requires exactly ${required.length === 2 ? 'two' : 'four'} planning artifacts for ${schemaName ?? 'spec-driven'}`,
+      `Specification planning requires exactly four planning artifacts for ${schemaName ?? 'spec-driven'}`,
     );
   }
 }
@@ -72,14 +45,6 @@ export function normalizePlanningArtifacts(
 ): PlanningArtifactSnapshot[] {
   const planning = change.artifacts.filter((artifact) => artifact.kind !== 'verification');
   assertPlanningArtifacts(schemaName, planning);
-  if (
-    schemaName === 'quick-fix' &&
-    (change.affectedCapabilities.length || change.retiredCapabilities.length)
-  ) {
-    throw new Error(
-      'quick-fix cannot change capabilities. Reconfirm scope before switching to spec-driven.',
-    );
-  }
   return planning
     .map((artifact) => {
       const { kind } = artifact;

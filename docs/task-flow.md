@@ -16,7 +16,7 @@ $run = Read-Host '上一步返回的 runId'
 repoctopus.cmd spec create --change $change --json
 ```
 
-已有 OpenSpec Change 跳过创建。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。原有双工件 Run 按 ID 恢复，沿用原材料。
+已有 OpenSpec Change 跳过创建。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。
 
 按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权提交规划文件并推送 Workspace Change 分支，保持工作区干净。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
 

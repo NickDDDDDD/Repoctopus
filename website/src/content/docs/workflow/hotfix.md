@@ -19,4 +19,4 @@ Agent 按 OpenSpec 模板准备提案、规格增量、设计和任务。小修�
 
 ## 继续旧 Run
 
-历史 Hotfix 保留原材料和授权。不要为升级重建 Change。交接或手动结束见[旧 Run 恢复说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)。
+1.2.0 旧协议的 Hotfix 仍使用原来的四类工件和授权。不要为升级重建 Change。交接或手动结束见[旧 Run 恢复说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)。

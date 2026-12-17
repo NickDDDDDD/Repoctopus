@@ -264,20 +264,14 @@ it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JS
   }
 });
 
-it('lists missing fields together and never implies a Hotfix confirmation or passing checks', () => {
+it('lists missing fields together and uses one Shape and never implies passing checks', () => {
   expect(hostStep(view('shape'))).toMatchObject({
     schema: 'spec-driven',
     createSpecArgv: ['repoctopus', 'spec', 'create', '--change', 'repair', '--json'],
     resultTemplate: { isolation: 'branch', writeScopes: [] },
   });
   expect(() => taskInput(view('shape'), 'shape', {})).toThrow(/writeScopes.*constraints/);
-  const old = view('shape');
-  old.changeLifecycle!.mode = 'hotfix';
-  expect(hostStep(old)).toMatchObject({
-    schema: 'quick-fix',
-    resultTemplate: { specBehaviorChanged: null },
-  });
-  expect(hostStep(old)).not.toHaveProperty('createSpecArgv');
+  expect(hostStep(view('shape'))).not.toHaveProperty('resultTemplate.specBehaviorChanged');
   expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
     /expectedRevision.*implementationRunnerId.*taskIds.*commits.*checks/,
   );

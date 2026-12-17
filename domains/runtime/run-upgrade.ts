@@ -37,7 +37,6 @@ export function compositionDependencyClosure(state: RunState): {
 const LEGACY_BUILD = '163213e96b384fa178f82e26c71f0cc6afe7980e66c530b7bc7f6cdb8ad2447d';
 const REVIEWED_COORDINATORS = new Set([
   LEGACY_BUILD,
-  '4eaefca18420b3f5bb8b266757a88b8263e2a81422fe875fea377fd2110d1fa9', // First tasks-v1 catalog, including existing quick-fix Runs
   'd6343957a60caf23c6e51d92911afe28f3c52e80fcb77fc1d228a435c47c1b6a', // v1.0.1 (Windows upgrade fixture)
   'c8a766c5ad43f48a3809211810a9567ac6cf8d64cfc17e0f4e838444bc40a5d8', // previous Archive catalog
   'ee8f4ddf153eb5dbcb48d646f4a7e0a5496494b5f69a85d7d09ee64540ed46d5', // main with Dignos support

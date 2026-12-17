@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -12,10 +12,6 @@ import { compileComposition } from '../app/boot/composition.js';
 import { PLUGIN_CONTRACT_VERSION, type BuiltinPluginRegistration } from '../app/boot/descriptor.js';
 import { createRepoctopusBuiltinCatalog } from '../plugins/builtin-catalog.js';
 import { normalizePlanningArtifacts } from '../domains/specification/artifacts.js';
-import {
-  createPlanningSnapshot,
-  createSpecificationApprovalRequest,
-} from '../domains/specification/planning-approval.js';
 import { OpenSpecProvider } from '../platform/specification/openspec-provider.js';
 import { GitSpecificationCheckoutManager } from '../platform/git/specification-checkout.js';
 import {
@@ -187,109 +183,6 @@ The system MUST add behavior.
 }
 
 describe('Specification authority', () => {
-  it('preserves a historical two-document Hotfix without creating a new quick-fix', async () => {
-    const { workspace, process, specificationRoot } = await openSpecFixture();
-    const context = new Context();
-    await context.plugin(OpenSpecProvider, {
-      workspaceRoot: workspace,
-      specificationRoot,
-      process,
-    });
-    const provider = context.specification;
-    const changeId = 'repair-demo';
-    const input = {
-      changeId,
-      mode: 'hotfix' as const,
-      userSelected: true,
-      specBehaviorChanged: false,
-    };
-    try {
-      await expect(provider.createChange(input)).rejects.toThrow(/spec-driven/);
-      await expect(provider.createChange({ changeId: 'sample' })).rejects.toThrow(/already exists/);
-      expect(await readdir(path.join(workspace, 'openspec'))).not.toContain('schemas');
-      await cp(
-        path.join(productRoot, 'test/fixtures/quick-fix'),
-        path.join(workspace, 'openspec/schemas/quick-fix'),
-        { recursive: true },
-      );
-      const seed = await process.execute(
-        [
-          'new',
-          'change',
-          changeId,
-          '--schema',
-          'quick-fix',
-          '--store',
-          specificationRoot.storeId,
-          '--json',
-        ],
-        { cwd: workspace },
-      );
-      expect(seed.exitCode, seed.stderr).toBe(0);
-      const directory = 'openspec/changes/' + changeId;
-      await write(
-        directory + '/proposal.md',
-        '# Change: repair-demo\n\n## Why\nRestore demo behavior.\n\n## What Changes\n- Fix the regression.\n\n## Impact\n- Demo only.\n',
-        workspace,
-      );
-      await expect(provider.inspect(changeId)).resolves.toMatchObject({ planningComplete: false });
-      await write(
-        directory + '/tasks.md',
-        '# Tasks\n\n- [x] 1.1 Repair the demo.\n  **Acceptance:** The existing action succeeds.\n',
-        workspace,
-      );
-      await commitFixture(workspace, 'Add a quick fix');
-      const manifest = await provider.planningManifest(changeId);
-      expect(() =>
-        normalizePlanningArtifacts({ ...manifest.change, schemaName: 'spec-driven' }),
-      ).toThrow(/exactly four/);
-      const validation = await provider.validate(changeId);
-      expect(validation, JSON.stringify(validation.diagnostics)).toMatchObject({
-        valid: true,
-        strict: true,
-      });
-      const snapshot = createPlanningSnapshot({
-        ...manifest,
-        validation,
-        approvalPhase: 'open',
-        changeBranch: {
-          sourceBranch: 'fix/demo',
-          targetBranch: 'main',
-          repositoryId: 'workspace',
-          remoteIdentity: 'example/demo',
-          remoteOid: 'a'.repeat(40),
-        },
-      });
-      expect(createSpecificationApprovalRequest(snapshot).artifacts.map(({ id }) => id)).toEqual([
-        'proposal',
-        'tasks',
-      ]);
-      expect(await provider.reviewDocuments(changeId, snapshot.artifacts)).toHaveLength(2);
-      expect((await provider.planningGuidance(changeId)).outputContract.artifactKinds).toEqual([
-        'proposal',
-        'tasks',
-      ]);
-      expect(
-        (await provider.phaseContext('verify', changeId)).artifacts.map(({ id }) => id),
-      ).toEqual(['tasks']);
-      const plan = await provider.prepareClosure({
-        changeId,
-        mergeFactsDigest: `sha256:${'a'.repeat(64)}`,
-        targetBaselineDigest: `sha256:${'b'.repeat(64)}`,
-      });
-      const closed = await provider.close(plan);
-      expect(closed.status).toBe('closed');
-      expect(closed.changedFiles.some((file) => file.startsWith('openspec/specs/'))).toBe(false);
-      expect(await readFile(path.join(workspace, 'openspec/config.yaml'), 'utf8')).toBe(
-        'schema: spec-driven\n',
-      );
-      await write(directory + '/specs/demo/spec.md', 'Spec change', workspace);
-      await expect(provider.validate(changeId)).resolves.toMatchObject({ valid: false });
-    } finally {
-      await context.fiber.dispose();
-    }
-  }, 60000);
-
   it('uses spec-driven for new changes and reads linked local preset guidance and lifecycle instructions only on request', async () => {
     const { workspace, process, specificationRoot } = await openSpecFixture();
     const context = new Context();
@@ -317,6 +210,8 @@ describe('Specification authority', () => {
         }),
         workspace,
       );
+      await expect(provider.createChange({ changeId: 'sample' })).rejects.toThrow(/already exists/);
+      expect(await readdir(path.join(workspace, 'openspec'))).not.toContain('schemas');
       const full = await provider.createChange({ changeId: 'default-full' });
       expect(full.artifacts).toHaveLength(4);
       expect(full.artifacts[0]!.instruction).not.toContain('Include the regression case');

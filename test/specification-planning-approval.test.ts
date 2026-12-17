@@ -115,7 +115,7 @@ describe('specification planning approval', () => {
     });
   });
 
-  it('refuses partial Full, mismatched schemas, skipped tasks and capability changes in quick-fix', () => {
+  it('requires four artifacts for every schema and rejects mismatches and skipped tasks', () => {
     const input = planningInput();
     input.change.artifacts = input.change.artifacts.filter(
       ({ kind }) => kind === 'proposal' || kind === 'tasks',
@@ -127,10 +127,10 @@ describe('specification planning approval', () => {
     input.schema.artifacts = input.schema.artifacts.filter(
       ({ kind }) => kind === 'proposal' || kind === 'tasks',
     );
-    expect(() => createPlanningSnapshot(input)).toThrow(/cannot change capabilities/);
-    input.change.affectedCapabilities = [];
-    input.change.artifacts.find(({ kind }) => kind === 'tasks')!.status = 'skipped';
-    expect(() => createPlanningSnapshot(input)).toThrow(/not satisfied: tasks/);
+    expect(() => createPlanningSnapshot(input)).toThrow(/exactly four/);
+    const skipped = planningInput();
+    skipped.change.artifacts.find(({ kind }) => kind === 'tasks')!.status = 'skipped';
+    expect(() => createPlanningSnapshot(skipped)).toThrow(/not satisfied: tasks/);
   });
 
   it('rejects missing or undigested planning artifacts', () => {

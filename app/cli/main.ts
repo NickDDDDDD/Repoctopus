@@ -1476,7 +1476,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     throw new Error('Use --protocol tasks-v1|legacy');
   if (protocol !== 'legacy' && mode === 'hotfix')
     throw new Error(
-      'Remove --mode hotfix. New repairs use the same spec-driven Shape as other changes. Resume existing Runs by ID.',
+      'Remove --mode hotfix. New repairs use the same spec-driven Shape as other changes.',
     );
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);

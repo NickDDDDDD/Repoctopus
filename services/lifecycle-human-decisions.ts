@@ -258,12 +258,7 @@ export class LifecycleHumanDecisions {
       status: currentRequest ? 'pending' : 'superseded',
     });
     if (decisionKind.startsWith('specification-')) {
-      const approvalPhase =
-        phase === 'shape'
-          ? lifecycle.mode === 'hotfix'
-            ? 'open'
-            : 'design'
-          : (phase as 'open' | 'design');
+      const approvalPhase = phase === 'shape' ? 'design' : (phase as 'open' | 'design');
       const approval = await this.ports.planning.status(lifecycle.identity.changeId, approvalPhase);
       const root = state.trigger?.facts.specificationRoot as
         | { storeId?: string; repositoryId?: string }
@@ -326,9 +321,6 @@ export class LifecycleHumanDecisions {
         if (scope) {
           review.push(
             'Shape isolation: ' + scope.intent.isolation,
-            ...(lifecycle.mode === 'hotfix'
-              ? ['Hotfix preserves the existing behavior contract.']
-              : []),
             ...(lifecycle.tasks ?? []).flatMap((task) => [
               task.taskId + ' ' + task.title,
               ...task.acceptanceCriteria

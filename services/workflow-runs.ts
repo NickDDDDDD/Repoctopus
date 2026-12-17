@@ -183,10 +183,7 @@ import {
   type TaskCandidate,
 } from '../domains/change-lifecycle/task-flow.js';
 import { assertSpecificationTaskAcceptance } from '../domains/specification/tasks.js';
-import {
-  selectPlanningSchema,
-  normalizePlanningArtifacts,
-} from '../domains/specification/artifacts.js';
+import { normalizePlanningArtifacts } from '../domains/specification/artifacts.js';
 import { completeSpecificationTaskDocument } from '../domains/specification/tasks.js';
 import type {
   ChangeLifecycleState,
@@ -252,7 +249,6 @@ import type { WorkClaimRequest } from '../domains/action/types.js';
 export interface PrepareShapeInput extends TaskScope {
   runId: string;
   isolation?: ExecutionIsolation;
-  specBehaviorChanged?: boolean;
 }
 export interface SubmitCandidateInput {
   runId: string;
@@ -574,9 +570,7 @@ export class WorkflowRuns extends Service {
       if (input.mode !== undefined && input.mode !== 'full' && input.mode !== 'hotfix')
         throw new Error('Change Run mode must be full or hotfix');
       if (!legacy && input.mode === 'hotfix')
-        throw new Error(
-          'New repairs use spec-driven Shape. Omit mode and resume existing Runs by ID.',
-        );
+        throw new Error('New repairs use spec-driven Shape. Omit mode.');
       if (legacy && input.mode === 'hotfix' && (!plannedIsolation || executionMode || tddMode))
         throw new Error('Hotfix needs a prepared isolation and uses autonomous + direct');
       if (plannedIsolation) {
@@ -2674,12 +2668,6 @@ export class WorkflowRuns extends Service {
         },
         frozenProtectedBranches(state),
       );
-      const schema = selectPlanningSchema({
-        ...(lifecycle.mode ? { mode: lifecycle.mode, userSelected: true } : {}),
-        ...(input.specBehaviorChanged !== undefined
-          ? { specBehaviorChanged: input.specBehaviorChanged }
-          : {}),
-      });
       if (lifecycle.phase === 'build' && lifecycle.scope) {
         const approved = lifecycle.scope;
         const unchanged = createShapeScope(
@@ -2696,7 +2684,7 @@ export class WorkflowRuns extends Service {
             return { value: await this.coordinator.status(runId), diagnostics: [] };
         }
       }
-      const approvalPhase = lifecycle.mode === 'hotfix' ? 'open' : 'design';
+      const approvalPhase = 'design';
       const { changeBranch } = await this.loadChangePlanningContext(
         state,
         lifecycle,
@@ -2712,8 +2700,8 @@ export class WorkflowRuns extends Service {
         approvalScope: 'shape:' + scope.digest,
         ...(signal ? { signal } : {}),
         preflight: async ({ manifest }) => {
-          if (manifest.schema.schemaName !== schema)
-            throw new Error('Shape requires the ' + schema + ' OpenSpec schema');
+          if (manifest.schema.schemaName !== 'spec-driven')
+            throw new Error('Shape requires the spec-driven OpenSpec schema');
           tasks = (await this.ctx.specification.tasks(changeId, signal)).tasks;
           assertSpecificationTaskAcceptance(tasks);
           return { evidenceDigests: [approvedAcceptanceSet(tasks).acceptanceSetHash] };
@@ -2787,7 +2775,7 @@ export class WorkflowRuns extends Service {
     if (!scope || wait?.kind !== 'human-decision' || state.status !== 'waiting')
       throw new Error('Prepare Shape before deciding');
     const { changeId } = lifecycle.identity;
-    const approvalPhase = lifecycle.mode === 'hotfix' ? 'open' : 'design';
+    const approvalPhase = 'design';
     const { requestId, proposalDigest, inputDigest } = wait;
     if (
       input &&
