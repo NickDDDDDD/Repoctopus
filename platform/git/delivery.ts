@@ -137,6 +137,16 @@ export class GitDeliveryAdapter {
     const cwd = current
       ? repository.path
       : await deliveryWorktree(repository.path, intent.sourceBranch);
+    return this.inspectAt(cwd, repository, intent, policy, current);
+  }
+
+  private async inspectAt(
+    cwd: string,
+    repository: RepositorySnapshot,
+    intent: DeliveryRepositoryIntent,
+    policy: DeliveryPolicy,
+    current: boolean,
+  ): Promise<DeliveryRepositoryFacts> {
     const branch = current
       ? repository.branch
       : await git(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
@@ -202,8 +212,8 @@ export class GitDeliveryAdapter {
       commitMessage: 'not-used',
       actions: ['push'],
     };
-    const facts = await this.inspect(repository, intent, policy);
     const cwd = await deliveryWorktree(repository.path, intent.sourceBranch);
+    const facts = await this.inspectAt(cwd, repository, intent, policy, false);
     if (!facts.clean) throw new Error('Business checkout is dirty before push: ' + repository.id);
     if (facts.head !== action.expectedHead)
       throw new Error(`Local HEAD drifted for ${repository.id}`);

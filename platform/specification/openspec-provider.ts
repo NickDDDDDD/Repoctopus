@@ -775,12 +775,13 @@ export class OpenSpecProvider extends Specification {
     changeId: string,
     signal?: AbortSignal,
   ): Promise<SpecificationEvidenceProjection> {
-    const status = await this.json<StatusResult>(
-      workspace,
-      ['status', '--change', changeId],
-      signal,
-    );
-    const schema = await this.planningInstructionsAt(workspace, changeId, signal);
+    // A configured machine check includes the official template digests. Resolve
+    // them against exactly the status used to select its input files.
+    const observed = this.json<StatusResult>(workspace, ['status', '--change', changeId], signal);
+    const [status, schema] = await Promise.all([
+      observed,
+      this.planningInstructionsAt(workspace, changeId, signal, observed),
+    ]);
     let tasks: SpecificationTaskSet | undefined;
     const files: SpecificationEvidenceProjection['files'][number][] = [];
     for (const [artifactId, artifact] of Object.entries(status.artifactPaths ?? {}).sort()) {
@@ -1012,8 +1013,9 @@ export class OpenSpecProvider extends Specification {
     workspace: string,
     changeId: string,
     signal?: AbortSignal,
+    sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationSchemaInstructions> {
-    const context = await this.planningContextAt(workspace, changeId, signal);
+    const context = await this.planningContextAt(workspace, changeId, signal, sharedStatus);
     const stable = {
       schemaVersion: 1 as const,
       schemaName: context.schemaName,
@@ -1032,12 +1034,13 @@ export class OpenSpecProvider extends Specification {
     workspace: string,
     changeId: string,
     signal?: AbortSignal,
+    sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationPlanningContext> {
     const id = changeId.trim();
     if (!id) throw new Error('Specification change id is required');
     const definitions = PLANNING_ARTIFACTS;
     const [status, results] = await Promise.all([
-      this.json<StatusResult>(workspace, ['status', '--change', id], signal),
+      sharedStatus ?? this.json<StatusResult>(workspace, ['status', '--change', id], signal),
       Promise.all(
         definitions.map(({ id: artifactId }) =>
           this.json<InstructionsResult>(

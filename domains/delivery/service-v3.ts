@@ -332,18 +332,14 @@ export class DeliveryServiceV3 {
     };
     const authorize = async (item: PublicationJournalItemIntent) => {
       if (!options.authorizeBusinessEffect) return;
-      const { delivery, repository } = resolve(item);
+      const { repository, push } = resolve(item);
       try {
-        const current = await this.git.inspect(
-          repository,
-          businessIntent(delivery),
-          options.policy,
-        );
+        // Authorize exactly the target that push must check again before writing.
         await options.authorizeBusinessEffect({
           repositoryId: repository.id,
           sourceBranch: item.sourceBranch,
           head: item.expectedOid,
-          targetHead: current.remoteTargetOid,
+          targetHead: push.expectedRemoteTargetOid,
         });
       } catch (error) {
         throw new PublicationNotAppliedError(

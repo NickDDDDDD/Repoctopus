@@ -366,8 +366,13 @@ describe('Specification authority', () => {
     try {
       const tasksPath = 'openspec/changes/sample/tasks.md';
       await write('ordinary-notes.md', '- [ ] ordinary checkbox\n', fixture.workspace);
+      const calls = vi.spyOn(fixture.process, 'execute');
       const snapshots = async () => {
+        calls.mockClear();
         const projection = await context.specification.evidenceProjection('sample');
+        const commands = calls.mock.calls.map(([args]) => args[0]);
+        expect(commands.filter((cmd) => cmd === 'status')).toHaveLength(1);
+        expect(commands.filter((cmd) => cmd === 'instructions')).toHaveLength(4);
         const files = await collectEvidenceInputFiles({
           root: fixture.workspace,
           files: [tasksPath, 'ordinary-notes.md'],

@@ -1328,7 +1328,11 @@ export class EvidenceCoordinator extends Service {
     return gate;
   }
 
-  async assessInputs(attemptId: string, workflowRunId: string): Promise<'same' | 'drift'> {
+  async assessInputs(
+    attemptId: string,
+    workflowRunId: string,
+    expected?: { id: string; fingerprintDigest: string },
+  ): Promise<'same' | 'drift'> {
     const status = await this.status(attemptId);
     if (status.context.workflowBinding?.workflowRunId !== workflowRunId || !status.bundle) {
       throw new Error('Evidence input observation requires the owning Run and completed Bundle');
@@ -1338,6 +1342,17 @@ export class EvidenceCoordinator extends Service {
       status.context.repositoryOverrides,
     );
     const current = await this.fingerprint(status.context.profileId, config, workflowRunId);
+    // For the ordinary Run configuration this observation already computes
+    // the entire profile fingerprint. Only an override needs a second view.
+    if (
+      expected &&
+      (expected.id !== status.context.profileId ||
+        expected.fingerprintDigest !== current.digest ||
+        (status.context.repositoryOverrides !== null &&
+          (await this.plan(expected.id, workflowRunId)).fingerprint.digest !==
+            expected.fingerprintDigest))
+    )
+      return 'drift';
     if (current.digest !== status.bundle.inputFingerprint) {
       return 'drift';
     }
@@ -1381,11 +1396,12 @@ export class EvidenceCoordinator extends Service {
     bundleId: string,
     workflowRunId: string,
     verificationInputDigest: string,
+    expected?: { id: string; fingerprintDigest: string },
   ): Promise<'same' | 'drift'> {
     const bundle = await this.store.loadBundle(bundleId);
     if (bundle.acceptanceTrace?.verificationInputDigest !== verificationInputDigest)
       throw new Error('Archive Evidence Bundle does not match its frozen Verification Input');
-    return this.assessInputs(bundle.attemptId, workflowRunId);
+    return this.assessInputs(bundle.attemptId, workflowRunId, expected);
   }
 
   async verifyRepairFacts(state: RunState, attemptId: string) {

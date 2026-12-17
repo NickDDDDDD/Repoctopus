@@ -18,6 +18,9 @@ const packageRoot =
     ? (fixture.candidateRoot ?? fixture.resumeRoot ?? fixture.packageRoot)
     : fixture.packageRoot;
 const hotfix = fixture.hotfix === true;
+// Optional package probes keep the normal six-call comparison fixture unchanged.
+const archiveProbe = fixture.tasks ? process.env.REPOCTOPUS_WORKFLOW_E2E_ARCHIVE : undefined;
+const deferPush = archiveProbe === 'unpublished';
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const upgrade = Boolean(fixture.releaseRoot);
@@ -200,7 +203,7 @@ const lifecycle = (view) => view.state.changeLifecycle;
 function commit(name, title, files) {
   git(name, 'add', '--', ...files);
   git(name, 'commit', '--no-gpg-sign', '-m', title);
-  git(name, 'push');
+  if (!deferPush || name === workspaceId || !files.includes(markerPath)) git(name, 'push');
   return git(name, 'rev-parse', 'HEAD');
 }
 function projectApprove(label, prepared) {
@@ -373,7 +376,7 @@ function initialize() {
   }
   for (const name of names) {
     if (!fixture.worktree) git(name, 'switch', '-c', branch);
-    git(name, 'push', '-u', 'origin', branch);
+    if (!deferPush || name === workspaceId) git(name, 'push', '-u', 'origin', branch);
   }
   const started = cli('run-start', [
     'run',
@@ -1820,7 +1823,7 @@ function verifyTasks(view) {
   assert.equal(verified.hostStep.kind, 'archive-prepare');
   if (!fixture.tasks) assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
   assert(verified.hostStep.evidenceAttempt);
-  return fixture.tasks && hotfix
+  return fixture.tasks && (hotfix || archiveProbe === 'direct' || deferPush)
     ? verified.hostStep.authorizedArgv
     : verified.hostStep.evidenceAttempt;
 }
@@ -1851,6 +1854,9 @@ function publishTasks(attempt) {
   let view;
   if (Array.isArray(attempt)) {
     assert.equal(attempt[2], 'archive');
+    if (deferPush)
+      for (const name of business)
+        assert.equal(git(name, 'ls-remote', '--heads', 'origin', 'refs/heads/' + branch), '');
     view = pull(
       'archive',
       '--intent',
@@ -2016,6 +2022,10 @@ function finishComparison() {
     assert.equal(count('tasks-reviewed'), 1);
   }
   if (measurement) assert.equal(measurement.failedCliCalls, 0);
+  const archiveHostClaims = trajectory.filter(
+    (event) => event.type === 'work.claimed' && event.data.workId?.startsWith('archive:'),
+  ).length;
+  if (archiveProbe === 'direct' || deferPush) assert.equal(archiveHostClaims, 0);
   write('comparison', {
     scenario,
     runId: state.runId,
@@ -2029,9 +2039,7 @@ function finishComparison() {
     archiveMetrics: trajectory.find(
       (event) => event.data.changeLifecycleTransition?.transitionId === 'archive.completed',
     )?.data.observation.archiveMetrics,
-    archiveHostClaims: trajectory.filter(
-      (event) => event.type === 'work.claimed' && event.data.workId?.startsWith('archive:'),
-    ).length,
+    archiveHostClaims,
     ...(measurement ? { measurement } : {}),
     ...(exists('response-bytes') ? { responseBytes: read('response-bytes') } : {}),
   });

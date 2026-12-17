@@ -8796,10 +8796,6 @@ export class WorkflowRuns extends Service {
       if (force) throw new Error('Recovery review needs a fresh candidate');
       return null;
     }
-    const refreshed = await this.ctx.evidenceCoordinator.plan(
-      lifecycle.verificationInput.evidenceProfile.id,
-      runId,
-    );
     const bundleId =
       lifecycle.archiveDeliveryInput?.evidenceBundleId ?? state.acceptedEvidenceBundleIds.at(-1);
     if (!bundleId) throw new Error('Archive is missing its accepted Evidence Bundle');
@@ -8807,6 +8803,20 @@ export class WorkflowRuns extends Service {
       bundleId,
       runId,
       lifecycle.verificationInput.digest,
+      lifecycle.protocol === 'tasks-v1' && !lifecycle.legacyHandoff
+        ? lifecycle.verificationInput.evidenceProfile
+        : undefined,
+    );
+    if (
+      !force &&
+      assessment === 'same' &&
+      lifecycle.protocol === 'tasks-v1' &&
+      !lifecycle.legacyHandoff
+    )
+      return null;
+    const refreshed = await this.ctx.evidenceCoordinator.plan(
+      lifecycle.verificationInput.evidenceProfile.id,
+      runId,
     );
     if (
       !force &&
@@ -9117,16 +9127,12 @@ export class WorkflowRuns extends Service {
           this.resolveLifecycleWorkSkills(kind, signal, [], input.runId),
         ),
       );
-      const builtin =
+      const direct =
         builtinArchiveAction('specification.close', close?.skillComposition) &&
         builtinArchiveAction('delivery.publish', publish?.skillComposition) &&
         !lifecycle.legacyHandoff &&
-        !(await this.ctx.specification.closureExecutionStarted(lifecycle.identity.changeId));
-      const direct =
-        builtin &&
-        lifecycle.hostReview &&
-        lifecycle.verificationInput?.schemaVersion === 'host-review-v1' &&
-        this.ctx.specification.closeReviewed
+        typeof this.ctx.specification.closeReviewed === 'function' &&
+        !(await this.ctx.specification.closureExecutionStarted(lifecycle.identity.changeId))
           ? await this.ctx.runStore.loadProjectSnapshot(state.runId)
           : undefined;
       const prepared = await this.prepareArchive(
@@ -9138,19 +9144,15 @@ export class WorkflowRuns extends Service {
       const diagnostics = [...prepared.diagnostics];
       let run = prepared.value;
       const digest = run.changeLifecycle?.archiveDeliveryInput?.digest;
-      if (!builtin || !digest) return { value: { run }, diagnostics };
+      if (!direct || !digest) return { value: { run }, diagnostics };
       for (const kind of ['specification.close', 'delivery.publish'] as const) {
         const work = run.changeLifecycle?.currentWork;
         if (!work || !authorizedArchiveWork(run.state, kind, digest, work)) break;
-        const result = await this.executeArchive(
-          { ...input, project: direct ?? (await this.ctx.project.snapshot(this.projectInput!)) },
-          signal,
-          {
-            kind,
-            digest,
-            work,
-          },
-        );
+        const result = await this.executeArchive({ ...input, project: direct }, signal, {
+          kind,
+          digest,
+          work,
+        });
         diagnostics.push(...result.diagnostics);
         run = result.value.run;
         const { stage, branchHandoff, worktreeCleanupRunId } = result.value;
@@ -9493,51 +9495,25 @@ export class WorkflowRuns extends Service {
       // One fresh observation per protected effect. Never carry preflight facts across the lock.
       if (direct?.kind === 'specification.close' && !closing)
         throw new Error('Resume the original Specification closure');
-      const reviewed =
-        direct &&
-        latest.changeLifecycle?.hostReview &&
-        typeof this.ctx.specification.closeReviewed === 'function';
-      const fresh = reviewed ? await this.reviewedWorkspace(latest) : undefined;
+      const fresh = direct ? await this.reviewedWorkspace(latest) : undefined;
       const project = fresh?.project ?? (await this.ctx.project.snapshot(this.projectInput!));
       await this.assertEvidenceWorkspaceAuthorityCurrent(
         latest,
         signal,
-        closing && !reviewed,
+        closing && !direct,
         project,
         fresh?.binding,
       );
-      if (reviewed) {
-        const archive = latest.changeLifecycle!.archiveDeliveryInput!;
-        if (!closing) {
-          await this.reviewedPlanning(latest);
-          await this.assertArchiveReview(latest, archive.evidenceBundleId);
-        }
+      if (direct && !closing) {
+        await this.reviewedPlanning(latest);
+        if (latest.changeLifecycle!.hostReview)
+          await this.assertArchiveReview(
+            latest,
+            latest.changeLifecycle!.archiveDeliveryInput!.evidenceBundleId,
+          );
       }
       if (closing) {
         const archive = latest.changeLifecycle!.archiveDeliveryInput!;
-        if (!closingPolicy) throw new Error('Missing Archive closure policy');
-        // A paused direct preflight may be resumed through the manual path.
-        // Both paths must check scopes before the first protected effect.
-        await Promise.all([
-          ...(fresh
-            ? fresh.binding.repositories.map(async (repo) => {
-                if (
-                  !(await this.ctx.executionWorkspace.isCheckoutClean(repo.checkoutPath, project))
-                )
-                  throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
-              })
-            : []),
-          this.inspectBusinessPublicationScopes(
-            latest,
-            archive.businessDeliveries,
-            new Map(
-              archive.publicationCheckpoint.repositories.map((r) => [r.repositoryId, r.head]),
-            ),
-            closingPolicy,
-            project,
-            fresh?.binding,
-          ),
-        ]);
         const checkpoint = createArchivePublicationCheckpoint(project, {
           schemaVersion: 3,
           changeId: archive.changeId,
@@ -9549,9 +9525,44 @@ export class WorkflowRuns extends Service {
         });
         if (checkpoint.digest !== archive.publicationCheckpoint.digest)
           throw new Error('Archive publication checkpoint changed before protected closure');
+        if (latest.changeLifecycle!.protocol === 'tasks-v1') {
+          if (!closingPolicy) throw new Error('Missing Archive closure policy');
+          // A paused direct preflight may be resumed through the manual path.
+          // Both paths must check scopes before the first protected effect.
+          await Promise.all([
+            ...(fresh
+              ? fresh.binding.repositories.map(async (repo) => {
+                  if (
+                    !(await this.ctx.executionWorkspace.isCheckoutClean(repo.checkoutPath, project))
+                  )
+                    throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
+                })
+              : []),
+            this.inspectBusinessPublicationScopes(
+              latest,
+              archive.businessDeliveries,
+              new Map(
+                archive.publicationCheckpoint.repositories.map((r) => [r.repositoryId, r.head]),
+              ),
+              closingPolicy,
+              project,
+              fresh?.binding,
+            ),
+          ]);
+        }
         const verification = latest.changeLifecycle!.verificationInput!;
         if (verification.schemaVersion === 'host-review-v1') {
           await this.assertArchiveReview(latest, archive.evidenceBundleId);
+        } else if (direct) {
+          if (
+            (await this.ctx.evidenceCoordinator.assessBundleInputs(
+              archive.evidenceBundleId,
+              state.runId,
+              verification.digest,
+              verification.evidenceProfile,
+            )) !== 'same'
+          )
+            throw new Error('Archive verification inputs changed before protected closure');
         } else {
           const observed = await this.ctx.evidenceCoordinator.plan(
             verification.evidenceProfile.id,
@@ -9598,14 +9609,10 @@ export class WorkflowRuns extends Service {
         throw new Error('Archive execution requires workspace reconciliation');
       if (direct && !authorizedArchiveWork(state, direct.kind, direct.digest, direct.work))
         throw new Error('Stale built-in Archive authorization');
-      const reviewed =
-        direct &&
-        lifecycle?.hostReview &&
-        typeof this.ctx.specification.closeReviewed === 'function';
-      const currentProject = reviewed
+      const currentProject = direct
         ? input.project
         : await this.ctx.project.snapshot(this.projectInput!);
-      if (!reviewed)
+      if (!direct)
         await this.assertEvidenceWorkspaceAuthorityCurrent(state, signal, false, currentProject);
       if (
         lifecycle &&
@@ -9668,7 +9675,7 @@ export class WorkflowRuns extends Service {
       ) {
         throw new Error(`Change Run has no active Archive Delivery Work: ${input.runId}`);
       }
-      if (!reviewed && workKind === 'specification.close') {
+      if (!direct && workKind === 'specification.close') {
         const intent: DeliveryIntentV3 = {
           schemaVersion: 3,
           changeId: archive.changeId,
@@ -9797,7 +9804,7 @@ export class WorkflowRuns extends Service {
               targetBaselineDigest,
               ...(signal ? { signal } : {}),
             };
-            if (reviewed)
+            if (direct)
               return this.ctx.specification.closeReviewed!(
                 request,
                 await this.reviewedPlanning(state),
@@ -9869,7 +9876,7 @@ export class WorkflowRuns extends Service {
       }
       const executionContext = this.archiveExecutionContext(state);
       try {
-        if (!reviewed)
+        if (!direct)
           await this.ctx.delivery.validateArchiveIntent(
             intent,
             input.policy,
