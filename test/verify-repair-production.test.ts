@@ -269,7 +269,7 @@ describe('production Verify implementation failure continuation', () => {
         checkEpoch: 9,
         planningDigest: fixture.tasks.digest,
         tasks: fixture.tasks.tasks,
-        verificationInput: { digest: sha('verify') },
+        verificationInput: { schemaVersion: 4, digest: sha('verify') },
         buildProtocol: fixture.protocol,
       },
     } as unknown as RunState;
