@@ -199,7 +199,7 @@ repoctopus.cmd project review --workspace . --request $request
 
    确认 context 返回当前 Workspace 路径和团队 Store ID。登记只写本机 registry。出现冲突时请团队核对 ID 和 checkout。[OpenSpec Store](specification.md#workspacestore-与实现仓)
 
-4. 用宿主打开 Workspace，确认团队已提交的 `repoctopus` Skill 可用。缺少所用的宿主入口时可[单独补装](skills.md#在宿主中调用-repoctopus)。需要凭据时，在启动 Agent 或 CLI 的进程环境中设置。团队已配置 Verify Profile 时，可用 `repoctopus.cmd evidence plan --workspace . --profile verify --json` 预览。实际开发时再[启动或恢复 Change](#启动和恢复-change)。
+4. 用宿主打开 Workspace，确认团队已提交的 `repoctopus` Skill 可用。缺少所用的宿主入口时可[单独补装](skills.md#在宿主中调用-repoctopus)。需要凭据时，在启动 Agent 或 CLI 的进程环境中设置。团队配置了 Verify 方法时，可用 `repoctopus.cmd skill preview --workspace .` 查看来源与顺序。实际开发时再[启动或恢复 Change](#启动和恢复-change)。
 
 ## 补齐或更新 Workspace 引导
 

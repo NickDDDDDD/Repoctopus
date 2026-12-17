@@ -17,7 +17,7 @@ repoctopus.cmd run status --workspace . --run $runId --json
 
 ### 当前 Run 的恢复与结束
 
-在 tasks-v1 的 Build 中，已有提交可用 `run recover --run <id> --to verify` 预览，独立复核时带上真实实施者 `--runner <id>`。Verify 已提交成功且仍匹配当前候选时可用 `--to archive` 结算，团队必检照常执行。两者都沿用正常转换，无需 evidence-file。要直接停止 Shape、Build、Verify 或 Archive，使用 `--to end`。预览后追加 `--confirm <confirmation> --reason "<原因>"`，若状态或提交变化请重新预览。本地结束保留代码与未决事实，标记 manually_ended，不触发发布、撤销或补记成功。
+在 tasks-v1 的 Build 中，已有提交可用 `run recover --run <id> --to verify` 预览，独立复核时带上真实实施者 `--runner <id>`。Verify 已提交成功且仍匹配当前候选时可用 `--to archive` 结算，保留团队 Skill 指导下已完成的审查结论。两者都沿用正常转换，无需 evidence-file。要直接停止 Shape、Build、Verify 或 Archive，使用 `--to end`。预览后追加 `--confirm <confirmation> --reason "<原因>"`，若状态或提交变化请重新预览。本地结束保留代码与未决事实，标记 manually_ended，不触发发布、撤销或补记成功。
 
 ### 旧 Run 的恢复与结束
 
