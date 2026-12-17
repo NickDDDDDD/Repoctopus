@@ -52,6 +52,7 @@ import { advanceTasks, readRun } from './task-advance.js';
 import { readJsonFile, taskInput } from './task-input.js';
 import type { CommandRouter } from '../../services/command-router.js';
 import type { ExternalWorkExecutionOutcome } from '../../domains/work-execution/types.js';
+import decisionSchema from '../../docs/schemas/lifecycle-human-decision-response.schema.json' with { type: 'json' };
 import { taskResultStep, taskOutcome } from './task-handoff.js';
 import { outcomeStep } from './task-templates.js';
 import type { ExecuteArchiveDeliveryResult } from '../../services/workflow-runs.js';
@@ -1759,6 +1760,21 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
       step = hostStep(result.value);
       if (step?.kind !== 'decision') decision = undefined;
     }
+    const ask =
+      step?.kind === 'decision' &&
+      decision?.currentRequest &&
+      decision.requiresSubmission &&
+      decision.presentation &&
+      decision.responseTemplate
+        ? {
+            ...step,
+            argv: null,
+            requiredInputs: ['human-decision'],
+            inputSchema: decisionSchema,
+            instruction:
+              'Show decision.presentation and wait for the real reply. Fill decision.responseTemplate in response.json. Only then submit with decision.commands.submit. Keep free text in the file.',
+          }
+        : undefined;
     const configure = result.diagnostics.some(
       (d) => d.code === 'change.verify-configuration-required',
     );
@@ -1769,13 +1785,15 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
         ...result.value,
         hostStep: configure
           ? { kind: 'configure-verify', argv: null, requiredInputs: ['profile'] }
-          : step,
+          : (ask ?? step),
         ...(decision ? { decision } : {}),
       },
       diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
       nextActions: configure
         ? ['Configure the required Verify Profile before submitting the candidate again.']
-        : nextActions(result.value),
+        : ask
+          ? [ask.instruction]
+          : nextActions(result.value),
     });
   } finally {
     await app.close();
@@ -2528,7 +2546,7 @@ async function runDecision(
     return successEnvelope({
       command: present ? 'run present' : 'run decision',
       runId,
-      result,
+      result: result.responseTemplate ? { ...result, inputSchema: decisionSchema } : result,
       ...(display && display.status !== 'opened'
         ? {
             nextActions: [

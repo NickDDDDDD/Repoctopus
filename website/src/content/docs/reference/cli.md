@@ -43,8 +43,8 @@ repoctopus.cmd run isolation --change $changeId --target $target --json
 
 ```powershell
 $runId = Read-Host 'Run ID'
-repoctopus.cmd run next --run $runId --shape-file ".repoctopus/host-tmp/范围 确认.json" --auto --json
-repoctopus.cmd run next --run $runId --candidate-file ".repoctopus/host-tmp/候选 结果.json" --auto --json
+repoctopus.cmd run next --run $runId --shape-file ".repoctopus/host-tmp/shape.json" --auto --json
+repoctopus.cmd run next --run $runId --candidate-file ".repoctopus/host-tmp/candidate.json" --auto --json
 repoctopus.cmd run next --run $runId --auto --json
 ```
 

@@ -1,6 +1,6 @@
 # 从 Shape 到 Archive
 
-在已接入的 Workspace 根目录运行。新 Change 默认使用 `tasks-v1`。读 `result.hostStep.kind` 判断当前要做的事，按 `argv` 逐项传参。所有文件路径都可替换。以下示例将本次 Run 的 UTF-8 JSON 放在已忽略的 `.repoctopus/host-tmp/fix-search/`，与 Runtime 记录分开。
+在已接入的 Workspace 根目录运行。新 Change 默认使用 `tasks-v1`。读 `result.hostStep.kind` 判断当前要做的事，按 `argv` 逐项传参。读取当前步骤的 `instruction` 和 `inputSchema`，按类型、枚举、条件必填和范围填写 `resultTemplate`，审批使用 `decision.responseTemplate`。只提交填写后的模板。真实权限、跨条目的覆盖和仓库状态由 Runtime 核对。所有文件路径都可替换。优先使用短英文相对路径。中文需求、审批引用、检查观察和总结写进 UTF-8 JSON。遇到真实路径或参数含非 ASCII 字符时，保留原值，使用 `repoctopus.cmd --args-file args.json` 传入 UTF-8 参数数组，省略可执行文件名。无需临时包装脚本。以下示例将本次 Run 的 UTF-8 JSON 放在已忽略的 `.repoctopus/host-tmp/fix-search/`，与 Runtime 记录分开。
 
 ## 1. Shape 一次确认范围
 
@@ -30,13 +30,13 @@ repoctopus.cmd spec create --change $change --json
 ```
 
 ```powershell
-repoctopus.cmd run next --run $run --shape-file "$tmp/范围 确认.json" --auto --json
+repoctopus.cmd run next --run $run --shape-file "$tmp/shape.json" --auto --json
 ```
 
-在同一次审批中说明目标、改法、影响范围、重要取舍、非目标和每项验收条件。若摘要省略了关键选择，从设计原文补足。向用户展示 `result.decision.presentation.messageMarkdown` 和实际选项。CodeArts 追加 `--skill-reference-host codearts` 并遵守[文件展示要求](human-decision.md)。取得真实答复后使用匹配的 `choiceArgv` 或补全 `result.decision.responseTemplate` 中的决定、交互渠道、授权依据和回复引用。仅选一种方式提交。
+在同一次审批中说明目标、改法、影响范围、重要取舍、非目标和每项验收条件。若摘要省略了关键选择，从设计原文补足。向用户展示 `result.decision.presentation.messageMarkdown` 和实际选项。CodeArts 追加 `--skill-reference-host codearts` 并遵守[文件展示要求](human-decision.md)。取得真实答复后填写 `result.decision.responseTemplate`，保留请求标识与提案摘要。把决定和真实的交互渠道、授权依据及答复引用写入 response.json。已有宿主能安全提交短参数时也可使用匹配的 `choiceArgv`。仅提交一次。
 
 ```powershell
-repoctopus.cmd run decide --run $run --response-file "$tmp/decision.json" --json
+repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 ```
 
 ## 2. Build 交回提交和检查
@@ -54,7 +54,7 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/decision.json" --json
 保留模板其余字段后再提交。
 
 ```powershell
-repoctopus.cmd run next --run $run --candidate-file "$tmp/候选 结果.json" --auto --json
+repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --auto --json
 ```
 
 ## 3. Verify 逐项验收

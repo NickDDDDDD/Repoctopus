@@ -1510,9 +1510,19 @@ function startTasks() {
     writeScopes: business.map((repositoryId) => ({ repositoryId, paths: [markerPath] })),
     constraints: ['仅修复两个仓库的标记文件，保持现有接口。'],
   };
-  const proposed = pull('next', '--shape-file', write('范围 确认', shape), '--auto').result;
+  const proposed = pull(
+    'next',
+    '--shape-file',
+    write(hotfix ? 'shape' : '范围 确认', shape),
+    '--auto',
+  ).result;
   assert.equal(proposed.hostStep.kind, 'decision');
   const { decision } = proposed;
+  assert.equal(
+    proposed.hostStep.inputSchema.properties.kind.const,
+    'LifecycleHumanDecisionResponse',
+  );
+  assert.match(proposed.hostStep.instruction, /wait for the real reply/);
   assert.equal(decision.decisionKind, 'specification-shape');
   if (hotfix) assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
   assert(decision.presentation.messageMarkdown.trim());
@@ -1530,6 +1540,8 @@ function startTasks() {
     }),
   ).result;
   assert.equal(approved.hostStep.kind, 'candidate');
+  assert(approved.hostStep.inputSchema.properties.checks.items.required.includes('covers'));
+  assert.match(approved.hostStep.instruction, /Runtime reads HEADs/);
   assert.equal(approved.changeLifecycle.phase, 'build');
   assert(!approved.changeLifecycle.buildProtocol);
   log('decisions.jsonl', { kind: decision.decisionKind, requestId: decision.requestId });
@@ -1700,6 +1712,7 @@ function performWork(view, kind, review) {
     inspectPacket(claim);
     assert.equal(claim.hostStep.kind, 'outcome');
     const { structured, message } = review(claim);
+    assert.equal(claim.hostStep.inputSchema.properties.action.const, claim.invocation.invocationId);
     const report = {
       ...claim.hostStep.resultTemplate,
       ...structured,
@@ -1765,7 +1778,7 @@ function resumeTasks() {
   const submitted = pull(
     'next',
     '--candidate-file',
-    write('候选 结果', candidate),
+    write(hotfix ? 'candidate' : '候选 结果', candidate),
     '--auto',
     ...(hotfix
       ? [

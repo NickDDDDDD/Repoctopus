@@ -45,6 +45,48 @@ function reviewInput(packet: WorkExecutionPacket) {
   return { criteria: criteriaForReview(input.tasks), checks: input.candidate.checks };
 }
 
+// Publish only constraints for this action. Cross-entry coverage and authority
+// are still checked against the persisted packet when accepting the result.
+function reportSchema(
+  action: string,
+  review: ReturnType<typeof reviewInput> | undefined,
+  mcp: boolean,
+  requiresSkills: boolean,
+) {
+  const schema = z.toJSONSchema(report, { io: 'input' });
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      action: { const: action },
+      ...(!review ? { entries: false } : {}),
+    },
+    required: [...(schema.required ?? []), ...(mcp ? ['mcpCalls'] : [])],
+    if: { properties: { status: { const: 'succeeded' } } },
+    then: {
+      properties: {
+        ...(requiresSkills ? { skillsRead: { const: true } } : {}),
+        ...(review
+          ? {
+              entries: {
+                minItems: review.criteria.length,
+                maxItems: review.criteria.length,
+                items: {
+                  properties: {
+                    criterion: { maximum: review.criteria.length },
+                    status: { const: 'passed' },
+                    evidenceRef: { enum: review.checks.map((check) => check.name) },
+                  },
+                },
+              },
+            }
+          : {}),
+      },
+      ...(review ? { required: ['entries'] } : {}),
+    },
+  };
+}
+
 export function taskResultStep(claim: ExternalWorkClaimResult, runner: string) {
   if (!claim.executionAcquired) return undefined;
   const { packet, invocation } = claim;
@@ -52,6 +94,19 @@ export function taskResultStep(claim: ExternalWorkClaimResult, runner: string) {
   const mcp = packet.hostRequirement.capabilities.some((cap) => cap.startsWith('mcp:'));
   return {
     kind: 'outcome',
+    inputSchema: reportSchema(
+      invocation.invocationId,
+      review,
+      mcp,
+      packet.context.layers.some(
+        (l) => l.kind === 'action-skill' || l.kind === 'augmentation-skill',
+      ),
+    ),
+    instruction:
+      'Keep action unchanged. Put actual status, summary and Skill acknowledgement in result.json.' +
+      (review
+        ? ' Mark each verified criterion passed and cite an actual covering check. Report failures or unknowns explicitly.'
+        : ' Review only. Wait for authorization before archive-publish.'),
     argv: [
       'repoctopus',
       'run',

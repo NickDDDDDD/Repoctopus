@@ -1,3 +1,5 @@
+import deliverySchema from '../../docs/schemas/delivery-intent.schema.json' with { type: 'json' };
+import { taskInputSchema } from './task-input.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import { archiveTemplate, candidateTemplate, shapeTemplate } from './task-templates.js';
 
@@ -69,6 +71,7 @@ export function hostStep(status: RunStatusView) {
           'writeScopes',
           'constraints',
         ]),
+        inputSchema: taskInputSchema(status, 'shape'),
         ...shapeTemplate(status),
       };
     if (lifecycle.phase === 'build')
@@ -77,6 +80,7 @@ export function hostStep(status: RunStatusView) {
           'checks',
           ...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : []),
         ]),
+        inputSchema: taskInputSchema(status, 'candidate'),
         ...candidateTemplate(status),
       };
     if (
@@ -115,7 +119,9 @@ export function hostStep(status: RunStatusView) {
         ['intent', ...(!lifecycle.evidence?.latestAttemptId ? ['evidence-attempt'] : [])],
       ),
       evidenceAttempt: lifecycle.evidence?.latestAttemptId ?? null,
-      ...(lifecycle.protocol === 'tasks-v1' ? { resultTemplate: archiveTemplate(status) } : {}),
+      ...(lifecycle.protocol === 'tasks-v1'
+        ? { resultTemplate: archiveTemplate(status), inputSchema: deliverySchema }
+        : {}),
     };
   if (publishReady)
     return step(
@@ -150,6 +156,8 @@ export function hostStep(status: RunStatusView) {
       attempt,
       ...(claim
         ? {
+            instruction:
+              'Supply the actual runner and capabilities. Only execute when executionAcquired is true. Read the returned packet and required Skills.',
             capabilities: lifecycle.currentWork!.capabilities,
             requireIndependentReview:
               work === 'evidence.verify' && !!lifecycle.scope?.requireIndependentReview,

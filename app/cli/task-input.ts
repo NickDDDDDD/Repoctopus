@@ -10,67 +10,73 @@ export async function readJsonFile(file: string): Promise<unknown> {
 const text = z.string().regex(/\S/u, 'required');
 const strings = z.array(text).min(1);
 
-// Collect structural errors before dispatch. Runtime owns authorization, checks and replay.
-export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', value: unknown) {
+function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'explicit') {
   const lifecycle = status.changeLifecycle;
   if (lifecycle?.protocol !== 'tasks-v1') throw new Error('Expected a tasks-v1 Run');
   const runId = z.literal(status.state.runId).optional();
   const isolation = z.enum(['current', 'branch', 'worktree']);
-  const schema =
-    kind === 'shape'
-      ? z.strictObject({
-          runId,
-          isolation: status.state.trigger?.facts.plannedIsolation
-            ? isolation.optional()
-            : isolation,
-          writeScopes: z.array(z.strictObject({ repositoryId: text, paths: strings })),
-          constraints: z.array(text),
-          requireIndependentReview: z.boolean().optional(),
-        })
-      : value && typeof value === 'object' && 'checks' in value
-        ? z.strictObject({
-            runId: z.literal(status.state.runId),
-            expectedRevision: z.int().nonnegative(),
-            implementationRunnerId: lifecycle.scope?.requireIndependentReview
-              ? text
-              : text.optional(),
-            checks: z
-              .array(
-                z.strictObject({
-                  name: text,
-                  result: z.enum(['passed', 'failed', 'unknown']),
-                  note: text,
-                  covers: z.array(z.int().positive()).min(1).optional(),
-                  reuseReason: text.optional(),
-                }),
-              )
-              .min(1),
-          })
-        : z.strictObject({
-            runId,
-            expectedRevision: z.int().nonnegative(),
-            candidate: z.preprocess(
-              (raw) => raw ?? {},
-              z.strictObject({
-                implementationRunnerId: lifecycle.scope?.requireIndependentReview
-                  ? text
-                  : text.optional(),
-                taskIds: strings,
-                commits: z.array(z.strictObject({ repositoryId: text, head: text })).min(1),
-                checks: z
-                  .array(
-                    z.strictObject({
-                      name: text,
-                      result: z.enum(['passed', 'failed', 'unknown']),
-                      note: text,
-                      acceptanceIds: strings,
-                      reuseReason: text.optional(),
-                    }),
-                  )
-                  .min(1),
-              }),
-            ),
-          });
+  if (kind === 'shape')
+    return z.strictObject({
+      runId,
+      isolation: status.state.trigger?.facts.plannedIsolation ? isolation.optional() : isolation,
+      writeScopes: z.array(z.strictObject({ repositoryId: text, paths: strings })),
+      constraints: z.array(text),
+      requireIndependentReview: z.boolean().optional(),
+    });
+  if (kind === 'candidate') {
+    const count = lifecycle.tasks?.reduce((n, t) => n + t.acceptanceCriteria.length, 0) ?? 0;
+    const covers = z.array(z.int().positive().max(count)).min(1);
+    return z.strictObject({
+      runId: z.literal(status.state.runId),
+      expectedRevision: z.literal(lifecycle.revision),
+      implementationRunnerId: lifecycle.scope?.requireIndependentReview ? text : text.optional(),
+      checks: z
+        .array(
+          z.strictObject({
+            name: text.max(512),
+            result: z.enum(['passed', 'failed', 'unknown']),
+            note: text,
+            covers: count > 1 ? covers : covers.optional(),
+            reuseReason: text.optional(),
+          }),
+        )
+        .min(1),
+    });
+  }
+  return z.strictObject({
+    runId,
+    expectedRevision: z.int().nonnegative(),
+    candidate: z.preprocess(
+      (raw) => raw ?? {},
+      z.strictObject({
+        implementationRunnerId: lifecycle.scope?.requireIndependentReview ? text : text.optional(),
+        taskIds: strings,
+        commits: z.array(z.strictObject({ repositoryId: text, head: text })).min(1),
+        checks: z
+          .array(
+            z.strictObject({
+              name: text,
+              result: z.enum(['passed', 'failed', 'unknown']),
+              note: text,
+              acceptanceIds: strings,
+              reuseReason: text.optional(),
+            }),
+          )
+          .min(1),
+      }),
+    ),
+  });
+}
+
+export function taskInputSchema(status: RunStatusView, kind: 'shape' | 'candidate') {
+  return z.toJSONSchema(taskFileSchema(status, kind), { io: 'input' });
+}
+
+// Collect structural errors before dispatch. Runtime owns authorization, checks and replay.
+export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', value: unknown) {
+  const explicit =
+    kind === 'candidate' && value && typeof value === 'object' && 'candidate' in value;
+  const schema = taskFileSchema(status, explicit ? 'explicit' : kind);
   const result = schema.safeParse(value);
   if (!result.success) {
     throw new Error(

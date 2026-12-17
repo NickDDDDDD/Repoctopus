@@ -12,6 +12,8 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
     | { executionMode?: string; tddMode?: string }
     | undefined;
   return {
+    instruction:
+      'Use existing OpenSpec documents or create them once. Explain the approach, scope and checks before approval. Write free text in shape.json.',
     createSpecArgv: [
       'repoctopus',
       'spec',
@@ -40,6 +42,11 @@ export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
   const { revision, scope, tasks = [], rework } = changeLifecycle!;
   const criteria = criteriaForReview(tasks);
   return {
+    instruction:
+      'Commit authorized changes. Report check names, results and observations in candidate.json. Use covers for the numbered criteria. Runtime reads HEADs and binds IDs.' +
+      (scope?.requireIndependentReview
+        ? ' Identify the actual builder. Another runner must claim Verify.'
+        : ' To claim Verify now, add --runner and --host-capabilities with actual values.'),
     currentTask: tasks.find((task) => task.status === 'pending') ?? null,
     criteria: criteria.map(({ taskId, text }, i) => ({ number: i + 1, taskId, text })),
     ...(rework ? { rework } : {}),

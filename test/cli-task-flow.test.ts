@@ -149,7 +149,13 @@ it('drives the CLI with a real argument file, collects missing options, and neve
     waiting.changeLifecycle!.waitCondition = { kind: 'human-decision' } as NonNullable<
       typeof waiting.changeLifecycle
     >['waitCondition'];
-    const pending = { status: 'pending', currentRequest: true, requiresSubmission: true };
+    const pending = {
+      status: 'pending',
+      currentRequest: true,
+      requiresSubmission: true,
+      presentation: { messageMarkdown: 'Review the plan' },
+      responseTemplate: { decision: null },
+    };
     executeCommand.mockClear().mockResolvedValueOnce(waiting).mockResolvedValueOnce(pending);
     expect(await main(['run', 'next', '--run', 'r', '--auto', '--json'])).toBe(0);
     expect(executeCommand.mock.calls.map(([command]) => command)).toEqual([
@@ -157,7 +163,15 @@ it('drives the CLI with a real argument file, collects missing options, and neve
       'run.decision',
     ]);
     expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject({
-      result: { decision: pending, hostStep: { kind: 'decision' } },
+      result: {
+        decision: pending,
+        hostStep: {
+          kind: 'decision',
+          argv: null,
+          requiredInputs: ['human-decision'],
+          instruction: expect.stringContaining('response.json'),
+        },
+      },
     });
     executeCommand
       .mockClear()
@@ -277,7 +291,24 @@ it('lists missing fields together and uses one Shape and never implies passing c
   });
   expect(() => taskInput(view('shape'), 'shape', {})).toThrow(/writeScopes.*constraints/);
   expect(hostStep(view('shape'))).not.toHaveProperty('resultTemplate.specBehaviorChanged');
+  expect(hostStep(view('shape'))).toMatchObject({
+    inputSchema: { required: ['writeScopes', 'constraints'] },
+  });
+  expect(hostStep(view('build'))).toMatchObject({
+    inputSchema: {
+      properties: {
+        expectedRevision: { const: 2 },
+        checks: { items: { required: ['name', 'result', 'note', 'covers'] } },
+      },
+    },
+  });
+  expect(hostStep(view('archive'))).toMatchObject({
+    inputSchema: { properties: { schemaVersion: { const: 3 } } },
+  });
   expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
+    /runId.*expectedRevision.*implementationRunnerId.*checks/,
+  );
+  expect(() => taskInput(view('build'), 'candidate', { candidate: {} })).toThrow(
     /expectedRevision.*implementationRunnerId.*taskIds.*commits.*checks/,
   );
   expect(hostStep(view('build'))).toMatchObject({
@@ -447,6 +478,10 @@ it('binds compact reports to the actual runner, active task, skills and review e
   const step = taskResultStep(claim, 'reviewer')!;
   expect(step.argv).not.toContain('--packet-digest');
   expect(step.resultTemplate.skillsRead).toBe(false);
+  expect(step.inputSchema).toMatchObject({
+    properties: { action: { const: 'invocation' } },
+    then: { required: ['entries'], properties: { entries: { minItems: 2, maxItems: 2 } } },
+  });
   const result = {
     ...step.resultTemplate,
     skillsRead: true,
