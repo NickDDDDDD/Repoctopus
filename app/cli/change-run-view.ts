@@ -5,7 +5,12 @@ type ChangeRunProjection = NonNullable<RunStatusView['changeLifecycle']>;
 export function changeProjection(value: unknown): ChangeRunProjection | null {
   if (!value || typeof value !== 'object') return null;
   const candidate = value as { changeLifecycle?: unknown };
-  if (!candidate.changeLifecycle || typeof candidate.changeLifecycle !== 'object') return null;
+  if (
+    !candidate.changeLifecycle ||
+    typeof candidate.changeLifecycle !== 'object' ||
+    !('identity' in candidate.changeLifecycle)
+  )
+    return null;
   return candidate.changeLifecycle as ChangeRunProjection;
 }
 

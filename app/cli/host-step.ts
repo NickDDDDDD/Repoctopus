@@ -4,7 +4,7 @@ import type { RunStatusView } from '../../domains/runtime/types.js';
 import { archiveTemplate, candidateTemplate, shapeTemplate } from './task-templates.js';
 
 // Present one action from the existing recovery decision. Never manufacture Host credentials or an approval.
-export function hostStep(status: RunStatusView) {
+export function hostStep(status: RunStatusView, details = false) {
   const lifecycle = status.changeLifecycle;
   if (!lifecycle) return undefined;
   const c = status.continuation;
@@ -71,7 +71,7 @@ export function hostStep(status: RunStatusView) {
           'writeScopes',
           'constraints',
         ]),
-        inputSchema: taskInputSchema(status, 'shape'),
+        ...(details ? { inputSchema: taskInputSchema(status, 'shape') } : {}),
         ...shapeTemplate(status),
       };
     if (lifecycle.phase === 'build')
@@ -80,7 +80,7 @@ export function hostStep(status: RunStatusView) {
           'checks',
           ...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : []),
         ]),
-        inputSchema: taskInputSchema(status, 'candidate'),
+        ...(details ? { inputSchema: taskInputSchema(status, 'candidate') } : {}),
         ...candidateTemplate(status),
       };
     if (
@@ -120,7 +120,12 @@ export function hostStep(status: RunStatusView) {
       ),
       evidenceAttempt: lifecycle.evidence?.latestAttemptId ?? null,
       ...(lifecycle.protocol === 'tasks-v1'
-        ? { resultTemplate: archiveTemplate(status), inputSchema: deliverySchema }
+        ? {
+            resultTemplate: archiveTemplate(status),
+            ...(details ? { inputSchema: deliverySchema } : {}),
+            instruction:
+              'Confirm authorized repositories and branches. Fill the observed remote OID, commit messages and any split reason in intent.json. Preparing does not publish.',
+          }
         : {}),
     };
   if (publishReady)
@@ -157,7 +162,7 @@ export function hostStep(status: RunStatusView) {
       ...(claim
         ? {
             instruction:
-              'Supply the actual runner and capabilities. Only execute when executionAcquired is true. Read the returned packet and required Skills.',
+              'Supply the actual runner and capabilities. Only execute when executionAcquired is true. Read the returned context and required Skills.',
             capabilities: lifecycle.currentWork!.capabilities,
             requireIndependentReview:
               work === 'evidence.verify' && !!lifecycle.scope?.requireIndependentReview,

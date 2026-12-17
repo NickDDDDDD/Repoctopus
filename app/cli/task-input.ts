@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
+import { actualText as text, parseTaskInput } from './task-correction.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 
 export async function readJsonFile(file: string): Promise<unknown> {
@@ -7,7 +8,6 @@ export async function readJsonFile(file: string): Promise<unknown> {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readFile(file)));
 }
 
-const text = z.string().regex(/\S/u, 'required');
 const strings = z.array(text).min(1);
 
 function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'explicit') {
@@ -77,13 +77,28 @@ export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', va
   const explicit =
     kind === 'candidate' && value && typeof value === 'object' && 'candidate' in value;
   const schema = taskFileSchema(status, explicit ? 'explicit' : kind);
-  const result = schema.safeParse(value);
-  if (!result.success) {
-    throw new Error(
-      result.error.issues
-        .map((issue) => (issue.path.join('.') || kind) + ': ' + issue.message)
-        .join('; '),
-    );
+  try {
+    return { ...parseTaskInput(schema, value), runId: status.state.runId };
+  } catch (error) {
+    // Valid repeats must still reach Runtime's replay checks. Never suggest rebinding a stale file.
+    if (value && typeof value === 'object') {
+      if ('runId' in value && value.runId !== status.state.runId)
+        throw new Error('Stale runId. Inspect the original Run.', { cause: error });
+      if (
+        'expectedRevision' in value &&
+        typeof value.expectedRevision === 'number' &&
+        value.expectedRevision !== status.changeLifecycle?.revision
+      )
+        throw new Error('Stale expectedRevision. Inspect the current Run.', { cause: error });
+    }
+    if (
+      status.changeLifecycle?.phase !== (kind === 'shape' ? 'shape' : 'build') ||
+      status.changeLifecycle.status !== 'running' ||
+      status.state.reconciliationRequired
+    )
+      throw new Error('Inactive task. Inspect the current Run before submitting.', {
+        cause: error,
+      });
+    throw error;
   }
-  return { ...result.data, runId: status.state.runId };
 }

@@ -13,7 +13,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
     | undefined;
   return {
     instruction:
-      'Use existing OpenSpec documents or create them once. Explain the approach, scope and checks before approval. Write free text in shape.json.',
+      'Use existing OpenSpec documents or create them once. Explain the approach, scope and checks before approval. In shape.json list writeScopes as {repositoryId, paths: [relative-path]} for every authorized repository and record constraints as strings.',
     createSpecArgv: [
       'repoctopus',
       'spec',
@@ -27,7 +27,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
     preferences,
     resultTemplate: {
       runId: state.runId,
-      isolation: state.trigger?.facts.plannedIsolation ?? '',
+      isolation: state.trigger?.facts.plannedIsolation ?? '<current|branch|worktree>',
       writeScopes: [],
       constraints: [
         ...(preferences?.executionMode ? ['executionMode=' + preferences.executionMode] : []),
@@ -41,23 +41,28 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
 export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
   const { revision, scope, tasks = [], rework } = changeLifecycle!;
   const criteria = criteriaForReview(tasks);
+  const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
       'Commit authorized changes. Report check names, results and observations in candidate.json. Use covers for the numbered criteria. Runtime reads HEADs and binds IDs.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : ' To claim Verify now, add --runner and --host-capabilities with actual values.'),
-    currentTask: tasks.find((task) => task.status === 'pending') ?? null,
+    writeScopes: scope?.writeScopes,
+    constraints: scope?.constraints,
+    currentTask: current
+      ? { taskId: current.taskId, title: current.title, blockedBy: current.blockedBy }
+      : null,
     criteria: criteria.map(({ taskId, text }, i) => ({ number: i + 1, taskId, text })),
     ...(rework ? { rework } : {}),
     resultTemplate: {
       runId: state.runId,
       expectedRevision: revision,
-      ...(scope?.requireIndependentReview ? { implementationRunnerId: '' } : {}),
+      ...(scope?.requireIndependentReview ? { implementationRunnerId: '<actual-builder-id>' } : {}),
       checks: criteria.map((_, i) => ({
-        name: '',
-        result: 'unknown',
-        note: '',
+        name: '<check-name>',
+        result: '<passed|failed|unknown>',
+        note: '<actual-observation>',
         ...(criteria.length > 1 ? { covers: [i + 1] } : {}),
       })),
     },
@@ -76,8 +81,8 @@ export function archiveTemplate({ state, changeLifecycle }: RunStatusView) {
       deliveryId: 'delivery-' + (index + 1),
       repositoryId,
       sourceBranch: branch,
-      targetBranch: repositoryId === target?.repositoryId ? target.targetBranch : '',
-      commitMessage: '',
+      targetBranch: repositoryId === target?.repositoryId ? target.targetBranch : '<target-branch>',
+      commitMessage: '<commit-message>',
       actions: ['push'],
     }));
   return {
@@ -88,11 +93,11 @@ export function archiveTemplate({ state, changeLifecycle }: RunStatusView) {
       remoteIdentity: target?.remoteIdentity,
       sourceBranch: workspace?.branch,
       targetBranch: target?.targetBranch,
-      remoteOid: '',
+      remoteOid: '<observed-remote-oid>',
     },
     businessDeliveries,
     ...(businessDeliveries.length > 1
-      ? { businessSplitReason: { kind: 'multi_repository', summary: '' } }
+      ? { businessSplitReason: { kind: 'multi_repository', summary: '<actual-split-reason>' } }
       : {}),
   };
 }

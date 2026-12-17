@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { actualText, parseTaskInput, TaskInputError } from './task-correction.js';
 import type { WorkExecutorIdentity } from '../../domains/action/types.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import type { CommandRouter } from '../../services/command-router.js';
@@ -19,18 +20,18 @@ import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
 const report = z.strictObject({
   action: z.string().min(1),
   status: z.enum(['succeeded', 'failed', 'unknown']),
-  summary: z.string().trim().min(1),
+  summary: actualText.trim(),
   skillsRead: z.boolean(),
   entries: z
     .array(
       z.strictObject({
         criterion: z.int().positive(),
-        status: z.string(),
-        evidenceRef: z.string(),
+        status: actualText,
+        evidenceRef: actualText,
       }),
     )
     .optional(),
-  mcpCalls: z.array(z.string().trim().min(1)).optional(),
+  mcpCalls: z.array(actualText.trim()).optional(),
 });
 
 function reviewInput(packet: WorkExecutionPacket) {
@@ -87,25 +88,38 @@ function reportSchema(
   };
 }
 
-export function taskResultStep(claim: ExternalWorkClaimResult, runner: string) {
+export function taskResultStep(claim: ExternalWorkClaimResult, runner: string, details = false) {
   if (!claim.executionAcquired) return undefined;
-  const { packet, invocation } = claim;
+  return resultStep(claim.packet, claim.invocation.invocationId, runner, details);
+}
+
+export function resultStep(
+  packet: WorkExecutionPacket,
+  action: string,
+  runner: string,
+  details: boolean,
+) {
   const review = packet.work.kind === 'evidence.verify' ? reviewInput(packet) : undefined;
   const mcp = packet.hostRequirement.capabilities.some((cap) => cap.startsWith('mcp:'));
   return {
     kind: 'outcome',
-    inputSchema: reportSchema(
-      invocation.invocationId,
-      review,
-      mcp,
-      packet.context.layers.some(
-        (l) => l.kind === 'action-skill' || l.kind === 'augmentation-skill',
-      ),
-    ),
+    ...(details
+      ? {
+          inputSchema: reportSchema(
+            action,
+            review,
+            mcp,
+            packet.context.layers.some(
+              (l) => l.kind === 'action-skill' || l.kind === 'augmentation-skill',
+            ),
+          ),
+        }
+      : {}),
     instruction:
-      'Keep action unchanged. Put actual status, summary and Skill acknowledgement in result.json.' +
+      'Keep action unchanged. Read all required Skills before setting skillsRead to true. Report actual status and summary in result.json.' +
+      (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
-        ? ' Mark each verified criterion passed and cite an actual covering check. Report failures or unknowns explicitly.'
+        ? ' Mark each verified criterion passed and cite an actual covering check. For failed or unknown outcomes omit entries and explain the blocker.'
         : ' Review only. Wait for authorization before archive-publish.'),
     argv: [
       'repoctopus',
@@ -133,18 +147,19 @@ export function taskResultStep(claim: ExternalWorkClaimResult, runner: string) {
         }
       : {}),
     resultTemplate: {
-      action: invocation.invocationId,
-      status: '',
-      summary: '',
+      action,
+      status: '<succeeded|failed|unknown>',
+      summary: '<actual-summary>',
       skillsRead: false,
-      ...(mcp ? { mcpCalls: null } : {}),
+      ...(mcp ? { mcpCalls: ['<actual-call-or-remove-entry>'] } : {}),
       ...(review
         ? {
             entries: review.criteria.map(({ acceptanceId }, i) => ({
               criterion: i + 1,
-              status: '',
+              status: '<passed>',
               evidenceRef:
-                review.checks.find((c) => c.acceptanceIds.includes(acceptanceId))?.name ?? '',
+                review.checks.find((c) => c.acceptanceIds.includes(acceptanceId))?.name ??
+                '<covering-check-name>',
             })),
           }
         : {}),
@@ -154,13 +169,12 @@ export function taskResultStep(claim: ExternalWorkClaimResult, runner: string) {
 
 // Resolve only the invocation that supplied the template. Never attach a late result
 // to a newer attempt, or treat delivery of a Skill as acknowledgement of reading it.
-export async function taskOutcome(
+export async function activeTask(
   router: Pick<CommandRouter, 'execute'>,
   view: RunStatusView,
   executor: WorkExecutorIdentity,
-  raw: unknown,
-): Promise<ExternalWorkExecutionOutcome> {
-  const input = report.parse(raw);
+  action?: unknown,
+) {
   const { runId, workExecution: checkpoint } = view.state;
   const invocation = checkpoint?.hostInvocation;
   const work = view.changeLifecycle?.currentWork;
@@ -169,7 +183,7 @@ export async function taskOutcome(
     !work ||
     !['evidence.verify', 'specification.close', 'delivery.publish'].includes(work.kind) ||
     !invocation ||
-    invocation.invocationId !== input.action ||
+    (action !== undefined && invocation.invocationId !== action) ||
     checkpoint.workId !== work.workId ||
     checkpoint.checkEpoch !== work.checkEpoch ||
     checkpoint.status !== 'invoking' ||
@@ -180,7 +194,7 @@ export async function taskOutcome(
     );
   const identity = {
     runId,
-    invocationId: input.action,
+    invocationId: invocation.invocationId,
     hostId: invocation.host.id,
     packetDigest: invocation.packet.packetDigest,
   };
@@ -188,14 +202,38 @@ export async function taskOutcome(
     ...identity,
     executor,
   });
+  return { packet, identity, work };
+}
+
+export async function taskOutcome(
+  router: Pick<CommandRouter, 'execute'>,
+  view: RunStatusView,
+  executor: WorkExecutorIdentity,
+  raw: unknown,
+): Promise<ExternalWorkExecutionOutcome> {
+  const action = raw && typeof raw === 'object' && 'action' in raw ? raw.action : undefined;
+  if (typeof action !== 'string' || !action)
+    throw new Error('Missing action. Inspect the original task before submitting.');
+  const { packet, identity, work } = await activeTask(router, view, executor, action);
   const layers = packet.context.layers.filter(
     (layer) => layer.kind === 'action-skill' || layer.kind === 'augmentation-skill',
   );
-  const succeeded = input.status === 'succeeded';
-  if (succeeded && layers.length && !input.skillsRead)
-    throw new Error('Read the required Skills and explicitly confirm skillsRead');
-  if (packet.hostRequirement.capabilities.some((c) => c.startsWith('mcp:')) && !input.mcpCalls)
-    throw new Error('Report actual mcpCalls, or [] if none');
+  const succeeded =
+    !!raw && typeof raw === 'object' && 'status' in raw && raw.status === 'succeeded';
+  const review = work.kind === 'evidence.verify' && succeeded ? reviewInput(packet) : undefined;
+  const input = parseTaskInput(
+    report.extend({
+      action: z.literal(identity.invocationId),
+      skillsRead: succeeded && layers.length ? z.literal(true) : report.shape.skillsRead,
+      mcpCalls: packet.hostRequirement.capabilities.some((c) => c.startsWith('mcp:'))
+        ? report.shape.mcpCalls.unwrap()
+        : report.shape.mcpCalls,
+      entries: review
+        ? report.shape.entries.unwrap().length(review.criteria.length)
+        : report.shape.entries,
+    }),
+    raw,
+  );
   const outcome: ExternalWorkExecutionOutcome = {
     schemaVersion: 3,
     ...identity,
@@ -205,9 +243,9 @@ export async function taskOutcome(
     consumedLayerDigests: input.skillsRead ? [...new Set(layers.map((layer) => layer.digest))] : [],
     ...(input.mcpCalls ? { mcpCalls: input.mcpCalls } : {}),
   };
-  if (work.kind === 'evidence.verify' && succeeded) {
-    const { criteria, checks } = reviewInput(packet);
-    const review: unknown = {
+  if (review) {
+    const { criteria, checks } = review;
+    const verification: unknown = {
       schemaVersion: 1,
       kind: 'verification-review',
       inputDigest: packet.work.inputDigest,
@@ -217,14 +255,20 @@ export async function taskOutcome(
         evidenceRef,
       })),
     };
-    assertVerificationReview(
-      review,
-      packet.work.inputDigest,
-      criteria.map((c) => c.acceptanceId),
-      checks,
-    );
-    outcome.result = review;
+    try {
+      assertVerificationReview(
+        verification,
+        packet.work.inputDigest,
+        criteria.map((c) => c.acceptanceId),
+        checks,
+      );
+      outcome.result = verification;
+    } catch (error) {
+      throw new TaskInputError([{ path: 'entries', message: (error as Error).message }]);
+    }
   } else if (work.kind !== 'evidence.verify' && input.entries)
-    throw new Error('Archive results cannot contain Verify entries');
+    throw new TaskInputError([
+      { path: 'entries', message: 'Archive results cannot contain Verify entries' },
+    ]);
   return outcome;
 }

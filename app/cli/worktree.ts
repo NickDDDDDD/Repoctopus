@@ -120,6 +120,7 @@ export async function withManagedWorkspace(
     const result = await dispatch();
     if (
       result.ok &&
+      !parsed.flags.has('details') &&
       record.runId === runId &&
       ['run archive-publish', 'run next', 'run resume'].includes(command)
     ) {

@@ -39,7 +39,7 @@ repoctopus.cmd run isolation --change $changeId --target $target --json
 
 ## 按模板提交结果
 
-新 Run 读取 `result.hostStep`。按 `resultTemplate` 填写 UTF-8 JSON，把路径作为单个参数传递。以下三条命令分别用于准备好的 Shape、已批准且实现完成的 Build，以及中断后有待结算结果时。按当前阶段使用。
+新 Run 读取 `result.hostStep`。保留模板预填的绑定，用真实值替换尖括号占位符。按 `resultTemplate` 填写 UTF-8 JSON，把路径作为单个参数传递。以下三条命令分别用于准备好的 Shape、已批准且实现完成的 Build，以及中断后有待结算结果时。按当前阶段使用。
 
 ```powershell
 $runId = Read-Host 'Run ID'
@@ -49,6 +49,8 @@ repoctopus.cmd run next --run $runId --auto --json
 ```
 
 `--auto` 只连续结算已经授权的步骤。普通候选只需补全检查名称、结果、观察和覆盖范围。用 `run next --runner <id> --host-capabilities <实际能力> --auto` 领取，逐项核对后用相同 runner 和 `--task-result <file> --auto` 回报。发布仍需明确授权。[完整调用顺序和字段](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/task-flow.md)
+
+需要核对字段时可按 `result.detailsArgv` 执行 `run next --run <id> --details --json`，查看当前步骤的 `inputSchema`。已领取任务须提供原 `--runner`。详情只读，不推进、不重新领取。收到 `needs-correction` 时按 `result.errors` 修正原文件，使用 `result.hostStep.argv` 重新提交。过期任务或发布结果未知时先核对原 Run。
 
 ## 检查规格
 

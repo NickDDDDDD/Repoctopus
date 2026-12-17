@@ -1,6 +1,7 @@
 import { measureWorkflow } from './measure-package-workflow.mjs';
 import { recoverDesignRevision } from './design-upgrade-acceptance.mjs';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -445,6 +446,7 @@ function check(name, desired) {
   return run(process.execPath, ['-e', plannedCheck(name, false)], repository(name), [desired]);
 }
 function inputFor(claim) {
+  if (claim.context) return claim.context;
   const layer = claim.packet.context.layers.find((x) => x.kind === 'change-inputs');
   return JSON.parse(layer.content);
 }
@@ -1398,12 +1400,12 @@ function verifyTerminal() {
 
 function inspectPacket(claim) {
   assert(claim.executionAcquired);
-  const layers = claim.packet.context.layers.filter((layer) =>
+  const layers = (claim.context ?? claim.packet.context).layers.filter((layer) =>
     ['action-skill', 'augmentation-skill'].includes(layer.kind),
   );
   assert(layers.some((layer) => layer.kind === 'action-skill'));
   for (const layer of layers) assert(layer.content.trim().length > 60);
-  const kind = claim.packet.work.kind;
+  const kind = claim.context?.kind ?? claim.packet.work.kind;
   const method = {
     'change.intake': 'grilling',
     'specification.plan': 'codebase-design',
@@ -1417,7 +1419,7 @@ function inspectPacket(claim) {
   if (method) assert(layers.some((layer) => layer.source === method));
   log('skills.jsonl', {
     kind,
-    invocation: claim.invocation.invocationId,
+    invocation: claim.hostStep?.resultTemplate?.action ?? claim.invocation.invocationId,
     layers: layers.map((layer) => ({ source: layer.source, digest: layer.digest })),
   });
 }
@@ -1467,6 +1469,7 @@ function startTasks() {
   const { hostStep, changeLifecycle } = read('run-start').result;
   assert.equal(changeLifecycle.protocol, 'tasks-v1');
   assert.equal(hostStep.kind, 'shape');
+  assert(!hostStep.inputSchema);
   assert.equal(hostStep.schema, 'spec-driven');
   assert(!hostStep.createSpecArgv.includes('--mode'));
   assert(!Object.hasOwn(hostStep.resultTemplate, 'specBehaviorChanged'));
@@ -1518,10 +1521,8 @@ function startTasks() {
   ).result;
   assert.equal(proposed.hostStep.kind, 'decision');
   const { decision } = proposed;
-  assert.equal(
-    proposed.hostStep.inputSchema.properties.kind.const,
-    'LifecycleHumanDecisionResponse',
-  );
+  assert(!proposed.hostStep.inputSchema);
+  assert(!decision.materials);
   assert.match(proposed.hostStep.instruction, /wait for the real reply/);
   assert.equal(decision.decisionKind, 'specification-shape');
   if (hotfix) assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
@@ -1540,7 +1541,8 @@ function startTasks() {
     }),
   ).result;
   assert.equal(approved.hostStep.kind, 'candidate');
-  assert(approved.hostStep.inputSchema.properties.checks.items.required.includes('covers'));
+  assert(!approved.hostStep.inputSchema);
+  assert.equal(approved.hostStep.resultTemplate.checks[0].result, '<passed|failed|unknown>');
   assert.match(approved.hostStep.instruction, /Runtime reads HEADs/);
   assert.equal(approved.changeLifecycle.phase, 'build');
   assert(!approved.changeLifecycle.buildProtocol);
@@ -1708,11 +1710,12 @@ function performWork(view, kind, review) {
           '--host-capabilities',
           view.hostStep.capabilities.join(','),
         ).result;
-    assert.equal(claim.packet.work.kind, kind);
+    assert.equal(claim.context.kind, kind);
+    assert(!claim.packet && !claim.invocation && !claim.hostStep.inputSchema);
     inspectPacket(claim);
     assert.equal(claim.hostStep.kind, 'outcome');
     const { structured, message } = review(claim);
-    assert.equal(claim.hostStep.inputSchema.properties.action.const, claim.invocation.invocationId);
+    assert(claim.hostStep.resultTemplate.action);
     const report = {
       ...claim.hostStep.resultTemplate,
       ...structured,
@@ -1721,6 +1724,50 @@ function performWork(view, kind, review) {
       summary: message,
     };
     assert(!Object.hasOwn(report, 'inputDigest'));
+    if (!hotfix && kind === 'specification.close') {
+      // Outside the measured happy path, prove that neither inspection nor a rejected input advances the Run.
+      const before = status().state.workExecution;
+      const history = recordsAtTrajectory();
+      const details = cli('readonly', claim.detailsArgv.slice(1, -1)).result;
+      const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+      write('response-bytes', { work: kind, compact: bytes(claim), details: bytes(details) });
+      assert(bytes(claim) < bytes(details));
+      assert.equal(details.executionAcquired, false);
+      assert.equal(details.hostStep.inputSchema.properties.action.const, report.action);
+      assert.deepEqual(details.hostStep.resultTemplate, claim.hostStep.resultTemplate);
+      const invalid = write('bad-report', { ...report, status: 'ok', summary: '<actual-summary>' });
+      const rejected = cli(
+        'correction',
+        [
+          'run',
+          'next',
+          '--run',
+          state.runId,
+          '--runner',
+          'package-fixture-host',
+          '--task-result',
+          invalid,
+          '--auto',
+        ],
+        false,
+      );
+      assert.equal(rejected.result.status, 'needs-correction');
+      assert.deepEqual(
+        rejected.result.errors.map((e) => e.path),
+        ['status', 'summary'],
+      );
+      assert.deepEqual(rejected.result.errors[0].allowed, ['succeeded', 'failed', 'unknown']);
+      assert.deepEqual(recordsAtTrajectory(), history);
+      assert.deepEqual(status().state.workExecution, before);
+      assert(rejected.result.hostStep.argv.includes(invalid));
+      write('bad-report', report);
+      return cli(
+        'corrected',
+        rejected.result.hostStep.argv
+          .slice(1, -1)
+          .filter((arg, index, args) => arg !== '--workspace' && args[index - 1] !== '--workspace'),
+      ).result;
+    }
     const send = () =>
       pull(
         'next',
@@ -1750,11 +1797,11 @@ function verifyTasks(view) {
     const inspected = inspectMarkers(records('package-executions.jsonl'));
     assert.equal(structured.entries.length, business.length);
     for (const [i, item] of structured.entries.entries()) {
-      const id = fixture.tasks
-        ? inputFor(claim).tasks.flatMap((t) => t.acceptanceCriteria)[item.criterion - 1]
-            .acceptanceId
-        : item.acceptanceId;
-      const check = candidate.checks.find((c) => c.acceptanceIds.includes(id));
+      const check = candidate.checks.find((c) =>
+        fixture.tasks
+          ? c.covers.includes(item.criterion)
+          : c.acceptanceIds.includes(item.acceptanceId),
+      );
       assert.equal(check.name, inspected[i].name + '-marker-regression');
       assert.equal(item.evidenceRef, check.name);
       assert.equal(check.result, 'passed');
@@ -1764,7 +1811,7 @@ function verifyTasks(view) {
     return { structured, message: '逐项核对两个仓库的提交、文件范围、内容与回归结果。' };
   });
   assert.equal(verified.hostStep.kind, 'archive-prepare');
-  assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
+  if (!fixture.tasks) assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
   assert(verified.hostStep.evidenceAttempt);
   return verified.hostStep.evidenceAttempt;
 }
@@ -1801,16 +1848,20 @@ function publishTasks(attempt) {
     '--intent',
     write('intent', archiveIntent()),
   ).result;
-  let view = { ...prepared.value, hostStep: prepared.hostStep };
+  let view = fixture.tasks ? prepared : { ...prepared.value, hostStep: prepared.hostStep };
   for (const kind of ['specification.close', 'delivery.publish']) {
     const accepted = performWork(view, kind, (claim) => ({
       message: reviewArchive(inputFor(claim), kind),
     }));
     assert.equal(accepted.hostStep.kind, 'archive-publish');
     const published = publishStep();
-    view = { ...published.value.run, hostStep: published.hostStep };
+    view = fixture.tasks ? published : { ...published.value.run, hostStep: published.hostStep };
     if (kind === 'specification.close') assert.equal(published.value.stage, 'specification-closed');
-    else write('published-receipt', published.value.receipt);
+    else
+      write(
+        'published-receipt',
+        published.value.receipt ?? { items: published.hostStep.branchHandoff },
+      );
   }
   assert.equal(view.state.status, 'completed');
   const receipt = read('published-receipt');
@@ -1943,6 +1994,7 @@ function finishComparison() {
       ended ? 'archive-blocked-no-publication' : 'remote-oids',
     ].map((id) => ({ id, status: 'passed' })),
     ...(measurement ? { measurement } : {}),
+    ...(exists('response-bytes') ? { responseBytes: read('response-bytes') } : {}),
   });
 }
 

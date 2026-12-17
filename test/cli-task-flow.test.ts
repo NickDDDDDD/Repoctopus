@@ -291,10 +291,10 @@ it('lists missing fields together and uses one Shape and never implies passing c
   });
   expect(() => taskInput(view('shape'), 'shape', {})).toThrow(/writeScopes.*constraints/);
   expect(hostStep(view('shape'))).not.toHaveProperty('resultTemplate.specBehaviorChanged');
-  expect(hostStep(view('shape'))).toMatchObject({
+  expect(hostStep(view('shape'), true)).toMatchObject({
     inputSchema: { required: ['writeScopes', 'constraints'] },
   });
-  expect(hostStep(view('build'))).toMatchObject({
+  expect(hostStep(view('build'), true)).toMatchObject({
     inputSchema: {
       properties: {
         expectedRevision: { const: 2 },
@@ -302,7 +302,7 @@ it('lists missing fields together and uses one Shape and never implies passing c
       },
     },
   });
-  expect(hostStep(view('archive'))).toMatchObject({
+  expect(hostStep(view('archive'), true)).toMatchObject({
     inputSchema: { properties: { schemaVersion: { const: 3 } } },
   });
   expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
@@ -312,13 +312,13 @@ it('lists missing fields together and uses one Shape and never implies passing c
     /expectedRevision.*implementationRunnerId.*taskIds.*commits.*checks/,
   );
   expect(hostStep(view('build'))).toMatchObject({
-    currentTask: tasks[0],
+    currentTask: { taskId: tasks[0]!.taskId, title: tasks[0]!.title },
     resultTemplate: {
       expectedRevision: 2,
-      implementationRunnerId: '',
+      implementationRunnerId: '<actual-builder-id>',
       checks: [
-        { result: 'unknown', covers: [1] },
-        { result: 'unknown', covers: [2] },
+        { result: '<passed|failed|unknown>', covers: [1] },
+        { result: '<passed|failed|unknown>', covers: [2] },
       ],
     },
   });
@@ -478,7 +478,8 @@ it('binds compact reports to the actual runner, active task, skills and review e
   const step = taskResultStep(claim, 'reviewer')!;
   expect(step.argv).not.toContain('--packet-digest');
   expect(step.resultTemplate.skillsRead).toBe(false);
-  expect(step.inputSchema).toMatchObject({
+  expect(step).not.toHaveProperty('inputSchema');
+  expect(taskResultStep(claim, 'reviewer', true)!.inputSchema).toMatchObject({
     properties: { action: { const: 'invocation' } },
     then: { required: ['entries'], properties: { entries: { minItems: 2, maxItems: 2 } } },
   });
@@ -519,4 +520,162 @@ it('binds compact reports to the actual runner, active task, skills and review e
   await expect(submit()).rejects.toThrow(/Wrong runner/);
   status.state.workExecution!.status = 'submitted';
   await expect(submit()).rejects.toThrow(/inactive/);
+});
+
+it('keeps details read-only and corrects invalid fields on the original command without writing', async () => {
+  const root = await temporaryDirectory('rp-cli-correction-');
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const saved = process.argv;
+  const exit = process.exitCode;
+  try {
+    process.argv = [process.execPath, 'repoctopus', '--help'];
+    const { main } = await import('../app/cli/main.js');
+    const next = ['run', 'next', '--run', 'r', '--json'];
+    const last = (ok = true) =>
+      JSON.parse(String((ok ? stdout : stderr).mock.calls.at(-1)?.[0])) as unknown;
+    executeCommand.mockReset();
+    for (const args of [
+      ['--auto'],
+      ['--candidate-file', 'a'],
+      ['--host-capabilities', 'read'],
+      ['--task-result', 'a'],
+      ['--shape-file', 'a'],
+      ['--checkout', 'a'],
+    ]) {
+      expect(await main([...next, '--details', ...args])).toBe(1);
+    }
+    expect(executeCommand).not.toHaveBeenCalled();
+    const build = view('build');
+    executeCommand.mockResolvedValue(build);
+    expect(await main([...next, '--details'])).toBe(0);
+    expect(last()).toMatchObject({
+      result: {
+        hostStep: {
+          kind: 'candidate',
+          inputSchema: { properties: { expectedRevision: { const: 2 } } },
+        },
+      },
+    });
+    expect(await main([...next, '--auto'])).toBe(0);
+    expect(JSON.stringify(last())).not.toMatch(
+      /inputSchema|taskRevision|workExecution|trigger|sha256:/,
+    );
+    expect(last()).toMatchObject({
+      result: {
+        detailsArgv: ['repoctopus', 'run', 'next', '--run', 'r', '--details', '--json'],
+        hostStep: {
+          resultTemplate: {
+            checks: [
+              {
+                name: '<check-name>',
+                result: '<passed|failed|unknown>',
+                note: '<actual-observation>',
+                covers: [1],
+              },
+              { covers: [2] },
+            ],
+          },
+        },
+      },
+    });
+    expect(await main(['run', 'next', '--run', 'r', '--auto'])).toBe(0);
+    expect(String(stdout.mock.calls.at(-1)?.[0])).toContain('<check-name>');
+    const input = path.join(root, '修正.json');
+    const submit = [...next, '--candidate-file', input, '--auto'];
+    const invalid = {
+      runId: 'r',
+      expectedRevision: 2,
+      implementationRunnerId: 'builder',
+      checks: [
+        { name: 'lint', result: 'ok', note: '<actual-observation>', covers: [1] },
+        { name: '<check-name>', result: 'passed', note: 'valid', covers: [2] },
+      ],
+    };
+    await writeFile(input, JSON.stringify(invalid));
+    expect(await main(submit)).toBe(1);
+    expect(last(false)).toMatchObject({
+      ok: false,
+      runId: 'r',
+      result: {
+        status: 'needs-correction',
+        errors: [
+          { path: 'checks[0].result', allowed: ['passed', 'failed', 'unknown'] },
+          { path: 'checks[0].note' },
+          { path: 'checks[1].name' },
+        ],
+        hostStep: { kind: 'correct', argv: ['repoctopus', ...submit] },
+      },
+    });
+    await writeFile(input, JSON.stringify({ ...invalid, expectedRevision: 1 }));
+    expect(await main(submit)).toBe(1);
+    expect(last(false)).toMatchObject({ ok: false, result: null });
+    expect(executeCommand.mock.calls.every(([name]) => name === 'run.status')).toBe(true);
+    const waiting = view('shape');
+    waiting.changeLifecycle!.status = 'waiting';
+    waiting.changeLifecycle!.waitCondition = { kind: 'human-decision' } as NonNullable<
+      typeof waiting.changeLifecycle
+    >['waitCondition'];
+    executeCommand.mockReset().mockResolvedValueOnce(waiting).mockResolvedValueOnce({
+      status: 'accepted',
+      currentRequest: true,
+      requiresSubmission: false,
+    });
+    expect(await main([...next, '--details'])).toBe(0);
+    expect(executeCommand.mock.calls.map(([name]) => name)).toEqual(['run.status', 'run.decision']);
+    const active = view('verify', 'invoking');
+    Object.assign(active.state.workExecution!.hostInvocation!, {
+      invocationId: 'active-action',
+      host: { id: 'external:cli:test' },
+      packet: { packetDigest: inputDigest },
+    });
+    const packet = {
+      claim: { runId: 'r' },
+      work: { kind: 'evidence.verify', inputDigest },
+      hostRequirement: { capabilities: [] },
+      context: {
+        layers: [{ kind: 'change-inputs', content: JSON.stringify({ tasks, candidate }) }],
+      },
+    };
+    executeCommand
+      .mockReset()
+      .mockImplementation((name) => Promise.resolve(name === 'run.status' ? active : packet));
+    expect(await main([...next, '--details'])).toBe(1);
+    expect(await main([...next, '--details', '--runner', 'test'])).toBe(0);
+    expect(last()).toMatchObject({
+      result: {
+        executionAcquired: false,
+        hostStep: {
+          inputSchema: { properties: { action: { const: 'active-action' } } },
+          resultTemplate: { action: 'active-action' },
+        },
+      },
+    });
+    await writeFile(
+      input,
+      JSON.stringify({
+        action: 'active-action',
+        status: 'ok',
+        summary: '<actual-summary>',
+        skillsRead: false,
+      }),
+    );
+    expect(await main([...next, '--runner', 'test', '--task-result', input, '--auto'])).toBe(1);
+    expect(last(false)).toMatchObject({
+      result: { status: 'needs-correction', errors: [{ path: 'status' }, { path: 'summary' }] },
+    });
+    expect(executeCommand.mock.calls.map(([name]) => name)).toEqual([
+      'run.status',
+      'run.status',
+      'run.work.content',
+      'run.status',
+      'run.work.content',
+    ]);
+  } finally {
+    stdout.mockRestore();
+    stderr.mockRestore();
+    process.argv = saved;
+    process.exitCode = exit;
+    await removeTemporaryDirectory(root);
+  }
 });

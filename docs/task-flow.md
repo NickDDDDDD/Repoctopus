@@ -1,6 +1,10 @@
 # 从 Shape 到 Archive
 
-在已接入的 Workspace 根目录运行。新 Change 默认使用 `tasks-v1`。读 `result.hostStep.kind` 判断当前要做的事，按 `argv` 逐项传参。读取当前步骤的 `instruction` 和 `inputSchema`，按类型、枚举、条件必填和范围填写 `resultTemplate`，审批使用 `decision.responseTemplate`。只提交填写后的模板。真实权限、跨条目的覆盖和仓库状态由 Runtime 核对。所有文件路径都可替换。优先使用短英文相对路径。中文需求、审批引用、检查观察和总结写进 UTF-8 JSON。遇到真实路径或参数含非 ASCII 字符时，保留原值，使用 `repoctopus.cmd --args-file args.json` 传入 UTF-8 参数数组，省略可执行文件名。无需临时包装脚本。以下示例将本次 Run 的 UTF-8 JSON 放在已忽略的 `.repoctopus/host-tmp/fix-search/`，与 Runtime 记录分开。
+在已接入的 Workspace 根目录运行。新 Change 默认使用 `tasks-v1`。读 `result.hostStep.kind` 判断当前要做的事，按 `argv` 逐项传参。读当前步骤的 `instruction`，按 `resultTemplate` 替换尖括号占位符并保留预填绑定，审批使用 `decision.responseTemplate`。只提交填写后的模板。真实权限、跨条目的覆盖和仓库状态由 Runtime 核对。所有文件路径都可替换。优先使用短英文相对路径。中文需求、审批引用、检查观察和总结写进 UTF-8 JSON。遇到真实路径或参数含非 ASCII 字符时，保留原值，使用 `repoctopus.cmd --args-file args.json` 传入 UTF-8 参数数组，省略可执行文件名。无需临时包装脚本。以下示例将本次 Run 的 UTF-8 JSON 放在已忽略的 `.repoctopus/host-tmp/fix-search/`，与 Runtime 记录分开。
+
+需要核对字段约束时，直接用 `result.detailsArgv` 或运行 `repoctopus.cmd run next --run $run --details --json`，读取 `result.hostStep.inputSchema`。已领取的任务要加原来的 `--runner`。详情只读，不能与 `--auto`、领取或提交组合。查看详情不给予执行权。完整 Run 诊断仍用 `run status`，显式底层命令保留原协议。
+
+文件校验返回 `ok: false` 和 `result.status: "needs-correction"` 时，逐项看 `result.errors`。例如 `checks[0].result` 只接受 `passed`、`failed`、`unknown`。修正原文件中列出的字段，保留其他真实结果，按 `result.hostStep.argv` 重新提交。过期版本、执行者不匹配和外部结果未知时，先核对原 Run，禁止自动重复领取、发布或代填通过。
 
 ## 1. Shape 一次确认范围
 
@@ -66,7 +70,7 @@ $runner = Read-Host '实际复核者 ID'
 repoctopus.cmd run next --run $run --runner $runner --host-capabilities repository.read,process.execute,evidence.write --auto --json
 ```
 
-阅读 packet 里的任务和所有必读 Skill 后，将返回模板的 skillsRead 设为 true。保留 action，填写真实 status 和 summary。成功时每项填写 passed 并核实 evidenceRef 确实指向覆盖该项的候选检查。失败用 failed，不确定用 unknown。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
+阅读 result.context 里的当前任务和 layers 中的所有必读 Skill 后，将返回模板的 skillsRead 设为 true。保留 action，填写真实 status 和 summary。成功时每项填写 passed 并核实 evidenceRef 确实指向覆盖该项的候选检查。失败用 failed，不确定用 unknown。这两种情况省略 entries 并说明阻塞原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
 
 ```powershell
 repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json
