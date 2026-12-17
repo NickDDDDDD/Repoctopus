@@ -169,7 +169,7 @@ it('drives the CLI with a real argument file, collects missing options, and neve
           kind: 'decision',
           argv: null,
           requiredInputs: ['human-decision'],
-          instruction: expect.stringContaining('response.json'),
+          instruction: expect.stringContaining('response.json') as unknown,
         },
       },
     });
