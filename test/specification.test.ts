@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { Context } from '@deepseek-ai/cordis';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 
 import { bootApp, AppBootError } from '../app/boot/boot.js';
@@ -1196,6 +1196,39 @@ Use the official OpenSpec retirement metadata.
       ],
     });
     await context.fiber.dispose();
+  });
+
+  it('shares only live Store checks within one cancellation scope and rejects later drift', async () => {
+    const fixture = await openSpecFixture();
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    const probe = vi.spyOn(fixture.process, 'execute');
+    try {
+      const { signal } = new AbortController();
+      const verify = () => context.specification.verifyRoot(signal);
+      await Promise.all([
+        verify(),
+        verify(),
+        context.specification.verifyRoot(new AbortController().signal),
+      ]);
+      const calls = () => probe.mock.calls.filter(([argv]) => argv[0] === 'context').length;
+      expect(calls()).toBe(2);
+      await verify();
+      expect(calls()).toBe(3);
+      const metadata = '.openspec-store/store.yaml';
+      await write(metadata, 'version: 1\nid: other-store\n', fixture.workspace);
+      await expect(verify()).rejects.toThrow(/metadata id/);
+      await write(metadata, 'version: 1\nid: specification-test\n', fixture.workspace);
+      await verify();
+      expect(calls()).toBe(5);
+    } finally {
+      probe.mockRestore();
+      await context.fiber.dispose();
+    }
   });
 
   it('fails closed for an unregistered Store instead of falling back to nearest or default roots', async () => {

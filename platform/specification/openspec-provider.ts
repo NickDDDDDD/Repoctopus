@@ -369,7 +369,7 @@ export class OpenSpecProvider extends Specification {
   private readonly workspace: string;
   private readonly specificationRoot: SpecificationRoot;
   private readonly process: SpecificationProcessPort;
-  private pendingRootCheck: Promise<void> | undefined;
+  private readonly pendingRootChecks = new Map<AbortSignal | undefined, Promise<void>>();
 
   constructor(context: Context, config: OpenSpecProviderConfig) {
     super(context);
@@ -407,11 +407,16 @@ export class OpenSpecProvider extends Specification {
   }
 
   private async assertRoot(workspace: string, signal?: AbortSignal): Promise<void> {
-    // Concurrent artifact reads share one in-flight probe, never a cached authorization.
-    if (workspace !== this.workspace || signal) return this.checkRoot(workspace, signal);
-    return (this.pendingRootCheck ??= this.checkRoot(workspace).finally(() => {
-      this.pendingRootCheck = undefined;
-    }));
+    // Share only concurrent probes of the same checkout and cancellation scope.
+    // A successful or failed probe is discarded before any caller resumes.
+    if (workspace !== this.workspace) return this.checkRoot(workspace, signal);
+    const active = this.pendingRootChecks.get(signal);
+    if (active) return active;
+    const pending = this.checkRoot(workspace, signal).finally(() => {
+      this.pendingRootChecks.delete(signal);
+    });
+    this.pendingRootChecks.set(signal, pending);
+    return pending;
   }
 
   private async checkRoot(workspace: string, signal?: AbortSignal): Promise<void> {
@@ -1020,17 +1025,19 @@ export class OpenSpecProvider extends Specification {
   ): Promise<SpecificationPlanningContext> {
     const id = changeId.trim();
     if (!id) throw new Error('Specification change id is required');
-    const status = await this.json<StatusResult>(workspace, ['status', '--change', id], signal);
     const definitions = PLANNING_ARTIFACTS;
-    const results = await Promise.all(
-      definitions.map(({ id: artifactId }) =>
-        this.json<InstructionsResult>(
-          workspace,
-          ['instructions', artifactId, '--change', id],
-          signal,
+    const [status, results] = await Promise.all([
+      this.json<StatusResult>(workspace, ['status', '--change', id], signal),
+      Promise.all(
+        definitions.map(({ id: artifactId }) =>
+          this.json<InstructionsResult>(
+            workspace,
+            ['instructions', artifactId, '--change', id],
+            signal,
+          ),
         ),
       ),
-    );
+    ]);
     const artifacts = results.map((result, index) => {
       const { id: expectedId, kind } = definitions[index]!;
       if (

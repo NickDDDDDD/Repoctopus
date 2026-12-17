@@ -3701,6 +3701,7 @@ export class WorkflowRuns extends Service {
     state: RunState,
     signal?: AbortSignal,
     checkPlanning = true,
+    project?: ProjectSnapshot,
   ): Promise<void> {
     const lifecycle = state.changeLifecycle;
     if (!lifecycle || !this.projectInput || state.reconciliationRequired)
@@ -3717,7 +3718,7 @@ export class WorkflowRuns extends Service {
       throw new Error('Settle the current Verify Evidence Attempt before replacing its Work');
     const [previous, current] = await Promise.all([
       this.ctx.runStore.loadProjectSnapshot(state.runId),
-      this.ctx.project.snapshot(this.projectInput),
+      project ?? this.ctx.project.snapshot(this.projectInput),
     ]);
     const observed = await this.bindExecutionWorkspace(state, lifecycle, current);
     if (lifecycle.protocol === 'tasks-v1') {
@@ -8962,10 +8963,10 @@ export class WorkflowRuns extends Service {
     routes: DeliveryIntentV3['businessDeliveries'],
     heads: ReadonlyMap<string, string>,
     policy: DeliveryPolicy,
+    project: ProjectSnapshot,
   ): Promise<void> {
     const lifecycle = state.changeLifecycle!;
     if ((!lifecycle.scope && !lifecycle.buildProtocol?.planEvidence) || routes.length === 0) return;
-    const project = await this.ctx.project.snapshot(this.projectInput!);
     const observed = await this.bindExecutionWorkspace(state, lifecycle, project);
     await Promise.all(
       routes.map(async ({ repositoryId, sourceBranch, targetBranch }) => {
@@ -9131,10 +9132,8 @@ export class WorkflowRuns extends Service {
         lifecycle.buildProtocol?.workspaceCheckpoint,
         input.policy.publication.remote,
       );
-      const publicationCheckpoint = createArchivePublicationCheckpoint(
-        await this.ctx.project.snapshot(this.projectInput!),
-        intent,
-      );
+      const publicationProject = await this.ctx.project.snapshot(this.projectInput!);
+      const publicationCheckpoint = createArchivePublicationCheckpoint(publicationProject, intent);
       const businessHeads = new Map(
         publicationCheckpoint.repositories.map(({ repositoryId, head }) => [repositoryId, head]),
       );
@@ -9143,6 +9142,7 @@ export class WorkflowRuns extends Service {
         intent.businessDeliveries,
         businessHeads,
         input.policy,
+        publicationProject,
       );
       const archiveInput = createArchiveDeliveryInput({
         runId: input.runId,
@@ -9200,10 +9200,8 @@ export class WorkflowRuns extends Service {
             )
               throw new Error('Archive Evidence changed before preflight commit');
             await this.verifyIntegratedTargets(latest);
-            const checkpoint = createArchivePublicationCheckpoint(
-              await this.ctx.project.snapshot(this.projectInput!),
-              intent,
-            );
+            const currentProject = await this.ctx.project.snapshot(this.projectInput!);
+            const checkpoint = createArchivePublicationCheckpoint(currentProject, intent);
             if (checkpoint.digest !== archiveInput.publicationCheckpoint.digest)
               throw new Error('Archive publication coordinates changed during preflight');
             await this.inspectBusinessPublicationScopes(
@@ -9211,6 +9209,7 @@ export class WorkflowRuns extends Service {
               intent.businessDeliveries,
               businessHeads,
               input.policy,
+              currentProject,
             );
             if (
               replacing &&
@@ -9273,29 +9272,27 @@ export class WorkflowRuns extends Service {
   ): Promise<T> {
     return this.coordinator.withArchiveEffectAuthority(state, async (latest) => {
       await this.verifyIntegratedTargets(latest);
-      await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, false);
-      if (
+      const closing =
         latest.changeLifecycle!.currentWork?.kind === 'specification.close' &&
         !(await this.ctx.specification.closureExecutionStarted(
           latest.changeLifecycle!.identity.changeId,
-        ))
-      ) {
+        ));
+      // One fresh observation per protected effect. Never carry preflight facts across the lock.
+      const project = await this.ctx.project.snapshot(this.projectInput!);
+      await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, closing, project);
+      if (closing) {
         const archive = latest.changeLifecycle!.archiveDeliveryInput!;
-        const checkpoint = createArchivePublicationCheckpoint(
-          await this.ctx.project.snapshot(this.projectInput!),
-          {
-            schemaVersion: 3,
-            changeId: archive.changeId,
-            changeBranch: archive.changeBranch,
-            businessDeliveries: archive.businessDeliveries,
-            ...(archive.businessSplitReason
-              ? { businessSplitReason: archive.businessSplitReason }
-              : {}),
-          },
-        );
+        const checkpoint = createArchivePublicationCheckpoint(project, {
+          schemaVersion: 3,
+          changeId: archive.changeId,
+          changeBranch: archive.changeBranch,
+          businessDeliveries: archive.businessDeliveries,
+          ...(archive.businessSplitReason
+            ? { businessSplitReason: archive.businessSplitReason }
+            : {}),
+        });
         if (checkpoint.digest !== archive.publicationCheckpoint.digest)
           throw new Error('Archive publication checkpoint changed before protected closure');
-        await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
         const verification = latest.changeLifecycle!.verificationInput!;
         if (verification.schemaVersion === 'host-review-v1') {
           await this.assertArchiveReview(latest, archive.evidenceBundleId);
@@ -9335,7 +9332,8 @@ export class WorkflowRuns extends Service {
         const lifecycle = state.changeLifecycle;
         if (state.reconciliationRequired)
           throw new Error('Archive execution requires workspace reconciliation');
-        await this.assertEvidenceWorkspaceAuthorityCurrent(state, signal, false);
+        const currentProject = await this.ctx.project.snapshot(this.projectInput!);
+        await this.assertEvidenceWorkspaceAuthorityCurrent(state, signal, false, currentProject);
         if (
           lifecycle &&
           state.status === 'running' &&
@@ -9407,10 +9405,7 @@ export class WorkflowRuns extends Service {
               ? { businessSplitReason: archive.businessSplitReason }
               : {}),
           };
-          const checkpoint = createArchivePublicationCheckpoint(
-            await this.ctx.project.snapshot(this.projectInput!),
-            intent,
-          );
+          const checkpoint = createArchivePublicationCheckpoint(currentProject, intent);
           if (checkpoint.digest !== archive.publicationCheckpoint.digest)
             throw new Error(
               'Archive publication checkpoint changed; re-prepare preflight when its original execution has not started',

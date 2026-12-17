@@ -58,25 +58,34 @@ async function optionalGit(cwd: string, args: string[]): Promise<string | null> 
 }
 
 export async function inspectRepository(candidate: string): Promise<RepositorySnapshot | null> {
-  const inside = await optionalGit(candidate, ['rev-parse', '--is-inside-work-tree']);
-  if (inside !== 'true') return null;
-  const topLevel = await optionalGit(candidate, ['rev-parse', '--show-toplevel']);
+  // A single rev-parse gives the worktree boundary and exact HEAD. Do not
+  // consume a partial stdout as a revision on unborn or non-repository paths.
+  const raw = await optionalGit(candidate, [
+    'rev-parse',
+    '--is-inside-work-tree',
+    '--show-toplevel',
+    '--verify',
+    'HEAD',
+  ]);
+  const lines = raw?.split(/\r?\n/u);
+  if (lines?.shift() !== 'true') return null;
+  const head =
+    lines.length >= 2 && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(lines.at(-1)!)
+      ? lines.pop()
+      : undefined;
+  const topLevel = lines.join('\n');
   if (!topLevel) return null;
-  const resolvedCandidate = await realpath(candidate);
-  const resolvedTopLevel = await realpath(topLevel);
+  const [resolvedCandidate, resolvedTopLevel] = await Promise.all([
+    realpath(candidate),
+    realpath(topLevel),
+  ]);
   if (resolvedCandidate.toLowerCase() !== resolvedTopLevel.toLowerCase()) return null;
-
-  const head = await optionalGit(candidate, ['rev-parse', 'HEAD']);
   if (!head) throw new Error(`Git repository has no HEAD commit: ${candidate}`);
-  const branch = await optionalGit(candidate, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
-  const remote = await optionalGit(candidate, ['remote', 'get-url', 'origin']);
-  const statusResult = await execute(
-    'git',
-    ['status', '--porcelain=v2', '-z', '--untracked-files=all'],
-    {
-      cwd: candidate,
-    },
-  );
+  const [branch, remote, statusResult] = await Promise.all([
+    optionalGit(candidate, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
+    optionalGit(candidate, ['remote', 'get-url', 'origin']),
+    execute('git', ['status', '--porcelain=v2', '-z', '--untracked-files=all'], { cwd: candidate }),
+  ]);
   const remoteIdentity = remote ? normalizeRemoteIdentity(remote) : null;
   return {
     id: repositoryId(remoteIdentity, resolvedCandidate),
@@ -111,9 +120,8 @@ export async function snapshotWorkspaceRepositories(options: {
 }): Promise<ProjectSnapshot> {
   const workspaceRoot = await realpath(options.workspaceRoot);
   const repositories: RepositorySnapshot[] = [];
-  for (const configured of [...options.repositories].sort((left, right) =>
-    left.id.localeCompare(right.id),
-  )) {
+  const ordered = [...options.repositories].sort((left, right) => left.id.localeCompare(right.id));
+  const inspectConfigured = async (configured: (typeof ordered)[number]) => {
     let resolved: string;
     try {
       resolved = await realpath(configured.path);
@@ -129,7 +137,14 @@ export async function snapshotWorkspaceRepositories(options: {
         `Configured repository is not a Git repository root: ${configured.id}: ${resolved}`,
       );
     }
-    repositories.push({ ...repository, id: configured.id });
+    return { ...repository, id: configured.id };
+  };
+  // Bound process fan-out on workspaces with many repositories.
+  const batchSize = 3;
+  for (let offset = 0; offset < ordered.length; offset += batchSize) {
+    repositories.push(
+      ...(await Promise.all(ordered.slice(offset, offset + batchSize).map(inspectConfigured))),
+    );
   }
   const workspaceRepository = repositories.find(
     (repository) => repository.id === options.workspaceRepositoryId,

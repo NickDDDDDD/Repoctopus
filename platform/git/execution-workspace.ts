@@ -193,18 +193,31 @@ export async function inspectExecutionCheckout(
   checkoutPath: string,
 ): Promise<ExecutionCheckoutFacts> {
   const resolved = await realpath(checkoutPath);
-  const topLevel = await git(resolved, ['rev-parse', '--show-toplevel']);
+  const [identity, branch, remote] = await Promise.all([
+    git(resolved, [
+      'rev-parse',
+      '--path-format=absolute',
+      '--show-toplevel',
+      '--git-dir',
+      '--git-common-dir',
+      '--verify',
+      'HEAD',
+    ]),
+    git(resolved, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
+    git(resolved, ['remote', 'get-url', 'origin'], true),
+  ]);
+  const [topLevel, gitDirectory, commonDirectory, head, ...extra] = identity?.split(/\r?\n/u) ?? [];
   if (!topLevel || path.resolve(topLevel).toLowerCase() !== resolved.toLowerCase()) {
     throw new Error(`Execution checkout is not a Git repository root: ${checkoutPath}`);
   }
-  const [branch, head, gitDirectory, commonDirectory, remote] = await Promise.all([
-    git(resolved, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
-    git(resolved, ['rev-parse', 'HEAD']),
-    git(resolved, ['rev-parse', '--path-format=absolute', '--git-dir']),
-    git(resolved, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
-    git(resolved, ['remote', 'get-url', 'origin'], true),
-  ]);
-  if (!branch || !head || !gitDirectory || !commonDirectory) {
+  if (
+    !branch ||
+    !head ||
+    !gitDirectory ||
+    !commonDirectory ||
+    extra.length ||
+    !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(head)
+  ) {
     throw new Error(
       `Execution checkout requires branch, HEAD, and Git ownership facts: ${checkoutPath}`,
     );

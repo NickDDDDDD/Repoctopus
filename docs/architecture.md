@@ -45,7 +45,7 @@ CLI / IDE / API Application Plugin
 公共入口都必须经 App Boot。当前已切换的真实调用链为：
 
 ```text
-run start/status/next/verify/record/resume/archive-*
+run start/status/next/verify/record/resume/archive/archive-*
 CLI → App Boot → CommandRouter → run.* Contributor → WorkflowRuns Service
 
 evidence plan/run/status/resume/inspect/clean
@@ -58,7 +58,7 @@ project detect/prepare/review 与 browser/provenance 维护
 CLI → App Boot → CommandRouter → 对应 Contributor → ProjectOnboarding 或 BrowserMaintenance Service
                    detect → 显式 scan root → Git Project Provider
 
-run archive-prepare / archive-publish
+run archive 或分步执行 run archive-prepare / archive-publish
 CLI → App Boot → WorkflowRuns → isolated Specification close
                                 → Business Publication Journal
                                 → Specification prepared/committed/pushed/completed Journal
@@ -107,7 +107,15 @@ Intent 与 Receipt 独立保存在 `.repoctopus/actions/`，但 `RunState.workEx
 
 Project Snapshot reconciliation 区分内容变化和身份变化。HEAD/worktree 内容变化只触发阶段 authority 的精确失效与重验；仓库集合、Project/root、path、remote、branch、拓扑或 diagnostics 等身份变化才设置全局 reconciliation blocker。这样正常提交不会把同一 Change 误判为换了项目，同时真正的执行边界漂移仍然 fail closed。
 
+## 归档时的仓库读取
+
+授权交付会先核对源分支、已验收提交和各仓写入范围。预检和写入预检结果时分别读取项目快照，同一次检查用同一份快照计算发布检查点并绑定执行目录。进入关闭规格和发布分支的受保护区间时重新读仓。每个业务仓推送前仍单独检查目标和授权，外部结果未知时保留原有恢复路径。
+
+Git 使用一次 rev-parse 读取同一目录的根路径和提交，执行目录同时读取 Git 目录和共用目录，保留 linked worktree 的所有权判断。项目快照按仓库 ID 排序，每批最多检查三个仓库。OpenSpec 只在同一工作区和同一取消信号下共用正在进行的根路径核对，完成或失败后都清除。后续调用会重新读取 Store 注册和实际路径。
+
 ## Evidence 与 Gate
+
+tasks-v1 的默认 host-review 使用当前候选和逐项复核记录。下述机器检查协议用于配置了对应检查的项目和旧协议。
 
 Evidence 保持 Attempt、Node Journal、Receipt、Artifact、Bundle 与 Gate Projection 的独立生命周期。Evidence Provider 不能写 Run。WorkflowRuns 在持有 RunStore 转换锁时重新核对 Gate 的 `runId`、`actionId`、`stepId`、`stateVersion`、Profile、多仓输入指纹、freshness 和 trust，然后把接受的 Bundle 与下一状态一同提交。
 

@@ -1,5 +1,7 @@
 # 从 Shape 到 Archive
 
+新 Run 无需选择 Hotfix 或 Full。修复和功能都使用下方六步流程。旧协议中的 Hotfix 在 Open 审批后进入 Build，Full 还包含 Design 阶段。已存在的旧 Run 按原 ID 恢复。
+
 在已接入的 Workspace 根目录运行。新 Change 默认使用 `tasks-v1`。读 `result.hostStep.kind` 判断当前要做的事，按 `argv` 逐项传参。读当前步骤的 `instruction`，按 `resultTemplate` 替换尖括号占位符并保留预填绑定，审批使用 `decision.responseTemplate`。只提交填写后的模板。真实权限、逐项结论和仓库状态由 Runtime 核对。所有文件路径都可替换。优先使用短英文相对路径。中文需求、审批引用、检查观察和总结写进 UTF-8 JSON。遇到真实路径或参数含非 ASCII 字符时，保留原值，使用 `repoctopus.cmd --args-file args.json` 传入 UTF-8 参数数组，省略可执行文件名。无需临时包装脚本。以下示例将本次 Run 的 UTF-8 JSON 放在已忽略的 `.repoctopus/host-tmp/fix-search/`，与 Runtime 记录分开。
 
 需要核对字段约束时，直接用 `result.detailsArgv` 或运行 `repoctopus.cmd run next --run $run --details --json`，读取 `result.hostStep.inputSchema`。已领取的任务要加原来的 `--runner`。详情只读，不能与 `--auto`、领取或提交组合。查看详情不给予执行权。完整 Run 诊断仍用 `run status`，显式底层命令保留原协议。
