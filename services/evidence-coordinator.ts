@@ -683,10 +683,8 @@ export class EvidenceCoordinator extends Service {
     fingerprint: EvidenceFingerprint;
   }> {
     const config = await this.effectiveConfig(profileId, repositoryOverrides);
-    const [fingerprint, plan] = await Promise.all([
-      this.fingerprint(profileId, config, workflowRunId),
-      Promise.resolve(compileEvidenceProfile(config, profileId)),
-    ]);
+    const plan = compileEvidenceProfile(config, profileId);
+    const fingerprint = await this.fingerprint(profileId, config, workflowRunId);
     if (repositoryOverrides !== null) {
       const expectedHeads = new Map(
         repositoryOverrides.flatMap((repository) =>

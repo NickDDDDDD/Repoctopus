@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { previewWorkSkills } from '../app/cli/skill-preview.js';
 import { bootProjectComposition } from '../app/boot/bootstrap.js';
 
 const productRoot = path.resolve(import.meta.dirname, '..');
@@ -25,10 +26,10 @@ describe('Repoctopus self bootstrap', () => {
       );
       await app.context.loader.await();
       const after = app.context.loader.resolve('evidence-command-local').fiber?.uid;
-      const result = await app.context.commandRouter.execute<
-        { profileId: string },
-        { plan: { profileId: string; nodes: readonly unknown[] } }
-      >('evidence.plan', { profileId: 'verify' });
+      await expect(
+        app.context.commandRouter.execute('evidence.plan', { profileId: 'verify' }),
+      ).rejects.toThrow(/Unknown evidence profile/);
+      const preview = await previewWorkSkills(app.context, productRoot);
 
       expect(before).toBeDefined();
       expect(after).toBeDefined();
@@ -47,8 +48,14 @@ describe('Repoctopus self bootstrap', () => {
           }),
         ]),
       );
-      expect(result.plan).toMatchObject({ profileId: 'verify' });
-      expect(result.plan.nodes.length).toBeGreaterThan(0);
+      const verify = preview.works.find(({ kind }) => kind === 'evidence.verify');
+      expect(verify?.variants[0]?.layers).toContainEqual(
+        expect.objectContaining({
+          name: 'repoctopus-team-verify',
+          source: 'project-agents',
+          role: 'team-guidance',
+        }),
+      );
       expect(app.context.get('consistencyReconciler')).toBeDefined();
     } finally {
       await app.close();
