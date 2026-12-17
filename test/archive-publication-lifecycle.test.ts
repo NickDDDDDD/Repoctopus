@@ -1394,7 +1394,10 @@ describe('Archive publication terminal lifecycle', () => {
           archivePhaseContext(closure.provider),
         );
         const observedEvidence = await app.context.evidenceCoordinator.plan('verification');
-        if (driftKind === 'derived')
+        if (
+          driftKind === 'derived' &&
+          preflight.verificationInput?.schemaVersion !== 'host-review-v1'
+        )
           observedEvidence.fingerprint.digest =
             preflight.verificationInput!.evidenceProfile.fingerprintDigest;
         vi.spyOn(app.context.evidenceCoordinator, 'assessBundleInputs').mockResolvedValue('drift');

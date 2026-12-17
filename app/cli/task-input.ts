@@ -30,17 +30,18 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
       runId: z.literal(status.state.runId),
       expectedRevision: z.literal(lifecycle.revision),
       implementationRunnerId: lifecycle.scope?.requireIndependentReview ? text : text.optional(),
+      summary: text.optional(),
       checks: z
         .array(
           z.strictObject({
             name: text.max(512),
-            result: z.enum(['passed', 'failed', 'unknown']),
+            result: z.enum(['passed', 'failed', 'unknown', 'not-run', 'timeout']),
             note: text,
-            covers: count > 1 ? covers : covers.optional(),
+            covers: covers.optional(),
             reuseReason: text.optional(),
           }),
         )
-        .min(1),
+        .default([]),
     });
   }
   return z.strictObject({
@@ -50,19 +51,20 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
       (raw) => raw ?? {},
       z.strictObject({
         implementationRunnerId: lifecycle.scope?.requireIndependentReview ? text : text.optional(),
+        summary: text.optional(),
         taskIds: strings,
         commits: z.array(z.strictObject({ repositoryId: text, head: text })).min(1),
         checks: z
           .array(
             z.strictObject({
               name: text,
-              result: z.enum(['passed', 'failed', 'unknown']),
+              result: z.enum(['passed', 'failed', 'unknown', 'not-run', 'timeout']),
               note: text,
-              acceptanceIds: strings,
+              acceptanceIds: z.array(text).default([]),
               reuseReason: text.optional(),
             }),
           )
-          .min(1),
+          .default([]),
       }),
     ),
   });

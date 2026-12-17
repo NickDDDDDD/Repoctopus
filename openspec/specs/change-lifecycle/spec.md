@@ -6,6 +6,25 @@
 
 ## Requirements
 
+### Requirement: 当前任务按复核结果验收
+
+tasks-v1 MUST 对修复和功能使用同一套 proposal、规格增量、design 和 tasks。默认 host-review MUST 将实际判断交给 Verifier，Runtime 核对当前提交、授权、执行者和逐项结论。只有配置了机器检查时才要求对应的计划、指纹和执行证据。
+
+#### Scenario: 候选没有机器检查或记录了失败
+
+- **WHEN** Builder 提交授权范围内的干净提交，未报告检查或报告了失败、未运行、超时或未知
+- **THEN** Runtime 允许进入 Verify，Verifier 根据代码和实际行为逐项给出理由，缺失结论、过期候选或未通过的团队必检不能进入 Archive
+
+#### Scenario: 宿主一次提交授权交付
+
+- **WHEN** 已确认当前交付预览且归档只使用内置动作
+- **THEN** Runtime 在同一条调用内按顺序执行预检、关闭和发布，保留各自的恢复点，遇到未知副作用或扩展动作时暂停
+
+#### Scenario: 在当前任务恢复或停止
+
+- **WHEN** 操作者预览并确认恢复到 Verify、结算到 Archive 或本地结束
+- **THEN** 复用当前授权提交或有效复核，沿用真实校验，本地结束记录未决事项且不声称归档完成
+
 ### Requirement: 每个活动 Change 使用唯一权威 Run
 
 Repoctopus MUST 为一个 Workspace 中的一个 change 建立至多一个权威 Change Run，并由稳定 `runId` 和该 Run 的版本化事实唯一表达阶段、执行状态、当前工作、等待条件、阻塞原因和合法下一步；调用方不得提供 lifecycle generation 或选择替代 Run，Specification、Delivery、CLI、Dashboard 和 Telemetry 不得建立平行的 change 生命周期。
@@ -207,7 +226,7 @@ Change lifecycle MUST 区分 pending Task、Runtime Work Outcome 形成的 compl
 
 ### Requirement: Verify 到 Archive 受 Acceptance Gate 保护
 
-Change lifecycle MUST 只接受绑定当前 Verification Input、完整 Acceptance Set 和 coverage plan 的 satisfied Evidence Gate；Task revision 全部完成、Profile 节点总体成功或 Bundle identity 单独匹配均不足以触发 `Verify → Archive`。
+旧协议和配置机器检查的 Change lifecycle MUST 只接受绑定当前 Verification Input、完整 Acceptance Set 和 coverage plan 的 satisfied Evidence Gate；Task revision 全部完成、Profile 节点总体成功或 Bundle identity 单独匹配均不足以触发 `Verify → Archive`。
 
 #### Scenario: 弱 Profile 通过
 

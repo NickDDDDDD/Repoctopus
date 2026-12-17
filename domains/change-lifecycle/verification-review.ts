@@ -4,7 +4,10 @@ export interface VerificationReview {
   schemaVersion: 1;
   kind: 'verification-review';
   inputDigest: string;
-  entries: readonly { acceptanceId: string; status: 'passed'; evidenceRef: string }[];
+  entries: readonly ({ acceptanceId: string; status: 'passed' } & (
+    | { reason: string }
+    | { evidenceRef: string }
+  ))[];
 }
 
 function record(value: unknown, keys: string[]): value is Record<string, unknown> {
@@ -22,7 +25,8 @@ export function assertVerificationReview(
   value: unknown,
   digest: string,
   ids: readonly string[],
-  checks?: readonly { name: string; acceptanceIds: readonly string[] }[],
+  checks?: readonly { name: string; result?: string; acceptanceIds: readonly string[] }[],
+  policy: 'review' | 'legacy-handoff' = 'review',
 ): asserts value is VerificationReview {
   const remaining = new Set(ids);
   if (
@@ -43,10 +47,11 @@ export function assertVerificationReview(
   const errors: string[] = [];
   for (const entry of value.entries) {
     if (
-      !record(entry, ['acceptanceId', 'status', 'evidenceRef']) ||
+      (!record(entry, ['acceptanceId', 'status', 'evidenceRef']) &&
+        !(policy === 'review' && checks && record(entry, ['acceptanceId', 'status', 'reason']))) ||
       typeof entry.acceptanceId !== 'string'
     ) {
-      errors.push('Verify entries require acceptanceId, status and evidenceRef');
+      errors.push('Verify entries require acceptanceId, status and reason or evidenceRef');
       continue;
     }
     const id = entry.acceptanceId;
@@ -62,6 +67,15 @@ export function assertVerificationReview(
       errors.push(
         `Verify requires a passed result for ${id}. Report failures or unknowns as blockers.`,
       );
+    if ('reason' in entry) {
+      if (
+        typeof entry.reason !== 'string' ||
+        !entry.reason.trim() ||
+        entry.reason.trim() === '<actual-reason>'
+      )
+        errors.push('Verify requires a reason for ' + id);
+      continue;
+    }
     if (
       typeof entry.evidenceRef !== 'string' ||
       !entry.evidenceRef.trim() ||
@@ -70,7 +84,12 @@ export function assertVerificationReview(
       errors.push(`Verify requires a nonempty evidenceRef (max 512 characters) for ${id}`);
     else if (
       checks &&
-      !checks.some((c) => c.name === entry.evidenceRef && c.acceptanceIds.includes(id))
+      !checks.some(
+        (c) =>
+          c.name === entry.evidenceRef &&
+          (!c.result || c.result === 'passed') &&
+          c.acceptanceIds.includes(id),
+      )
     )
       errors.push(`Verify evidenceRef must name a candidate check covering ${id}`);
   }

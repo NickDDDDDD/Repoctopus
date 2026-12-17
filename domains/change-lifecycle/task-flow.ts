@@ -14,7 +14,7 @@ import type {
   RunStatus,
   ChangePhase,
 } from './transition.js';
-import type { VerificationInput } from './verification-input.js';
+import type { VerificationBinding } from './verification-input.js';
 import { runtimeWritePathMatches } from './work-guard.js';
 
 type Digest = `sha256:${string}`;
@@ -124,7 +124,14 @@ export type TaskObservation =
       expectedRevision: number;
       candidate: TaskCandidate;
       work: WorkDescriptor;
-      verificationInput: VerificationInput;
+      verificationInput: VerificationBinding;
+    }
+  | {
+      kind: 'tasks-reviewed';
+      expectedRevision: number;
+      inputDigest: Digest;
+      workId: string;
+      review: NonNullable<ChangeLifecycleState['hostReview']>;
     }
   | {
       kind: 'tasks-rework';
@@ -279,6 +286,7 @@ export function reduceTasks(
       delete revised.workspaceIntent;
       delete revised.planningDigest;
       delete revised.verificationInput;
+      delete revised.hostReview;
       delete revised.candidate;
       delete revised.rework;
       revised.tasks = [];
@@ -321,7 +329,26 @@ export function reduceTasks(
         throw new Error('Verification requires the original approved Tasks');
       const verify = next('verify');
       delete verify.rework;
+      delete verify.hostReview;
       return { ...verify, candidate, tasks, verificationInput, currentWork: work };
+    }
+    case 'tasks-reviewed': {
+      const work = current.currentWork;
+      if (
+        current.phase !== 'verify' ||
+        current.status !== 'running' ||
+        !current.candidate ||
+        current.verificationInput?.schemaVersion !== 'host-review-v1' ||
+        current.verificationInput.digest !== observation.inputDigest ||
+        work?.kind !== 'evidence.verify' ||
+        work.inputDigest !== observation.inputDigest ||
+        work.workId !== observation.workId ||
+        observation.review.id !== 'review-' + observation.review.report.sha256 ||
+        !observation.review.report.redacted ||
+        observation.review.report.artifactType !== 'verification-report'
+      )
+        throw new Error('Review does not match active Verify task');
+      return { ...next('archive'), hostReview: observation.review };
     }
     case 'tasks-rework': {
       if (
@@ -344,7 +371,9 @@ export function reduceTasks(
         commits: current.candidate.commits,
         reusableChecks: current.candidate.checks.filter(
           (check) =>
-            check.result === 'passed' && !check.acceptanceIds.some((id) => affected.has(id)),
+            check.result === 'passed' &&
+            check.acceptanceIds.length > 0 &&
+            !check.acceptanceIds.some((id) => affected.has(id)),
         ),
       };
       delete build.verificationInput;

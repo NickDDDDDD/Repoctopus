@@ -566,6 +566,8 @@ describe('Evidence workspace recovery', () => {
       evidence: { status: 'current', changedIdentities: [] },
     })!;
     const verification = status.state.changeLifecycle!.verificationInput!;
+    if (verification.schemaVersion === 'host-review-v1')
+      throw new Error('Expected machine profile');
     const work = createLifecyclePhaseWork({
       runId: f.input.state.runId,
       checkEpoch: 1,

@@ -122,11 +122,11 @@ export async function withManagedWorkspace(
       result.ok &&
       !parsed.flags.has('details') &&
       record.runId === runId &&
-      ['run archive-publish', 'run next', 'run resume'].includes(command)
+      ['run archive', 'run archive-publish', 'run next', 'run resume'].includes(command)
     ) {
       const output = result.result;
       const value = (
-        command === 'run archive-publish' &&
+        ['run archive', 'run archive-publish'].includes(command) &&
         output &&
         typeof output === 'object' &&
         'value' in output
@@ -137,10 +137,9 @@ export async function withManagedWorkspace(
         state?: { status?: string };
         worktreeCleanup?: unknown;
       } | null;
-      const ready =
-        command === 'run archive-publish'
-          ? value?.worktreeCleanupRunId === record.runId
-          : value?.state?.status === 'completed';
+      const ready = ['run archive', 'run archive-publish'].includes(command)
+        ? value?.worktreeCleanupRunId === record.runId
+        : value?.state?.status === 'completed';
       if (value && ready) {
         try {
           value.worktreeCleanup = await cleanup(record, true);

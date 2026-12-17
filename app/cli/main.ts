@@ -3,6 +3,7 @@ import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/legacy-
 import { withManagedWorkspace } from './worktree.js';
 import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
 import { recoverArchive } from '../../services/archive-upgrade.js';
+import { reviewAuthorizedArchive } from './authorized-archive.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
@@ -201,6 +202,7 @@ const COMMANDS = new Set([
   'run diagnose',
   'run next',
   'run verify',
+  'run archive',
   'run archive-prepare',
   'run archive-publish',
   'run work-claim',
@@ -240,7 +242,9 @@ function renderCliHelp(command: string): string {
   if (command === 'spec create')
     return 'Usage: repoctopus spec create --change <id> [--workspace <directory>] [--json]\nCreate a spec-driven OpenSpec change. Existing changes are preserved.';
   if (command === 'run start')
-    return 'Usage: repoctopus run start --change <id> --target <branch> [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
+    return 'Usage: repoctopus run start --change <id> --target <branch> [--auto] [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
+  if (command === 'run archive')
+    return 'Usage: repoctopus run archive --run <id> --intent <file> --confirm-publish <revision> [--agent-host <host>] [--token-usage-file <file>] [--json]\nOnly after explicit authorization of the delivery preview. Stops for custom Work or reconciliation.';
   if (command === 'run recover')
     return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--evidence-file <json>] [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
@@ -291,6 +295,7 @@ const CLI_FLAGS = new Set([
   'run',
   'attempt',
   'work-attempt',
+  'confirm-publish',
   'agent-host',
   'confirm-git-handoff',
   'token-usage-file',
@@ -396,6 +401,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
       'delegation-stage',
     ],
   ],
+  ['run archive', ['run', 'intent', 'confirm-publish']],
   ['run archive-prepare', ['run', 'intent']],
   ['run archive-publish', ['run']],
   ['delivery status', ['change']],
@@ -435,9 +441,10 @@ function preflightCli(parsed: ParsedArguments): void {
     );
   if (
     parsed.flags.has('auto') &&
-    (!['run next', 'run work-outcome'].includes(command) || parsed.flags.get('auto') !== true)
+    (!['run next', 'run work-outcome', 'run start'].includes(command) ||
+      parsed.flags.get('auto') !== true)
   )
-    throw new Error('Use --auto only with run next or run work-outcome');
+    throw new Error('Use --auto only with run start, run next or run work-outcome');
   if (
     parsed.flags.has('task-result') &&
     (command !== 'run next' ||
@@ -478,6 +485,8 @@ function preflightCli(parsed: ParsedArguments): void {
     !['run upgrade-check', 'run recover-design'].includes(command)
   )
     throw new Error('Use --reviewed-targets only with run upgrade-check or run recover-design');
+  if (parsed.flags.has('confirm-publish') && command !== 'run archive')
+    throw new Error('Use --confirm-publish only with run archive');
   if (parsed.flags.has('protocol') && (command !== 'run start' || !parsed.flags.has('change')))
     throw new Error('Use --protocol with run start --change');
   if (
@@ -1466,6 +1475,48 @@ async function evidenceClean(parsed: ParsedArguments): Promise<CliEnvelope<unkno
   }
 }
 
+async function isolationSelection(
+  parsed: ParsedArguments,
+  config: EffectiveProjectConfig,
+  snapshot: ProjectSnapshot,
+  changes: readonly string[],
+  changeId: string,
+  target?: string,
+  explicit?: ReturnType<typeof parseExecutionIsolation>,
+) {
+  if (snapshot.diagnostics.length)
+    throw new Error('Resolve repository diagnostics before selecting isolation');
+  const checkouts = await Promise.all(
+    snapshot.repositories.map(({ path }) => inspectExecutionCheckout(path)),
+  );
+  const dirtyRepositoryIds = snapshot.repositories
+    .filter((repo) => repo.worktree.dirty)
+    .map((repo) => repo.id);
+  const otherChanges = changes.filter((name) => name !== changeId).sort();
+  const source = snapshot.repositories.find(
+    ({ id }) => id === config.shared.workspace.repositoryId,
+  )?.branch;
+  const protectedSource =
+    !source ||
+    isProtectedBranch(
+      source,
+      normalizeProtectedBranchPatterns(
+        config.shared.delivery?.checkpoint.protectedBranches ?? [],
+        target,
+      ),
+    );
+  const result = selectExecutionIsolation({
+    ...(explicit ? { explicit } : {}),
+    parallel: booleanFlag(parsed, 'parallel'),
+    isolationRequested: booleanFlag(parsed, 'isolation-requested'),
+    dirtyRepositoryIds,
+    otherChanges,
+    linkedCheckout: checkouts.some((checkout) => !!checkout.worktreeId),
+    protectedSource,
+  });
+  return { result, dirtyRepositoryIds, otherChanges };
+}
+
 async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change', { required: true })!;
@@ -1480,36 +1531,15 @@ async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknow
       deliveryProject(app, { workspace, config }),
       app.context.specification.activeChanges(),
     ]);
-    if (snapshot.diagnostics.length)
-      throw new Error('Resolve repository diagnostics before selecting isolation');
-    const checkouts = await Promise.all(
-      snapshot.repositories.map(({ path }) => inspectExecutionCheckout(path)),
+    const { result, dirtyRepositoryIds, otherChanges } = await isolationSelection(
+      parsed,
+      config,
+      snapshot,
+      changes,
+      changeId,
+      target,
+      explicit,
     );
-    const dirtyRepositoryIds = snapshot.repositories
-      .filter((repo) => repo.worktree.dirty)
-      .map((repo) => repo.id);
-    const otherChanges = changes.filter((name) => name !== changeId).sort();
-    const source = snapshot.repositories.find(
-      ({ id }) => id === config.shared.workspace.repositoryId,
-    )?.branch;
-    const protectedSource =
-      !source ||
-      isProtectedBranch(
-        source,
-        normalizeProtectedBranchPatterns(
-          config.shared.delivery?.checkpoint.protectedBranches ?? [],
-          target,
-        ),
-      );
-    const result = selectExecutionIsolation({
-      ...(explicit ? { explicit } : {}),
-      parallel: booleanFlag(parsed, 'parallel'),
-      isolationRequested: booleanFlag(parsed, 'isolation-requested'),
-      dirtyRepositoryIds,
-      otherChanges,
-      linkedCheckout: checkouts.some((checkout) => !!checkout.worktreeId),
-      protectedSource,
-    });
     return successEnvelope({
       command: 'run isolation',
       result: { ...result, dirtyRepositoryIds, otherChanges },
@@ -1534,6 +1564,9 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     throw new Error(
       'Remove --mode hotfix. New repairs use the same spec-driven Shape as other changes.',
     );
+  const auto = booleanFlag(parsed, 'auto');
+  if (auto && (!changeId || protocol === 'legacy'))
+    throw new Error('Use --auto with a new tasks-v1 Change');
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
@@ -1544,6 +1577,35 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     if (changeId) {
       const config = await loadProjectConfig(workspace);
       const projectSnapshot = await deliveryProject(app, { workspace, config });
+      const requested = parsed.flags.has('isolation')
+        ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
+        : undefined;
+      const changes = auto ? await app.context.specification.activeChanges() : [];
+      const isolation = auto
+        ? await isolationSelection(
+            parsed,
+            config,
+            projectSnapshot,
+            changes,
+            changeId,
+            targetBranch!,
+            requested,
+          )
+        : undefined;
+      if (isolation && !isolation.result.selection)
+        return successEnvelope({
+          command: 'run start',
+          result: {
+            hostStep: {
+              kind: 'isolation',
+              ...isolation.result,
+              dirtyRepositoryIds: isolation.dirtyRepositoryIds,
+              otherChanges: isolation.otherChanges,
+            },
+          },
+          nextActions: ['Choose an available --isolation before starting the Change.'],
+        });
+      const selected = isolation?.result.selection ?? requested;
       const result = await app.context.commandRouter.execute<
         {
           workspaceId: string;
@@ -1596,19 +1658,22 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         ...(parsed.flags.has('tdd-mode')
           ? { tddMode: stringFlag(parsed, 'tdd-mode', { required: true }) as BuildTddMode }
           : {}),
-        ...(parsed.flags.has('isolation')
-          ? {
-              isolation: parseExecutionIsolation(
-                stringFlag(parsed, 'isolation', { required: true }),
-              ),
-            }
-          : {}),
+        ...(selected ? { isolation: selected } : {}),
         protectedBranches: config.shared.delivery?.checkpoint.protectedBranches ?? [],
       });
+      const specification =
+        auto && result.value.changeLifecycle?.phase === 'shape'
+          ? changes.includes(changeId)
+            ? await app.context.specification.planningContext(changeId)
+            : await app.context.commandRouter.execute('specification.create', { changeId })
+          : undefined;
       return successEnvelope({
         command: 'run start',
         runId: result.value.state.runId,
-        result: taskView(result.value),
+        result: {
+          ...taskView(result.value),
+          ...(auto ? { isolation: isolation?.result, specification } : {}),
+        },
         diagnostics: [
           ...result.diagnostics,
           ...continuationDiagnostics(result.value.continuation),
@@ -1882,14 +1947,29 @@ async function archiveRuntimeInputs(parsed: ParsedArguments) {
   return { workspace, config, policy };
 }
 
-async function runArchivePrepare(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+async function archiveMetrics(parsed: ParsedArguments, runId: string) {
+  const declaredHost = stringFlag(parsed, 'agent-host');
+  const agentHost = archiveAgentHost(declaredHost);
+  if (declaredHost && !agentHost) throw new Error('Unsupported Archive Agent host');
+  const usageFile =
+    stringFlag(parsed, 'token-usage-file') ?? process.env.REPOCTOPUS_RUN_TOKEN_USAGE_FILE?.trim();
+  const totalTokens = usageFile
+    ? parseArchiveTokenTotal(await readJsonFile(usageFile), runId)
+    : null;
+  return { agentHost, totalTokens };
+}
+
+async function runArchivePrepare(
+  parsed: ParsedArguments,
+  publish = false,
+): Promise<CliEnvelope<unknown>> {
   if (parsed.flags.has('attempt')) {
     throw new Error(
       'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
     );
   }
-  const attemptId = stringFlag(parsed, 'evidence-attempt', { required: true })!;
-  const { workspace, intent, policy } = await deliveryInputs(parsed);
+  let attemptId = publish ? '' : stringFlag(parsed, 'evidence-attempt', { required: true })!;
+  const { workspace, intent, policy, config } = await deliveryInputs(parsed);
   rejectPlaceholders({
     'changeBranch.remoteOid': intent.changeBranch.remoteOid,
     'businessSplitReason.summary': intent.businessSplitReason?.summary,
@@ -1903,7 +1983,26 @@ async function runArchivePrepare(parsed: ParsedArguments): Promise<CliEnvelope<u
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
+    const router = app.context.commandRouter;
+    const metrics = publish ? await archiveMetrics(parsed, runId) : undefined;
+    if (publish) {
+      const current = await readRun(router, runId);
+      const lifecycle = current.changeLifecycle;
+      if (
+        lifecycle?.protocol !== 'tasks-v1' ||
+        !lifecycle.candidate ||
+        lifecycle.phase !== 'archive' ||
+        lifecycle.currentWork ||
+        current.state.reconciliationRequired ||
+        !lifecycle.evidence.latestAttemptId ||
+        String(lifecycle.revision) !== stringFlag(parsed, 'confirm-publish', { required: true })
+      )
+        throw new Error(
+          'Stale or unavailable publication preview. Resume this Run and review its current delivery intent.',
+        );
+      attemptId = lifecycle.evidence.latestAttemptId;
+    }
+    const result = await router.execute<unknown, RuntimeResult<RunStatusView>>(
       'run.archive.prepare',
       {
         runId,
@@ -1912,6 +2011,47 @@ async function runArchivePrepare(parsed: ParsedArguments): Promise<CliEnvelope<u
         policy,
       },
     );
+    if (publish) {
+      const executor = {
+        actorId: userInfo().username,
+        runnerId: 'runtime:authorized-archive',
+        source: 'cli' as const,
+        authenticated: true,
+      };
+      let view = result.value;
+      const digest = view.changeLifecycle?.archiveDeliveryInput?.digest;
+      const diagnostics = [...result.diagnostics];
+      let value;
+      for (const kind of ['specification.close', 'delivery.publish'] as const) {
+        if (!digest || !(await reviewAuthorizedArchive(router, view, kind, digest, executor))) {
+          view = await readRun(router, runId);
+          break;
+        }
+        const executed = await router.execute<unknown, RuntimeResult<ExecuteArchiveDeliveryResult>>(
+          'run.archive.publish',
+          {
+            runId,
+            policy,
+            project: await deliveryProject(app, { workspace, config }),
+            executor,
+            attempt: 1,
+            ...metrics,
+          },
+        );
+        diagnostics.push(...executed.diagnostics);
+        view = executed.value.run;
+        const { stage, branchHandoff, worktreeCleanupRunId } = executed.value;
+        value = { stage, branchHandoff, worktreeCleanupRunId };
+        if (stage !== 'specification-closed') break;
+      }
+      return successEnvelope({
+        command: 'run archive',
+        runId,
+        result: { ...taskView(view), value },
+        diagnostics,
+        nextActions: nextActions(view),
+      });
+    }
     return successEnvelope({
       command: 'run archive-prepare',
       runId,
@@ -1936,14 +2076,7 @@ async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<u
   const attempt = integerFlag(parsed, 'work-attempt', { fallback: 1, minimum: 1 })!;
   const { workspace, config, policy } = await archiveRuntimeInputs(parsed);
   const runId = stringFlag(parsed, 'run', { required: true })!;
-  const declaredHost = stringFlag(parsed, 'agent-host');
-  const agentHost = archiveAgentHost(declaredHost);
-  if (declaredHost && !agentHost) throw new Error('Unsupported Archive Agent host');
-  const usageFile =
-    stringFlag(parsed, 'token-usage-file') ?? process.env.REPOCTOPUS_RUN_TOKEN_USAGE_FILE?.trim();
-  const totalTokens = usageFile
-    ? parseArchiveTokenTotal(await readJsonFile(usageFile), runId)
-    : null;
+  const { agentHost, totalTokens } = await archiveMetrics(parsed, runId);
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const project = await deliveryProject(app, { workspace, config });
@@ -2896,6 +3029,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run status') return runStatus(parsed);
   if (command === 'run next') return runNext(parsed);
   if (command === 'run verify') return runVerify(parsed);
+  if (command === 'run archive') return runArchivePrepare(parsed, true);
   if (command === 'run archive-prepare') return runArchivePrepare(parsed);
   if (command === 'run archive-publish') return runArchivePublish(parsed);
   if (command === 'run work-claim') return runWorkClaim(parsed);
@@ -2922,6 +3056,9 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
       runId,
       to,
       actor: userInfo().username,
+      ...(parsed.flags.has('runner')
+        ? { implementationRunnerId: stringFlag(parsed, 'runner', { required: true })! }
+        : {}),
       ...(confirm && reason ? { confirm, reason } : {}),
       ...(file
         ? { evidence: (await readJsonFile(file)) as NonNullable<RecoveryRequest['evidence']> }
@@ -2950,7 +3087,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     }
     const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
     try {
-      const result = await app.context.workflowRuns.recoverLegacy(input);
+      const result = await app.context.workflowRuns.recoverRun(input);
       return successEnvelope({
         command,
         runId,
@@ -3049,7 +3186,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
   }
   const projection = changeProjection(envelope.result);
   const handoff =
-    envelope.command === 'run archive-publish' && envelope.ok
+    ['run archive', 'run archive-publish'].includes(envelope.command) && envelope.ok
       ? (
           envelope.result as
             | { value?: { branchHandoff?: Parameters<typeof renderBranchHandoff>[0] } }

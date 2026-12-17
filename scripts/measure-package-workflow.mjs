@@ -6,7 +6,7 @@ export function measureWorkflow(commands) {
   const isCli = ({ argv }) => /(?:^|[\\/])repoctopus\.js$/u.test(argv[0]);
   const action = (name) => (item) => isCli(item) && item.argv[1] === 'run' && item.argv[2] === name;
   const start = commands.findIndex(action('start'));
-  const end = commands.findIndex(action('archive-prepare'));
+  const end = commands.findIndex((c) => action('archive-prepare')(c) || action('archive')(c));
   assert(start >= 0 && end > start, 'Missing run start or archive-prepare boundary');
   const window = commands.slice(start, end + 1);
   const time = ({ startedAt }) =>
@@ -35,5 +35,19 @@ export function measureWorkflow(commands) {
       result.nodeCheckMs += item.elapsedMs;
     }
   }
-  return { ...result, engineeringMs: result.gitMs + result.nodeCheckMs };
+  const totals = { ...result, engineeringMs: result.gitMs + result.nodeCheckMs };
+  if (!action('archive')(commands[end])) return totals;
+  return {
+    ...totals,
+    throughPublication: true,
+    diagnosticCalls: window.filter(
+      (item) =>
+        action('status')(item) ||
+        action('resume')(item) ||
+        (isCli(item) && item.argv.includes('--details')),
+    ).length,
+    steps: window
+      .filter(isCli)
+      .map((item) => ({ command: item.argv[2], elapsedMs: item.elapsedMs })),
+  };
 }

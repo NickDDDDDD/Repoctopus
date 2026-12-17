@@ -214,7 +214,10 @@ try {
       hotfixUpgrade,
       gitPublication,
       revisedDesign,
-      hostReview: process.argv[3] === '--host-review' || recover === 'archive',
+      hostReview:
+        process.argv[3] === '--tasks-hotfix' ||
+        process.argv[3] === '--host-review' ||
+        recover === 'archive',
       ...ready,
     }),
   );

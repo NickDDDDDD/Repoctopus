@@ -2,6 +2,7 @@ import type { SpecificationTask } from '../specification/types.js';
 import { approvedAcceptanceSet } from './acceptance-coverage.js';
 
 export interface TaskCandidate {
+  summary?: string;
   checks: readonly CandidateCheck[];
   implementationRunnerId?: string;
   commits: readonly { repositoryId: string; head: string }[];
@@ -10,7 +11,7 @@ export interface TaskCandidate {
 
 export interface CandidateCheck {
   name: string;
-  result: 'passed' | 'failed' | 'unknown';
+  result: 'passed' | 'failed' | 'unknown' | 'not-run' | 'timeout';
   note: string;
   acceptanceIds: readonly string[];
   reuseReason?: string;
@@ -18,8 +19,9 @@ export interface CandidateCheck {
 
 // Numbers are positions in the approved revision, never durable evidence identities.
 export interface CandidateReport {
+  summary?: string;
   implementationRunnerId?: string;
-  checks: readonly (Omit<CandidateCheck, 'acceptanceIds'> & { covers?: readonly number[] })[];
+  checks?: readonly (Omit<CandidateCheck, 'acceptanceIds'> & { covers?: readonly number[] })[];
 }
 
 export function criteriaForReview(tasks: readonly SpecificationTask[]) {
@@ -40,13 +42,17 @@ export function candidateFromReport(
   const criteria = criteriaForReview(tasks);
   return {
     commits,
+    ...(report.summary ? { summary: report.summary } : {}),
     taskIds: tasks.map((task) => task.taskId),
     ...(report.implementationRunnerId !== undefined
       ? { implementationRunnerId: report.implementationRunnerId }
       : {}),
-    checks: report.checks.map(({ covers, ...check }) => {
-      const positions = covers ?? (criteria.length === 1 ? [1] : []);
-      if (!positions.length || positions.some((n) => !Number.isSafeInteger(n) || !criteria[n - 1]))
+    checks: (report.checks ?? []).map(({ covers, ...check }) => {
+      const positions = covers ?? [];
+      if (
+        (covers && !positions.length) ||
+        positions.some((n) => !Number.isSafeInteger(n) || !criteria[n - 1])
+      )
         throw new Error('Use covers to identify approved criteria by number');
       return { ...check, acceptanceIds: positions.map((n) => criteria[n - 1]!.acceptanceId) };
     }),
@@ -82,6 +88,7 @@ export function assertCandidateChecks(
   candidate: TaskCandidate,
   reusable: readonly CandidateCheck[] = [],
   independent = false,
+  policy: 'report' | 'legacy-handoff' = 'report',
 ) {
   const { acceptanceCriteria } = approvedAcceptanceSet(tasks);
   const approved = new Set<string>(acceptanceCriteria.map((c) => c.acceptanceId));
@@ -94,7 +101,11 @@ export function assertCandidateChecks(
     !text(candidate.implementationRunnerId)
   )
     errors.push('Provide candidate.implementationRunnerId for independent review');
-  if (!checks.length) errors.push('Provide candidate.checks');
+  const strict = policy === 'legacy-handoff';
+  if (!Array.isArray(candidate.checks) || (strict && !checks.length))
+    errors.push('Provide candidate.checks');
+  if (candidate.summary !== undefined && !text(candidate.summary))
+    errors.push('Provide an actual candidate summary');
   for (const [index, check] of checks.entries()) {
     const path = 'candidate.checks[' + index + ']';
     if (!text(check?.name) || check.name.length > 512 || names.has(check.name)) {
@@ -102,11 +113,16 @@ export function assertCandidateChecks(
       continue;
     }
     names.add(check.name);
-    if (check.result !== 'passed' || !text(check.note))
-      errors.push(path + ' requires a passed result and an observation in note');
+    if (
+      !['passed', 'failed', 'unknown', 'not-run', 'timeout'].includes(check.result) ||
+      !text(check.note)
+    )
+      errors.push(path + ' requires a known result and an observation in note');
+    if (strict && check.result !== 'passed')
+      errors.push(path + ' requires a passed result for legacy handoff');
     if (
       !Array.isArray(check.acceptanceIds) ||
-      !check.acceptanceIds.length ||
+      (strict && !check.acceptanceIds.length) ||
       new Set(check.acceptanceIds).size !== check.acceptanceIds.length ||
       check.acceptanceIds.some((id: string) => !approved.has(id))
     ) {
@@ -117,6 +133,7 @@ export function assertCandidateChecks(
       const prior = reusable.find((item) => item.name === check.name);
       if (
         !text(check.reuseReason) ||
+        check.result !== 'passed' ||
         prior?.result !== 'passed' ||
         prior.note !== check.note ||
         prior.acceptanceIds.length !== check.acceptanceIds.length ||
@@ -126,6 +143,6 @@ export function assertCandidateChecks(
     }
     check.acceptanceIds.forEach((id: string) => missing.delete(id));
   }
-  if (missing.size) errors.push('Missing acceptanceIds ' + [...missing].join(', '));
+  if (strict && missing.size) errors.push('Missing acceptanceIds ' + [...missing].join(', '));
   if (errors.length) throw new Error(errors.join('. '));
 }

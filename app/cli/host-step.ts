@@ -77,7 +77,6 @@ export function hostStep(status: RunStatusView, details = false) {
     if (lifecycle.phase === 'build')
       return {
         ...step('candidate', command('next', '--candidate-file', 'candidate.json', '--auto'), [
-          'checks',
           ...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : []),
         ]),
         ...(details ? { inputSchema: taskInputSchema(status, 'candidate') } : {}),
@@ -122,9 +121,20 @@ export function hostStep(status: RunStatusView, details = false) {
       ...(lifecycle.protocol === 'tasks-v1'
         ? {
             resultTemplate: archiveTemplate(status),
+            ...(lifecycle.candidate && !lifecycle.currentWork
+              ? {
+                  authorizedArgv: command(
+                    'archive',
+                    '--intent',
+                    'intent.json',
+                    '--confirm-publish',
+                    String(lifecycle.revision),
+                  ),
+                }
+              : {}),
             ...(details ? { inputSchema: deliverySchema } : {}),
             instruction:
-              'Confirm authorized repositories and branches. Fill the observed remote OID, commit messages and any split reason in intent.json. Preparing does not publish.',
+              'Confirm authorized repositories and branches. Fill the observed remote OID, commit messages and any split reason in intent.json. After explicit authorization use authorizedArgv once to close and publish. Otherwise argv only prepares.',
           }
         : {}),
     };

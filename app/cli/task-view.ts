@@ -121,12 +121,13 @@ export function taskContext({ work, context }: Packet) {
   };
   if (kind === 'evidence.verify' && input.candidate) {
     const criteria = criteriaForReview(input.tasks ?? []);
-    const { checks, commits, implementationRunnerId } = input.candidate;
+    const { checks, commits, implementationRunnerId, summary } = input.candidate;
     return {
       ...common,
       requireIndependentReview: input.requireIndependentReview,
       candidate: {
         commits,
+        summary,
         implementationRunnerId,
         checks: checks.map(({ acceptanceIds, ...check }) => ({
           ...check,

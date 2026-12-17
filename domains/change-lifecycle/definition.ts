@@ -1228,11 +1228,16 @@ export function recoverChangeLifecycleSnapshot(options: {
     expected.digest === current.digest;
 
   const verificationSchemaVersion = (
-    options.persisted.verificationInput as unknown as { schemaVersion?: number } | undefined
+    options.persisted.verificationInput as unknown as
+      | { schemaVersion?: number | string }
+      | undefined
   )?.schemaVersion;
   if (
     options.persisted.verificationInput &&
     verificationSchemaVersion !== 4 &&
+    !(
+      options.persisted.protocol === 'tasks-v1' && verificationSchemaVersion === 'host-review-v1'
+    ) &&
     options.persisted.status !== 'completed'
   ) {
     const evidenceIds = [

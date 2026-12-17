@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { RunState } from '../../domains/engine/types.js';
-import { assertVerificationInput } from '../../domains/change-lifecycle/verification-input.js';
+import { assertVerificationBinding } from '../../domains/change-lifecycle/verification-input.js';
 import { assertBuildProtocolState } from '../../domains/change-lifecycle/build-protocol.js';
 import type { RunStoreInspection } from '../../domains/runtime/types.js';
 import type { ProjectSnapshot } from '../../domains/project/types.js';
@@ -153,7 +153,7 @@ export class FileRuntimeStore {
     if (state.changeLifecycle?.buildProtocol)
       assertBuildProtocolState(state.changeLifecycle.buildProtocol);
     if (state.changeLifecycle?.verificationInput)
-      assertVerificationInput(state.changeLifecycle.verificationInput);
+      assertVerificationBinding(state.changeLifecycle.verificationInput);
     return state;
   }
 
@@ -216,7 +216,7 @@ export class FileRuntimeStore {
         ]);
         if (state.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
         if (state.changeLifecycle?.verificationInput) {
-          assertVerificationInput(state.changeLifecycle.verificationInput);
+          assertVerificationBinding(state.changeLifecycle.verificationInput);
         }
         if (state.changeLifecycle?.buildProtocol)
           assertBuildProtocolState(state.changeLifecycle.buildProtocol);

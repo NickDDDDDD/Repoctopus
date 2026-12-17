@@ -56,7 +56,8 @@ export function compositionDependencyClosure(state: RunState): {
                   'managed-work-execution',
                 ]
               : []),
-            ...(['build', 'verify', 'archive'].includes(state.changeLifecycle.phase)
+            ...(state.changeLifecycle.verificationInput?.schemaVersion !== 'host-review-v1' &&
+            ['build', 'verify', 'archive'].includes(state.changeLifecycle.phase)
               ? [
                   'evidence-gate',
                   'command-evidence-adapter',
@@ -95,12 +96,17 @@ function taskCompatibility(state: RunState, target: CompositionIdentitySnapshot)
     return blocked('Task composition or project configuration changed');
   const closure = compositionDependencyClosure(state);
   const ignored: string[] = [];
+  // The catalog is keyed by plugin id. A reordered catalog cannot mask a change of authority.
+  const byId = new Map(target.plugins.map((plugin) => [plugin.id, plugin]));
+  if (
+    byId.size !== target.plugins.length ||
+    new Set(source.plugins.map((p) => p.id)).size !== source.plugins.length
+  )
+    return blocked('Duplicate plugin identity');
   for (const [index, previous] of source.plugins.entries()) {
-    const next = target.plugins[index]!;
+    const next = byId.get(previous.id);
     if (
-      next.id !== previous.id ||
-      previous.configDigest !== next.configDigest ||
-      previous.version !== next.version ||
+      !next ||
       previous.contractDigest !== next.contractDigest ||
       canonicalJson(previous.authorities) !== canonicalJson(next.authorities) ||
       canonicalJson(previous.stateSchemas) !== canonicalJson(next.stateSchemas) ||
@@ -108,14 +114,19 @@ function taskCompatibility(state: RunState, target: CompositionIdentitySnapshot)
         canonicalJson(next.compatibleImplementations ?? [])
     )
       return blocked('Task plugin contract changed: ' + previous.id, [previous.id]);
+    const sameSettings =
+      previous.version === next.version && previous.configDigest === next.configDigest;
     if (
+      sameSettings &&
       previous.codeDigest === next.codeDigest &&
       previous.descriptorDigest === next.descriptorDigest
-    )
+    ) {
+      if (target.plugins[index]?.id !== previous.id) ignored.push(previous.id);
       continue;
+    }
     if (
       !previous.contractDigest ||
-      previous.codeDigest === next.codeDigest ||
+      (sameSettings && previous.codeDigest === next.codeDigest) ||
       closure.pluginIds.includes(previous.id) ||
       previous.authorities.some((a) => closure.authorities.includes(a)) ||
       state.reconciliationRequired ||
@@ -131,7 +142,7 @@ function taskCompatibility(state: RunState, target: CompositionIdentitySnapshot)
   return {
     status: 'same' as const,
     changedPluginIds: ignored,
-    reason: 'Only implementations outside the current task dependencies changed',
+    reason: 'Only catalog order or inactive plugin implementations and settings changed',
   };
 }
 

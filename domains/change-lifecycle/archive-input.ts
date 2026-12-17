@@ -104,7 +104,9 @@ export function createArchiveDeliveryInput(input: {
   }
   const recovered =
     input.recoveryReviewId === input.evidenceBundleId &&
-    input.evidenceBundleId === 'recovery-' + input.verificationReport.sha256;
+    ['recovery-', 'review-'].some(
+      (prefix) => input.evidenceBundleId === prefix + input.verificationReport.sha256,
+    );
   if (!recovered && !input.acceptedEvidenceBundleIds.includes(input.evidenceBundleId)) {
     throw new Error('Archive Delivery requires an Evidence Bundle accepted by the Change Run');
   }

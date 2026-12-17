@@ -27,7 +27,8 @@ const report = z.strictObject({
       z.strictObject({
         criterion: z.int().positive(),
         status: actualText,
-        evidenceRef: actualText,
+        reason: actualText.optional(),
+        evidenceRef: actualText.optional(),
       }),
     )
     .optional(),
@@ -41,8 +42,8 @@ function reviewInput(packet: WorkExecutionPacket) {
     tasks: SpecificationTask[];
     candidate: TaskCandidate;
   };
-  if (!input.tasks?.length || !input.candidate?.checks.length)
-    throw new Error('Verify requires the approved tasks and candidate checks');
+  if (!input.tasks?.length || !input.candidate)
+    throw new Error('Verify requires the approved tasks and candidate');
   return { criteria: criteriaForReview(input.tasks), checks: input.candidate.checks };
 }
 
@@ -73,10 +74,11 @@ function reportSchema(
                 minItems: review.criteria.length,
                 maxItems: review.criteria.length,
                 items: {
+                  oneOf: [{ required: ['reason'] }, { required: ['evidenceRef'] }],
                   properties: {
                     criterion: { maximum: review.criteria.length },
                     status: { const: 'passed' },
-                    evidenceRef: { enum: review.checks.map((check) => check.name) },
+                    reason: { type: 'string', minLength: 1 },
                   },
                 },
               },
@@ -119,7 +121,7 @@ export function resultStep(
       'Keep action unchanged. Read all required Skills before setting skillsRead to true. Report actual status and summary in result.json.' +
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
-        ? ' Mark each verified criterion passed and cite an actual covering check. For failed or unknown outcomes omit entries and explain the blocker.'
+        ? ' Judge each criterion against code, observations and relevant checks. Explain why it passes in reason. Address any failed or missing checks. For failed or unknown outcomes omit entries and explain the blocker.'
         : ' Review only. Wait for authorization before archive-publish.'),
     argv: [
       'repoctopus',
@@ -154,12 +156,10 @@ export function resultStep(
       ...(mcp ? { mcpCalls: ['<actual-call-or-remove-entry>'] } : {}),
       ...(review
         ? {
-            entries: review.criteria.map(({ acceptanceId }, i) => ({
+            entries: review.criteria.map((_, i) => ({
               criterion: i + 1,
               status: '<passed>',
-              evidenceRef:
-                review.checks.find((c) => c.acceptanceIds.includes(acceptanceId))?.name ??
-                '<covering-check-name>',
+              reason: '<actual-reason>',
             })),
           }
         : {}),
@@ -249,10 +249,10 @@ export async function taskOutcome(
       schemaVersion: 1,
       kind: 'verification-review',
       inputDigest: packet.work.inputDigest,
-      entries: input.entries?.map(({ criterion, status, evidenceRef }) => ({
+      entries: input.entries?.map(({ criterion, status, ...basis }) => ({
         acceptanceId: criteria[criterion - 1]?.acceptanceId,
         status,
-        evidenceRef,
+        ...basis,
       })),
     };
     try {

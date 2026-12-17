@@ -1,4 +1,4 @@
-import type { RecoveryRequest } from '../domains/runtime/legacy-recovery.js';
+import { recoveryPreview, type RecoveryRequest } from '../domains/runtime/legacy-recovery.js';
 import { recoverLegacy } from './legacy-handoff.js';
 import { FileArtifactStore } from '../platform/evidence/file-artifact-store.js';
 import { reviewedHandoffSkills } from '../domains/runtime/design-upgrade.js';
@@ -154,6 +154,8 @@ import {
 } from './execution-workspace.js';
 import {
   createVerificationInput,
+  createHostReviewInput,
+  type HostReviewInput,
   rebaseVerificationInput,
 } from '../domains/change-lifecycle/verification-input.js';
 import {
@@ -169,6 +171,7 @@ import {
   assertTaskReviewer,
 } from '../domains/change-lifecycle/task-acceptance.js';
 import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
+import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
 import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
 import {
   acceptVerifyGate,
@@ -2886,6 +2889,84 @@ export class WorkflowRuns extends Service {
     return this.coordinator.flushTelemetry(runId);
   }
 
+  async recoverRun(input: RecoveryRequest) {
+    const { runId, to, confirm, reason, actor, implementationRunnerId } = input;
+    const { state, pendingTransition } = await this.ctx.runStore.inspect(runId);
+    if (!state || pendingTransition)
+      throw new Error('Inspect the incomplete local Run journal before recovery');
+    const lifecycle = state.changeLifecycle;
+    if (lifecycle?.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
+      return this.recoverLegacy(input);
+    if (input.evidence || to === 'end')
+      throw new Error('Use current Tasks and approved checkouts for this handoff');
+    if (
+      state.reconciliationRequired ||
+      state.status !== 'running' ||
+      !lifecycle.scope ||
+      !lifecycle.tasks ||
+      lifecycle.waitCondition ||
+      lifecycle.blocker
+    )
+      throw new Error('Resolve the current blocker or approval before continuing');
+    const execution = state.workExecution;
+    if (to === 'verify' && lifecycle.phase !== 'build')
+      throw new Error('Resume Verify from an approved Build');
+    if (
+      to === 'archive' &&
+      (lifecycle.phase !== 'verify' ||
+        !lifecycle.candidate ||
+        !execution?.receiptId ||
+        !['outcome', 'validated'].includes(execution.status) ||
+        execution.workId !== lifecycle.currentWork?.workId ||
+        execution.inputDigest !== lifecycle.verificationInput?.digest ||
+        execution.hostOutcome?.status !== 'succeeded')
+    )
+      throw new Error(
+        'Archive requires a current successful Verify review. Settle the active task first.',
+      );
+    const commits =
+      to === 'verify'
+        ? (await this.taskBinding(state, lifecycle.scope.intent)).repositories.map(
+            ({ repositoryId, head }) => ({ repositoryId, head }),
+          )
+        : lifecycle.candidate!.commits;
+    const preview = recoveryPreview(state, input, { commits });
+    if (preview.pending.length)
+      throw new Error('Reconcile the active invocation before continuing');
+    if (!confirm) return { ...preview, commits, status: 'preview' as const };
+    if (!actor.trim() || !reason?.trim() || confirm !== preview.confirmation)
+      throw new Error('Stale recovery confirmation or missing --reason');
+    // Re-enter the ordinary transition with exactly the previewed commits or receipt.
+    const view =
+      to === 'verify'
+        ? (
+            await this.submitCandidate({
+              runId,
+              expectedRevision: lifecycle.revision,
+              candidate: candidateFromReport(
+                lifecycle.tasks,
+                {
+                  summary: actor + ' — ' + reason,
+                  ...(implementationRunnerId ? { implementationRunnerId } : {}),
+                },
+                commits,
+              ),
+            })
+          ).value
+        : (
+            await this.settleVerify({ runId }, undefined, undefined, {
+              receiptId: execution!.receiptId!,
+              revision: lifecycle.revision,
+            })
+          ).value.run;
+    return {
+      status: view.changeLifecycle?.phase === to ? ('applied' as const) : ('paused' as const),
+      runId,
+      to,
+      phase: view.changeLifecycle?.phase,
+    };
+  }
+
   recoverLegacy(input: RecoveryRequest) {
     return this.operations.run({ cancellable: false }, () =>
       recoverLegacy(
@@ -3020,20 +3101,24 @@ export class WorkflowRuns extends Service {
       return publication;
     };
     const config = await loadProjectConfig(this.workspaceRoot);
-    if (!config.shared.profiles.some(({ id }) => id === profileId)) {
+    const profile = config.shared.profiles.find(({ id }) => id === profileId);
+    if (!profile) {
       return pending(`Configure the Verify Profile '${profileId}' and resume this Run.`);
     }
     const publication = candidate ? null : await assertBuild(state);
-    const currentConfigDigest = `sha256:${config.effectiveDigest}`;
+    const currentConfigDigest = `sha256:${config.effectiveDigest}` as const;
     if (currentConfigDigest !== state.trigger?.facts.projectConfigDigest && !publication) {
       return pending('Commit the approved Verify Profile update before resuming this Run.');
     }
 
-    let evidencePlan: Awaited<ReturnType<EvidenceCoordinator['plan']>>;
+    const hostOnly =
+      !!candidate && profile.nodes.length === 1 && profile.nodes[0]?.type === 'host-review';
+    let evidencePlan: Awaited<ReturnType<EvidenceCoordinator['plan']>> | undefined;
     try {
-      const plan = await this.ctx.evidenceCoordinator.compile(profileId);
-      resolveAcceptanceCoverage(lifecycle.tasks ?? [], plan);
-      evidencePlan = await this.ctx.evidenceCoordinator.plan(profileId, runId);
+      if (!hostOnly) {
+        evidencePlan = await this.ctx.evidenceCoordinator.plan(profileId, runId);
+        resolveAcceptanceCoverage(lifecycle.tasks ?? [], evidencePlan.plan);
+      }
     } catch (error) {
       return pending(
         `Verify inputs are not ready: ${error instanceof Error ? error.message : String(error)}`,
@@ -3050,18 +3135,30 @@ export class WorkflowRuns extends Service {
           (candidate) => candidate.name === skill.name && candidate.provider === skill.provider,
         ) === index,
     );
-    const freeze = (plan: typeof evidencePlan) =>
-      createVerificationInput({
-        runId,
-        checkEpoch: lifecycle.checkEpoch + 1,
-        tasks: lifecycle.tasks ?? [],
-        ...(candidate ? { candidateDigest: evidenceInputDigest(candidate) } : {}),
-        fingerprint: plan.fingerprint,
-        plan: plan.plan,
-        projectConfigDigest: `sha256:${plan.plan.configDigest}`,
-        compositionDigest: state.composition.compositionDigest,
-        skills: boundSkills,
-      });
+    const freeze = (plan: typeof evidencePlan) => {
+      if (!plan && !candidate) throw new Error('Missing candidate or evidence plan');
+      return !plan && candidate
+        ? createHostReviewInput({
+            runId,
+            checkEpoch: lifecycle.checkEpoch + 1,
+            tasks: lifecycle.tasks ?? [],
+            candidateDigest: evidenceInputDigest(candidate),
+            projectConfigDigest: currentConfigDigest,
+            compositionDigest: state.composition.compositionDigest,
+            profileId,
+          })
+        : createVerificationInput({
+            runId,
+            checkEpoch: lifecycle.checkEpoch + 1,
+            tasks: lifecycle.tasks ?? [],
+            ...(candidate ? { candidateDigest: evidenceInputDigest(candidate) } : {}),
+            fingerprint: plan!.fingerprint,
+            plan: plan!.plan,
+            projectConfigDigest: `sha256:${plan!.plan.configDigest}`,
+            compositionDigest: state.composition.compositionDigest,
+            skills: boundSkills,
+          });
+    };
     const verificationInput = freeze(evidencePlan);
     if (verificationInput.projectConfigDigest !== currentConfigDigest) {
       return pending('Verify configuration changed during preparation. Retry the same Run.');
@@ -3074,7 +3171,7 @@ export class WorkflowRuns extends Service {
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
       workspaceRepositoryId,
-      repositoryIds: (candidate?.commits ?? evidencePlan.fingerprint.manifest.repositories).map(
+      repositoryIds: (candidate?.commits ?? evidencePlan!.fingerprint.manifest.repositories).map(
         (repository) => repository.repositoryId,
       ),
     });
@@ -3094,12 +3191,16 @@ export class WorkflowRuns extends Service {
         : {
             kind: 'build-verification-ready',
             buildCheckEvidenceId: check!.evidenceId,
-            verificationInput,
+            verificationInput: verificationInput as ReturnType<typeof createVerificationInput>,
             work,
           },
       {
         reobserve: async (latest) => {
           const refreshedPublication = await assertBuild(latest);
+          if (verificationInput.schemaVersion === 'host-review-v1') {
+            await this.assertReviewPolicy(latest, verificationInput);
+            return;
+          }
           const refreshed = freeze(await this.ctx.evidenceCoordinator.plan(profileId, runId));
           if (
             canonicalJson(publication) !== canonicalJson(refreshedPublication) ||
@@ -3606,6 +3707,7 @@ export class WorkflowRuns extends Service {
       throw new Error('Evidence workspace authority is unavailable');
     if (
       lifecycle.phase === 'verify' &&
+      lifecycle.verificationInput?.schemaVersion !== 'host-review-v1' &&
       lifecycle.currentWork &&
       (await this.ctx.evidenceCoordinator.hasUnsettledWorkAttempt(
         state.runId,
@@ -3853,6 +3955,8 @@ export class WorkflowRuns extends Service {
             }
           : restored;
       }
+      if (active.verificationInput?.schemaVersion === 'host-review-v1')
+        throw new Error('Unexpected legacy Build for host review');
       const refreshed = await this.ctx.evidenceCoordinator.plan(
         active.verificationInput!.evidenceProfile.id,
         runId,
@@ -7558,7 +7662,11 @@ export class WorkflowRuns extends Service {
     verifyRepair?: VerifyRepair;
   }> {
     const lifecycle = state.changeLifecycle;
-    if (!lifecycle?.verificationInput || lifecycle.phase !== 'verify') {
+    if (
+      !lifecycle?.verificationInput ||
+      lifecycle.verificationInput.schemaVersion !== 4 ||
+      lifecycle.phase !== 'verify'
+    ) {
       throw new Error('Verify failure continuation requires an active verification input');
     }
     const projectSnapshot = await this.ctx.runStore.loadProjectSnapshot(state.runId);
@@ -7994,6 +8102,7 @@ export class WorkflowRuns extends Service {
     input: VerifyChangeRunInput,
     signal?: AbortSignal,
     preflight?: { stateVersion: number; observed: RuntimeResult<ResumeView> | null },
+    recovery?: { receiptId: string; revision: number },
   ): Promise<RuntimeResult<VerifyChangeRunResult>> {
     return this.operations.run({ cancellable: false, signal }, async () => {
       const observed =
@@ -8022,6 +8131,12 @@ export class WorkflowRuns extends Service {
       const state = await this.ctx.runStore.loadRun(input.runId);
       const lifecycle = state.changeLifecycle;
       if (!lifecycle) throw new Error(`Run is not a Change Run: ${input.runId}`);
+      if (
+        recovery &&
+        (recovery.revision !== lifecycle.revision ||
+          recovery.receiptId !== state.workExecution?.receiptId)
+      )
+        throw new Error('Stale recovery review');
       const wait = lifecycle.waitCondition;
       if (state.status === 'waiting' && wait?.kind === 'human-decision' && wait.verifyRepair) {
         return {
@@ -8120,6 +8235,67 @@ export class WorkflowRuns extends Service {
           validatorId: current.currentWork.validatorProfile.id,
           continuation: 'wait',
         });
+      }
+      const verification = current.verificationInput;
+      if (verification.schemaVersion === 'host-review-v1') {
+        const work = current.currentWork;
+        const review = execution.hostOutcome?.result;
+        if (
+          !current.candidate ||
+          !execution.hostOutcome ||
+          execution.hostOutcome.status !== 'succeeded' ||
+          execution.hostOutcome.findings?.length ||
+          execution.checkEpoch !== current.checkEpoch ||
+          execution.inputDigest !== verification.digest ||
+          input.attemptId
+        )
+          throw new Error('Expected a current host review without a machine attempt');
+        assertVerificationReview(
+          review,
+          verification.digest,
+          verification.acceptanceCriteria.map((c) => c.acceptanceId),
+          current.candidate.checks,
+        );
+        // Store only a redacted archive reference. The original outcome owns the reasoning.
+        const report = await new FileArtifactStore(this.workspaceRoot).put(
+          canonicalJson({
+            kind: 'host-review',
+            verification: verification.digest,
+            acceptanceSet: verification.acceptanceSetHash,
+            reviewDigest: evidenceInputDigest(review),
+            receiptId: execution.receiptId,
+          }),
+          { artifactType: 'verification-report', mediaType: 'application/json', redacted: true },
+        );
+        const id = 'review-' + report.sha256;
+        const accepted = await this.coordinator.acceptChangeObservation(
+          input.runId,
+          {
+            kind: 'tasks-reviewed',
+            expectedRevision: current.revision,
+            workId: work.workId,
+            inputDigest: verification.digest,
+            review: { id, report },
+          },
+          {
+            reobserve: async (latest) => {
+              if (
+                latest.workExecution?.receiptId !== execution.receiptId ||
+                latest.changeLifecycle?.verificationInput?.digest !== verification.digest ||
+                latest.workExecution?.status !== 'validated' ||
+                latest.workExecution.validatorId !== work.validatorProfile.id ||
+                canonicalJson(latest.workExecution.hostOutcome?.result) !== canonicalJson(review)
+              )
+                throw new Error('Verify review changed before acceptance');
+              await this.assertReviewPolicy(latest, verification);
+              await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
+            },
+          },
+        );
+        return {
+          value: { attemptId: id, bundleId: null, gate: 'satisfied', run: accepted.value },
+          diagnostics: accepted.diagnostics,
+        };
       }
       const checkEpoch = current.checkEpoch;
       let unresolved;
@@ -8513,16 +8689,33 @@ export class WorkflowRuns extends Service {
     return this.coordinator.reserveVerifyEvidenceAttempt(runId, persist);
   }
 
-  private async assertRecoveryReview(state: RunState, id: string) {
-    const review = state.changeLifecycle?.legacyHandoff?.archiveReview;
+  private async assertReviewPolicy(state: RunState, input: HostReviewInput) {
+    const config = await loadProjectConfig(this.workspaceRoot);
+    const profile = config.shared.profiles.find((p) => p.id === input.evidenceProfile.id);
+    if (
+      state.changeLifecycle?.protocol !== 'tasks-v1' ||
+      state.runId !== input.runId ||
+      state.trigger?.facts.verificationProfileId !== profile?.id ||
+      state.trigger?.facts.projectConfigDigest !== input.projectConfigDigest ||
+      'sha256:' + config.effectiveDigest !== input.projectConfigDigest ||
+      profile?.nodes.length !== 1 ||
+      profile.nodes[0]?.type !== 'host-review'
+    )
+      throw new Error('Restore the approved Verify policy before continuing Tasks');
+  }
+
+  private async assertArchiveReview(state: RunState, id: string) {
+    const review =
+      state.changeLifecycle?.hostReview ?? state.changeLifecycle?.legacyHandoff?.archiveReview;
+    const host = !!state.changeLifecycle?.hostReview;
     const verification = state.changeLifecycle?.verificationInput;
     if (
       !review ||
       !verification ||
       review.id !== id ||
-      review.id !== 'recovery-' + review.report.sha256
+      review.id !== (host ? 'review-' : 'recovery-') + review.report.sha256
     )
-      throw new Error('Use the approved recovery review ID for Archive');
+      throw new Error('Use the current approved review ID for Archive');
     const report: unknown = JSON.parse(
       (await new FileArtifactStore(this.workspaceRoot).read(review.report)).toString('utf8'),
     );
@@ -8532,11 +8725,17 @@ export class WorkflowRuns extends Service {
       !('kind' in report) ||
       !('verification' in report) ||
       !('acceptanceSet' in report) ||
-      report.kind !== 'recovery-review' ||
+      report.kind !== (host ? 'host-review' : 'recovery-review') ||
       report.verification !== verification.digest ||
       report.acceptanceSet !== verification.acceptanceSetHash
     )
-      throw new Error('Recovery review does not match the current input');
+      throw new Error('Approved review does not match the current input');
+    if (verification.schemaVersion === 'host-review-v1') {
+      if (!host) throw new Error('Missing approved verifier review');
+      await this.assertReviewPolicy(state, verification);
+      return review;
+    }
+    if (host) throw new Error('Team checks require machine verification');
     const { plan, fingerprint } = await this.ctx.evidenceCoordinator.plan(
       verification.evidenceProfile.id,
       state.runId,
@@ -8565,8 +8764,12 @@ export class WorkflowRuns extends Service {
     ) {
       return null;
     }
+    if (lifecycle.verificationInput.schemaVersion === 'host-review-v1') {
+      await this.assertArchiveReview(state, lifecycle.hostReview?.id ?? '');
+      return null;
+    }
     if (lifecycle.legacyHandoff?.archiveReview) {
-      await this.assertRecoveryReview(state, lifecycle.legacyHandoff.archiveReview.id);
+      await this.assertArchiveReview(state, lifecycle.legacyHandoff.archiveReview.id);
       if (force) throw new Error('Recovery review needs a fresh candidate');
       return null;
     }
@@ -8873,9 +9076,10 @@ export class WorkflowRuns extends Service {
         );
       }
       const verification = lifecycle.verificationInput;
-      const review = lifecycle.legacyHandoff?.archiveReview;
+      const review = lifecycle.hostReview ?? lifecycle.legacyHandoff?.archiveReview;
       const anchor = await (async () => {
-        if (review) return this.assertRecoveryReview(state, input.attemptId);
+        if (review) return this.assertArchiveReview(state, input.attemptId);
+        if (verification.schemaVersion !== 4) throw new Error('Missing approved host review');
         const evidence = await this.ctx.evidenceCoordinator.status(input.attemptId);
         if (!evidence.bundle || !evidence.bundle.verificationReport) {
           throw new Error('Archive Delivery requires a completed formal verification report');
@@ -8989,7 +9193,7 @@ export class WorkflowRuns extends Service {
         {
           reobserve: async (latest) => {
             await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
-            if (review) await this.assertRecoveryReview(latest, input.attemptId);
+            if (review) await this.assertArchiveReview(latest, input.attemptId);
             else if (
               (await this.ctx.evidenceCoordinator.assessInputs(input.attemptId, input.runId)) !==
               'same'
@@ -9093,22 +9297,26 @@ export class WorkflowRuns extends Service {
           throw new Error('Archive publication checkpoint changed before protected closure');
         await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
         const verification = latest.changeLifecycle!.verificationInput!;
-        const observed = await this.ctx.evidenceCoordinator.plan(
-          verification.evidenceProfile.id,
-          state.runId,
-        );
-        if (observed.fingerprint.digest !== verification.evidenceProfile.fingerprintDigest)
-          throw new Error('Archive verification inputs changed before protected closure');
-        if (latest.changeLifecycle?.legacyHandoff?.archiveReview)
-          await this.assertRecoveryReview(latest, archive.evidenceBundleId);
-        else if (
-          (await this.ctx.evidenceCoordinator.assessBundleInputs(
-            archive.evidenceBundleId,
+        if (verification.schemaVersion === 'host-review-v1') {
+          await this.assertArchiveReview(latest, archive.evidenceBundleId);
+        } else {
+          const observed = await this.ctx.evidenceCoordinator.plan(
+            verification.evidenceProfile.id,
             state.runId,
-            verification.digest,
-          )) !== 'same'
-        )
-          throw new Error('Archive derived inputs changed before protected closure');
+          );
+          if (observed.fingerprint.digest !== verification.evidenceProfile.fingerprintDigest)
+            throw new Error('Archive verification inputs changed before protected closure');
+          if (latest.changeLifecycle?.legacyHandoff?.archiveReview)
+            await this.assertArchiveReview(latest, archive.evidenceBundleId);
+          else if (
+            (await this.ctx.evidenceCoordinator.assessBundleInputs(
+              archive.evidenceBundleId,
+              state.runId,
+              verification.digest,
+            )) !== 'same'
+          )
+            throw new Error('Archive derived inputs changed before protected closure');
+        }
       }
       return effect(this.archiveExecutionContext(latest));
     });
@@ -9519,7 +9727,8 @@ export class WorkflowRuns extends Service {
             changeId: archive.changeId,
             verificationInputDigest: archive.verificationInputDigest,
             acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
-            recoveryReviewId: lifecycle.legacyHandoff?.archiveReview?.id,
+            recoveryReviewId:
+              lifecycle.hostReview?.id ?? lifecycle.legacyHandoff?.archiveReview?.id,
             evidenceBundleId: archive.evidenceBundleId,
             verificationReport: archive.verificationReport,
             intent: correctedIntent,
@@ -9592,10 +9801,10 @@ export class WorkflowRuns extends Service {
                   confirmGitHandoff: legacyPublication,
                   reportContents: `verification-report:sha256:${archive.verificationReport.sha256}`,
                   evidenceBundleIds: [archive.evidenceBundleId],
-                  ...(lifecycle.legacyHandoff?.archiveReview
+                  ...(lifecycle.hostReview || lifecycle.legacyHandoff?.archiveReview
                     ? {
                         assertRecoveryReview: async (id: string) => {
-                          await this.assertRecoveryReview(state, id);
+                          await this.assertArchiveReview(state, id);
                         },
                       }
                     : {}),

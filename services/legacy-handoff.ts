@@ -57,6 +57,8 @@ export async function recoverLegacy(
     throw new Error('Inspect the incomplete local Run journal before recovery');
   const replay = recoveryReplay(trajectory, input);
   if (replay) return replay;
+  if (state.changeLifecycle?.protocol === 'tasks-v1')
+    throw new Error('Use the active Tasks recovery path');
   const basic = recoveryPreview(state, input);
   const lifecycle = state.changeLifecycle!;
   const tasks = lifecycle.tasks ?? [];
@@ -182,7 +184,7 @@ export async function recoverLegacy(
     if (planning.status !== 'authorized')
       throw new Error(planning.reason + '. Restore or reapprove the changed specification.');
     const completed = completedTasks(tasks, candidate);
-    assertCandidateChecks(completed, candidate);
+    assertCandidateChecks(completed, candidate, [], false, 'legacy-handoff');
     if (input.to === 'archive')
       assertVerificationReview(
         {
@@ -194,6 +196,7 @@ export async function recoverLegacy(
         evidenceInputDigest(candidate),
         approvedAcceptanceSet(tasks).acceptanceCriteria.map((c) => c.acceptanceId),
         candidate.checks,
+        'legacy-handoff',
       );
     // Archive reuses bindings from the original Run. Dropping them here would
     // emit the same skill.bound event a second time when publishing.

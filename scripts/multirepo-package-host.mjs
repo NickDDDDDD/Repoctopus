@@ -392,7 +392,7 @@ function initialize() {
     ...(hotfix && !fixture.tasks
       ? ['--mode', 'hotfix', '--isolation', 'branch']
       : fixture.tasks
-        ? ['--isolation', 'branch']
+        ? ['--isolation', 'branch', '--auto']
         : ['--execution-mode', 'autonomous', '--tdd-mode', 'tdd']),
   ]);
   state.runId = started.runId;
@@ -1473,7 +1473,7 @@ function startTasks() {
   assert.equal(hostStep.schema, 'spec-driven');
   assert(!hostStep.createSpecArgv.includes('--mode'));
   assert(!Object.hasOwn(hostStep.resultTemplate, 'specBehaviorChanged'));
-  const created = cli('spec-create', hostStep.createSpecArgv.slice(1, -1)).result;
+  const created = read('run-start').result.specification;
   assert.equal(created.schemaName, hostStep.schema);
   assert.deepEqual(created.artifacts.map(({ id }) => id).sort(), [
     'design',
@@ -1542,7 +1542,7 @@ function startTasks() {
   ).result;
   assert.equal(approved.hostStep.kind, 'candidate');
   assert(!approved.hostStep.inputSchema);
-  assert.equal(approved.hostStep.resultTemplate.checks[0].result, '<passed|failed|unknown>');
+  assert.deepEqual(approved.hostStep.resultTemplate.checks, []);
   assert.match(approved.hostStep.instruction, /Runtime reads HEADs/);
   assert.equal(approved.changeLifecycle.phase, 'build');
   assert(!approved.changeLifecycle.buildProtocol);
@@ -1563,19 +1563,19 @@ function fillCandidate(template) {
       inspected.map((x) => x.name),
       business,
     );
-    assert.equal(template.checks.length, inspected.length);
     return {
       ...template,
-      checks: template.checks.map((check, i) => {
-        assert.deepEqual(check.covers, [i + 1]);
-        const { name, head } = inspected[i];
-        return {
-          ...check,
-          name: name + '-marker-regression',
-          result: 'passed',
-          note: name + '/' + markerPath + ' matches approved contents at ' + head,
-        };
-      }),
+      summary: '两个仓库均已修正标记',
+      checks: fixture.hostReview
+        ? []
+        : inspected.map(({ name, head }, i) => {
+            return {
+              covers: [i + 1],
+              name: name + '-marker-regression',
+              result: 'passed',
+              note: name + '/' + markerPath + ' matches approved contents at ' + head,
+            };
+          }),
     };
   }
   const { candidate, review } = template;
@@ -1798,6 +1798,12 @@ function verifyTasks(view) {
     const inspected = inspectMarkers(records('package-executions.jsonl'));
     assert.equal(structured.entries.length, business.length);
     for (const [i, item] of structured.entries.entries()) {
+      if (fixture.tasks) {
+        if (fixture.hostReview) assert.deepEqual(candidate.checks, []);
+        item.reason = 'Inspected the marker in ' + inspected[i].name + ' at ' + inspected[i].head;
+        item.status = 'passed';
+        continue;
+      }
       const check = candidate.checks.find((c) =>
         fixture.tasks
           ? c.covers.includes(item.criterion)
@@ -1814,15 +1820,15 @@ function verifyTasks(view) {
   assert.equal(verified.hostStep.kind, 'archive-prepare');
   if (!fixture.tasks) assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
   assert(verified.hostStep.evidenceAttempt);
-  return verified.hostStep.evidenceAttempt;
+  return fixture.tasks && hotfix
+    ? verified.hostStep.authorizedArgv
+    : verified.hostStep.evidenceAttempt;
 }
 
 function resumeTasks() {
-  const view = pull('resume').result;
-  assert.equal(view.state.runId, state.runId);
-  assert.equal(view.hostStep.kind, 'candidate');
-  assert.deepEqual(view.hostStep.resultTemplate, read('cold-before').template);
-  const candidate = fillCandidate(view.hostStep.resultTemplate);
+  const template = read('cold-before').template;
+  if (!hotfix) assert.deepEqual(pull('resume').result.hostStep.resultTemplate, template);
+  const candidate = fillCandidate(template);
   const submitted = pull(
     'next',
     '--candidate-file',
@@ -1842,23 +1848,48 @@ function resumeTasks() {
 
 function publishTasks(attempt) {
   commitTaskProgress();
-  const prepared = pull(
-    'archive-prepare',
-    '--evidence-attempt',
-    attempt,
-    '--intent',
-    write('intent', archiveIntent()),
-  ).result;
-  let view = prepared;
-  for (const kind of ['specification.close', 'delivery.publish']) {
-    const accepted = performWork(view, kind, (claim) => ({
-      message: reviewArchive(inputFor(claim), kind),
-    }));
-    assert.equal(accepted.hostStep.kind, 'archive-publish');
-    const published = publishStep();
-    view = published;
-    if (kind === 'specification.close') assert.equal(published.value.stage, 'specification-closed');
-    else write('published-receipt', { items: published.hostStep.branchHandoff });
+  let view;
+  if (Array.isArray(attempt)) {
+    assert.equal(attempt[2], 'archive');
+    view = pull(
+      'archive',
+      '--intent',
+      write('intent', archiveIntent()),
+      '--confirm-publish',
+      attempt[attempt.indexOf('--confirm-publish') + 1],
+      '--agent-host',
+      'codex',
+      '--token-usage-file',
+      write('archive-token-usage', {
+        schemaVersion: 1,
+        runId: state.runId,
+        coverage: 'complete',
+        inputTokens: 35,
+        outputTokens: 12,
+      }),
+    ).result;
+    assert.equal(view.value?.stage, 'published', JSON.stringify(view.hostStep));
+    write('published-receipt', { items: view.hostStep.branchHandoff });
+  } else {
+    const prepared = pull(
+      'archive-prepare',
+      '--evidence-attempt',
+      attempt,
+      '--intent',
+      write('intent', archiveIntent()),
+    ).result;
+    view = prepared;
+    for (const kind of ['specification.close', 'delivery.publish']) {
+      const accepted = performWork(view, kind, (claim) => ({
+        message: reviewArchive(inputFor(claim), kind),
+      }));
+      assert.equal(accepted.hostStep.kind, 'archive-publish');
+      const published = publishStep();
+      view = published;
+      if (kind === 'specification.close')
+        assert.equal(published.value.stage, 'specification-closed');
+      else write('published-receipt', { items: published.hostStep.branchHandoff });
+    }
   }
   assert.equal(view.state.status, 'completed');
   const receipt = read('published-receipt');
@@ -1979,6 +2010,10 @@ function finishComparison() {
   write('transitions', transitions);
   write('terminal', { runId: state.runId, status: terminal.state.status });
   const measurement = fixture.tasks ? measureWorkflow(records('commands.jsonl')) : null;
+  if (fixture.tasks && hotfix) {
+    assert.equal(measurement.cliCalls, 6);
+    assert.equal(count('tasks-reviewed'), 1);
+  }
   if (measurement) assert.equal(measurement.failedCliCalls, 0);
   write('comparison', {
     scenario,

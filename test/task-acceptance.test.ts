@@ -23,7 +23,16 @@ const candidate = {
   taskIds: ['1.1', '1.2'],
 };
 
-it('requires actual checks covering exactly the approved scope and reports all gaps', () => {
+it('delegates missing, partial and unsuccessful observations to the reviewer', () => {
+  for (const result of ['failed', 'not-run', 'unknown', 'timeout'] as const)
+    assertCandidateChecks(tasks, {
+      ...candidate,
+      checks: [{ ...first, result, acceptanceIds: [] }],
+    });
+  assertCandidateChecks(tasks, { ...candidate, checks: [] });
+  assertCandidateChecks(tasks, { ...candidate, checks: [first] });
+});
+it('legacy handoff requires actual checks covering exactly the approved scope and reports all gaps', () => {
   expect(() => assertCandidateChecks(tasks, candidate)).not.toThrow();
   for (const invalid of [
     [],
@@ -38,9 +47,17 @@ it('requires actual checks covering exactly the approved scope and reports all g
     ...['unknown', 'failed', 'skipped'].map((result) => [{ ...first, result }, ...checks.slice(1)]),
   ])
     expect(() =>
-      assertCandidateChecks(tasks, { ...candidate, checks: invalid as typeof checks }),
+      assertCandidateChecks(
+        tasks,
+        { ...candidate, checks: invalid as typeof checks },
+        [],
+        false,
+        'legacy-handoff',
+      ),
     ).toThrow();
-  expect(() => assertCandidateChecks(tasks, { ...candidate, checks: [] })).toThrow(
+  expect(() =>
+    assertCandidateChecks(tasks, { ...candidate, checks: [] }, [], false, 'legacy-handoff'),
+  ).toThrow(
     new RegExp(
       checks
         .map((c) => c.acceptanceIds[0])

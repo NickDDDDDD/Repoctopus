@@ -10,7 +10,11 @@ import type { SpecificationArtifactKind } from '../specification/types.js';
 import type { BuildStrategyProposal, StrategyRevisionRequest } from './strategy-selection.js';
 import type { SpecificationTask } from '../specification/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
-import { assertVerificationInput, type VerificationInput } from './verification-input.js';
+import {
+  assertVerificationBinding,
+  type VerificationBinding,
+  type VerificationInput,
+} from './verification-input.js';
 import { assertVerifyRepair, type VerifyRepair } from './verify-repair.js';
 import type { ObservedVerifyGate } from './verify-gate.js';
 import type { ArchiveDeliveryInput } from './archive-input.js';
@@ -337,7 +341,8 @@ export interface ChangeLifecycleState {
   openApprovalInvalidated?: boolean;
   planningDigest?: `sha256:${string}`;
   adoptedCompletionClaimDigest?: `sha256:${string}`;
-  verificationInput?: VerificationInput;
+  verificationInput?: VerificationBinding;
+  hostReview?: { id: string; report: ArtifactRef };
   verificationInvalidation?: VerificationInvalidation;
   archiveDeliveryInput?: ArchiveDeliveryInput;
   specificationClosure?: SpecificationClosureResult;
@@ -757,7 +762,9 @@ export function assertChangeLifecycleSnapshot(
       snapshot.currentWork ||
       snapshot.waitCondition ||
       snapshot.blocker ||
-      !['build', 'verify', 'archive'].includes(snapshot.phase)
+      !(snapshot.protocol === 'tasks-v1'
+        ? TASK_PHASES.some((p) => p === snapshot.phase)
+        : ['build', 'verify', 'archive'].includes(snapshot.phase))
     )
       throw new Error('Invalid manually ended Run');
     return;
@@ -851,8 +858,19 @@ export function assertChangeLifecycleSnapshot(
   ) {
     throw new Error('Verify phase requires a Work bound to the immutable verification input');
   }
-  if (snapshot.verificationInput?.schemaVersion === 4)
-    assertVerificationInput(snapshot.verificationInput);
+  if (
+    snapshot.verificationInput?.schemaVersion === 4 ||
+    snapshot.verificationInput?.schemaVersion === 'host-review-v1'
+  )
+    assertVerificationBinding(snapshot.verificationInput);
+  if (
+    snapshot.hostReview &&
+    (snapshot.protocol !== 'tasks-v1' ||
+      snapshot.phase !== 'archive' ||
+      snapshot.verificationInput?.schemaVersion !== 'host-review-v1' ||
+      snapshot.hostReview.id !== 'review-' + snapshot.hostReview.report.sha256)
+  )
+    throw new Error('Invalid accepted host review');
   if (
     snapshot.verificationInvalidation &&
     (snapshot.phase !== 'build' ||
@@ -1073,12 +1091,13 @@ export function evolveChangeLifecycle(options: {
     current.status !== 'completed' &&
     current.status !== 'migration_required'
   )
-    assertVerificationInput(current.verificationInput);
+    assertVerificationBinding(current.verificationInput);
   switch (observation.kind) {
     case 'shape-proposed':
     case 'shape-approved':
     case 'shape-revision':
     case 'tasks-submitted':
+    case 'tasks-reviewed':
     case 'tasks-rework':
       assertChangeLifecycleSnapshot(current);
       return transitionResult(current, reduceTasks(current, observation), observation.kind);
@@ -2115,6 +2134,7 @@ export function evolveChangeLifecycle(options: {
       work.inputDigest !== observation.inputDigest ||
       !verification ||
       verification.digest !== observation.inputDigest ||
+      verification.schemaVersion !== 4 ||
       verification.evidenceProfile.fingerprintDigest !== observation.evidenceInputFingerprint
     ) {
       throw new Error('Satisfied Verify Gate does not match the active verification input');

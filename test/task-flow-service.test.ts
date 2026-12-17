@@ -28,7 +28,13 @@ import {
 import { verificationInputFixture, evidenceNodeInputFixture } from './helpers/evidence-inputs.js';
 import { hostStep } from '../app/cli/host-step.js';
 
-it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)(
+it.each([
+  'independent',
+  'repair',
+  'current-recovery',
+  'recover-verify',
+  'recover-archive',
+] as const)(
   'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (scenario) => {
     const independent = scenario === 'independent';
@@ -600,9 +606,30 @@ it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)
       await expect(
         service.submitCandidate({
           ...submission,
-          candidate: { ...submission.candidate, checks: [] },
+          candidate: {
+            ...submission.candidate,
+            checks: [...submission.candidate.checks, submission.candidate.checks[0]!],
+          },
         }),
-      ).rejects.toThrow(/Missing acceptanceIds/);
+      ).rejects.toThrow(/unique check/);
+      if (scenario === 'current-recovery') {
+        const request = { runId, to: 'verify' as const, actor: 'operator' };
+        const preview = await service.recoverRun(request);
+        if (preview.status !== 'preview') throw new Error('Missing preview');
+        const reason = 'Implementation already committed';
+        await expect(service.recoverRun({ ...request, confirm: 'stale', reason })).rejects.toThrow(
+          /Stale/,
+        );
+        expect(
+          await service.recoverRun({ ...request, confirm: preview.confirmation, reason }),
+        ).toMatchObject({ status: 'applied', phase: 'verify' });
+        const inspected = await store.loadRun(runId);
+        expect(inspected.changeLifecycle?.candidate?.checks).toEqual([]);
+        await expect(service.recoverRun({ ...request, to: 'archive' })).rejects.toThrow(
+          /successful Verify/,
+        );
+        return;
+      }
       const candidateReport = {
         runId,
         expectedRevision: submission.expectedRevision,
@@ -617,9 +644,7 @@ it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)
       await expect(
         service.submitCandidate({ ...candidateReport, expectedRevision: 1 }),
       ).rejects.toThrow(/Stale/);
-      await expect(
-        service.submitCandidate({ ...candidateReport, checks: candidateReport.checks.slice(0, 1) }),
-      ).rejects.toThrow(/Missing acceptanceIds/);
+
       const result = await service.submitCandidate(candidateReport);
       expect(result.value.changeLifecycle?.candidate).toEqual(submission.candidate);
       expect(result.value.changeLifecycle).toMatchObject({
@@ -766,13 +791,22 @@ it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)
         result.value.changeLifecycle?.verificationInput?.digest,
       );
       await seedReview('succeeded');
-      const accepted = await service.verifyChange({ runId });
-      expect(accepted.value.gate, JSON.stringify(accepted.diagnostics)).toBe('satisfied');
-      expect(accepted.value.run.changeLifecycle?.phase).toBe('archive');
-      const attemptId = accepted.value.attemptId;
-      const report = await evidence.status(attemptId);
-      expect(report.context.fingerprint.manifest.repositories).toEqual([]);
-      expect(report.bundle?.verificationReport?.artifactType).toBe('verification-report');
+      const request = { runId, to: 'archive' as const, actor: 'reviewer' };
+      const preview = await service.recoverRun(request);
+      if (preview.status !== 'preview') throw new Error('Missing approved review');
+      expect(preview.skipped).toEqual([]);
+      const accepted = await service.recoverRun({
+        ...request,
+        confirm: preview.confirmation,
+        reason: 'Use the approved review',
+      });
+      expect(accepted).toMatchObject({ status: 'applied', phase: 'archive' });
+      const saved = await store.loadRun(runId);
+      const report = saved.changeLifecycle?.hostReview;
+      if (!report) throw new Error('Expected a host review');
+      const attemptId = report.id;
+      expect(saved.acceptedEvidenceBundleIds).toEqual([]);
+      expect(saved.changeLifecycle?.verificationInput?.schemaVersion).toBe('host-review-v1');
       const archive = archiveInput(attemptId);
       checkClean.mockResolvedValue(false);
       await expect(service.prepareArchiveDelivery(archive)).rejects.toThrow(/clean candidate/);
@@ -781,8 +815,8 @@ it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)
       expect(prepared.value.changeLifecycle).toMatchObject({
         currentWork: { kind: 'specification.close' },
         archiveDeliveryInput: {
-          evidenceBundleId: accepted.value.bundleId,
-          verificationReport: report.bundle?.verificationReport,
+          evidenceBundleId: attemptId,
+          verificationReport: report?.report,
         },
       });
     } finally {

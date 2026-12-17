@@ -24,6 +24,8 @@ delivery:
 
 ## Archive preflight 与批准
 
+新 Run 在明确批准交付预览后，可按 hostStep.authorizedArgv 调用 `run archive --run <id> --intent <file> --confirm-publish <revision>`。两项内置动作沿用受保护的归档和发布服务。遇到自定义 Skill、外部结果未知或过期版本时停止，按原 Run 的当前提示处理。
+
 `archive-prepare` 接受已通过 Verify 并进入 Archive 的 Change Run。新流程从 `result.hostStep.resultTemplate` 获取意图模板，检查每仓授权与当前候选，保持工作树干净。以下命令在 Workspace 根运行，先把带尖括号的值替换为实际标识或路径，保留引号。
 
 ```powershell

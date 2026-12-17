@@ -95,6 +95,7 @@ export const DIAGNOSTIC_TRANSITIONS = [
   'shape-approved',
   'shape-revision',
   'tasks-submitted',
+  'tasks-reviewed',
   'tasks-rework',
   'verify.failed',
   'verify.retry',

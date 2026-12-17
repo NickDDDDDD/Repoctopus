@@ -1,3 +1,4 @@
+import { reviewAuthorizedArchive } from '../app/cli/authorized-archive.js';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -298,7 +299,7 @@ it('lists missing fields together and uses one Shape and never implies passing c
     inputSchema: {
       properties: {
         expectedRevision: { const: 2 },
-        checks: { items: { required: ['name', 'result', 'note', 'covers'] } },
+        checks: { items: { required: ['name', 'result', 'note'] } },
       },
     },
   });
@@ -306,20 +307,18 @@ it('lists missing fields together and uses one Shape and never implies passing c
     inputSchema: { properties: { schemaVersion: { const: 3 } } },
   });
   expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
-    /runId.*expectedRevision.*implementationRunnerId.*checks/,
+    /runId.*expectedRevision.*implementationRunnerId/,
   );
   expect(() => taskInput(view('build'), 'candidate', { candidate: {} })).toThrow(
-    /expectedRevision.*implementationRunnerId.*taskIds.*commits.*checks/,
+    /expectedRevision.*implementationRunnerId.*taskIds.*commits/,
   );
   expect(hostStep(view('build'))).toMatchObject({
     currentTask: { taskId: tasks[0]!.taskId, title: tasks[0]!.title },
     resultTemplate: {
       expectedRevision: 2,
       implementationRunnerId: '<actual-builder-id>',
-      checks: [
-        { result: '<passed|failed|unknown>', covers: [1] },
-        { result: '<passed|failed|unknown>', covers: [2] },
-      ],
+      summary: '<actual-implementation-summary>',
+      checks: [],
     },
   });
 });
@@ -349,6 +348,7 @@ it('binds the submit command and review to the acquired packet and actual candid
   ).toThrow(/passed/);
   review.entries.forEach((entry) => {
     entry.status = 'passed';
+    Object.assign(entry, { reason: 'checked both paths' });
   });
   assertVerificationReview(review, inputDigest, acceptanceIds, candidate.checks);
   expect(
@@ -433,7 +433,7 @@ it('derives identities only from an explicit, complete coverage decision', () =>
   const check = report.checks[0]!;
   const make = (covers: number[]) =>
     candidateFromReport(tasks, { checks: [{ ...check, covers }] }, candidate.commits);
-  for (const covers of [[], [0], [1, 3], [1, 1], [1]])
+  for (const covers of [[], [0], [1, 3], [1, 1]])
     expect(() => assertCandidateChecks(tasks, make(covers))).toThrow();
   const single = parseSpecificationTasks('one', '- [ ] 1.1 Test a single output.').tasks;
   for (const result of ['passed', 'failed', 'unknown'] as const) {
@@ -442,8 +442,7 @@ it('derives identities only from an explicit, complete coverage decision', () =>
       { checks: [{ name: 'check', note: 'observed', result }] },
       candidate.commits,
     );
-    if (result === 'passed') assertCandidateChecks(single, resolved);
-    else expect(() => assertCandidateChecks(single, resolved)).toThrow(/passed/);
+    assertCandidateChecks(single, resolved);
   }
 });
 
@@ -488,7 +487,11 @@ it('binds compact reports to the actual runner, active task, skills and review e
     skillsRead: true,
     status: 'succeeded',
     summary: 'reviewed both',
-    entries: step.resultTemplate.entries!.map((entry) => ({ ...entry, status: 'passed' })),
+    entries: step.resultTemplate.entries!.map((entry) => ({
+      ...entry,
+      status: 'passed',
+      reason: 'checked actual code',
+    })),
   };
   const status = view('verify', 'invoking');
   Object.assign(status.state.workExecution!.hostInvocation!, invocation);
@@ -500,8 +503,8 @@ it('binds compact reports to the actual runner, active task, skills and review e
   await expect(submit({ skillsRead: false })).rejects.toThrow(/skillsRead/);
   await expect(submit({ entries: result.entries.slice(0, 1) })).rejects.toThrow();
   await expect(
-    submit({ entries: result.entries.map((e) => ({ ...e, evidenceRef: 'unrelated' })) }),
-  ).rejects.toThrow(/evidenceRef/);
+    submit({ entries: result.entries.map((e) => ({ ...e, reason: '' })) }),
+  ).rejects.toThrow(/reason/);
   await expect(
     submit({ entries: result.entries.map((e) => ({ ...e, status: 'unknown' })) }),
   ).rejects.toThrow(/passed/);
@@ -566,21 +569,14 @@ it('keeps details read-only and corrects invalid fields on the original command 
         detailsArgv: ['repoctopus', 'run', 'next', '--run', 'r', '--details', '--json'],
         hostStep: {
           resultTemplate: {
-            checks: [
-              {
-                name: '<check-name>',
-                result: '<passed|failed|unknown>',
-                note: '<actual-observation>',
-                covers: [1],
-              },
-              { covers: [2] },
-            ],
+            summary: '<actual-implementation-summary>',
+            checks: [],
           },
         },
       },
     });
     expect(await main(['run', 'next', '--run', 'r', '--auto'])).toBe(0);
-    expect(String(stdout.mock.calls.at(-1)?.[0])).toContain('<check-name>');
+    expect(String(stdout.mock.calls.at(-1)?.[0])).toContain('<actual-implementation-summary>');
     const input = path.join(root, '修正.json');
     const submit = [...next, '--candidate-file', input, '--auto'];
     const invalid = {
@@ -600,7 +596,10 @@ it('keeps details read-only and corrects invalid fields on the original command 
       result: {
         status: 'needs-correction',
         errors: [
-          { path: 'checks[0].result', allowed: ['passed', 'failed', 'unknown'] },
+          {
+            path: 'checks[0].result',
+            allowed: ['passed', 'failed', 'unknown', 'not-run', 'timeout'],
+          },
           { path: 'checks[0].note' },
           { path: 'checks[1].name' },
         ],
@@ -678,4 +677,55 @@ it('keeps details read-only and corrects invalid fields on the original command 
     process.exitCode = exit;
     await removeTemporaryDirectory(root);
   }
+});
+
+it('only offers bound publication for reviewed tasks and leaves custom or unresolved work alone', async () => {
+  const preview = view('archive');
+  Object.assign(preview.changeLifecycle!, { candidate });
+  expect(hostStep(preview)).toMatchObject({
+    authorizedArgv: [
+      'repoctopus',
+      'run',
+      'archive',
+      '--run',
+      'r',
+      '--intent',
+      'intent.json',
+      '--confirm-publish',
+      '2',
+      '--json',
+    ],
+  });
+  const work = {
+    kind: 'specification.close',
+    actionSkill: { provider: 'repoctopus-lifecycle', name: 'repoctopus-archive-change' },
+    augmentationSkills: [],
+    capabilities: ['repository.read', 'specification.write'],
+  };
+  const router = { execute: vi.fn() };
+  for (const change of [
+    { augmentationSkills: [{}] },
+    { capabilities: ['mcp:custom'] },
+    { actionSkill: { provider: 'custom', name: 'repoctopus-archive-change' } },
+    {},
+  ]) {
+    Object.assign(preview.changeLifecycle!, {
+      currentWork: { ...work, ...change },
+      archiveDeliveryInput: { digest: 'bound' },
+    });
+    Object.assign(preview, {
+      continuation: {
+        reason: Object.keys(change).length ? 'work-unclaimed' : 'external-result-unknown',
+      },
+    });
+    expect(
+      await reviewAuthorizedArchive(router, preview, 'specification.close', 'bound', {
+        source: 'cli',
+        authenticated: true,
+        runnerId: 'runtime',
+        actorId: 'operator',
+      }),
+    ).toBe(false);
+  }
+  expect(router.execute).not.toHaveBeenCalled();
 });

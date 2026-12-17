@@ -8,7 +8,7 @@ import type {
   SpecificationTask,
 } from '../specification/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
-import { resolveAcceptanceCoverage } from './acceptance-coverage.js';
+import { approvedAcceptanceSet, resolveAcceptanceCoverage } from './acceptance-coverage.js';
 import {
   createEvidenceDependencyRecord,
   assertEvidenceDependencyRecord,
@@ -47,6 +47,56 @@ export interface VerificationInput {
   };
   digest: `sha256:${string}`;
   dependencies: EvidenceDependencyRecord;
+}
+
+// A verifier decision binds approved work, not a synthetic machine test plan.
+export type HostReviewInput = Pick<
+  VerificationInput,
+  | 'runId'
+  | 'checkEpoch'
+  | 'taskRevisions'
+  | 'acceptanceCriteria'
+  | 'acceptanceSetHash'
+  | 'projectConfigDigest'
+  | 'compositionDigest'
+  | 'digest'
+> & {
+  schemaVersion: 'host-review-v1';
+  candidateDigest: VerificationInput['digest'];
+  evidenceProfile: { id: string };
+};
+export type VerificationBinding = VerificationInput | HostReviewInput;
+
+export function createHostReviewInput(input: {
+  runId: string;
+  checkEpoch: number;
+  tasks: readonly SpecificationTask[];
+  candidateDigest: VerificationInput['digest'];
+  projectConfigDigest: VerificationInput['projectConfigDigest'];
+  compositionDigest: string;
+  profileId: string;
+}): HostReviewInput {
+  const { tasks, profileId, ...binding } = input;
+  const facts = {
+    ...binding,
+    schemaVersion: 'host-review-v1' as const,
+    evidenceProfile: { id: profileId },
+    taskRevisions: tasks.map(({ taskId, taskRevision }) => ({ taskId, taskRevision })),
+    ...approvedAcceptanceSet(tasks),
+  };
+  return { ...facts, digest: sha256(facts) };
+}
+
+export function assertVerificationBinding(input: VerificationBinding) {
+  if (input.schemaVersion !== 'host-review-v1') return assertVerificationInput(input);
+  const { digest, ...facts } = input;
+  if (
+    !facts.candidateDigest ||
+    !facts.evidenceProfile.id ||
+    !facts.acceptanceCriteria.length ||
+    digest !== sha256(facts)
+  )
+    throw new Error('Invalid host review binding');
 }
 
 function sha256(value: unknown): `sha256:${string}` {

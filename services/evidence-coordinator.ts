@@ -587,6 +587,7 @@ export class EvidenceCoordinator extends Service {
         !work ||
         work.kind !== 'evidence.verify' ||
         !verification ||
+        verification.schemaVersion !== 4 ||
         work.inputDigest !== verification.digest
       ) {
         throw new VerifyEvidenceCheckpointError(
@@ -1395,6 +1396,7 @@ export class EvidenceCoordinator extends Service {
     const owner = status.context.workflowBinding;
     if (
       !verification ||
+      verification.schemaVersion !== 4 ||
       !protocol?.plan ||
       !status.bundle ||
       lifecycle?.phase !== 'verify' ||

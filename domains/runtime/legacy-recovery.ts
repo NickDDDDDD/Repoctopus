@@ -14,6 +14,7 @@ export interface RecoveryRequest {
   runId: string;
   to: keyof typeof RECOVERY_TRANSITIONS;
   actor: string;
+  implementationRunnerId?: string;
   confirm?: string;
   reason?: string;
   evidence?: { candidate: TaskCandidate; review?: unknown };
@@ -93,12 +94,14 @@ export function recoveryPreview(state: RunState, input: RecoveryRequest, facts: 
   const end = input.to === 'end';
   if (
     !['running', 'waiting', 'blocked'].includes(state.status) ||
-    !['build', 'verify', ...(end ? ['archive'] : [])].includes(phase) ||
-    (lifecycle.protocol !== undefined && !(end && lifecycle.legacyHandoff))
+    ![
+      'build',
+      'verify',
+      ...(end ? ['archive', ...(lifecycle.protocol === 'tasks-v1' ? ['shape'] : [])] : []),
+    ].includes(phase) ||
+    (lifecycle.protocol !== undefined && lifecycle.protocol !== 'tasks-v1')
   )
-    throw new Error(
-      'Recovery requires an active Build or Verify legacy Run. Only end also supports Archive.',
-    );
+    throw new Error('Recovery requires an active eligible Change Run.');
   const execution = state.workExecution;
   const unresolved =
     execution &&
@@ -108,12 +111,13 @@ export function recoveryPreview(state: RunState, input: RecoveryRequest, facts: 
     : [];
   if (phase === 'archive' && !publicationReceipt)
     pending.push('No final publication receipt. Verify remote OIDs before any later delivery.');
-  const skipped = end
-    ? []
-    : [
-        ...(phase === 'build' ? ['remaining Build'] : []),
-        ...(input.to === 'archive' ? ['Verify'] : []),
-      ];
+  const skipped =
+    end || lifecycle.protocol === 'tasks-v1'
+      ? []
+      : [
+          ...(phase === 'build' ? ['remaining Build'] : []),
+          ...(input.to === 'archive' ? ['Verify'] : []),
+        ];
   return {
     runId: state.runId,
     to: input.to,
@@ -144,6 +148,30 @@ export function recoveryPreview(state: RunState, input: RecoveryRequest, facts: 
         lifecycle.tasks?.filter((task) => task.status !== 'completed').map((task) => task.taskId) ??
         [],
     },
+    ...(end
+      ? {
+          retainedCheckouts:
+            lifecycle.scope?.binding.repositories.map(({ repositoryId, branch }) => ({
+              repositoryId,
+              branch,
+            })) ?? [],
+          published:
+            publicationReceipt?.items.map(({ repositoryId, sourceBranch, publishedOid }) => ({
+              repositoryId,
+              sourceBranch,
+              publishedOid,
+            })) ?? [],
+          unconfirmedRepositories: publicationReceipt
+            ? []
+            : [
+                ...new Set([
+                  ...(archiveDeliveryInput?.businessDeliveries.map((item) => item.repositoryId) ??
+                    []),
+                  ...(archiveDeliveryInput ? [archiveDeliveryInput.changeBranch.repositoryId] : []),
+                ]),
+              ],
+        }
+      : {}),
     acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
     completedPackages:
       lifecycle.buildProtocol?.packageCompletions?.map((item) => item.packageId) ?? [],
@@ -151,6 +179,9 @@ export function recoveryPreview(state: RunState, input: RecoveryRequest, facts: 
       state,
       to: input.to,
       actor: input.actor,
+      ...(input.implementationRunnerId
+        ? { implementationRunnerId: input.implementationRunnerId }
+        : {}),
       evidence: input.evidence ?? null,
       facts,
     }),

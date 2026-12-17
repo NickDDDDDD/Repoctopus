@@ -235,7 +235,7 @@ export class DeliveryServiceV3 {
       const [reviewId] = options.evidenceBundleIds;
       if (
         options.evidenceBundleIds.length !== 1 ||
-        !/^recovery-[a-f0-9]{64}$/u.test(reviewId ?? '')
+        !/^(?:recovery|review)-[a-f0-9]{64}$/u.test(reviewId ?? '')
       )
         throw new Error('Archive requires exactly one recovery review');
       await options.assertRecoveryReview(reviewId!);

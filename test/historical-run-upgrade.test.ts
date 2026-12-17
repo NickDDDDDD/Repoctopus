@@ -171,8 +171,24 @@ it('keeps the task identity for an unrelated implementation and rechecks the nex
   ]) {
     expect(planRunUpgrade(state, changed(authority).target).kind, authority).toBe('blocked');
   }
+  for (const patch of [{ configDigest: target.compositionDigest }, { version: '98.0.0' }]) {
+    const inactive = structuredClone(target);
+    Object.assign(inactive.plugins.find((p) => p.id === plugin.id)!, patch);
+    expect(planRunUpgrade(state, inactive).kind).toBe('same');
+    expect(
+      planRunUpgrade(
+        { ...state, changeLifecycle: { ...state.changeLifecycle!, phase: 'archive' } },
+        inactive,
+      ).kind,
+    ).toBe('blocked');
+  }
+  const reordered = {
+    ...current,
+    compositionDigest: target.compositionDigest,
+    plugins: [...current.plugins].reverse(),
+  };
+  expect(planRunUpgrade(state, reordered).kind).toBe('same');
   for (const patch of [
-    { configDigest: target.compositionDigest },
     { authorities: ['workflow-transition'] },
     { stateSchemas: { changed: '2' } },
     { contractDigest: target.compositionDigest },

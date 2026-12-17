@@ -44,7 +44,7 @@ export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes. Report check names, results and observations in candidate.json. Use covers for the numbered criteria. Runtime reads HEADs and binds IDs.' +
+      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime reads HEADs and binds IDs.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : ' To claim Verify now, add --runner and --host-capabilities with actual values.'),
@@ -59,12 +59,8 @@ export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
       runId: state.runId,
       expectedRevision: revision,
       ...(scope?.requireIndependentReview ? { implementationRunnerId: '<actual-builder-id>' } : {}),
-      checks: criteria.map((_, i) => ({
-        name: '<check-name>',
-        result: '<passed|failed|unknown>',
-        note: '<actual-observation>',
-        ...(criteria.length > 1 ? { covers: [i + 1] } : {}),
-      })),
+      summary: '<actual-implementation-summary>',
+      checks: [],
     },
   };
 }
@@ -157,9 +153,7 @@ export function outcomeStep({ packet, invocation, executionAcquired }: ExternalW
         task.acceptanceCriteria.map(({ acceptanceId }) => ({
           acceptanceId,
           status: '',
-          evidenceRef:
-            input.candidate?.checks.find((check) => check.acceptanceIds.includes(acceptanceId))
-              ?.name ?? '',
+          ...(input.candidate ? { reason: '<actual-reason>' } : { evidenceRef: '' }),
         })),
       ),
     },
