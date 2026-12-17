@@ -27,31 +27,50 @@ export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', va
           constraints: z.array(text),
           requireIndependentReview: z.boolean().optional(),
         })
-      : z.strictObject({
-          runId,
-          expectedRevision: z.int().nonnegative(),
-          candidate: z.preprocess(
-            (raw) => raw ?? {},
-            z.strictObject({
-              implementationRunnerId: lifecycle.scope?.requireIndependentReview
-                ? text
-                : text.optional(),
-              taskIds: strings,
-              commits: z.array(z.strictObject({ repositoryId: text, head: text })).min(1),
-              checks: z
-                .array(
-                  z.strictObject({
-                    name: text,
-                    result: z.enum(['passed', 'failed', 'unknown']),
-                    note: text,
-                    acceptanceIds: strings,
-                    reuseReason: text.optional(),
-                  }),
-                )
-                .min(1),
-            }),
-          ),
-        });
+      : value && typeof value === 'object' && 'checks' in value
+        ? z.strictObject({
+            runId: z.literal(status.state.runId),
+            expectedRevision: z.int().nonnegative(),
+            implementationRunnerId: lifecycle.scope?.requireIndependentReview
+              ? text
+              : text.optional(),
+            checks: z
+              .array(
+                z.strictObject({
+                  name: text,
+                  result: z.enum(['passed', 'failed', 'unknown']),
+                  note: text,
+                  covers: z.array(z.int().positive()).min(1).optional(),
+                  reuseReason: text.optional(),
+                }),
+              )
+              .min(1),
+          })
+        : z.strictObject({
+            runId,
+            expectedRevision: z.int().nonnegative(),
+            candidate: z.preprocess(
+              (raw) => raw ?? {},
+              z.strictObject({
+                implementationRunnerId: lifecycle.scope?.requireIndependentReview
+                  ? text
+                  : text.optional(),
+                taskIds: strings,
+                commits: z.array(z.strictObject({ repositoryId: text, head: text })).min(1),
+                checks: z
+                  .array(
+                    z.strictObject({
+                      name: text,
+                      result: z.enum(['passed', 'failed', 'unknown']),
+                      note: text,
+                      acceptanceIds: strings,
+                      reuseReason: text.optional(),
+                    }),
+                  )
+                  .min(1),
+              }),
+            ),
+          });
   const result = schema.safeParse(value);
   if (!result.success) {
     throw new Error(

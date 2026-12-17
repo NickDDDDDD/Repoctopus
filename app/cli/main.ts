@@ -50,6 +50,9 @@ import { loadProjectConfig } from '../../platform/project-configuration/file-con
 import { hostStep } from './host-step.js';
 import { advanceTasks, readRun } from './task-advance.js';
 import { readJsonFile, taskInput } from './task-input.js';
+import type { CommandRouter } from '../../services/command-router.js';
+import type { ExternalWorkExecutionOutcome } from '../../domains/work-execution/types.js';
+import { taskResultStep, taskOutcome } from './task-handoff.js';
 import { outcomeStep } from './task-templates.js';
 import type { ExecuteArchiveDeliveryResult } from '../../services/workflow-runs.js';
 import { discoverReportRuns, exportRunReport } from '../../platform/runtime/run-report.js';
@@ -238,7 +241,7 @@ function renderCliHelp(command: string): string {
   if (command === 'run recover')
     return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--evidence-file <json>] [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
-    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file>] [--auto] [--json]\nFill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or explicit publication is needed.';
+    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file> | --runner <id> --task-result <file>] [--runner <id> --host-capabilities <list>] [--auto] [--json]\nFill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or explicit publication is needed.';
   if (command === 'run work-outcome')
     return 'Usage: repoctopus run work-outcome --run <id> --submission-id <id> --invocation-id <id> --host-id <id> --packet-digest <digest> --status succeeded|failed|unknown --summary <text> [--consumed-layers <digests>] [--result-file <file>] [--auto] [--json]';
   if (command === 'project refresh-guides')
@@ -271,6 +274,7 @@ const CLI_FLAGS = new Set([
   'protocol',
   'shape-file',
   'candidate-file',
+  'task-result',
   'to',
   'reason',
   'confirm',
@@ -409,6 +413,30 @@ function preflightCli(parsed: ParsedArguments): void {
     (!['run next', 'run work-outcome'].includes(command) || parsed.flags.get('auto') !== true)
   )
     throw new Error('Use --auto only with run next or run work-outcome');
+  if (
+    parsed.flags.has('task-result') &&
+    (command !== 'run next' ||
+      ['candidate-file', 'shape-file', 'host-capabilities', 'result-file'].some((flag) =>
+        parsed.flags.has(flag),
+      ))
+  )
+    throw new Error('Submit --task-result separately with run next --runner <id>');
+  if (
+    command === 'run next' &&
+    (parsed.flags.has('host-capabilities') || parsed.flags.has('task-result'))
+  ) {
+    stringFlag(parsed, 'runner', { required: true });
+    if (parsed.flags.has('host-capabilities')) {
+      if (parsed.flags.has('shape-file') || !booleanFlag(parsed, 'auto'))
+        throw new Error('Use --host-capabilities with run next --auto for an available task');
+      if (
+        !stringFlag(parsed, 'host-capabilities', { required: true })
+          ?.split(',')
+          .some((x) => x.trim())
+      )
+        throw new Error('Provide actual Host capabilities');
+    }
+  }
   if (parsed.flags.has('no-spec-change'))
     throw new Error('Remove --mode hotfix and --no-spec-change. New changes use spec-driven.');
   if (
@@ -460,6 +488,7 @@ function preflightCli(parsed: ParsedArguments): void {
   for (const flag of [
     'shape-file',
     'candidate-file',
+    'task-result',
     'response-file',
     'result-file',
     'findings-file',
@@ -1667,6 +1696,22 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
     const file = shape ?? candidate;
     const router = app.context.commandRouter;
     const auto = booleanFlag(parsed, 'auto');
+    const taskFile = stringFlag(parsed, 'task-result');
+    if (taskFile) {
+      const executor = {
+        actorId: userInfo().username,
+        runnerId: stringFlag(parsed, 'runner', { required: true })!,
+        source: 'cli' as const,
+        authenticated: true,
+      };
+      const outcome = await taskOutcome(
+        router,
+        await readRun(router, runId),
+        executor,
+        await readJsonFile(taskFile),
+      );
+      return await submitWork(router, outcome, auto, 'run next');
+    }
     let result: RuntimeResult<RunStatusView>;
     if (file) {
       const input = taskInput(
@@ -1682,6 +1727,14 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
     }
     if (auto) result = await advanceTasks(router, result);
     let step = hostStep(result.value);
+    if (
+      parsed.flags.has('host-capabilities') &&
+      result.value.changeLifecycle?.protocol === 'tasks-v1' &&
+      step?.kind === 'claim' &&
+      'attempt' in step
+    ) {
+      return await claimWork(router, parsed, workspace, runId, step.attempt);
+    }
     let decision =
       auto && step?.kind === 'decision' && result.value.changeLifecycle?.phase === 'shape'
         ? await router.execute<unknown, LifecycleHumanDecisionView>('run.decision', {
@@ -1900,8 +1953,22 @@ async function runWorkContent(parsed: ParsedArguments): Promise<CliEnvelope<unkn
 async function runWorkClaim(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
-  const adapter = stringFlag(parsed, 'adapter', { fallback: 'process' })!;
-  const attempt = integerFlag(parsed, 'attempt', { fallback: 1, minimum: 1 })!;
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  try {
+    return await claimWork(app.context.commandRouter, parsed, workspace, runId);
+  } finally {
+    await app.close();
+  }
+}
+async function claimWork(
+  router: Pick<CommandRouter, 'execute'>,
+  parsed: ParsedArguments,
+  workspace: string,
+  runId: string,
+  taskAttempt?: number,
+): Promise<CliEnvelope<unknown>> {
+  const adapter = taskAttempt ? 'manual' : stringFlag(parsed, 'adapter', { fallback: 'process' })!;
+  const attempt = taskAttempt ?? integerFlag(parsed, 'attempt', { fallback: 1, minimum: 1 })!;
   const hostCapabilities = stringFlag(parsed, 'host-capabilities')
     ?.split(',')
     .map((capability) => capability.trim())
@@ -1910,46 +1977,41 @@ async function runWorkClaim(parsed: ParsedArguments): Promise<CliEnvelope<unknow
   const runnerId = referenceHost
     ? stringFlag(parsed, 'runner', { required: true })!
     : stringFlag(parsed, 'runner', { fallback: `cli:${process.pid}` })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute<unknown, ExternalWorkClaimResult>(
-      'run.work.claim',
-      {
-        runId,
-        adapter,
-        attempt,
-        ...(hostCapabilities?.length ? { hostCapabilities } : {}),
-        ...(referenceHost ? { skillReferenceHost: referenceHost } : {}),
-        executor: {
-          actorId: userInfo().username,
-          runnerId,
-          source: 'cli',
-          authenticated: true,
-        },
-      },
-    );
-    const delivery =
-      referenceHost && result.executionAcquired
-        ? {
-            ...result,
-            packet: await workPacketReferenceView(workspace, result.packet, referenceHost),
-          }
-        : result;
-    return successEnvelope({
-      command: 'run work-claim',
-      runId,
-      result: { ...delivery, hostStep: outcomeStep(result) },
-      ...(result.executionAcquired && result.packet.work.kind === 'specification.close'
-        ? {
-            nextActions: [
-              'Review the approved Archive inputs and submit the Work Outcome. Leave the active Change and Workspace HEAD intact. Only the Runtime archive-publish step may execute OpenSpec archive and publish the result.',
-            ],
-          }
-        : {}),
-    });
-  } finally {
-    await app.close();
-  }
+  const result = await router.execute<unknown, ExternalWorkClaimResult>('run.work.claim', {
+    runId,
+    adapter,
+    attempt,
+    ...(hostCapabilities?.length ? { hostCapabilities } : {}),
+    ...(referenceHost ? { skillReferenceHost: referenceHost } : {}),
+    executor: {
+      actorId: userInfo().username,
+      runnerId,
+      source: 'cli',
+      authenticated: true,
+    },
+  });
+  const delivery =
+    referenceHost && result.executionAcquired
+      ? {
+          ...result,
+          packet: await workPacketReferenceView(workspace, result.packet, referenceHost),
+        }
+      : result;
+  return successEnvelope({
+    command: taskAttempt ? 'run next' : 'run work-claim',
+    runId,
+    result: {
+      ...delivery,
+      hostStep: taskAttempt ? taskResultStep(result, runnerId) : outcomeStep(result),
+    },
+    ...(result.executionAcquired && result.packet.work.kind === 'specification.close'
+      ? {
+          nextActions: [
+            'Review the approved Archive inputs and submit the Work Outcome. Leave the active Change and Workspace HEAD intact. Only the Runtime archive-publish step may execute OpenSpec archive and publish the result.',
+          ],
+        }
+      : {}),
+  });
 }
 
 async function runWorkActivity(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
@@ -2007,8 +2069,8 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
     : undefined;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const result = await app.context.commandRouter.execute<unknown, ManagedWorkExecutionResult>(
-      'run.work.outcome',
+    return await submitWork(
+      app.context.commandRouter,
       {
         schemaVersion: 3,
         runId,
@@ -2033,55 +2095,68 @@ async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unkn
           : {
               mcpCalls: mcpCalls === 'none' ? [] : mcpCalls.split(',').map((call) => call.trim()),
             }),
-        ...(receiptsFile ? { delegationReceipts } : {}),
+        ...(receiptsFile ? { delegationReceipts: delegationReceipts! } : {}),
       },
+      booleanFlag(parsed, 'auto'),
+      'run work-outcome',
     );
-    const correction = result.executionAcquired ? result.outcomeCorrection : undefined;
-    if (booleanFlag(parsed, 'auto') && !correction) {
-      const router = app.context.commandRouter;
-      const observed = await readRun(router, runId);
-      if (observed.changeLifecycle?.protocol === 'tasks-v1') {
-        const { value, diagnostics } = await advanceTasks(router, {
-          value: observed,
-          diagnostics: [],
-        });
-        return successEnvelope({
-          command: 'run work-outcome',
-          runId,
-          result: {
-            ...result,
-            hostStep: hostStep(value),
-            changeLifecycle: value.changeLifecycle,
-            continuation: value.continuation,
-          },
-          diagnostics: [...diagnostics, ...continuationDiagnostics(value.continuation)],
-          nextActions: nextActions(value),
-        });
-      }
-    }
-    return successEnvelope({
-      command: 'run work-outcome',
-      runId,
-      result,
-      diagnostics: correction
-        ? [outcomeCorrectionDiagnostic(correction)]
-        : result.acceptance === null
-          ? [
-              {
-                level: 'info',
-                code: 'runtime.outcome.awaiting-acceptance',
-                message:
-                  'Submission received. This response carries no Runtime acceptance receipt. Read the next continuation before reporting progress.',
-              },
-            ]
-          : [],
-      nextActions: correction
-        ? outcomeCorrectionActions(correction)
-        : [`repoctopus run next --run ${runId} --json`],
-    });
   } finally {
     await app.close();
   }
+}
+async function submitWork(
+  router: Pick<CommandRouter, 'execute'>,
+  outcome: ExternalWorkExecutionOutcome,
+  auto: boolean,
+  command: 'run next' | 'run work-outcome',
+): Promise<CliEnvelope<unknown>> {
+  const { runId } = outcome;
+  const result = await router.execute<unknown, ManagedWorkExecutionResult>(
+    'run.work.outcome',
+    outcome,
+  );
+  const correction = result.executionAcquired ? result.outcomeCorrection : undefined;
+  if (auto && !correction) {
+    const observed = await readRun(router, runId);
+    if (observed.changeLifecycle?.protocol === 'tasks-v1') {
+      const { value, diagnostics } = await advanceTasks(router, {
+        value: observed,
+        diagnostics: [],
+      });
+      return successEnvelope({
+        command,
+        runId,
+        result: {
+          ...result,
+          hostStep: hostStep(value),
+          changeLifecycle: value.changeLifecycle,
+          continuation: value.continuation,
+        },
+        diagnostics: [...diagnostics, ...continuationDiagnostics(value.continuation)],
+        nextActions: nextActions(value),
+      });
+    }
+  }
+  return successEnvelope({
+    command,
+    runId,
+    result,
+    diagnostics: correction
+      ? [outcomeCorrectionDiagnostic(correction)]
+      : result.acceptance === null
+        ? [
+            {
+              level: 'info',
+              code: 'runtime.outcome.awaiting-acceptance',
+              message:
+                'Submission received. This response carries no Runtime acceptance receipt. Read the next continuation before reporting progress.',
+            },
+          ]
+        : [],
+    nextActions: correction
+      ? outcomeCorrectionActions(correction)
+      : [`repoctopus run next --run ${runId} --json`],
+  });
 }
 
 async function runReviseStrategy(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {

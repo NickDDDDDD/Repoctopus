@@ -74,13 +74,8 @@ export function hostStep(status: RunStatusView) {
     if (lifecycle.phase === 'build')
       return {
         ...step('candidate', command('next', '--candidate-file', 'candidate.json', '--auto'), [
-          'expectedRevision',
-          'candidate.taskIds',
-          'candidate.commits',
-          'candidate.checks',
-          ...(lifecycle.scope?.requireIndependentReview
-            ? ['candidate.implementationRunnerId']
-            : []),
+          'checks',
+          ...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : []),
         ]),
         ...candidateTemplate(status),
       };
@@ -141,11 +136,8 @@ export function hostStep(status: RunStatusView) {
     const claim =
       lifecycle.protocol === 'tasks-v1'
         ? command(
-            'work-claim',
-            '--adapter',
-            'manual',
-            '--attempt',
-            String(attempt),
+            'next',
+            '--auto',
             '--runner',
             '<runner>',
             '--host-capabilities',

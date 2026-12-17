@@ -1,7 +1,10 @@
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import type { TargetBranchSnapshot } from '../../domains/project/types.js';
 import type { SpecificationTask } from '../../domains/specification/types.js';
-import type { TaskCandidate } from '../../domains/change-lifecycle/task-acceptance.js';
+import {
+  criteriaForReview,
+  type TaskCandidate,
+} from '../../domains/change-lifecycle/task-acceptance.js';
 import type { ExternalWorkClaimResult } from '../../services/managed-work-executor.js';
 
 export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
@@ -35,25 +38,21 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
 
 export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
   const { revision, scope, tasks = [], rework } = changeLifecycle!;
-  const repositories = scope?.binding.repositories ?? [];
-  const independent = !!scope?.requireIndependentReview;
+  const criteria = criteriaForReview(tasks);
   return {
     currentTask: tasks.find((task) => task.status === 'pending') ?? null,
+    criteria: criteria.map(({ taskId, text }, i) => ({ number: i + 1, taskId, text })),
     ...(rework ? { rework } : {}),
     resultTemplate: {
       runId: state.runId,
       expectedRevision: revision,
-      candidate: {
-        ...(independent ? { implementationRunnerId: '' } : {}),
-        taskIds: tasks.map((task) => task.taskId),
-        commits: repositories.map(({ repositoryId }) => ({ repositoryId, head: '' })),
-        checks: tasks.map((task) => ({
-          name: '',
-          result: 'unknown',
-          note: '',
-          acceptanceIds: task.acceptanceCriteria.map((c) => c.acceptanceId),
-        })),
-      },
+      ...(scope?.requireIndependentReview ? { implementationRunnerId: '' } : {}),
+      checks: criteria.map((_, i) => ({
+        name: '',
+        result: 'unknown',
+        note: '',
+        ...(criteria.length > 1 ? { covers: [i + 1] } : {}),
+      })),
     },
   };
 }

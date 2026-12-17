@@ -43,7 +43,15 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/decision.json" --json
 
 获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
-候选模板预填当前 revision、所有任务 ID、仓库 ID 和验收 ID。为每个仓库填写当前干净的 HEAD，包括没有改动的仓库。用真实的检查名称、结果及观察替换占位值。一个检查可覆盖多个条件。独立复核还要填写实际实施者的 `candidate.implementationRunnerId`。返工时对照 `rework.reusableChecks`，只为未受影响且内容相同的检查填写 `reuseReason`。
+使用返回的 resultTemplate。保留 runId 和 expectedRevision，在 checks 里填写实际检查名称、结果和观察。只有一个验收条件时可省略 covers。多项时按 hostStep.criteria 的序号标明覆盖范围，一个检查可以覆盖多项。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对干净状态、祖先和路径。独立复核需填真实的 implementationRunnerId。复用以前的检查仍要核对 rework.reusableChecks 并说明 reuseReason。
+
+例如，搜索检查确实覆盖前两项时，可以把两行合并为一条。
+
+```json
+{"checks":[{"name":"npm test -- search","result":"passed","note":"中文与带空格查询均返回预期记录","covers":[1,2]}]}
+```
+
+保留模板其余字段后再提交。
 
 ```powershell
 repoctopus.cmd run next --run $run --candidate-file "$tmp/候选 结果.json" --auto --json
@@ -51,23 +59,20 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/候选 结果.json" --
 
 ## 3. Verify 逐项验收
 
-当 `hostStep.kind` 为 `claim` 时，替换其 argv 中的 runner 和 host-capabilities。使用实际稳定的执行者 ID 和宿主可提供的能力，按逗号分隔。独立复核必须由不同的执行者完成。以下命令中的 attempt 和能力以当前返回值为准。
+出现 claim 时按返回的 argv 提供真实身份和能力。同一执行者可以在提交候选时一并传入这两项，直接领取 Verify。要求独立复核时由不同执行者单独领取。仅在 executionAcquired 为 true 时开始。
 
 ```powershell
 $runner = Read-Host '实际复核者 ID'
-repoctopus.cmd run work-claim --run $run --adapter manual --attempt 1 --runner $runner --host-capabilities repository.read,process.execute,evidence.write --json
+repoctopus.cmd run next --run $run --runner $runner --host-capabilities repository.read,process.execute,evidence.write --auto --json
 ```
 
-仅在 `executionAcquired: true` 时执行。按顺序读取 packet 中的 Skill 与资源。对照原验收条件核实每个条目，确实通过后将 status 设为 passed，evidenceRef 必须是覆盖该条件的候选检查名称。把填好的 `result.hostStep.resultTemplate` 保存在 review.json。按 `result.hostStep.argv` 提交，保留原 invocation、Host 和 packet 摘要。填入稳定的 submission-id、真实状态、摘要和实际读取的 Skill 层摘要。有 MCP 要求时按真实调用填写，未调用填 none。
-
-为避免 shell 拆分参数，可把填好的 argv **去掉开头的 repoctopus** 后保存为 UTF-8 字符串数组。保留单独的 `--auto` 和 `--json` 元素，文件路径作为一个元素。以下两种写法任选其一。
+阅读 packet 里的任务和所有必读 Skill 后，将返回模板的 skillsRead 设为 true。保留 action，填写真实 status 和 summary。成功时每项填写 passed 并核实 evidenceRef 确实指向覆盖该项的候选检查。失败用 failed，不确定用 unknown。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
 
 ```powershell
-repoctopus.cmd --args-file "$tmp/验收 参数.json"
-repoctopus.cmd run work-outcome --run $run --invocation-id $invocation --host-id $hostId --packet-digest $packetDigest --submission-id $submission --status succeeded --summary '已逐项复核搜索行为' --consumed-layers $layers --result-file "$tmp/review.json" --auto --json
+repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json
 ```
 
-失败或未知时按实际状态提交，省略成功的 review.json。失败可用 `--findings-file` 提供具体问题和受影响的 taskIds。普通返工回 Build。团队必检仍由 Runtime 执行。收到 `outcomeCorrection` 时沿用原 invocation 和 packet，修正内容后更换 submission-id。
+普通检查只需真实观察。团队配置的必检仍由 Runtime 执行。需要结构化问题、委托凭据或精确控制重试时，保留原有 work-claim 和 work-outcome 接口。结果未知先恢复原 Run，禁止重复执行副作用。
 
 ## 4. Archive 按仓交付
 
@@ -77,7 +82,7 @@ repoctopus.cmd run work-outcome --run $run --invocation-id $invocation --host-id
 repoctopus.cmd run archive-prepare --run $run --evidence-attempt $evidenceAttempt --intent "$tmp/intent.json" --json
 ```
 
-依次处理 `specification.close` 和 `delivery.publish`。**每次**按当前 hostStep 领取、审查并提交该次 Work 的 outcome，无需 Verify 的 result-file。仅在授权后执行返回的 `run archive-publish --run <id> --work-attempt <n> --json`。第一次返回关闭结果及下一项工作，第二次核对最终回执。使用真实的 `--agent-host`，自定义策略须沿用相同 `--policy`。团队凭 `branchHandoff` 手动核对或创建 MR。
+依次处理 `specification.close` 和 `delivery.publish`。**每次**按当前 hostStep 领取、审查并提交该次 Work 的 outcome，用相同的 --task-result 模板回报，归档无需填写验收条目。仅在授权后执行返回的 `run archive-publish --run <id> --work-attempt <n> --json`。第一次返回关闭结果及下一项工作，第二次核对最终回执。使用真实的 `--agent-host`，自定义策略须沿用相同 `--policy`。团队凭 `branchHandoff` 手动核对或创建 MR。
 
 ## 超时和重试
 

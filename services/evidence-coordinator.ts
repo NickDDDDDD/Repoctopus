@@ -1,3 +1,4 @@
+import { retainsTaskComposition } from '../domains/runtime/run-upgrade.js';
 import {
   assertVerificationReview,
   assertAttributableFailure,
@@ -570,8 +571,9 @@ export class EvidenceCoordinator extends Service {
       this.ctx.runStore.loadRun(workflowRunId),
       this.ctx.runStore.loadWorkflow(workflowRunId),
     ]);
-    const compositionDigest = this.ctx.compositionIdentity.current().compositionDigest;
-    if (state.composition.compositionDigest !== compositionDigest) {
+    const current = this.ctx.compositionIdentity.current();
+    const { compositionDigest } = current;
+    if (!retainsTaskComposition(state, current)) {
       throw new Error(
         `Workflow run ${workflowRunId} requires composition ${state.composition.compositionDigest}; current composition ${compositionDigest} is migration_required`,
       );
@@ -752,6 +754,13 @@ export class EvidenceCoordinator extends Service {
   ): Promise<
     EvidenceRunResult & { gate: EvidenceGateProjection; telemetry: EvidenceTelemetryStatus }
   > {
+    const current = this.ctx.compositionIdentity.current();
+    const boundRun =
+      context.workflowBinding?.checkEpoch !== undefined
+        ? await this.ctx.runStore.loadRun(context.workflowBinding.workflowRunId)
+        : undefined;
+    if (boundRun && !retainsTaskComposition(boundRun, current))
+      throw new VerifyEvidenceCheckpointError('Verify composition changed');
     let hostReviewReceiptId: string | undefined;
     if (context.plan.nodes.some((node) => node.type === 'host-review')) {
       const binding = context.workflowBinding;
@@ -759,7 +768,7 @@ export class EvidenceCoordinator extends Service {
         throw new VerifyEvidenceCheckpointError(
           'host-review cannot run outside a managed Verify Work',
         );
-      const state = await this.ctx.runStore.loadRun(binding.workflowRunId);
+      const state = boundRun ?? (await this.ctx.runStore.loadRun(binding.workflowRunId));
       const verification = state.changeLifecycle?.verificationInput;
       if (!verification || verification.digest !== binding.workflowInputDigest)
         throw new VerifyEvidenceCheckpointError('host-review requires the current candidate');
@@ -825,7 +834,7 @@ export class EvidenceCoordinator extends Service {
         ...(specification ? { specification } : {}),
       },
     ).run(context.plan, context.fingerprint.digest, {
-      compositionDigest: this.ctx.compositionIdentity.current().compositionDigest,
+      compositionDigest: (boundRun?.composition ?? current).compositionDigest,
       attemptId: context.attemptId,
       nodeInputs: context.fingerprint.manifest.nodeInputs,
       inputProofs,

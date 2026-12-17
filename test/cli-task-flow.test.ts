@@ -5,6 +5,11 @@ import { parseArguments } from '../app/cli/arguments.js';
 import { hostStep } from '../app/cli/host-step.js';
 import { advanceTasks } from '../app/cli/task-advance.js';
 import { readJsonFile, taskInput } from '../app/cli/task-input.js';
+import { taskOutcome, taskResultStep } from '../app/cli/task-handoff.js';
+import {
+  candidateFromReport,
+  assertCandidateChecks,
+} from '../domains/change-lifecycle/task-acceptance.js';
 import { outcomeStep } from '../app/cli/task-templates.js';
 import { parseSpecificationTasks } from '../domains/specification/tasks.js';
 import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
@@ -279,12 +284,11 @@ it('lists missing fields together and uses one Shape and never implies passing c
     currentTask: tasks[0],
     resultTemplate: {
       expectedRevision: 2,
-      candidate: {
-        implementationRunnerId: '',
-        taskIds: ['1.1'],
-        commits: [{ repositoryId: 'web', head: '' }],
-        checks: [{ result: 'unknown', acceptanceIds }],
-      },
+      implementationRunnerId: '',
+      checks: [
+        { result: 'unknown', covers: [1] },
+        { result: 'unknown', covers: [2] },
+      ],
     },
   });
 });
@@ -381,4 +385,103 @@ it('stops before new claims, unknown outcomes, approvals, legacy transitions and
     requireIndependentReview: true,
   });
   expect(hostStep(view('archive', 'outcome'))?.kind).toBe('archive-publish');
+});
+
+it('derives identities only from an explicit, complete coverage decision', () => {
+  const report = {
+    implementationRunnerId: 'builder',
+    checks: [{ name: '路径 测试', result: 'passed' as const, note: '路径完整', covers: [1, 2] }],
+  };
+  const compact = { ...report, runId: 'r', expectedRevision: 2 };
+  expect(taskInput(view('build'), 'candidate', compact)).toEqual(compact);
+  expect(() => taskInput(view('build'), 'candidate', { ...compact, candidate })).toThrow();
+  expect(() =>
+    taskInput(view('build'), 'candidate', { ...compact, implementationRunnerId: undefined }),
+  ).toThrow();
+  expect(candidateFromReport(tasks, report, candidate.commits)).toEqual(candidate);
+  const check = report.checks[0]!;
+  const make = (covers: number[]) =>
+    candidateFromReport(tasks, { checks: [{ ...check, covers }] }, candidate.commits);
+  for (const covers of [[], [0], [1, 3], [1, 1], [1]])
+    expect(() => assertCandidateChecks(tasks, make(covers))).toThrow();
+  const single = parseSpecificationTasks('one', '- [ ] 1.1 Test a single output.').tasks;
+  for (const result of ['passed', 'failed', 'unknown'] as const) {
+    const resolved = candidateFromReport(
+      single,
+      { checks: [{ name: 'check', note: 'observed', result }] },
+      candidate.commits,
+    );
+    if (result === 'passed') assertCandidateChecks(single, resolved);
+    else expect(() => assertCandidateChecks(single, resolved)).toThrow(/passed/);
+  }
+});
+
+it('binds compact reports to the actual runner, active task, skills and review evidence', async () => {
+  const executor = {
+    actorId: 'user',
+    source: 'cli' as const,
+    runnerId: 'reviewer',
+    authenticated: true,
+  };
+  const invocation = {
+    invocationId: 'invocation',
+    host: { id: 'external:cli:reviewer' },
+    packet: { packetDigest: inputDigest },
+  };
+  const packet = {
+    claim: { runId: 'r' },
+    work: { kind: 'evidence.verify', inputDigest },
+    hostRequirement: { capabilities: [] },
+    context: {
+      layers: [
+        { kind: 'change-inputs', content: JSON.stringify({ tasks, candidate }) },
+        { kind: 'action-skill', digest: inputDigest },
+      ],
+    },
+  };
+  const claim = {
+    packet,
+    invocation,
+    executionAcquired: true,
+  } as unknown as ExternalWorkClaimResult;
+  const step = taskResultStep(claim, 'reviewer')!;
+  expect(step.argv).not.toContain('--packet-digest');
+  expect(step.resultTemplate.skillsRead).toBe(false);
+  const result = {
+    ...step.resultTemplate,
+    skillsRead: true,
+    status: 'succeeded',
+    summary: 'reviewed both',
+    entries: step.resultTemplate.entries!.map((entry) => ({ ...entry, status: 'passed' })),
+  };
+  const status = view('verify', 'invoking');
+  Object.assign(status.state.workExecution!.hostInvocation!, invocation);
+  const router = { execute: vi.fn().mockResolvedValue(packet) };
+  const submit = (overrides = {}) =>
+    taskOutcome(router, status, executor, { ...result, ...overrides });
+  await expect(submit({ action: 'stale' })).rejects.toThrow(/Stale/);
+  expect(router.execute).not.toHaveBeenCalled();
+  await expect(submit({ skillsRead: false })).rejects.toThrow(/skillsRead/);
+  await expect(submit({ entries: result.entries.slice(0, 1) })).rejects.toThrow();
+  await expect(
+    submit({ entries: result.entries.map((e) => ({ ...e, evidenceRef: 'unrelated' })) }),
+  ).rejects.toThrow(/evidenceRef/);
+  await expect(
+    submit({ entries: result.entries.map((e) => ({ ...e, status: 'unknown' })) }),
+  ).rejects.toThrow(/passed/);
+  const first = await submit();
+  expect(router.execute).toHaveBeenCalledWith(
+    'run.work.content',
+    expect.objectContaining({ executor, invocationId: 'invocation' }),
+  );
+  expect(first).toMatchObject({
+    consumedLayerDigests: [inputDigest],
+    result: { inputDigest, entries: acceptanceIds.map((acceptanceId) => ({ acceptanceId })) },
+  });
+  expect(await submit()).toEqual(first);
+  expect(await submit({ status: 'failed' })).not.toHaveProperty('result');
+  router.execute.mockRejectedValueOnce(new Error('Wrong runner'));
+  await expect(submit()).rejects.toThrow(/Wrong runner/);
+  status.state.workExecution!.status = 'submitted';
+  await expect(submit()).rejects.toThrow(/inactive/);
 });

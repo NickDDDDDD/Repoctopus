@@ -2,6 +2,7 @@ import type { RecoveryRequest } from '../domains/runtime/legacy-recovery.js';
 import { recoverLegacy } from './legacy-handoff.js';
 import { FileArtifactStore } from '../platform/evidence/file-artifact-store.js';
 import { reviewedHandoffSkills } from '../domains/runtime/design-upgrade.js';
+import { retainsTaskComposition } from '../domains/runtime/run-upgrade.js';
 import { prepareRunUpgrade } from './run-upgrade.js';
 import { VerifyEvidenceCheckpointError, type EvidenceCoordinator } from './evidence-coordinator.js';
 import {
@@ -163,6 +164,8 @@ import { loadProjectConfig } from '../platform/project-configuration/file-config
 import { observeVerifyProfilePublication } from '../platform/project-configuration/onboarding.js';
 import {
   assertCandidateChecks,
+  candidateFromReport,
+  type CandidateReport,
   assertTaskReviewer,
 } from '../domains/change-lifecycle/task-acceptance.js';
 import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
@@ -250,11 +253,10 @@ export interface PrepareShapeInput extends TaskScope {
   runId: string;
   isolation?: ExecutionIsolation;
 }
-export interface SubmitCandidateInput {
-  runId: string;
-  expectedRevision: number;
-  candidate: TaskCandidate;
-}
+export type SubmitCandidateInput = { runId: string; expectedRevision: number } & (
+  | { candidate: TaskCandidate }
+  | CandidateReport
+);
 export interface StartChangeRunInput {
   protocol?: 'legacy' | 'tasks-v1';
   workspaceId: string;
@@ -2849,10 +2851,14 @@ export class WorkflowRuns extends Service {
     );
   }
 
-  private async assertTaskCandidate(state: RunState, candidate: TaskCandidate) {
+  private async assertTaskCandidate(
+    state: RunState,
+    candidate: TaskCandidate,
+    observed?: Awaited<ReturnType<WorkflowRuns['taskBinding']>>,
+  ) {
     const scope = state.changeLifecycle?.scope;
     if (!scope) throw new Error('No approved Shape');
-    const binding = await this.taskBinding(state, scope.intent);
+    const binding = observed ?? (await this.taskBinding(state, scope.intent));
     assertCandidateHeads(scope, candidate, binding);
     const git = this.ctx.executionWorkspace;
     for (const repo of binding.repositories) {
@@ -2902,13 +2908,25 @@ export class WorkflowRuns extends Service {
     signal?: AbortSignal,
   ): Promise<RuntimeResult<RunStatusView>> {
     return this.operations.run({ cancellable: false, signal }, async () => {
-      const { runId, candidate } = input;
-      if (!candidate || !Array.isArray(candidate.taskIds) || !Array.isArray(candidate.commits))
-        throw new Error('Provide candidate.taskIds and candidate.commits for this Build revision');
+      const { runId } = input;
       const state = await this.ctx.runStore.loadRun(runId);
       const lifecycle = state.changeLifecycle;
       if (lifecycle?.protocol !== 'tasks-v1' || state.status !== 'running')
         throw new Error('Expected an active Tasks Run');
+      if (!lifecycle.tasks || !lifecycle.scope) throw new Error('Expected an approved Shape');
+      const reported = !('candidate' in input);
+      if (reported && input.expectedRevision !== lifecycle.revision)
+        throw new Error('Stale Build candidate');
+      const observed = reported ? await this.taskBinding(state, lifecycle.scope.intent) : undefined;
+      const candidate = reported
+        ? candidateFromReport(
+            lifecycle.tasks,
+            input,
+            observed!.repositories.map(({ repositoryId, head }) => ({ repositoryId, head })),
+          )
+        : input.candidate;
+      if (!candidate || !Array.isArray(candidate.taskIds) || !Array.isArray(candidate.commits))
+        throw new Error('Provide candidate.taskIds and candidate.commits for this Build revision');
       if (lifecycle.candidate && canonicalJson(lifecycle.candidate) === canonicalJson(candidate))
         return { value: await this.coordinator.status(runId), diagnostics: [] };
       if (
@@ -2932,7 +2950,7 @@ export class WorkflowRuns extends Service {
         lifecycle.rework?.reusableChecks,
         lifecycle.scope?.requireIndependentReview,
       );
-      await this.assertTaskCandidate(state, candidate);
+      await this.assertTaskCandidate(state, candidate, observed);
       return this.prepareChangeVerification(
         { ...state, changeLifecycle: { ...lifecycle, tasks } },
         planning.workspaceRepositoryId,
@@ -9028,8 +9046,7 @@ export class WorkflowRuns extends Service {
       !lifecycle ||
       lifecycle.phase !== 'archive' ||
       state.status !== 'running' ||
-      state.composition.compositionDigest !==
-        this.ctx.compositionIdentity.current().compositionDigest
+      !retainsTaskComposition(state, this.ctx.compositionIdentity.current())
     ) {
       throw new Error('Archive execution requires the current adopted Run composition');
     }

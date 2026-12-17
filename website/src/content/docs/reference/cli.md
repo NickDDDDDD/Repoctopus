@@ -48,7 +48,7 @@ repoctopus.cmd run next --run $runId --candidate-file ".repoctopus/host-tmp/候�
 repoctopus.cmd run next --run $runId --auto --json
 ```
 
-`--auto` 只连续结算已经授权的步骤。Verify 逐项核对检查后使用领取结果中的 `run work-outcome` 参数，遇到人工决定、领取工作和发布授权时停下。[完整调用顺序和字段](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/task-flow.md)
+`--auto` 只连续结算已经授权的步骤。普通候选只需补全检查名称、结果、观察和覆盖范围。用 `run next --runner <id> --host-capabilities <实际能力> --auto` 领取，逐项核对后用相同 runner 和 `--task-result <file> --auto` 回报。发布仍需明确授权。[完整调用顺序和字段](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/task-flow.md)
 
 ## 检查规格
 

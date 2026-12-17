@@ -1312,7 +1312,12 @@ const definitions: readonly BuiltinDefinition[] = [
       'domains/runtime/evidence-guard.ts',
       'domains/change-lifecycle/definition.ts',
       'domains/change-lifecycle/host-workflow.ts',
+      // Keep UI copy outside transition identity. Candidate and review rules affect authority.
       'domains/change-lifecycle/human-decision.ts',
+      'domains/change-lifecycle/task-flow.ts',
+      'domains/change-lifecycle/task-acceptance.ts',
+      'domains/change-lifecycle/verification-review.ts',
+      'domains/composition/compatibility.ts',
       'domains/change-lifecycle/transition.ts',
       'domains/change-lifecycle/build-protocol.ts',
       'domains/change-lifecycle/archive-input.ts',

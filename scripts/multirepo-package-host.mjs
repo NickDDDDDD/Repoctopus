@@ -1542,6 +1542,28 @@ function startTasks() {
 }
 
 function fillCandidate(template) {
+  if (template.checks) {
+    assert(!template.candidate);
+    const inspected = inspectMarkers(records('package-executions.jsonl'));
+    assert.deepEqual(
+      inspected.map((x) => x.name),
+      business,
+    );
+    assert.equal(template.checks.length, inspected.length);
+    return {
+      ...template,
+      checks: template.checks.map((check, i) => {
+        assert.deepEqual(check.covers, [i + 1]);
+        const { name, head } = inspected[i];
+        return {
+          ...check,
+          name: name + '-marker-regression',
+          result: 'passed',
+          note: name + '/' + markerPath + ' matches approved contents at ' + head,
+        };
+      }),
+    };
+  }
   const { candidate, review } = template;
   const implemented = records('package-executions.jsonl');
   assert.deepEqual(
@@ -1644,7 +1666,59 @@ function handoff(to) {
   return verifyTasks(view);
 }
 
+// Exercise a real cold CLI load between claim and outcome. Restrict the edit
+// to the disposable package installation, and restore its original bytes.
+function withUnrelatedCommandUpdate(submit) {
+  const installed = path.join(root, 'installation', 'node_modules', 'repoctopus');
+  assert.equal(fs.realpathSync(packageRoot), fs.realpathSync(installed));
+  const file = path.join(installed, 'plugins', 'command', 'consistency-contributor.ts');
+  assert.equal(fs.realpathSync(file), file);
+  const before = fs.readFileSync(file);
+  try {
+    fs.appendFileSync(file, '\n// Simulated unrelated command update.\n');
+    const result = submit();
+    assert(!recordsAtTrajectory().some((event) => event.type === 'composition.changed'));
+    return result;
+  } finally {
+    fs.writeFileSync(file, before);
+  }
+}
+
 function performWork(view, kind, review) {
+  if (fixture.tasks) {
+    const claim = view.executionAcquired
+      ? view
+      : pull(
+          'next',
+          '--auto',
+          '--runner',
+          'package-fixture-host',
+          '--host-capabilities',
+          view.hostStep.capabilities.join(','),
+        ).result;
+    assert.equal(claim.packet.work.kind, kind);
+    inspectPacket(claim);
+    assert.equal(claim.hostStep.kind, 'outcome');
+    const { structured, message } = review(claim);
+    const report = {
+      ...claim.hostStep.resultTemplate,
+      ...structured,
+      status: 'succeeded',
+      skillsRead: true,
+      summary: message,
+    };
+    assert(!Object.hasOwn(report, 'inputDigest'));
+    const send = () =>
+      pull(
+        'next',
+        '--auto',
+        '--runner',
+        'package-fixture-host',
+        '--task-result',
+        write('report-' + kind, report),
+      ).result;
+    return kind === 'evidence.verify' && !hotfix ? withUnrelatedCommandUpdate(send) : send();
+  }
   assert.equal(view.hostStep.kind, 'claim');
   assert.equal(view.hostStep.work, kind);
   const claim = claimCurrent(view);
@@ -1663,7 +1737,11 @@ function verifyTasks(view) {
     const inspected = inspectMarkers(records('package-executions.jsonl'));
     assert.equal(structured.entries.length, business.length);
     for (const [i, item] of structured.entries.entries()) {
-      const check = candidate.checks.find((c) => c.acceptanceIds.includes(item.acceptanceId));
+      const id = fixture.tasks
+        ? inputFor(claim).tasks.flatMap((t) => t.acceptanceCriteria)[item.criterion - 1]
+            .acceptanceId
+        : item.acceptanceId;
+      const check = candidate.checks.find((c) => c.acceptanceIds.includes(id));
       assert.equal(check.name, inspected[i].name + '-marker-regression');
       assert.equal(item.evidenceRef, check.name);
       assert.equal(check.result, 'passed');
@@ -1689,6 +1767,14 @@ function resumeTasks() {
     '--candidate-file',
     write('候选 结果', candidate),
     '--auto',
+    ...(hotfix
+      ? [
+          '--runner',
+          'package-fixture-host',
+          '--host-capabilities',
+          'process.execute,repository.read,evidence.write,specification.read',
+        ]
+      : []),
   ).result;
   return verifyTasks(submitted);
 }

@@ -603,7 +603,25 @@ it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)
           candidate: { ...submission.candidate, checks: [] },
         }),
       ).rejects.toThrow(/Missing acceptanceIds/);
-      const result = await service.submitCandidate(submission);
+      const candidateReport = {
+        runId,
+        expectedRevision: submission.expectedRevision,
+        implementationRunnerId: 'builder',
+        checks: submission.candidate.checks.map(({ name, result, note }, i) => ({
+          name,
+          result,
+          note,
+          covers: [i + 1],
+        })),
+      };
+      await expect(
+        service.submitCandidate({ ...candidateReport, expectedRevision: 1 }),
+      ).rejects.toThrow(/Stale/);
+      await expect(
+        service.submitCandidate({ ...candidateReport, checks: candidateReport.checks.slice(0, 1) }),
+      ).rejects.toThrow(/Missing acceptanceIds/);
+      const result = await service.submitCandidate(candidateReport);
+      expect(result.value.changeLifecycle?.candidate).toEqual(submission.candidate);
       expect(result.value.changeLifecycle).toMatchObject({
         phase: 'verify',
         currentWork: { kind: 'evidence.verify' },

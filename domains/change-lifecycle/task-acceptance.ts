@@ -16,6 +16,43 @@ export interface CandidateCheck {
   reuseReason?: string;
 }
 
+// Numbers are positions in the approved revision, never durable evidence identities.
+export interface CandidateReport {
+  implementationRunnerId?: string;
+  checks: readonly (Omit<CandidateCheck, 'acceptanceIds'> & { covers?: readonly number[] })[];
+}
+
+export function criteriaForReview(tasks: readonly SpecificationTask[]) {
+  return tasks.flatMap((task) =>
+    task.acceptanceCriteria.map(({ acceptanceId, text }) => ({
+      taskId: task.taskId,
+      acceptanceId,
+      text,
+    })),
+  );
+}
+
+export function candidateFromReport(
+  tasks: readonly SpecificationTask[],
+  report: CandidateReport,
+  commits: TaskCandidate['commits'],
+): TaskCandidate {
+  const criteria = criteriaForReview(tasks);
+  return {
+    commits,
+    taskIds: tasks.map((task) => task.taskId),
+    ...(report.implementationRunnerId !== undefined
+      ? { implementationRunnerId: report.implementationRunnerId }
+      : {}),
+    checks: report.checks.map(({ covers, ...check }) => {
+      const positions = covers ?? (criteria.length === 1 ? [1] : []);
+      if (!positions.length || positions.some((n) => !Number.isSafeInteger(n) || !criteria[n - 1]))
+        throw new Error('Use covers to identify approved criteria by number');
+      return { ...check, acceptanceIds: positions.map((n) => criteria[n - 1]!.acceptanceId) };
+    }),
+  };
+}
+
 export interface TaskRework {
   attemptId?: string;
   reason: string;

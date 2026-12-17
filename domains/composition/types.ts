@@ -5,6 +5,8 @@ export interface PluginImplementationIdentity {
   version: string;
   configDigest: `sha256:${string}`;
   codeDigest: `sha256:${string}`;
+  /** Descriptor without implementation bytes. Older snapshots cannot use scoped retention. */
+  contractDigest?: `sha256:${string}`;
   descriptorDigest: `sha256:${string}`;
   authorities: string[];
   stateSchemas: Record<string, string>;

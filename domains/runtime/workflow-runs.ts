@@ -4,7 +4,7 @@ import {
   type RecoveryRequest,
   type recoveryPreview,
 } from './legacy-recovery.js';
-import { compareRunCompositions, executionOrigin } from './run-upgrade.js';
+import { compareRunCompositions, executionOrigin, retainsTaskComposition } from './run-upgrade.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { decide, recordOutcome, startRun } from '../engine/loop.js';
@@ -1667,7 +1667,7 @@ export class WorkflowRunCoordinator {
   }
 
   private assertWritableComposition(state: RunState): void {
-    if (state.composition.compositionDigest !== this.composition.compositionDigest) {
+    if (!retainsTaskComposition(state, this.composition)) {
       throw new Error(
         `Run ${state.runId} requires composition ${state.composition.compositionDigest}; current composition ${this.composition.compositionDigest} is migration_required`,
       );
