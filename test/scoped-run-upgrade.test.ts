@@ -24,6 +24,18 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   for (const plugin of baseline.plugins) delete plugin.contractDigest;
   for (const [id, codeDigest, descriptorDigest] of [
     // These plugins also changed after v1.2.0. Pin the original identities from the tagged catalog.
+    // The legacy source predates batched archive probes. Its Git identities
+    // must not be inherited from the currently installed providers.
+    [
+      'execution-workspace-git',
+      'sha256:3cac63dca885215aee1721df5bcb986cecd56083d6352bee3cab920d3d9eca72',
+      'sha256:f3f94596574838980dc235dd793c0f4113efb58e8e7d09bc22678d9cc5b72989',
+    ],
+    [
+      'project-git',
+      'sha256:02b6746cf24b12ce345f909f557daa04a070d61c678c09fddbb3d9aa1f6b1c54',
+      'sha256:2e571d806b59bc6788431c85489f6da1de130bb43e3d9ddbaa8e9e35014d6b6b',
+    ],
     // The registry includes the DSH adoption manifest, even for a CLI-only Run.
     [
       'skill-registry',
