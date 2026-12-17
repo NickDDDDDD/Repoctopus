@@ -1,6 +1,12 @@
 # 验收、分支交付与中断恢复
 
-所有 Change 使用同一个交付终点。Runtime 核实获批的业务分支和归档规格分支都已推送到指定远端后，Run 进入 `completed`。团队按回执自行创建或核对 MR、审查和合入。完成状态不代表 CI 或合入结果。
+1.3.0 新 Run 在本地 OpenSpec 归档成功后进入 `completed`。Git 交付独立进行。默认保留当前工作区，已有授权时由 Agent 完成约定动作。完成归档不表示已提交、已推送或已合入。
+
+## 本地归档后的 Git 交付
+
+运行 `repoctopus run archive --run <id> --json`。核对 `hostStep.archive` 的归档位置与文件，按 `hostStep.gitDelivery.repositories` 逐仓比对基线、候选提交和当前分支。保留无关改动，包括他人已暂存的文件。按授权显式暂存本次文件，审查实际暂存差异，遵守受保护分支规则。若用户要求推送，核对对应远端分支和提交号。创建 MR 时核对真实链接。结果未知先读实际状态，仅补缺失动作。归档完成后不可因交付失败重复归档。
+
+Shape 仍基于已公开的规划分支，Build 仍提供已提交的候选。归档仅操作本地规格树，不依赖业务分支公开、远端可用或托管平台凭据。
 
 ## 普通验收与团队检查
 
@@ -22,11 +28,11 @@ delivery:
 
 [单仓交付意图](examples/delivery-intent.yaml)和[多仓交付意图](examples/delivery-intent-multiple.yaml)指定 Workspace 的 Change 分支、实际远端 OID 和每个业务仓的源分支、目标分支与提交说明。多项交付需填写拆分理由。省略 `actions` 时默认只推送。新计划遇到旧的 GitHub 配置或 MR 动作会提示改用人工交接。新项目可直接省略这些字段。
 
-## Archive preflight 与批准
+## 历史 Run 的 Archive preflight 与批准
 
-新 Run 在明确批准交付预览后，可按 hostStep.authorizedArgv 调用 `run archive --run <id> --intent <file> --confirm-publish <revision>`。两项内置动作沿用受保护的归档和发布服务。遇到自定义 Skill、外部结果未知或过期版本时停止，按原 Run 的当前提示处理。
+仅当旧 Run 仍派发发布步骤时，在明确批准交付预览后，可按 hostStep.authorizedArgv 调用 `run archive --run <id> --intent <file> --confirm-publish <revision>`。两项内置动作沿用受保护的归档和发布服务。遇到自定义 Skill、外部结果未知或过期版本时停止，按原 Run 的当前提示处理。
 
-`archive-prepare` 接受已通过 Verify 并进入 Archive 的 Change Run。新流程从 `result.hostStep.resultTemplate` 获取意图模板，检查每仓授权与当前候选，保持工作树干净。以下命令在 Workspace 根运行，先把带尖括号的值替换为实际标识或路径，保留引号。
+`archive-prepare` 接受已通过 Verify 并进入 Archive 的 Change Run。旧流程从 `result.hostStep.resultTemplate` 获取意图模板，检查每仓授权与当前候选，保持工作树干净。以下命令在 Workspace 根运行，先把带尖括号的值替换为实际标识或路径，保留引号。
 
 ```powershell
 repoctopus.cmd run archive-prepare --workspace . --run '<run-id>' --evidence-attempt '<attempt-id>' --intent '<intent.yaml>' --json
@@ -38,7 +44,7 @@ repoctopus.cmd run archive-prepare --workspace . --run '<run-id>' --evidence-att
 
 在所有远端动作仍是 `pending` 且尚未产生决定时，相同输入重试幂等返回原请求；新输入生成新 request，迟到旧响应被身份检查拒绝。批准、拒绝或开始发布后，重新 prepare 不能覆盖既有事实。
 
-## Archive 发布协议
+## 历史 Archive 发布协议
 
 依次领取 `specification.close` 与 `delivery.publish`，按 [CLI 步骤](task-flow.md) 提交各自的审查结果。每次都需核对授权，再单独执行返回的发布命令。使用 Runtime 给出的命令和实际 Work attempt，若 prepare 指定了独立策略文件，publish 必须沿用同一份 `--policy`。
 
@@ -48,7 +54,7 @@ repoctopus.cmd run archive-publish --workspace . --run '<run-id>' --work-attempt
 
 关闭规格后仍需完成交付。最终查看 `result.value.branchHandoff` 或通过 `run status` 查看 `changeLifecycle.publicationReceipt.items`。按角色、仓库、源分支、目标分支和远端 OID 核对，特别注意规格的实际源分支可能不同于开发时的 Change 分支。同一仓的业务分支和规格分支仍分开列出。
 
-## 多仓原子性与重试
+## 历史发布的多仓原子性与重试
 
 不同 Git 远端无法一起提交。回到同一 Workspace 和同一个 Run，执行 `run resume`，按 `hostStep` 继续。已成功的仓只核对，缺少的动作才补做。推送响应丢失时先读远端。提交匹配即可恢复，结果未知时保留现场。若目标、权限、分支或提交范围不符，先查明变化。不要强推、改写运行记录或创建并列 Run。
 

@@ -39,7 +39,8 @@ export function measureWorkflow(commands) {
   if (!action('archive')(commands[end])) return totals;
   return {
     ...totals,
-    throughPublication: true,
+    throughPublication: commands[end].argv.includes('--confirm-publish'),
+    throughLocalArchive: !commands[end].argv.includes('--confirm-publish'),
     diagnosticCalls: window.filter(
       (item) =>
         action('status')(item) ||

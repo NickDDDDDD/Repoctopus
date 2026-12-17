@@ -119,6 +119,7 @@ function lifecycleState(snapshot: ChangeLifecycleSnapshot): ChangeLifecycleState
   return {
     schemaVersion: snapshot.schemaVersion,
     ...(snapshot.protocol ? { protocol: snapshot.protocol } : {}),
+    ...(snapshot.localArchive ? { localArchive: structuredClone(snapshot.localArchive) } : {}),
     ...(snapshot.hostReview ? { hostReview: structuredClone(snapshot.hostReview) } : {}),
     ...(snapshot.scope ? { scope: structuredClone(snapshot.scope) } : {}),
     ...(snapshot.rework ? { rework: structuredClone(snapshot.rework) } : {}),

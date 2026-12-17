@@ -145,6 +145,33 @@ export async function hasVisibleIndex(checkoutPath: string) {
   return !index.some((entry) => /^[Sa-z]/u.test(entry));
 }
 
+export async function pendingTaskPaths(checkoutPath: string) {
+  const [records, visible] = await Promise.all([
+    readGitRecords(checkoutPath, [
+      'status',
+      '--porcelain=v1',
+      '--no-renames',
+      '--untracked-files=all',
+      '--ignore-submodules=none',
+      '-z',
+    ]),
+    hasVisibleIndex(checkoutPath),
+  ]);
+  if (
+    !visible ||
+    records.some(
+      (row) =>
+        row.length < 4 ||
+        row.includes('�') ||
+        row.includes('\\') ||
+        row[2] !== ' ' ||
+        /^(?:DD|AU|UD|UA|DU|AA|UU)/u.test(row),
+    )
+  )
+    throw new Error('Resolve conflicts or hidden index entries before continuing');
+  return records.map((row) => row.slice(3));
+}
+
 export async function isExecutionCheckoutClean(
   checkoutPath: string,
   projection?: { head: string; loadTasks: () => Promise<ExpectedTaskProjection | undefined> },

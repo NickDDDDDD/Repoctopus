@@ -247,7 +247,7 @@ function renderCliHelp(command: string): string {
   if (command === 'run start')
     return 'Usage: repoctopus run start --change <id> --target <branch> [--auto] [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
   if (command === 'run archive')
-    return 'Usage: repoctopus run archive --run <id> --intent <file> --confirm-publish <revision> [--agent-host <host>] [--token-usage-file <file>] [--json]\nOnly after explicit authorization of the delivery preview. Stops for custom Work or reconciliation.';
+    return 'Usage: repoctopus run archive --run <id> [--agent-host <host>] [--token-usage-file <file>] [--json]\nArchive locally. Only legacy Runs use --intent <file> --confirm-publish <revision>.';
   if (command === 'run recover')
     return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--evidence-file <json>] [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
@@ -404,7 +404,7 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
       'delegation-stage',
     ],
   ],
-  ['run archive', ['run', 'intent', 'confirm-publish']],
+  ['run archive', ['run']],
   ['run archive-prepare', ['run', 'intent']],
   ['run archive-publish', ['run']],
   ['delivery status', ['change']],
@@ -1974,6 +1974,26 @@ async function runArchivePrepare(
     throw new Error(
       'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
     );
+  }
+  if (publish && !parsed.flags.has('intent') && !parsed.flags.has('confirm-publish')) {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    const runId = stringFlag(parsed, 'run', { required: true })!;
+    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+    try {
+      const result = await app.context.workflowRuns.archiveLocal({
+        runId,
+        ...(await archiveMetrics(parsed, runId)),
+      });
+      return successEnvelope({
+        command: 'run archive',
+        runId,
+        result: taskView(result.value),
+        diagnostics: result.diagnostics,
+        nextActions: nextActions(result.value),
+      });
+    } finally {
+      await app.close();
+    }
   }
   const attemptId = publish ? '' : stringFlag(parsed, 'evidence-attempt', { required: true })!;
   const { workspace, intent, policy } = await deliveryInputs(parsed);

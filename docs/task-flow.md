@@ -22,7 +22,7 @@ $run = Read-Host '上一步返回的 runId'
 
 启动时自动选择可用隔离方式，选择不明确时先返回选项。已授权且准备好的默认路径共调用六次 CLI。启动返回 result.specification，已有 OpenSpec Change 保留原文。尚需准备 Git 时先用 run isolation 检查选项。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。
 
-按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权提交规划文件并推送 Workspace Change 分支，保持工作区干净。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
+按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权提交规划文件并推送 Workspace Change 分支，保持规划输入与提交一致。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
 
 ```json
 {
@@ -47,7 +47,7 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 
 获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
-使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对干净状态、祖先和路径。独立复核需填真实的 implementationRunnerId。复用以前的检查仍要核对 rework.reusableChecks 并说明 reuseReason。
+使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对候选涉及的文件、祖先和路径。当前目录可以保留无关的已暂存、未暂存和未跟踪文件。候选涉及的文件、明确声明的路径或目录、当前 Change、正式规格和配置如有待提交修改，先提交或隔离。全仓 `**` 授权以实际候选改动判定重叠。切换新分支前仍须使用干净目录。独立复核需填真实的 implementationRunnerId。复用以前的检查仍要核对 rework.reusableChecks 并说明 reuseReason。
 
 例如，搜索检查确实覆盖前两项时，可以把两行合并为一条。
 
@@ -74,22 +74,17 @@ repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.j
 
 Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。需要结构化问题、委托凭据或精确控制重试时，保留原有 work-claim 和 work-outcome 接口。结果未知先恢复原 Run，禁止重复执行副作用。
 
-## 4. Archive 按仓交付
+## 4. Archive 本地归档
 
-核对 `archive-prepare` 的 intent 模板和 evidenceAttempt。填写 Workspace Change 源分支的实际远端 OID，逐仓核实授权、源分支、目标和提交说明，只保留获准交付的业务仓。多项交付要填写拆分原因，单项删除 businessSplitReason。核实目标包含批准的业务仓基线，提交范围内没有无关文件。纯验证可使用只读范围，当前分支交付协议仍要求至少一个获准写入的业务仓。没有可交付仓时请保留验收结果，不填虚假交付项。详见[交付与恢复](delivery.md)。
-
-```powershell
-# 仅在获明确授权后执行 hostStep.authorizedArgv，保留其中的版本号
-repoctopus.cmd run archive --run $run --intent "$tmp/intent.json" --confirm-publish $revision --agent-host codex --json
-```
-
-默认内置动作会连续检查意图、关闭规格、发布分支并返回 branchHandoff。Runtime 直接执行这两项内置动作，宿主无需领取或填写归档结果。若发布结果未知，保留原 Run 和策略，按当前 hostStep 对账，不要重新发起归档。团队扩展或异常会停在当前步骤，按 hostStep 继续。没有授权时不得调用。以下分步入口可供单独审查，已发布后不要重复执行。
+当返回 `hostStep.kind=archive`，按其 argv 执行。可以附上真实宿主和用量文件。
 
 ```powershell
-repoctopus.cmd run archive-prepare --run $run --evidence-attempt $evidenceAttempt --intent "$tmp/intent.json" --json
+repoctopus.cmd run archive --run $run --agent-host codex --json
 ```
 
-依次处理 `specification.close` 和 `delivery.publish`。**每次**按当前 hostStep 领取、审查并提交该次 Work 的 outcome，用相同的 --task-result 模板回报，归档无需填写验收条目。仅在授权后执行返回的 `run archive-publish --run <id> --work-attempt <n> --json`。第一次返回关闭结果及下一项工作，第二次核对最终回执。使用真实的 `--agent-host`，自定义策略须沿用相同 `--policy`。团队凭 `branchHandoff` 手动核对或创建 MR。
+Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认保留工作区。仅按另行授权执行 Git 交付，核对结果后按仓报告。发布失败时单独恢复 Git 操作。详见[交付与恢复](delivery.md)。
+
+历史 Run 若仍返回 archive-prepare 或 archive-publish，沿用原协议。不要把历史发布意图提交给本地归档命令。
 
 ## 超时和重试
 

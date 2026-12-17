@@ -152,6 +152,7 @@ export abstract class ExecutionWorkspaceService extends Service {
   ): Promise<boolean>;
 
   abstract readTrackedInputs(checkoutPath: string, head: string): Promise<readonly string[]>;
+  pendingTaskPaths?(checkoutPath: string): Promise<string[]>;
   abstract isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean>;
   abstract commitPaths(
     checkoutPath: string,

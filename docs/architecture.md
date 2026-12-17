@@ -58,7 +58,7 @@ project detect/prepare/review 与 browser/provenance 维护
 CLI → App Boot → CommandRouter → 对应 Contributor → ProjectOnboarding 或 BrowserMaintenance Service
                    detect → 显式 scan root → Git Project Provider
 
-run archive 或分步执行 run archive-prepare / archive-publish
+run archive 本地归档，历史 Run 仍可分步执行 run archive-prepare / archive-publish
 CLI → App Boot → WorkflowRuns → isolated Specification close
                                 → Business Publication Journal
                                 → Specification prepared/committed/pushed/completed Journal
@@ -109,13 +109,11 @@ Project Snapshot reconciliation 区分内容变化和身份变化。HEAD/worktre
 
 ## 归档时的仓库读取
 
-默认的 tasks-v1 在 Verify 已通过且用户确认当前 revision 后，由同一条 `run archive` 持有该 Run 的归档锁。Runtime 先核对审批、交付策略和内置动作，再用 Shape 批准的分支、候选提交和仓库身份建立预检。关闭和发布仍分别保存检查点，便于中断后恢复。内置动作不生成 Host 领取、回报或验证记录。团队扩展继续交给宿主。
+1.3.0 通过创建 Run 时保存的 localArchive 标志选择本地归档，缺失标志的旧 Run 沿用原发布和恢复语义。正常路径只读取一次各仓绑定并核对候选 HEAD、分支、当前复核和批准的 Shape。用 Shape 基线与候选的本地差异统计行数，保留 Agent 与 token 指标。归档阶段不访问远端。
 
-进入每个受保护操作时重新读取工作区，核对当前 Run、审批、复核报告和各仓 HEAD。单次观察按仓库 ID 排序，每批最多三个仓库。Git 的分支状态、提交、公共目录、工作树目录和远端身份同时用于构造快照与检查执行目录。不同的 linked worktree 独立取证。关闭前仍检查隐藏的索引项、未授权路径、受保护分支和目标基线。
+OpenSpec 在独立临时目录中执行官方归档并校验规格和 Store。只将已验证的文件差异写回 Workspace，先写目的文件，再移除原活动文件。中断后按原 Run 与复核恢复，若同一路径出现第三种内容则停止。未授权的业务文件、无关改动和暂存区保持原样。
 
-OpenSpec 复用批准时的 Schema，在实际文档上重建规划摘要并严格校验。归档不请求编写指导。同次读取共用 status 和根目录探测，隔离工作树必须来自指定提交，且待归档文件内容必须与关闭计划一致。官方 archive 后继续核对变更路径、已归档规格和整个 Store。
-
-同一仓库的源分支和目标分支通过一次 ls-remote 查询，精确匹配完整引用。新发布日志可用本轮观察判断远端是否已有候选。推送、恢复或写入成功回执前，必须按当前操作重新核对实际状态。未知结果保留原日志及冻结的 OID，后续按 hostStep 对账，不能另建一次发布。
+本地归档以 archive.completed 记录结果。Git 交付信息是给 Agent 的逐仓指引，缺少外部授权时保留当前目录。旧发布执行器与日志仅处理原协议。这样远端故障不会卡住已验收的本地规格，也不会把未发生的推送记录为成功。
 
 ## Evidence 与 Gate
 

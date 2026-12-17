@@ -98,6 +98,7 @@ export async function inspectRemoteTargetBranch(input: {
 }
 
 export async function inspectPublishedChangeBranch(input: {
+  planningChangeId?: string;
   repositoryPath: string;
   repositoryId: string;
   remote: string;
@@ -108,7 +109,20 @@ export async function inspectPublishedChangeBranch(input: {
   const [currentBranch, localOid, worktreeStatus] = await Promise.all([
     git(input.repositoryPath, ['branch', '--show-current']),
     git(input.repositoryPath, ['rev-parse', 'HEAD']),
-    git(input.repositoryPath, ['status', '--porcelain=v1', '--untracked-files=all']),
+    git(input.repositoryPath, [
+      'status',
+      '--porcelain=v1',
+      '--untracked-files=all',
+      ...(input.planningChangeId
+        ? [
+            '--',
+            'repoctopus.yaml',
+            'openspec/config.yaml',
+            'openspec/specs',
+            'openspec/changes/' + input.planningChangeId,
+          ]
+        : []),
+    ]),
   ]);
   if (currentBranch !== input.sourceBranch) {
     throw new PlanningWorkspaceError(
@@ -132,6 +146,7 @@ export async function inspectPublishedChangeBranch(input: {
 }
 
 export async function inspectCurrentPublishedChangeBranch(input: {
+  planningChangeId?: string;
   repositoryPath: string;
   repositoryId: string;
   remote: string;

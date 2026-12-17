@@ -28,13 +28,41 @@ export function hostStep(status: RunStatusView, details = false) {
     ['completed', 'failed', 'manually_ended', 'migration_required'].includes(lifecycle.status) ||
     c?.continuation === 'done'
   )
-    return lifecycle.publicationReceipt
+    return lifecycle.localArchive?.status === 'archived'
       ? {
           ...step('done'),
-          branchHandoff: lifecycle.publicationReceipt.items,
-          review: 'Check or create MRs manually. Merge status is managed by the team.',
+          archive: lifecycle.localArchive,
+          gitDelivery: {
+            status: 'separate',
+            default: 'keep',
+            workspaceTarget: status.state.trigger?.facts.targetBranch,
+            protectedBranches: status.state.trigger?.facts.protectedBranches,
+            instruction:
+              'Archived locally. Preserve unrelated edits. Only with separate authorization, review and stage this change, commit, push or open a PR. Check actual results per repository before reporting delivery. Never push a protected branch.',
+            repositories: lifecycle.scope!.binding.repositories.map((repo) => ({
+              repositoryId: repo.repositoryId,
+              branch: repo.branch,
+              base: repo.head,
+              candidate: lifecycle.candidate!.commits.find(
+                (c) => c.repositoryId === repo.repositoryId,
+              )!.head,
+              workspace:
+                repo.repositoryId ===
+                (
+                  status.state.trigger?.facts.specificationRoot as
+                    | { repositoryId?: string }
+                    | undefined
+                )?.repositoryId,
+            })),
+          },
         }
-      : step('done');
+      : lifecycle.publicationReceipt
+        ? {
+            ...step('done'),
+            branchHandoff: lifecycle.publicationReceipt.items,
+            review: 'Check or create MRs manually. Merge status is managed by the team.',
+          }
+        : step('done');
   if (status.state.reconciliationRequired) return step('reconcile');
   if (c?.continuation === 'reobserve' && c.reason !== 'open-gate-pending')
     return { ...step('reobserve'), reason: c.reason };
@@ -105,6 +133,12 @@ export function hostStep(status: RunStatusView, details = false) {
     lifecycle.status === 'blocked'
   )
     return step('wait');
+  if (lifecycle.nextActions.some((a) => a.id === 'archive.local'))
+    return {
+      ...step('archive', command('archive')),
+      instruction:
+        'Archive the accepted OpenSpec change locally. This command does not commit, push or merge.',
+    };
   if (
     c?.reason === 'publication-checkpoint-stale' ||
     lifecycle.nextActions.some((a) => a.id === 'archive.prepare')

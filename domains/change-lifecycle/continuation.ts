@@ -395,6 +395,14 @@ export function projectLifecycleNextActions(
     ];
   }
   if (snapshot.phase === 'archive' && snapshot.currentWork === null) {
+    if (snapshot.localArchive)
+      return [
+        {
+          id: 'archive.local',
+          kind: 'work',
+          label: 'Archive the reviewed specification locally. Git delivery is separate.',
+        },
+      ];
     return [{ id: 'archive.prepare', kind: 'work', label: 'Prepare Archive Delivery input' }];
   }
   return [];

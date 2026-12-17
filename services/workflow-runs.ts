@@ -643,6 +643,7 @@ export class WorkflowRuns extends Service {
           runId,
         },
       });
+      if (!legacy) lifecycle.localArchive = { status: 'pending' };
       const openSkills = await this.resolveLifecycleWorkSkills('change.intake', signal);
       if (input.mode === 'hotfix') lifecycle.mode = 'hotfix';
       lifecycle.skillCompositionDigest = openSkills.effectiveComposition.digest;
@@ -1754,6 +1755,7 @@ export class WorkflowRuns extends Service {
   }> {
     const base = await this.loadChangePlanningBase(state, lifecycle, approvalPhase);
     const changeBranch = await this.ctx.project.changeBranch({
+      ...(lifecycle.localArchive ? { planningChangeId: lifecycle.identity.changeId } : {}),
       repositoryId: base.workspaceRepositoryId,
       repositoryPath: base.workspaceRepositoryPath,
       remote: base.remote,
@@ -2885,6 +2887,56 @@ export class WorkflowRuns extends Service {
     );
   }
 
+  private async assertTaskFiles(
+    state: RunState,
+    binding: ExecutionWorkspaceBinding,
+    project?: ProjectSnapshot,
+    pending: readonly string[] = [],
+  ) {
+    const lifecycle = state.changeLifecycle!;
+    const git = this.ctx.executionWorkspace;
+    const root = state.trigger?.facts.specificationRoot as { repositoryId?: string } | undefined;
+    await Promise.all(
+      binding.repositories.map(async (repo) => {
+        if (await git.isCheckoutClean(repo.checkoutPath, project)) return;
+        if (!lifecycle.localArchive || !git.pendingTaskPaths)
+          throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
+        const base = lifecycle.scope!.binding.repositories.find(
+          (r) => r.repositoryId === repo.repositoryId,
+        )!;
+        const dirty = await git.pendingTaskPaths(repo.checkoutPath);
+        const candidate =
+          base.head === repo.head
+            ? []
+            : await git.commitPaths(repo.checkoutPath, base.head, repo.head);
+        const workspace = root?.repositoryId === repo.repositoryId;
+        const declared = lifecycle
+          .scope!.writeScopes.filter((s) => s.repositoryId === repo.repositoryId)
+          .flatMap((s) => s.paths)
+          .filter((pattern) => pattern !== '**');
+        const affected = dirty.filter((file) => {
+          if (workspace && pending.includes(file)) return false;
+          return (
+            candidate.includes(file) ||
+            declared.some((pattern) => runtimeWritePathMatches(pattern, file)) ||
+            (workspace &&
+              (file === 'repoctopus.yaml' ||
+                file === 'openspec/config.yaml' ||
+                file.startsWith('openspec/changes/' + lifecycle.identity.changeId + '/') ||
+                file.startsWith('openspec/specs/')))
+          );
+        });
+        if (affected.length)
+          throw new Error(
+            'Commit or isolate pending candidate changes in ' +
+              repo.repositoryId +
+              ': ' +
+              affected.join(', '),
+          );
+      }),
+    );
+  }
+
   private async assertTaskCandidate(
     state: RunState,
     candidate: TaskCandidate,
@@ -2894,13 +2946,12 @@ export class WorkflowRuns extends Service {
     if (!scope) throw new Error('No approved Shape');
     const binding = observed ?? (await this.taskBinding(state, scope.intent));
     assertCandidateHeads(scope, candidate, binding);
+    await this.assertTaskFiles(state, binding);
     const git = this.ctx.executionWorkspace;
     for (const repo of binding.repositories) {
       const base = scope.binding.repositories.find(
         (item) => item.repositoryId === repo.repositoryId,
       )!;
-      if (!(await git.isCheckoutClean(repo.checkoutPath)))
-        throw new Error('Commit or isolate pending changes in ' + repo.repositoryId);
       if (base.head === repo.head) continue;
       if (
         !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId) ||
@@ -3783,11 +3834,8 @@ export class WorkflowRuns extends Service {
       )
         throw new Error('Missing or changed Shape workspace');
       assertCandidateHeads(lifecycle.scope, lifecycle.candidate, observed);
-      if (checkPlanning && !lifecycle.specificationClosure) {
-        for (const repo of observed.repositories)
-          if (!(await this.ctx.executionWorkspace.isCheckoutClean(repo.checkoutPath)))
-            throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
-      }
+      if (checkPlanning && !lifecycle.specificationClosure)
+        await this.assertTaskFiles(state, observed, current);
     } else {
       const authority = classifyEvidenceWorkspaceRecovery({ state, previous, current, observed });
       if (authority.conflicts.length)
@@ -9119,6 +9167,82 @@ export class WorkflowRuns extends Service {
     return approval.snapshot;
   }
 
+  archiveLocal(
+    input: { runId: string; agentHost?: string; totalTokens?: number | null },
+    signal?: AbortSignal,
+  ): Promise<RuntimeResult<RunStatusView>> {
+    return this.archiveOperation(input.runId, signal, async () => {
+      const state = await this.ctx.runStore.loadRun(input.runId);
+      const lifecycle = state.changeLifecycle;
+      if (!lifecycle?.localArchive)
+        throw new Error('Resume the original Archive protocol for this Run');
+      if (state.status === 'completed' && lifecycle.localArchive.status === 'archived')
+        return { value: await this.coordinator.status(input.runId), diagnostics: [] };
+      const result = await this.coordinator.withArchiveEffectAuthority(state, async (latest) => {
+        const current = latest.changeLifecycle!;
+        if (
+          latest.stateVersion !== state.stateVersion ||
+          current.localArchive?.status !== 'pending' ||
+          latest.status !== 'running' ||
+          current.currentWork ||
+          !current.hostReview ||
+          !current.scope ||
+          !current.candidate ||
+          latest.workExecution ||
+          current.verificationInput?.schemaVersion !== 'host-review-v1' ||
+          current.archiveDeliveryInput
+        )
+          throw new Error('Local Archive requires an accepted Verify review');
+        const provider = this.ctx.specification;
+        if (!provider.archiveLocal)
+          throw new Error('Specification provider does not support local Archive');
+        const reviewId = current.hostReview.id;
+        await this.assertArchiveReview(latest, reviewId);
+        const approval = await this.reviewedPlanning(latest);
+        const { project, binding } = await this.reviewedWorkspace(latest);
+        await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, false, project, binding);
+        const source = binding.repositories.find(
+          (r) => r.repositoryId === approval.specificationRoot.repositoryId,
+        );
+        if (!source || isProtectedBranch(source.branch, frozenProtectedBranches(latest)))
+          throw new Error('Local Archive requires a non-protected Workspace branch');
+        const { clearCheckpoint, ...archived } = await provider.archiveLocal({
+          runId: input.runId,
+          reviewId,
+          sourceOid: source.head,
+          changeId: current.identity.changeId,
+          approval,
+          checkWorkspace: (pending) => this.assertTaskFiles(latest, binding, project, pending),
+          ...(signal ? { signal } : {}),
+        });
+        const bases = current.scope.binding.repositories;
+        const changed = binding.repositories.flatMap((r) => {
+          const base = bases.find((b) => b.repositoryId === r.repositoryId)!;
+          return r.head === base.head
+            ? []
+            : [{ repositoryId: r.repositoryId, head: r.head, remoteTargetOid: base.head }];
+        });
+        return {
+          clearCheckpoint,
+          kind: 'tasks-archived' as const,
+          expectedRevision: current.revision,
+          reviewId,
+          ...archived,
+          archiveMetrics: {
+            agentHost: archiveAgentHost(input.agentHost) ?? ('unknown' as const),
+            codeLines: await measureArchiveCodeLines(project, changed),
+            totalTokens: nonnegativeCount(input.totalTokens) ? input.totalTokens : null,
+          },
+        };
+      });
+      const { clearCheckpoint, ...observation } = result;
+      const accepted = await this.coordinator.acceptChangeObservation(input.runId, observation);
+      // Only retire recovery data once the durable Run owns the completed result.
+      if (accepted.value.state.status === 'completed') await clearCheckpoint?.().catch(() => {});
+      return accepted;
+    });
+  }
+
   archiveAuthorized(
     input: Omit<PrepareArchiveDeliveryInput, 'attemptId'> & {
       revision: string;
@@ -9136,6 +9260,8 @@ export class WorkflowRuns extends Service {
     >(input.runId, signal, async () => {
       const view = await this.coordinator.status(input.runId);
       const state = view.state;
+      if (state.changeLifecycle?.localArchive)
+        throw new Error('Use run archive --run <id> without publication flags for local Archive');
       const attemptId = view.changeLifecycle?.evidence.latestAttemptId;
       const lifecycle = state.changeLifecycle;
       if (
@@ -9217,6 +9343,8 @@ export class WorkflowRuns extends Service {
     revision?: string,
   ): Promise<RuntimeResult<RunStatusView>> {
     try {
+      if ((await this.ctx.runStore.loadRun(input.runId)).changeLifecycle?.localArchive)
+        throw new Error('Use run archive --run <id> for local Archive');
       await this.assertSpecificationChange(input.runId, input.intent.changeId);
       assertDeliveryIntentV3(input.intent);
       if (validateDeliveryPolicy(input.policy).length)

@@ -76,6 +76,11 @@ export function renderChangeProjection(projection: ChangeRunProjection): string[
       ...projection.nextActions.map((action) => `- ${action.label} [${action.id}]`),
     );
   }
+  if (projection.localArchive?.status === 'archived')
+    lines.push(
+      'Archived locally. Git delivery is separate.',
+      ...projection.localArchive.changedFiles,
+    );
   if (projection.publicationReceipt)
     lines.push(...renderBranchHandoff(projection.publicationReceipt.items));
   return lines;

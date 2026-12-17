@@ -178,6 +178,15 @@ it.each([
           readTrackedInputs: vi.fn().mockResolvedValue([]),
         },
         specification: {
+          archiveLocal: vi.fn(
+            async ({ checkWorkspace }: { checkWorkspace: (paths: string[]) => Promise<void> }) => {
+              await checkWorkspace([]);
+              return {
+                archiveId: '2026-12-17-sample',
+                changedFiles: ['openspec/specs/sample/spec.md'],
+              };
+            },
+          ),
           identity: () => provider,
           verifyRoot: vi.fn().mockResolvedValue(specificationRoot),
           planningManifest: vi.fn().mockResolvedValue(manifest),
@@ -378,6 +387,7 @@ it.each([
           });
           delete old.scope;
           delete old.protocol;
+          delete old.localArchive;
           state.trigger!.facts.verificationProfileId = 'verify';
           const stateVersion = state.stateVersion + 1;
           return {
@@ -783,18 +793,35 @@ it.each([
       const attemptId = report.id;
       expect(saved.acceptedEvidenceBundleIds).toEqual([]);
       expect(saved.changeLifecycle?.verificationInput?.schemaVersion).toBe('host-review-v1');
-      const archive = archiveInput(attemptId);
+      expect(saved.changeLifecycle?.localArchive).toEqual({ status: 'pending' });
+      await expect(service.prepareArchiveDelivery(archiveInput(attemptId))).rejects.toThrow(
+        /local Archive/,
+      );
       checkClean.mockResolvedValue(false);
-      await expect(service.prepareArchiveDelivery(archive)).rejects.toThrow(/clean candidate/);
-      checkClean.mockResolvedValue(true);
-      const prepared = await service.prepareArchiveDelivery(archive);
-      expect(prepared.value.changeLifecycle).toMatchObject({
-        currentWork: { kind: 'specification.close' },
-        archiveDeliveryInput: {
-          evidenceBundleId: attemptId,
-          verificationReport: report?.report,
-        },
+      await expect(service.archiveLocal({ runId })).rejects.toThrow(/clean candidate/);
+      const pendingTaskPaths = vi.fn().mockResolvedValue(['notes.txt']);
+      Object.assign(mocks.executionWorkspace, { pendingTaskPaths });
+      for (const file of ['openspec/changes/sample/tasks.md', 'openspec/config.yaml']) {
+        pendingTaskPaths.mockResolvedValueOnce([file]);
+        await expect(service.archiveLocal({ runId })).rejects.toThrow(/pending candidate/);
+      }
+      if (!independent) {
+        pendingTaskPaths.mockResolvedValueOnce(['src/demo.ts', 'src/pending.ts']);
+        await expect(service.archiveLocal({ runId })).rejects.toThrow(
+          /src\/demo.ts, src\/pending.ts/,
+        );
+      }
+      const archived = await service.archiveLocal({ runId });
+      expect(archived.value.state.status).toBe('completed');
+      expect(archived.value.changeLifecycle?.publicationReceipt).toBeUndefined();
+      expect(archived.value.changeLifecycle?.archiveDeliveryInput).toBeUndefined();
+      expect(hostStep(archived.value)).toMatchObject({
+        kind: 'done',
+        gitDelivery: { status: 'separate' },
       });
+      await service.archiveLocal({ runId });
+      expect(mocks.specification.archiveLocal).toHaveBeenCalledTimes(independent ? 4 : 5);
+      expect(mocks.delivery.validateArchiveIntent).not.toHaveBeenCalled();
     } finally {
       await context.fiber.dispose();
       await removeTemporaryDirectory(root);

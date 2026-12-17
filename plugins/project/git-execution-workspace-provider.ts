@@ -5,6 +5,7 @@ import type { ProjectSnapshot } from '../../domains/project/types.js';
 import type { Context } from '@deepseek-ai/cordis';
 
 import {
+  pendingTaskPaths,
   executionCommitPaths,
   observeExecutionRepository,
   inspectExecutionCheckout,
@@ -62,6 +63,10 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
 
   readTrackedInputs(checkoutPath: string, head: string): Promise<readonly string[]> {
     return readTrackedExecutionInputs(checkoutPath, head);
+  }
+
+  override pendingTaskPaths(checkoutPath: string) {
+    return pendingTaskPaths(checkoutPath);
   }
 
   async isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean> {

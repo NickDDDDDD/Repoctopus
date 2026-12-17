@@ -182,9 +182,9 @@ Verify/Archive 恢复在通用启动 HEAD 检查前使用同一 Evidence authori
 | `transition.json` | 尚未完成的交付状态转换 Journal           |
 | `transition.lock` | 跨进程交付锁；进程退出后的陈旧锁可回收   |
 
-旧 Delivery 状态仍可只读诊断和迁移，但新写入已经并入同一 Change Run 的 Archive phase。Archive 关闭规格，推送业务分支与归档规格分支，并核对完整 `PublicationReceipt`；Receipt 被同一 Run 接受后立即进入 `completed`，不等待 MR 合入。MR 由团队创建、审查和合入，Runtime 不执行 merge。
+新 Run 的 `localArchive.status` 从 `pending` 变为 `archived` 时，Run 进入 `completed`。本地归档只保存归档位置、改动清单和统计。中断时用 `.repoctopus/local-archives/` 下的临时记录恢复，完成写入后清除该记录。Git 交付由 Agent 根据已有授权逐仓处理。运行状态不说明提交、推送或 MR 结果。
 
-Publication Receipt 是完成证明，不是第二套状态机。后续审查、流水线或人工修改造成的远端 head/state 变化由 `change reconcile` 或下一次 `run start` 有界拉取。Reconciler 不修改已完成 Run；需要规格补偿时创建普通后续 Change。
+历史 Run 未设置 `localArchive` 时沿用创建时的协议。已经进入发布流程的 Run 必须核对完整 `PublicationReceipt`，不等待 MR 合入。旧 Delivery 状态仍可只读诊断和迁移。后续远端变化由 `change reconcile` 或下一次 `run start` 有界拉取。需要规格补偿时创建普通后续 Change。
 
 ## 跨版本续跑
 

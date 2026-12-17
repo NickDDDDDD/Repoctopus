@@ -1,3 +1,4 @@
+import type { ArchiveChangeMetrics } from '../telemetry/archive-change-metrics.js';
 import { assertCandidateChecks, type TaskCandidate } from './task-acceptance.js';
 import { approvedAcceptanceSet } from './acceptance-coverage.js';
 import { evidenceInputDigest } from '../evidence/input-snapshot.js';
@@ -111,6 +112,14 @@ interface Proposal {
 }
 export type { TaskCandidate } from './task-acceptance.js';
 export type TaskObservation =
+  | {
+      kind: 'tasks-archived';
+      expectedRevision: number;
+      reviewId: string;
+      archiveId: string;
+      changedFiles: readonly string[];
+      archiveMetrics: ArchiveChangeMetrics;
+    }
   | (Proposal & {
       kind: 'shape-proposed';
       expectedRevision: number;
@@ -334,6 +343,27 @@ export function reduceTasks(
       delete verify.rework;
       delete verify.hostReview;
       return { ...verify, candidate, tasks, verificationInput, currentWork: work };
+    }
+    case 'tasks-archived': {
+      if (
+        current.phase !== 'archive' ||
+        current.status !== 'running' ||
+        current.currentWork ||
+        current.localArchive?.status !== 'pending' ||
+        !current.hostReview ||
+        current.hostReview.id !== observation.reviewId ||
+        !observation.archiveId ||
+        !observation.changedFiles.length
+      )
+        throw new Error('Local Archive requires the current accepted review');
+      return {
+        ...next('archive', 'completed'),
+        localArchive: {
+          status: 'archived',
+          archiveId: observation.archiveId,
+          changedFiles: observation.changedFiles,
+        },
+      };
     }
     case 'tasks-reviewed': {
       const work = current.currentWork;

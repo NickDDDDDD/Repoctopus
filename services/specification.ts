@@ -262,6 +262,19 @@ export abstract class Specification extends Service implements SpecificationWork
     changeId: string,
     options?: { strict?: boolean; signal?: AbortSignal },
   ): Promise<SpecificationValidation>;
+  archiveLocal?(input: {
+    runId: string;
+    changeId: string;
+    reviewId: string;
+    sourceOid: string;
+    approval: PlanningSnapshot;
+    signal?: AbortSignal;
+    checkWorkspace: (pendingPaths: readonly string[]) => Promise<void>;
+  }): Promise<{
+    archiveId: string;
+    changedFiles: readonly string[];
+    clearCheckpoint?: () => Promise<void>;
+  }>;
   closeReviewed?(
     input: PrepareSpecificationClosureInput,
     approval: PlanningSnapshot,

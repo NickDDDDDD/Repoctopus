@@ -1,3 +1,4 @@
+import { applyLocalArchive } from './local-archive.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { access, readFile, readdir, realpath } from 'node:fs/promises';
@@ -1345,6 +1346,34 @@ export class OpenSpecProvider extends Specification {
 
   async prepareClosure(input: PrepareSpecificationClosureInput): Promise<SpecificationClosurePlan> {
     return this.prepareClosureAt(this.workspace, input);
+  }
+
+  override async archiveLocal(input: Parameters<NonNullable<Specification['archiveLocal']>>[0]) {
+    const { approval, changeId, sourceOid, signal } = input;
+    if (
+      changeId !== approval.changeId ||
+      approval.specificationRoot.repositoryId !== this.root().repositoryId
+    )
+      throw new Error('Local Archive approval mismatch');
+    return applyLocalArchive({
+      ...input,
+      workspace: this.workspace,
+      capabilities: approval.affectedCapabilities,
+      stage: async (directory) => {
+        const plan = await this.prepareClosureAt(
+          this.workspace,
+          {
+            changeId,
+            expectedSourceOid: sourceOid,
+            mergeFactsDigest: approval.planningManifestDigest,
+            targetBaselineDigest: approval.digest,
+            ...(signal ? { signal } : {}),
+          },
+          approval,
+        );
+        return this.executeOfficialClosureAt(directory, plan, signal, approval);
+      },
+    });
   }
 
   override async closeReviewed(

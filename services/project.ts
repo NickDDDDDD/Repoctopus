@@ -24,6 +24,7 @@ export interface TargetBranchInput {
   remote: string;
   targetBranch: string;
   fetchMissingTarget?: boolean;
+  planningChangeId?: string;
 }
 
 export abstract class ProjectService extends Service {

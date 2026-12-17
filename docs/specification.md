@@ -89,7 +89,7 @@ BuildPlan 保存 package DAG、repository binding、write scope、acceptance ref
 
 批准只授权当前 `PlanningSemanticIdentity`。四类工件、Provider/schema、Specification Root、受影响能力、planning policy 或目标分支改变时，下一次门禁会生成新请求；完整 Cordis composition、无关项目配置、source branch 表示或 published OID 不属于规划语义。严格校验结果使用独立 validation observation identity，Human Decision 使用独立 approval authority identity。
 
-Change 分支每次仍必须已公开、工作区干净且本地 HEAD 与远端 OID 一致。stable repository ID 优先标识仓库；平台 Adapter 只按平台明确规则规范化 remote，无法证明等价时返回 publication reconciliation。推送非规划 commit 只刷新 `PublicationProvenanceIdentity`，不会撤销相同规划语义的批准。后续 Delivery approval 单独授权 Business MR 和最终 Change MR 的发布；全部远端身份形成完整 Publication Receipt 后原 Run 完成，所有 MR 仍由人或托管平台合入。因此三个事实不能互相替代：
+规划审批仍需公开 Change 分支，本地 HEAD 与远端 OID 一致，规划输入无未提交修改。stable repository ID 优先标识仓库；平台 Adapter 只按平台明确规则规范化 remote，无法证明等价时返回 publication reconciliation。推送非规划 commit 只刷新 `PublicationProvenanceIdentity`，不会撤销相同规划语义的批准。后续 Delivery approval 单独授权 Business MR 和最终 Change MR 的发布；全部远端身份形成完整 Publication Receipt 后原 Run 完成，所有 MR 仍由人或托管平台合入。因此三个事实不能互相替代：
 
 Build 或 Verify 每次继续前都会重新核对 planning semantic identity。发生变化时，Runtime 追加有界 invalidation fact、退役当前 execution，并把 Build Protocol 暂停为不可调度候选后返回 Design；它不删除 Tasks、Configuration、Plan 或 completion。新批准按 Configuration → Plan → package completion → Evidence 重验，只失效依赖变化输入的后继。Trajectory 和 OTLP 记录 classification、disposition、scope、retained/invalidated counts 与 continuation。官方 Tasks checkbox 不进入 planning semantic identity，因此有效的任务完成更新不会触发返工。
 
@@ -122,9 +122,17 @@ profiles:
 
 Specification 节点直接调用当前 Provider。验证失败会生成 `verified` Evidence Receipt，并阻断依赖节点；调用方不能用自述成功替代该 Receipt。
 
-## 关闭与发布协议
+## 本地关闭与交付
 
-Archive 在推送归档分支前调用 `prepareClosure`，把以下事实绑定到不可变计划：
+新 Run 在本地归档并保留结果，独立的 Git 操作遵循[交付指南](delivery.md)。
+
+## 历史关闭与发布协议
+
+本地 Archive 在临时目录内使用当前 Change、配置和正式规格运行官方归档及严格校验。不会复制其他 Change 或历史归档。只将批准的规格差异和归档文件写回工作区，再移除当前 Change 的原文件。若发生中断，重试同一命令，遇到外部修改会报告冲突。
+
+### 历史 Run 的发布协议
+
+旧 Archive 在推送归档分支前调用 `prepareClosure`，把以下事实绑定到不可变计划：
 
 - change 语义摘要和 Specification Provider 身份；
 - 已通过的 Verify Evidence 与 Delivery plan 摘要；

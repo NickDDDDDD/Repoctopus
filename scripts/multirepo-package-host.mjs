@@ -21,12 +21,13 @@ const hotfix = fixture.hotfix === true;
 // Optional package probes keep the normal six-call comparison fixture unchanged.
 const archiveProbe = fixture.tasks ? process.env.REPOCTOPUS_WORKFLOW_E2E_ARCHIVE : undefined;
 const deferPush = archiveProbe === 'unpublished';
+const unrelated = archiveProbe === 'offline';
 const gitPublication = fixture.gitPublication === true;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const upgrade = Boolean(fixture.releaseRoot);
 const isolation = fixture.worktree
   ? 'worktree'
-  : upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current'
+  : unrelated || (upgrade && process.env.REPOCTOPUS_UPGRADE_ISOLATION === 'current')
     ? 'current'
     : 'branch';
 let entry = path.join(packageRoot, 'bin', 'repoctopus.js');
@@ -412,6 +413,10 @@ function initialize() {
     if (!fixture.worktree) git(name, 'switch', '-c', branch);
     if (!deferPush || name === workspaceId) git(name, 'push', '-u', 'origin', branch);
   }
+  if (unrelated) {
+    for (const name of names)
+      fs.writeFileSync(path.join(repository(name), 'local-notes.txt'), 'keep this draft');
+  }
   const started = cli('run-start', [
     'run',
     'start',
@@ -429,7 +434,7 @@ function initialize() {
     ...(hotfix && !fixture.tasks
       ? ['--mode', 'hotfix', '--isolation', 'branch']
       : fixture.tasks
-        ? ['--isolation', 'branch', '--auto']
+        ? ['--isolation', isolation, '--auto']
         : ['--execution-mode', 'autonomous', '--tdd-mode', 'tdd']),
   ]);
   state.runId = started.runId;
@@ -564,7 +569,8 @@ function inspectMarkers(records) {
     assert.equal(git(name, 'rev-parse', 'HEAD'), entry.after);
     assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
     assert.equal(git(name, 'diff', '--check', entry.before, entry.after), '');
-    assert.equal(git(name, 'status', '--porcelain'), '');
+    const pending = git(name, 'status', '--porcelain');
+    assert(pending === '' || (unrelated && pending === '?? local-notes.txt'));
     const content = fs.readFileSync(path.join(repository(name), markerPath), 'utf8');
     assert(content.startsWith(markers[name] + '\n'));
     assert.equal(content, markers[name] + '\n');
@@ -1862,83 +1868,112 @@ function verifyTasks(view) {
     write('review', { inspected, structured });
     return { structured, message: '逐项核对两个仓库的提交、文件范围、内容与回归结果。' };
   });
+  if (fixture.tasks) {
+    assert.equal(verified.hostStep.kind, 'archive', JSON.stringify(verified.hostStep));
+    return verified.hostStep.argv;
+  }
   assert.equal(verified.hostStep.kind, 'archive-prepare');
-  if (!fixture.tasks) assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
+  assert.equal(verified.changeLifecycle.evidence.gateStatus, 'satisfied');
   assert(verified.hostStep.evidenceAttempt);
-  return fixture.tasks && (hotfix || archiveProbe === 'direct' || deferPush)
-    ? verified.hostStep.authorizedArgv
-    : verified.hostStep.evidenceAttempt;
+  return verified.hostStep.evidenceAttempt;
 }
 
 function resumeTasks() {
   const template = read('cold-before').template;
-  const direct = hotfix || archiveProbe === 'direct' || deferPush;
-  if (!direct) assert.deepEqual(pull('resume').result.hostStep.resultTemplate, template);
+  if (unrelated) git(workspaceId, 'add', '--', 'local-notes.txt');
   const candidate = fillCandidate(template);
   const submitted = pull(
     'next',
     '--candidate-file',
     write(hotfix ? 'candidate' : '候选 结果', candidate),
     '--auto',
-    ...(direct
-      ? [
-          '--runner',
-          'package-fixture-host',
-          '--host-capabilities',
-          'process.execute,repository.read,evidence.write,specification.read',
-        ]
-      : []),
+    '--runner',
+    'package-fixture-host',
+    '--host-capabilities',
+    'process.execute,repository.read,evidence.write,specification.read',
   ).result;
   return verifyTasks(submitted);
 }
 
+function archiveLocally(argv) {
+  assert.deepEqual(argv.slice(1), ['run', 'archive', '--run', state.runId, '--json']);
+  const before = names.map((name) => git(name, 'rev-parse', 'HEAD'));
+  if (deferPush)
+    for (const name of business)
+      assert.equal(git(name, 'ls-remote', '--heads', 'origin', 'refs/heads/' + branch), '');
+  if (archiveProbe === 'offline') {
+    env.GIT_CONFIG_COUNT = '1';
+    env.GIT_CONFIG_KEY_0 = 'protocol.allow';
+    env.GIT_CONFIG_VALUE_0 = 'never';
+  }
+  const view = pull(
+    'archive',
+    '--agent-host',
+    'codex',
+    '--token-usage-file',
+    write('archive-token-usage', {
+      schemaVersion: 1,
+      runId: state.runId,
+      coverage: 'complete',
+      inputTokens: 35,
+      outputTokens: 12,
+    }),
+  ).result;
+  assert.equal(view.state.status, 'completed');
+  assert.equal(view.hostStep.gitDelivery.status, 'separate');
+  assert.equal(view.hostStep.gitDelivery.repositories.length, names.length);
+  assert.equal(view.hostStep.gitDelivery.repositories.filter((r) => r.workspace).length, 1);
+  assert(!view.hostStep.branchHandoff);
+  assert(
+    fs.existsSync(
+      path.join(
+        workspace,
+        'openspec',
+        'changes',
+        'archive',
+        view.hostStep.archive.archiveId,
+        'proposal.md',
+      ),
+    ),
+  );
+  assert(
+    fs.existsSync(path.join(workspace, 'openspec', 'specs', changeId + '-markers', 'spec.md')),
+  );
+  assert(!fs.existsSync(path.join(workspace, 'openspec', 'changes', changeId)));
+  assert.deepEqual(
+    names.map((name) => git(name, 'rev-parse', 'HEAD')),
+    before,
+  );
+  if (unrelated)
+    for (const name of names)
+      assert.equal(
+        fs.readFileSync(path.join(repository(name), 'local-notes.txt'), 'utf8'),
+        'keep this draft',
+      );
+  if (unrelated)
+    assert.equal(git(workspaceId, 'diff', '--cached', '--name-only'), 'local-notes.txt');
+  assert.deepEqual(pull('archive').result.hostStep, view.hostStep);
+  return view;
+}
+
 function publishTasks(attempt) {
   commitTaskProgress();
-  let view;
-  if (Array.isArray(attempt)) {
-    assert.equal(attempt[2], 'archive');
-    if (deferPush)
-      for (const name of business)
-        assert.equal(git(name, 'ls-remote', '--heads', 'origin', 'refs/heads/' + branch), '');
-    view = pull(
-      'archive',
-      '--intent',
-      write('intent', archiveIntent()),
-      '--confirm-publish',
-      attempt[attempt.indexOf('--confirm-publish') + 1],
-      '--agent-host',
-      'codex',
-      '--token-usage-file',
-      write('archive-token-usage', {
-        schemaVersion: 1,
-        runId: state.runId,
-        coverage: 'complete',
-        inputTokens: 35,
-        outputTokens: 12,
-      }),
-    ).result;
-    assert.equal(view.value?.stage, 'published', JSON.stringify(view.hostStep));
-    write('published-receipt', { items: view.hostStep.branchHandoff });
-  } else {
-    const prepared = pull(
-      'archive-prepare',
-      '--evidence-attempt',
-      attempt,
-      '--intent',
-      write('intent', archiveIntent()),
-    ).result;
-    view = prepared;
-    for (const kind of ['specification.close', 'delivery.publish']) {
-      const accepted = performWork(view, kind, (claim) => ({
-        message: reviewArchive(inputFor(claim), kind),
-      }));
-      assert.equal(accepted.hostStep.kind, 'archive-publish');
-      const published = publishStep();
-      view = published;
-      if (kind === 'specification.close')
-        assert.equal(published.value.stage, 'specification-closed');
-      else write('published-receipt', { items: published.hostStep.branchHandoff });
-    }
+  let view = pull(
+    'archive-prepare',
+    '--evidence-attempt',
+    attempt,
+    '--intent',
+    write('intent', archiveIntent()),
+  ).result;
+  for (const kind of ['specification.close', 'delivery.publish']) {
+    const accepted = performWork(view, kind, (claim) => ({
+      message: reviewArchive(inputFor(claim), kind),
+    }));
+    assert.equal(accepted.hostStep.kind, 'archive-publish');
+    const published = publishStep();
+    view = published;
+    if (kind === 'specification.close') assert.equal(published.value.stage, 'specification-closed');
+    else write('published-receipt', { items: published.hostStep.branchHandoff });
   }
   assert.equal(view.state.status, 'completed');
   const receipt = read('published-receipt');
@@ -2039,7 +2074,9 @@ function finishComparison() {
   const ended = fixture.recover === 'end';
   const terminal = ended
     ? endBlockedArchive()
-    : publishTasks(fixture.tasks ? resumeTasks() : handoff(fixture.recover));
+    : fixture.tasks
+      ? archiveLocally(resumeTasks())
+      : publishTasks(handoff(fixture.recover));
   assert.equal(terminal.state.runId, state.runId);
   assert.equal(terminal.hostStep.kind, 'done');
   const teamChecks = records('verify-commands.jsonl')
@@ -2072,14 +2109,15 @@ function finishComparison() {
   write('transitions', transitions);
   write('terminal', { runId: state.runId, status: terminal.state.status });
   const measurement = fixture.tasks ? measureWorkflow(records('commands.jsonl')) : null;
-  if (fixture.tasks && (hotfix || archiveProbe === 'direct' || deferPush)) {
+  if (fixture.tasks) {
     assert.equal(measurement.cliCalls, 6);
+    assert.equal(measurement.throughLocalArchive, true);
   }
   if (measurement) assert.equal(measurement.failedCliCalls, 0);
   const archiveHostClaims = trajectory.filter(
     (event) => event.type === 'work.claimed' && event.data.workId?.startsWith('archive:'),
   ).length;
-  if (archiveProbe === 'direct' || deferPush) assert.equal(archiveHostClaims, 0);
+  if (fixture.tasks) assert.equal(archiveHostClaims, 0);
   write('comparison', {
     scenario,
     runId: state.runId,
@@ -2092,7 +2130,7 @@ function finishComparison() {
         : fixture.tasks
           ? 'team-verify-skill'
           : 'required-team-checks',
-      ended ? 'archive-blocked-no-publication' : 'remote-oids',
+      ended ? 'archive-blocked-no-publication' : fixture.tasks ? 'local-archive' : 'remote-oids',
     ].map((id) => ({ id, status: 'passed' })),
     archiveMetrics: trajectory.find(
       (event) => event.data.changeLifecycleTransition?.transitionId === 'archive.completed',

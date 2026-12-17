@@ -314,6 +314,10 @@ export interface ChangeRunBlocker {
 export interface ChangeLifecycleState {
   /** Missing on persisted 1.2 Runs. Never infer protocol from phase or installed version. */
   protocol?: 'tasks-v1';
+  /** Missing on old runs, whose publication protocol must be preserved. */
+  localArchive?:
+    | { status: 'pending' }
+    | { status: 'archived'; archiveId: string; changedFiles: readonly string[] };
   legacyHandoff?: {
     strategyDigest: `sha256:${string}`;
     archiveReview?: { id: string; report: ArtifactRef };
@@ -772,6 +776,14 @@ export function assertChangeLifecycleSnapshot(
   if (!phaseSet.has(snapshot.phase)) throw new Error(`Unknown Change phase: ${snapshot.phase}`);
   if (snapshot.protocol !== undefined && snapshot.protocol !== 'tasks-v1')
     throw new Error('Unknown lifecycle protocol');
+  if (
+    snapshot.localArchive &&
+    (snapshot.protocol !== 'tasks-v1' ||
+      snapshot.publicationReceipt ||
+      snapshot.archiveDeliveryInput ||
+      (snapshot.localArchive.status === 'archived') !== (snapshot.status === 'completed'))
+  )
+    throw new Error('Invalid local Archive checkpoint');
   if (snapshot.protocol === 'tasks-v1') {
     if (
       !TASK_PHASES.some((phase) => phase === snapshot.phase) ||
@@ -1101,6 +1113,9 @@ export function evolveChangeLifecycle(options: {
     case 'tasks-rework':
       assertChangeLifecycleSnapshot(current);
       return transitionResult(current, reduceTasks(current, observation), observation.kind);
+    case 'tasks-archived':
+      assertChangeLifecycleSnapshot(current);
+      return transitionResult(current, reduceTasks(current, observation), 'archive.completed');
   }
   if (current.protocol === 'tasks-v1' && ['shape', 'build'].includes(current.phase))
     throw new Error('Legacy observations cannot advance Shape or Tasks');
