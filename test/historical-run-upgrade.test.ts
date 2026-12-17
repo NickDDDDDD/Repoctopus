@@ -1,4 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { bootProjectComposition } from '../app/boot/bootstrap.js';
+import { BUILTIN_CHANGE_LIFECYCLE_DEFINITION } from '../domains/change-lifecycle/definition.js';
+import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import { compositionIdentity } from '../app/boot/composition.js';
@@ -12,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import {
   reviewedHandoffSkills,
+  upgradeBoundInstructions,
   reviewedDesignContributors,
 } from '../domains/runtime/design-upgrade.js';
 import {
@@ -41,11 +45,77 @@ it('only upgrades the reviewed lifecycle definition, preserving the exact other 
   expect(
     reviewedDesignContributors(old, lifecycleContributorSnapshot(next.contributors.slice(1))),
   ).toBe(false);
-  const source = 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e';
-  const target = 'sha256:fd7037ed9e5cf9ca652467843e8047a085d79f75bd391cff64fb98c3036389cb';
-  expect(reviewedHandoffSkills(source, target)).toBe(true);
-  expect(reviewedHandoffSkills(source, target + '0')).toBe(false);
-  expect(reviewedHandoffSkills(source + '0', target)).toBe(false);
+});
+
+it('accepts the installed default Skill composition for reviewed historical Runs only', async () => {
+  const workspace = await temporaryDirectory();
+  try {
+    await writeFile(
+      path.join(workspace, 'repoctopus.yaml'),
+      `apiVersion: repoctopus/v1alpha1
+kind: RepoctopusWorkspace
+workspace:
+  id: example
+  repositoryId: example
+repositories:
+  - id: example
+    path: .
+composition:
+  plugins: []
+`,
+    );
+    const app = await bootProjectComposition(root, workspace);
+    try {
+      const source = 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e';
+      const {
+        effectiveComposition: { digest: target },
+        catalog,
+      } = await app.context.teamSkillComposition.resolveComposition(
+        BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+      );
+      expect(
+        reviewedHandoffSkills(
+          'sha256:fd7037ed9e5cf9ca652467843e8047a085d79f75bd391cff64fb98c3036389cb',
+          target,
+        ),
+      ).toBe(true);
+      expect(reviewedHandoffSkills(source, target)).toBe(true);
+      expect(reviewedHandoffSkills(source, target + '0')).toBe(false);
+      expect(reviewedHandoffSkills(source + '0', target)).toBe(false);
+      const verify = catalog.get('repoctopus-verify-change')!.snapshot;
+      const archive = catalog.get('repoctopus-archive-change')!.snapshot;
+      const previous = [
+        {
+          ...verify,
+          contentDigest:
+            'sha256:ca19195c8d9b32eee8d2ef15c4d37fbca588e5ff6d1a7b9d0c3b6df8db8f991e' as const,
+        },
+        {
+          ...archive,
+          contentDigest:
+            'sha256:b28acb2df6b221e86ad336b0be48fdc1d54c2680d34a67afebf674959c783b77' as const,
+        },
+      ];
+      expect(upgradeBoundInstructions(source, previous, target, catalog)).toEqual([
+        verify,
+        archive,
+      ]);
+      expect(upgradeBoundInstructions(source, previous, target + '0', catalog)).toBeUndefined();
+      for (const change of [
+        { provider: 'custom' },
+        { contentDigest: 'sha256:unreviewed' as const },
+        { resourceManifestDigest: 'sha256:other' as const },
+      ]) {
+        expect(
+          upgradeBoundInstructions(source, [{ ...previous[0]!, ...change }], target, catalog),
+        ).toBeUndefined();
+      }
+    } finally {
+      await app.close();
+    }
+  } finally {
+    await removeTemporaryDirectory(workspace);
+  }
 });
 
 const root = path.resolve(import.meta.dirname, '..');

@@ -132,6 +132,7 @@ export async function prepareDesignUpgrade(
     effective.digest,
     retirement,
     contributors,
+    ctx.specification.identity(),
   );
   if (revision) {
     updated.state.changeLifecycle!.buildProtocol = revision.protocol;

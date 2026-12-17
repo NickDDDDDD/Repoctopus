@@ -717,3 +717,52 @@ it('accepts an empty PR range only with a pinned target containing the reviewed 
     ),
   ).rejects.toThrow(/outside approved/);
 });
+
+it('archives the old provider validation when reopening Design and requires new evidence', () => {
+  const { state, history } = pendingDesign();
+  const decision = assertDesignRevision(state, history);
+  const previous = {
+    id: 'openspec',
+    version: '1.14.3',
+    protocolVersion: 'repoctopus.specification/v1alpha1' as const,
+  };
+  const facts = { ...state.trigger!.facts, specificationProvider: previous };
+  state.trigger = {
+    ...state.trigger!,
+    facts,
+    identityDigest: `sha256:${createHash('sha256').update(canonicalJson(facts)).digest('hex')}`,
+  };
+  state.changeLifecycle!.identity.changeId = 'reopen';
+  state.specificationUsageSnapshot = {
+    schemaVersion: 1,
+    changeId: 'reopen',
+    provider: previous,
+    validationDigest: 'sha256:old',
+  };
+  const adopt = (version: string) =>
+    designUpgradeCommit(
+      state,
+      { ...state.composition, compositionDigest: 'sha256:new' },
+      history.length + 1,
+      '2026-12-17T00:00:00Z',
+      'new-config',
+      [],
+      'sha256:skills',
+      decision,
+      lifecycleContributorSnapshot([]),
+      { ...previous, version },
+    );
+  const next = adopt('2.4.1');
+  expect(next.state.specificationUsageSnapshot).toBeUndefined();
+  expect(next.event.data.previousSpecificationUsageSnapshot).toEqual(
+    state.specificationUsageSnapshot,
+  );
+  expect(next.state.trigger?.facts.specificationProvider).toEqual({
+    ...previous,
+    version: '2.4.1',
+  });
+  expect(next.state.workExecution).toEqual(state.workExecution);
+  expect(() => adopt('unknown')).toThrow(/migration_required/);
+  state.changeLifecycle!.planningDigest = 'sha256:approved';
+  expect(() => adopt('2.4.1')).toThrow(/migration_required/);
+});

@@ -145,6 +145,9 @@ async function packageUnderTest(
   };
 }
 
+// Windows CI also installs production dependencies and launches multiple cold CLI processes.
+const packageTimeout = process.platform === 'win32' ? 300_000 : 120_000;
+
 describe('published package', () => {
   it('installs with production dependencies and runs the JSON protocol', async () => {
     const root = await temporaryDirectory('repoctopus-package-');
@@ -611,5 +614,5 @@ describe('published package', () => {
         environment,
       }),
     ).rejects.toThrow(/OpenSpec Store package-e2e is unavailable/u);
-  }, 120_000);
+  }, packageTimeout);
 });
