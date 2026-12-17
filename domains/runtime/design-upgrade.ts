@@ -9,6 +9,11 @@ import { hashProjectConfig } from '../project-configuration/config.js';
 import type { EffectiveProjectConfig } from '../project-configuration/types.js';
 import { createHash } from 'node:crypto';
 import type { CompositionIdentitySnapshot } from '../composition/types.js';
+import { sameSkillUsageSnapshot, type SkillUsageSnapshot } from '../skill/types.js';
+import {
+  SPECIFICATION_API_VERSION,
+  type SpecificationProviderIdentity,
+} from '../specification/types.js';
 import type { RunState } from '../engine/types.js';
 import type { TrajectoryEvent } from '../trajectory/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
@@ -308,13 +313,59 @@ export function reviewedDesignContributors(
   );
 }
 
-const GIT_HANDOFF_SKILLS =
+// Legacy Work still uses the original Verify and Archive contracts. Only the
+// reviewed default lifecycle instructions may move to the new bundled text.
+const LEGACY_HANDOFF_SKILLS =
   'sha256:fd7037ed9e5cf9ca652467843e8047a085d79f75bd391cff64fb98c3036389cb';
-export function reviewedHandoffSkills(source: string, target: string) {
+const GIT_HANDOFF_SKILLS =
+  'sha256:0bd4a85b7b2ef900d881d46527978bedc7a5b2b6b6e85d00b744dcf8809fb919';
+const previousInstructions = new Map([
+  [
+    'repoctopus-verify-change',
+    'sha256:ca19195c8d9b32eee8d2ef15c4d37fbca588e5ff6d1a7b9d0c3b6df8db8f991e',
+  ],
+  [
+    'repoctopus-archive-change',
+    'sha256:b28acb2df6b221e86ad336b0be48fdc1d54c2680d34a67afebf674959c783b77',
+  ],
+]);
+
+export function hasReviewedHandoffSource(source: string) {
   return (
-    source === 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e' &&
-    target === GIT_HANDOFF_SKILLS
+    source === 'sha256:aa6a83f9c18d40a19ba0b06e213d8d5abad45f3ae86c2e0bd62202a76da5ec8e' ||
+    source === LEGACY_HANDOFF_SKILLS
   );
+}
+export function reviewedHandoffSkills(source: string, target: string) {
+  return hasReviewedHandoffSource(source) && target === GIT_HANDOFF_SKILLS;
+}
+
+// Older packages bound future Verify and Archive instructions at startup. Only
+// replace those known bodies, retaining provider, resources and invocation policy.
+export function upgradeBoundInstructions(
+  source: string,
+  snapshots: readonly SkillUsageSnapshot[],
+  target: string,
+  catalog: ReadonlyMap<string, { snapshot: SkillUsageSnapshot }>,
+) {
+  if (!reviewedHandoffSkills(source, target)) return;
+  const updated: SkillUsageSnapshot[] = [];
+  for (const original of snapshots) {
+    const previous = previousInstructions.get(original.name);
+    if (!previous) {
+      updated.push(original);
+      continue;
+    }
+    const current = catalog.get(original.name)?.snapshot;
+    if (
+      !current ||
+      original.contentDigest !== previous ||
+      !sameSkillUsageSnapshot({ ...original, contentDigest: current.contentDigest }, current)
+    )
+      return;
+    updated.push(current);
+  }
+  return updated;
 }
 
 // Only the exact stored Design result may finish on its previous Action intent.
@@ -378,7 +429,7 @@ export function assertSkillUpgrade(
     hash(state.skillUsageSnapshots) !==
       '0726eb68287210bde956afa234779df830a35e834a11343f2c4115035bfd0738' ||
     !targetSkills ||
-    hash(targetSkills) !== 'b7e6eeb6af092a8c5436856b36cc9a4810ab54a86c120b834ad84256218f3887'
+    hash(targetSkills) !== '78a4bce36a38e7ba50ee015cfb8f12519dea1fe4d6b5de21827da1137b75126e'
   ) {
     throw new Error(
       'migration_required: Skill bindings do not match the reviewed builtin snapshots.',
@@ -395,6 +446,7 @@ export function designUpgradeCommit(
   skillCompositionDigest: `sha256:${string}`,
   execution: ReturnType<typeof assertDesignRevision>,
   contributors: LifecycleContributorSnapshot,
+  provider?: SpecificationProviderIdentity,
 ) {
   if (
     !previous.trigger ||
@@ -402,7 +454,30 @@ export function designUpgradeCommit(
     previous.trigger.identityDigest !== 'sha256:' + hash(previous.trigger.facts)
   )
     throw new Error('migration_required: missing trigger');
-  const facts = { ...previous.trigger.facts, projectConfigDigest };
+  const prior = previous.specificationUsageSnapshot;
+  // A reopened Design has retired its prior approval. Preserve the old validation
+  // as history and require fresh evidence from the new provider at the next gate.
+  const replan = provider && prior && canonicalJson(prior.provider) !== canonicalJson(provider);
+  if (
+    replan &&
+    (previous.changeLifecycle.phase !== 'design' ||
+      previous.changeLifecycle.planningDigest ||
+      prior.changeId !== previous.changeLifecycle.identity.changeId ||
+      canonicalJson(previous.trigger.facts.specificationProvider) !==
+        canonicalJson(prior.provider) ||
+      prior.provider.id !== 'openspec' ||
+      prior.provider.version !== '1.14.3' ||
+      prior.provider.protocolVersion !== SPECIFICATION_API_VERSION ||
+      provider.id !== 'openspec' ||
+      provider.version !== '2.4.1' ||
+      provider.protocolVersion !== SPECIFICATION_API_VERSION)
+  )
+    throw new Error('migration_required: unexpected specification binding for reopened Design');
+  const facts = {
+    ...previous.trigger.facts,
+    projectConfigDigest,
+    ...(replan ? { specificationProvider: provider } : {}),
+  };
   const state: RunState = {
     ...previous,
     skillUsageSnapshots: skills,
@@ -413,6 +488,7 @@ export function designUpgradeCommit(
     updatedAt: timestamp,
     stateVersion: previous.stateVersion + 1,
   };
+  if (replan) delete state.specificationUsageSnapshot;
   if (execution?.reason === 'checkpoint-superseded') delete state.workExecution;
   const previousCompositionDigest = previous.composition.compositionDigest;
   const compositionDigest = target.compositionDigest;
@@ -437,6 +513,9 @@ export function designUpgradeCommit(
       ...(execution?.reason === 'validator-pending' ? { preservedSubmission: execution } : {}),
       previousLifecycleContributorDigest: previous.lifecycleContributorSnapshot?.digest,
       lifecycleContributorDigest: contributors.digest,
+      ...(replan
+        ? { previousSpecificationUsageSnapshot: prior, specificationProvider: provider }
+        : {}),
       previousSkills: previous.skillUsageSnapshots,
       previousSkillCompositionDigest: previous.changeLifecycle.skillCompositionDigest,
       skillCompositionDigest,

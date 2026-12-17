@@ -4,6 +4,7 @@ import {
   type RecoveryRequest,
   type recoveryPreview,
 } from './legacy-recovery.js';
+import { hasReviewedHandoffSource, upgradeBoundInstructions } from './design-upgrade.js';
 import { compareRunCompositions, executionOrigin, retainsTaskComposition } from './run-upgrade.js';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -305,6 +306,10 @@ export class WorkflowRunCoordinator {
     private readonly evidenceGate?: EvidenceGatePort,
     private readonly lifecycleContributors?: LifecycleContributorSnapshot,
     private readonly runtimeVersion?: string,
+    private readonly resolveUpgradeSkills?: () => Promise<{
+      effectiveComposition: { digest: `sha256:${string}` };
+      catalog: ReadonlyMap<string, { snapshot: SkillUsageSnapshot }>;
+    }>,
   ) {}
 
   async start(options: StartWorkflowRunOptions): Promise<RuntimeResult<RunStatusView>> {
@@ -1729,6 +1734,29 @@ export class WorkflowRunCoordinator {
       stateVersion: state.stateVersion + 1,
       updatedAt: timestamp,
     };
+    const source = state.changeLifecycle?.skillCompositionDigest;
+    if (
+      source &&
+      hasReviewedHandoffSource(source) &&
+      state.skillUsageSnapshots &&
+      this.resolveUpgradeSkills &&
+      nextState.changeLifecycle
+    ) {
+      const { effectiveComposition, catalog } = await this.resolveUpgradeSkills();
+      const updated = upgradeBoundInstructions(
+        source,
+        state.skillUsageSnapshots,
+        effectiveComposition.digest,
+        catalog,
+      );
+      if (updated) {
+        nextState.skillUsageSnapshots = updated;
+        nextState.changeLifecycle = {
+          ...nextState.changeLifecycle,
+          skillCompositionDigest: effectiveComposition.digest,
+        };
+      }
+    }
     const changed = event({
       eventId: stableEventId(
         runId,
@@ -1744,6 +1772,13 @@ export class WorkflowRunCoordinator {
         previousCompositionDigest: state.composition.compositionDigest,
         compositionDigest: this.composition.compositionDigest,
         executionOrigin: executionOrigin(state),
+        ...(nextState.skillUsageSnapshots !== state.skillUsageSnapshots
+          ? {
+              previousSkills: state.skillUsageSnapshots,
+              previousSkillCompositionDigest: source,
+              skillCompositionDigest: nextState.changeLifecycle?.skillCompositionDigest,
+            }
+          : {}),
         changedPluginIds: compatibility.changedPluginIds,
         ...(contributorCompatibility
           ? { changedContributorIds: contributorCompatibility.changedContributorIds }

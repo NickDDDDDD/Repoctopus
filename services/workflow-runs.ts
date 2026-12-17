@@ -479,6 +479,7 @@ export class WorkflowRuns extends Service {
       context.get('evidenceCoordinator'),
       contributorSnapshot,
       PRODUCT_VERSION,
+      () => context.teamSkillComposition.resolveComposition(BUILTIN_CHANGE_LIFECYCLE_DEFINITION),
     );
     this.humanDecisions = new LifecycleHumanDecisions({
       workspaceRoot: this.workspaceRoot,
