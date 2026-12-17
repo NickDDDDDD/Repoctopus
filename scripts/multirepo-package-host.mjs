@@ -388,7 +388,7 @@ function initialize() {
     '--target',
     target,
     ...(fixture.worktree ? ['--isolation', 'worktree'] : []),
-    ...(hotfix
+    ...(hotfix && !fixture.tasks
       ? ['--mode', 'hotfix', '--isolation', 'branch']
       : fixture.tasks
         ? ['--isolation', 'branch']
@@ -1467,22 +1467,36 @@ function startTasks() {
   const { hostStep, changeLifecycle } = read('run-start').result;
   assert.equal(changeLifecycle.protocol, 'tasks-v1');
   assert.equal(hostStep.kind, 'shape');
-  assert.equal(hostStep.schema, hotfix ? 'quick-fix' : 'spec-driven');
+  assert.equal(hostStep.schema, 'spec-driven');
+  assert(!hostStep.createSpecArgv.includes('--mode'));
+  assert(!Object.hasOwn(hostStep.resultTemplate, 'specBehaviorChanged'));
   const created = cli('spec-create', hostStep.createSpecArgv.slice(1, -1)).result;
   assert.equal(created.schemaName, hostStep.schema);
-  assert.deepEqual(
-    created.artifacts.map(({ id }) => id).sort(),
-    hotfix ? ['proposal', 'tasks'] : ['design', 'proposal', 'specs', 'tasks'],
-  );
+  assert.deepEqual(created.artifacts.map(({ id }) => id).sort(), [
+    'design',
+    'proposal',
+    'specs',
+    'tasks',
+  ]);
   const directory = path.join(workspace, 'openspec', 'changes', changeId);
   const capability = changeId + '-markers';
   const draft = markerDocuments(capability);
+  // Exercise the same four artifacts for a repair with plain OpenSpec checkboxes.
   if (hotfix) {
-    draft['proposal.md'] =
-      '# Restore acceptance markers\n\n## Why\nThe diagnostic files are missing.\n\n## What Changes\n- Restore the two expected one-line markers without changing any contract.\n\n## Impact\n- Only docs/acceptance.txt in web-front and backend.\n';
-    draft['tasks.md'] = draft['tasks.md'].replace(/^ {2}\*\*Requirements:\*\* .+\n/gmu, '');
-    delete draft['design.md'];
-    delete draft['specs/' + capability + '/spec.md'];
+    draft['design.md'] =
+      '# Design\n\n## Decisions\nRestore the exact marker in each business repository. Keep the public interface unchanged.\n';
+    draft['tasks.md'] =
+      '# Tasks\n\n## 1. Restore markers\n\n' +
+      business
+        .map(
+          (name, i) =>
+            '- [ ] 1.' +
+            (i + 1) +
+            ' Restore the ' +
+            name +
+            ' marker and verify the exact line including its trailing newline.\n',
+        )
+        .join('');
   }
   for (const [file, text] of Object.entries(draft)) {
     const destination = path.join(directory, file);
@@ -1495,12 +1509,12 @@ function startTasks() {
     isolation,
     writeScopes: business.map((repositoryId) => ({ repositoryId, paths: [markerPath] })),
     constraints: ['仅修复两个仓库的标记文件，保持现有接口。'],
-    ...(hotfix ? { specBehaviorChanged: false } : {}),
   };
   const proposed = pull('next', '--shape-file', write('范围 确认', shape), '--auto').result;
   assert.equal(proposed.hostStep.kind, 'decision');
   const { decision } = proposed;
   assert.equal(decision.decisionKind, 'specification-shape');
+  if (hotfix) assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
   assert(decision.presentation.messageMarkdown.trim());
   const approved = pull(
     'decide',
@@ -1729,7 +1743,7 @@ function publishTasks(attempt) {
         file.includes(changeId) &&
         file.endsWith('.md'),
     );
-  assert.equal(archived.length, fixture.tasks && hotfix ? 2 : 4);
+  assert.equal(archived.length, 4);
   const before = writes();
   const terminal = pull('resume').result;
   assert.deepEqual(terminal.hostStep.branchHandoff, receipt.items);

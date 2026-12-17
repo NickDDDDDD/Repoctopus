@@ -35,7 +35,7 @@ repoctopus.cmd run isolation --change $changeId --target $target --json
 
 </details>
 
-准备开始时，选择[完整开发流程](../../workflow/change/)或[修复已知缺陷](../../workflow/hotfix/)。
+通过[统一入口](../../workflow/change/)启动。修复缺陷时参考[具体示例](../../workflow/hotfix/)。
 
 ## 按模板提交结果
 

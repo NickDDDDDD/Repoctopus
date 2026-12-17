@@ -10,15 +10,19 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
     | { executionMode?: string; tddMode?: string }
     | undefined;
   return {
-    createSpecArgv: [
-      'repoctopus',
-      'spec',
-      'create',
-      '--change',
-      changeLifecycle!.identity.changeId,
-      ...(hotfix ? ['--mode', 'hotfix', '--no-spec-change'] : []),
-      '--json',
-    ],
+    // A previously started quick-fix must keep its own schema and documents.
+    ...(!hotfix
+      ? {
+          createSpecArgv: [
+            'repoctopus',
+            'spec',
+            'create',
+            '--change',
+            changeLifecycle!.identity.changeId,
+            '--json',
+          ],
+        }
+      : {}),
     schema: hotfix ? 'quick-fix' : 'spec-driven',
     repositoryIds: state.trigger?.facts.repositoryIds,
     preferences,

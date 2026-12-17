@@ -331,7 +331,9 @@ export class LifecycleHumanDecisions {
               : []),
             ...(lifecycle.tasks ?? []).flatMap((task) => [
               task.taskId + ' ' + task.title,
-              ...task.acceptanceCriteria.map((criterion) => 'Acceptance: ' + criterion.text),
+              ...task.acceptanceCriteria
+                .filter((criterion) => criterion.text !== task.title)
+                .map((criterion) => 'Acceptance: ' + criterion.text),
             ]),
             ...(scope.requireIndependentReview ? ['Independent Verify runner required.'] : []),
             ...scope.constraints,

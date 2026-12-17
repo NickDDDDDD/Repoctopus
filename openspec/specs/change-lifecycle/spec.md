@@ -443,9 +443,24 @@ Runtime MUST 根据当前权威身份、持久化失败事实、输入依赖和�
 - **WHEN** Plugin code/descriptor 或 lifecycle definition digest 没有被当前实现精确列为兼容，或者 authority、state schema、effective config 已变化
 - **THEN** Run 保持 `migration_required`，Runtime 不重建 Work且不执行任何外部副作用
 
+### Requirement: 新 Change 的统一 Shape
+
+新建任务协议的 Change MUST 使用 OpenSpec spec-driven 工件并在一次 Shape 审批中展示改法、范围、验收、隔离和授权。Agent 应补充摘要未包含的重要决定和非目标。新建入口不得安装 quick-fix 模板，已存在的 Run 沿用原审批和 Schema。
+
+#### Scenario: 修复已有行为
+
+- **WHEN** 用户请求修复一个已查明的缺陷
+- **THEN** Agent 使用与功能开发相同的提案、规格增量、设计和任务，展示具体改法后等待一次批准
+- **AND** 批准后直接按 Tasks 进行 Build
+
+#### Scenario: 恢复历史双工件 Change
+
+- **WHEN** 已有 Run 使用先前登记的 quick-fix Schema
+- **THEN** Runtime 使用原审批上下文和原材料继续，不增加伪造的工件
+
 ### Requirement: 显式选择已有行为缺陷的 Hotfix 流程
 
-Repoctopus MUST 默认使用完整流程。宿主只可在用户主动选择或接受推荐后启动 Hotfix，并由 Runtime 在同一 Run 保留该模式。Hotfix 的 Open MUST 继续完成 Provider 产物的严格校验，展示四类材料，取得绑定当前内容、隔离和预设策略的用户批准。
+该要求仅适用于旧协议。旧协议 MUST 默认使用完整流程。宿主只可在用户主动选择或接受推荐后启动 Hotfix，并由 Runtime 在同一 Run 保留该模式。Hotfix 的 Open MUST 继续完成 Provider 产物的严格校验，展示四类材料，取得绑定当前内容、隔离和预设策略的用户批准。
 
 #### Scenario: Hotfix 通过 Open 后继续开发
 

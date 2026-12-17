@@ -4,7 +4,7 @@ Repoctopus 使用版本化 `HumanDecisionRequest/Response` 表达必须由人确
 
 ## 可信通道
 
-Change 生命周期的 Host 可以使用原生提问工具，或在没有此工具时展示对话选项并等待你的真实答复，再通过公开 CLI 回传。Runtime 核对 Run、请求、提案、阶段和允许选项。新 Run 在 Shape 一次确认当前需求、验收标准、隔离和写入约束。Full 展示四类工件，明确选择且不改变行为契约的 Hotfix 展示提案和任务。`run next --shape-file <file> --run <id> --auto --json` 内嵌的 `result.decision` 与 `run decision` 的 `result` 用法相同。Shape 的隔离已在提案中固定，回复中不再传入。
+Change 生命周期的 Host 可以使用原生提问工具，或在没有此工具时展示对话选项并等待你的真实答复，再通过公开 CLI 回传。Runtime 核对 Run、请求、提案、阶段和允许选项。新 Run 在 Shape 一次确认当前需求、验收标准、隔离和写入约束。修复和功能使用相同的四类材料。Shape 将设计中的改法放在审批开头，保留文档链接、范围和逐项验收。`run next --shape-file <file> --run <id> --auto --json` 内嵌的 `result.decision` 与 `run decision` 的 `result` 用法相同。Shape 的隔离已在提案中固定，回复中不再传入。
 
 Host 负责如实关联真实答复或仍覆盖当前提案的明确委托。CLI 从本机执行上下文取得主体，来源记为 `cli`，另记 `native | conversation` 渠道和授权依据；响应文件不是独立的人类点击证明，也不会被冒充为经过 IDE SDK 认证的会话。默认选项、没有回复和普通 Work Outcome 都不构成批准。
 

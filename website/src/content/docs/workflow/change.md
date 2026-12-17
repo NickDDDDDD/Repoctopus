@@ -52,7 +52,7 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 
 ### Shape · 一次确认需求、验收与授权
 
-新任务按 Shape → Build ⇄ Verify → Archive 推进。Full 默认审阅下面四类材料，连同实际工作目录、允许写入的仓库与路径、团队必检及独立复核要求一起确认。
+新任务按 Shape → Build ⇄ Verify → Archive 推进。修复和功能统一审阅下面四类材料，连同实际工作目录、允许写入的仓库与路径、团队必检及独立复核要求一起确认。
 
 | 材料 | 你要核对的内容 |
 | --- | --- |
@@ -98,7 +98,7 @@ Agent 按 OpenSpec 任务实施，提交各仓的实际提交号、检查结果�
 - **谁来做**　任务依赖紧密时由当前 Agent 执行（`autonomous`）。任务可独立推进且工具支持时，可以分给子 Agent（`subagent-driven-development`）。
 - **何时写测试**　选择 `tdd`，先看失败用例，再实现并复测。选择 `direct`，先实现再验证。两种方式都要保留验收依据。
 
-范围、公共契约或架构发生实质变化时，需要暂停并重新确认。只需恢复已有行为时，可在启动前[判断是否适合 Hotfix](../hotfix/)。
+范围、公共契约或架构发生实质变化时，需要暂停并重新确认。恢复已有行为时，可参考[缺陷修复示例](../hotfix/)。
 
 ## 交付后回收工作树
 

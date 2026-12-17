@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { canonicalJson } from '../domains/workflow-contract/canonical.js';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
@@ -30,10 +28,10 @@ import {
 import { verificationInputFixture, evidenceNodeInputFixture } from './helpers/evidence-inputs.js';
 import { hostStep } from '../app/cli/host-step.js';
 
-it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
+it.each(['independent', 'repair', 'recover-verify', 'recover-archive'] as const)(
   'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (scenario) => {
-    const mode = scenario === 'full' ? 'full' : 'hotfix';
+    const independent = scenario === 'independent';
     const root = await temporaryDirectory('rp-shape-service-');
     const context = new Context();
     try {
@@ -63,7 +61,7 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
             {
               id: 'verify',
               nodes: [
-                mode === 'hotfix'
+                !independent
                   ? {
                       id: 'review',
                       type: 'host-review',
@@ -105,14 +103,6 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
         ],
       });
       const schema = specificationSchemaFixture();
-      if (scenario === 'hotfix') {
-        schema.schemaName = 'quick-fix';
-        schema.artifacts = schema.artifacts.filter(
-          (item) => item.kind === 'tasks' || item.kind === 'proposal',
-        );
-        const { schemaVersion, schemaName, provider, artifacts } = schema;
-        schema.digest = `sha256:${createHash('sha256').update(canonicalJson({ schemaVersion, schemaName, provider, artifacts })).digest('hex')}`;
-      }
       const { provider } = schema;
       const digest = `sha256:${'c'.repeat(64)}` as const;
       const specificationRoot = {
@@ -132,7 +122,7 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
           provider,
           changeDigest: digest,
           planningComplete: true,
-          affectedCapabilities: mode === 'hotfix' ? [] : ['demo'],
+          affectedCapabilities: ['demo'],
           retiredCapabilities: [],
           artifacts: schema.artifacts.map(({ id, kind }) => ({
             id,
@@ -258,7 +248,7 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
             ),
           ),
         },
-        ...(mode === 'full'
+        ...(independent
           ? {
               evidenceCoordinator: {
                 compile: vi.fn().mockResolvedValue(plan),
@@ -273,8 +263,9 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
         },
       };
       Object.assign(context, mocks);
-      const evidence =
-        mode === 'hotfix' ? new EvidenceCoordinator(context, { workspaceRoot: root }) : null;
+      const evidence = !independent
+        ? new EvidenceCoordinator(context, { workspaceRoot: root })
+        : null;
       const planning = new SpecificationPlanning(context, { workspaceRoot: root });
       const service = new WorkflowRuns(context, {
         workspaceRoot: root,
@@ -285,8 +276,7 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
           repositories,
         },
       });
-      const started = await service.startChange({
-        ...(mode === 'hotfix' ? { mode } : {}),
+      const start = {
         workspaceId,
         workspaceRepositoryId: repositoryId,
         changeId,
@@ -297,7 +287,11 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
         projectConfigDigest: ('sha256:' + config.effectiveDigest) as `sha256:${string}`,
         verificationProfileId: 'verify',
         executionCheckouts: [{ repositoryId, checkoutPath: root }],
-      });
+      };
+      await expect(service.startChange({ ...start, mode: 'hotfix' })).rejects.toThrow(
+        /spec-driven Shape/,
+      );
+      const started = await service.startChange(start);
       expect(hostStep(started.value)?.kind).toBe('shape');
       const runId = started.value.state.runId;
       const submission = {
@@ -389,6 +383,7 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
         await store.commitGuarded(runId, ({ state, trajectory }) => {
           const old = state.changeLifecycle!;
           old.phase = 'build';
+          old.mode = 'hotfix';
           old.workspaceIntent = createExecutionWorkspaceIntent({
             workspaceId,
             changeId,
@@ -534,15 +529,10 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
       const shape = {
         runId,
         isolation: 'branch' as const,
-        requireIndependentReview: mode === 'full',
-        writeScopes: mode === 'hotfix' ? [{ repositoryId, paths: ['src/**'] }] : [],
+        requireIndependentReview: independent,
+        writeScopes: !independent ? [{ repositoryId, paths: ['src/**'] }] : [],
         constraints: ['Read only outside authorized paths'],
-        specBehaviorChanged: false,
       };
-      if (mode === 'hotfix')
-        await expect(service.prepareShape({ ...shape, specBehaviorChanged: true })).rejects.toThrow(
-          /Hotfix/,
-        );
       const proposed = await service.prepareShape(shape);
       expect(hostStep(proposed.value)?.kind).toBe('decision');
       const view = await service.readHumanDecision({ runId });
@@ -552,6 +542,8 @@ it.each(['full', 'hotfix', 'recover-verify', 'recover-archive'] as const)(
         status: 'pending',
       });
       expect(view.presentation?.messageMarkdown).toContain('Read only');
+      expect(view.presentation?.messageMarkdown).toContain('**Proposed approach**');
+      expect(view.presentation?.messageMarkdown).toContain('Review design');
       const decision = {
         runId,
         actor: { actorId: 'test', authenticated: true, source: 'cli' as const },

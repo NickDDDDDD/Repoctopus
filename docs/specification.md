@@ -29,11 +29,11 @@ npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store unregister $st
 
 ## 规划产物与决策记录
 
-默认 Full 使用 `spec-driven`，包含 Proposal、Delta Specs、Design 和 Tasks。用户明确选择 Hotfix 且确认没有规格级行为变化时，使用 `quick-fix`，只需 `proposal.md` 和 `tasks.md`。范围、契约或架构变化时需重新确认。Provider 以 OpenSpec 的 Schema 和完成状态为准，缺文件不会触发模式切换。
+所有新 Change 使用 OpenSpec 自带的 `spec-driven`。提案说明动机和影响，规格增量记录行为，设计列出改法和取舍，任务描述可验证的工作。修复和功能使用同一个入口。用户只需在 Shape 审阅一次。
 
-首次创建用 `repoctopus spec create --change <id> --json`，已确认的 Hotfix 追加 `--mode hotfix --no-spec-change`。已有 Change 直接检查并填写现有工件。接入方调用 `specification.createChange({ changeId })` 创建 Full。Hotfix 还要传入 `mode: 'hotfix', userSelected: true, specBehaviorChanged: false`。首次使用时将随包的 Schema 写入 `openspec/schemas/quick-fix/`，请随变更一起提交。保留项目默认 Schema 与既有变更，遇到同名不同内容的模板会停止。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
+首次创建用 `repoctopus spec create --change <id> --json` 或 `specification.createChange({ changeId })`。已有 Change 保留原材料。曾经使用 `quick-fix` 的工作区请保留项目里的 Schema 和已审批文件，按原 Run ID 恢复。CLI 不再安装该模板。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
 
-Provider 把工件规范化为 `ready | skipped | missing`。`ready` 需要官方输出路径和内容摘要。`skipped` 只接受 OpenSpec 官方 status 明确声明的 Delta Specs，仍占 Full 的一个工件位置。`missing` 不能满足规划条件。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`。未知级别或 `valid=true` 同时包含 error 时校验失败。
+Provider 把工件规范化为 `ready | skipped | missing`。`ready` 需要官方输出路径和内容摘要。`skipped` 只接受 OpenSpec 官方 status 明确声明的 Delta Specs，仍占四类工件中的一个位置。`missing` 不能满足规划条件。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`。未知级别或 `valid=true` 同时包含 error 时校验失败。
 
 普通设计决定、实施约束和偏差写入当前 change 的 `design.md`，测试结果进入 Evidence 和正式验证报告。需要长期约束多个组件、难以回退或影响公共契约、持久数据、安全及团队边界的架构变更，应为该工作单独建立一个普通 change；这不是特殊的 change 类型。该 change 的 Design 记录背景、备选方案、取舍、迁移与回退方式，并通过正常评审确认。纯内部架构调整没有改变可观察行为时，OpenSpec change 使用 `skip_specs: true`，不虚构 delta spec；行为契约改变时才同时更新 delta specs。归档后的 change 保留决策历史，`docs/architecture.md` 只描述当前架构，不再维护独立 ADR 或实施日志权威。
 
@@ -54,7 +54,7 @@ Shape 与旧版的 Open、Design gate 不直接拼接 `inspect`、目录或 CLI 
 
 ## 公开 Change 分支与规划批准
 
-新 Run 先将规划文件提交并在授权范围内推送到 Workspace Change 分支。每个 checkbox 下缩进填写 `**Acceptance:** 可观察条件`。用 `run next --run <id> --shape-file <file> --auto --json` 获取当前 Shape 决定。获批后直接按任务实施并提交 [候选与检查](task-flow.md)，无需构造计划或工作包。
+新 Run 先将规划文件提交并在授权范围内推送到 Workspace Change 分支。编号任务中直接写明可验证的结果。用 `run next --run <id> --shape-file <file> --auto --json` 获取当前 Shape 决定。获批后直接按任务实施并提交 [候选与检查](task-flow.md)，无需构造计划或工作包。
 
 ### 旧 Run 的 Open 和 Design
 
@@ -77,7 +77,7 @@ Open 先创建或修复完整四件套，严格校验后在 `open/waiting` 形�
 
 Open 审批前，Provider 会先在内存中把每份 delta 应用到对应的主规格，再对预期归档内容执行 OpenSpec 严格校验。新增能力的 `## Purpose` 应解释这项能力服务谁、解决什么问题。简短的占位句可能导致成品规格校验失败。此时主规格仍保持原样，可按诊断修改原 Change 并在同一 Run 继续。
 
-每个 checkbox Task 下都要有缩进的 `**Acceptance:** <可观察条件>`。有规格需求可关联时，再用同级的 `**Requirements:** <需求引用>` 标明映射。同一行的多个验收条件用分号分隔。Open Work 会指出需要修复的工件和原因。遇到未提交或未推送的规划变更时，核对并同步指定 Workspace 的 Git 状态；遇到 Provider 暂时不可用时，恢复服务后在原 Run 重试。诊断会区分需要修改文件和需要重试观测的情况。
+按官方格式写，例如 `- [ ] 1.1 将提交结算移到后继派发之前，重试两次仍显示 1/2。` 没有单独标注时，整条任务正文就是待复核条目。Agent 要检查验证方法是否充分，Runtime 不推断通过。已有的缩进 `**Acceptance:**` 可以细分成多条条件，显式 `**Requirements:**` 会校验引用，省略时不自动关联需求。团队配置中按需求筛选的检查仍需相应映射。Open Work 会指出需要修复的工件和原因。遇到未提交或未推送的规划变更时，核对并同步指定 Workspace 的 Git 状态；遇到 Provider 暂时不可用时，恢复服务后在原 Run 重试。诊断会区分需要修改文件和需要重试观测的情况。
 
 Design 成果已提交给 Runtime 后，`run next`、`run status` 和 `run resume` 能指出工作区尚未提交、尚未推送或检出了错误分支。按提示恢复正确的已发布 Change 分支，再运行 `run next`，即可在原 Run 请求 Design 审批。接受的 Design 成果和 Open 决定保持有效。
 

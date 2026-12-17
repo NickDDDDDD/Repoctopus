@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -187,7 +187,7 @@ The system MUST add behavior.
 }
 
 describe('Specification authority', () => {
-  it('creates, approves, verifies and archives a two-document Hotfix only by explicit choice', async () => {
+  it('preserves a historical two-document Hotfix without creating a new quick-fix', async () => {
     const { workspace, process, specificationRoot } = await openSpecFixture();
     const context = new Context();
     await context.plugin(OpenSpecProvider, {
@@ -204,20 +204,28 @@ describe('Specification authority', () => {
       specBehaviorChanged: false,
     };
     try {
-      await expect(provider.createChange({ ...input, userSelected: false })).rejects.toThrow(
-        /explicit/,
-      );
-      await expect(provider.createChange({ ...input, specBehaviorChanged: true })).rejects.toThrow(
-        /Full/,
-      );
+      await expect(provider.createChange(input)).rejects.toThrow(/spec-driven/);
+      await expect(provider.createChange({ changeId: 'sample' })).rejects.toThrow(/already exists/);
       expect(await readdir(path.join(workspace, 'openspec'))).not.toContain('schemas');
-      await expect(provider.createChange({ ...input, changeId: 'sample' })).rejects.toThrow(
-        /already exists/,
+      await cp(
+        path.join(productRoot, 'test/fixtures/quick-fix'),
+        path.join(workspace, 'openspec/schemas/quick-fix'),
+        { recursive: true },
       );
-      expect(await readdir(path.join(workspace, 'openspec'))).not.toContain('schemas');
-      const planning = await provider.createChange(input);
-      expect(planning.schemaName).toBe('quick-fix');
-      expect(planning.artifacts.map(({ id }) => id)).toEqual(['proposal', 'tasks']);
+      const seed = await process.execute(
+        [
+          'new',
+          'change',
+          changeId,
+          '--schema',
+          'quick-fix',
+          '--store',
+          specificationRoot.storeId,
+          '--json',
+        ],
+        { cwd: workspace },
+      );
+      expect(seed.exitCode, seed.stderr).toBe(0);
       const directory = 'openspec/changes/' + changeId;
       await write(
         directory + '/proposal.md',
@@ -236,7 +244,10 @@ describe('Specification authority', () => {
         normalizePlanningArtifacts({ ...manifest.change, schemaName: 'spec-driven' }),
       ).toThrow(/exactly four/);
       const validation = await provider.validate(changeId);
-      expect(validation).toMatchObject({ valid: true, strict: true });
+      expect(validation, JSON.stringify(validation.diagnostics)).toMatchObject({
+        valid: true,
+        strict: true,
+      });
       const snapshot = createPlanningSnapshot({
         ...manifest,
         validation,
@@ -279,7 +290,7 @@ describe('Specification authority', () => {
     }
   }, 60000);
 
-  it('uses Full by default and reads linked local preset guidance and lifecycle instructions only on request', async () => {
+  it('uses spec-driven for new changes and reads linked local preset guidance and lifecycle instructions only on request', async () => {
     const { workspace, process, specificationRoot } = await openSpecFixture();
     const context = new Context();
     await context.plugin(OpenSpecProvider, {
@@ -351,6 +362,11 @@ describe('Specification authority', () => {
       const first = 'openspec/changes/sample/specs/demo/spec.md';
       const second = 'openspec/changes/sample/specs/another/spec.md';
       await write(
+        'openspec/changes/sample/design.md',
+        '# Design\n## Context\nBackground.\n## Decisions\n- Validate before dispatch.\n- Reuse the receipt.\n- Preserve authorization.\n## Risks / Trade-offs\nRetries.\n',
+        fixture.workspace,
+      );
+      await write(
         second,
         (await readFile(path.join(fixture.workspace, first), 'utf8')).replaceAll(
           'Added behavior',
@@ -362,6 +378,9 @@ describe('Specification authority', () => {
       const artifacts = normalizePlanningArtifacts(change);
       const documents = await context.specification.reviewDocuments('sample', artifacts);
       expect(documents).toHaveLength(5);
+      expect(documents.find((item) => item.kind === 'design')?.summary).toBe(
+        'Validate before dispatch. Reuse the receipt. Preserve authorization.',
+      );
       expect(documents).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1226,7 +1245,7 @@ Use the official OpenSpec retirement metadata.
       await context.fiber.dispose();
     }
   });
-  it('rejects missing structured Task Acceptance during strict Provider validation', async () => {
+  it('accepts OpenSpec inline verification without custom metadata or guessed requirement mappings', async () => {
     const fixture = await openSpecFixture();
     await writeFile(
       path.join(fixture.workspace, 'openspec', 'changes', 'sample', 'tasks.md'),
@@ -1241,21 +1260,11 @@ Use the official OpenSpec retirement metadata.
     await fiber;
 
     const result = await context.specification.validate('sample', { strict: true });
-    expect(result).toMatchObject({
-      valid: false,
-      diagnostics: [
-        {
-          code: 'repoctopus.task-acceptance-missing',
-          severity: 'error',
-          artifactId: 'tasks',
-          message: expect.stringMatching(/tasks\.md.*Task 1\.1.*Acceptance/iu) as unknown,
-        },
-        {
-          code: 'repoctopus.task-requirements-missing',
-          artifactId: 'tasks',
-          message: expect.stringMatching(/1\.1.*Requirements/iu) as unknown,
-        },
-      ],
+    expect(result.valid).toBe(true);
+    const parsed = await context.specification.tasks('sample');
+    expect(parsed.tasks[0]).toMatchObject({
+      acceptanceCriteria: [{ text: 'Complete and verify the fixture.' }],
+      requirementRefs: [],
     });
     await context.fiber.dispose();
   });
@@ -1360,9 +1369,6 @@ Use the official OpenSpec retirement metadata.
     await expect(
       context.specification.createChange({
         changeId: 'no-cross-write',
-        mode: 'hotfix',
-        userSelected: true,
-        specBehaviorChanged: false,
       }),
     ).rejects.toThrow(/different checkout/);
     for (const checkout of [wrongCheckout, fixture.workspace]) {

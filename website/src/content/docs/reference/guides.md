@@ -13,7 +13,7 @@ description: 找到操作的前置条件、要看的结果和需要时才查阅�
 | 更新本机的 `repoctopus-init` | [更新个人 Init Skill](../../team/refresh-guides/#更新个人-init-skill) | [个人安装目录](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#在宿主中调用-repoctopus) |
 | 核对验收标准和测试 | [审阅需求](../../workflow/change/#在关键节点审阅) | [规格与决策记录](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/specification.md#规划产物与决策记录) |
 | 查看当前审批请求 | [找到待审材料](../../workflow/recover/#等待你确认) | [人工审批](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/human-decision.md) |
-| 修复已知缺陷 | [选择短流程](../../workflow/hotfix/) | [策略变更](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#根据任务选择执行方式) |
+| 修复已知缺陷 | [核对修复方案](../../workflow/hotfix/) | [策略变更](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#根据任务选择执行方式) |
 | 继续上次的任务 | [找回任务](../../workflow/recover/) | [运行状态](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md) |
 | 确认各仓交付结果 | [核对分支与提交号](../../workflow/deliver/) | [发布中断与重试](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#多仓原子性与重试) |
 

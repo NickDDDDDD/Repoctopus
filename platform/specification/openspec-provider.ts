@@ -7,11 +7,8 @@ import type { Context } from '@deepseek-ai/cordis';
 import { parse as parseYaml } from 'yaml';
 
 import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
-import {
-  planningArtifactsForSchema,
-  selectPlanningSchema,
-} from '../../domains/specification/artifacts.js';
-import { assertLocalPreset, installQuickFixSchema } from './openspec-schema.js';
+import { planningArtifactsForSchema } from '../../domains/specification/artifacts.js';
+import { assertLocalPreset } from './openspec-schema.js';
 import { listOpenSpecStores } from './openspec-store-registration.js';
 import { provePublishedArchive } from './prove-published-archive.js';
 import type { SpecificationFileIdentity } from '../../domains/specification/closure-journal.js';
@@ -238,10 +235,12 @@ function reviewSummary(kind: PlanningArtifactSnapshot['kind'], contents: string)
   const lines = (section?.trim() || body).split(/\r?\n/u).map((line) => line.trim());
   const summary = lines
     .filter((line) => line && (!line.startsWith('#') || /^### Requirement:/iu.test(line)))
-    .slice(0, 2)
+    .slice(0, section?.trim() ? undefined : 2)
     .map((line) => line.replace(/^(?:### Requirement:\s*|-\s*(?:\[[ x]\]\s*)?)/iu, ''))
     .join(' ');
-  return (summary || lines.find(Boolean) || '').slice(0, 320);
+  const preview = summary || lines.find(Boolean) || '';
+  if (kind === 'design' && preview.length > 320) return preview.slice(0, 319) + '…';
+  return preview.slice(0, 320);
 }
 
 function diagnostics(value: unknown): SpecificationDiagnostic[] {
@@ -526,7 +525,9 @@ export class OpenSpecProvider extends Specification {
 
   private async createChangeAt(workspace: string, input: CreateSpecificationChangeInput) {
     const { changeId, localPreset, signal } = input;
-    const schema = selectPlanningSchema(input);
+    if (input.mode === 'hotfix')
+      throw new Error('New changes use spec-driven. Resume an existing quick-fix by ID.');
+    const schema = 'spec-driven';
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(changeId))
       throw new Error('Invalid OpenSpec change id');
     if (localPreset !== undefined) await assertLocalPreset(workspace, localPreset, schema);
@@ -539,7 +540,6 @@ export class OpenSpecProvider extends Specification {
     if (await exists(path.join(workspace, 'openspec', 'changes', changeId))) {
       throw new Error(`OpenSpec change already exists: ${changeId}`);
     }
-    if (!localPreset && schema === 'quick-fix') await installQuickFixSchema(workspace);
     const selection = localPreset ? ['--preset', localPreset] : ['--schema', schema];
     await this.json(workspace, ['new', 'change', changeId, ...selection], signal);
     const planning = await this.planningContextAt(workspace, changeId, signal);
@@ -1275,13 +1275,6 @@ export class OpenSpecProvider extends Specification {
               severity: 'error',
               artifactId: 'tasks',
               message: `${taskPath}: Task ${task.taskId} requires at least one explicit Acceptance criterion. ${TASK_METADATA_FORMAT}`,
-            });
-          if (preflight.requirementIdentities.length && !task.requirementRefs.length)
-            findings.push({
-              code: 'repoctopus.task-requirements-missing',
-              severity: 'error',
-              artifactId: 'tasks',
-              message: `${taskPath}: Task ${task.taskId} requires a Requirements mapping. ${TASK_METADATA_FORMAT}`,
             });
         }
       } catch (error) {

@@ -232,7 +232,7 @@ describe('published package', () => {
       await readFile(path.join(store, 'openspec/specs/package-contract/spec.md'), 'utf8'),
     ).toContain('Installed package exposes');
     expect(existsSync(path.join(other, 'openspec'))).toBe(false);
-    expect(packagedPaths).toContain('platform/specification/templates/quick-fix/schema.yaml');
+    expect(packagedPaths).not.toContain('platform/specification/templates/quick-fix/schema.yaml');
     const cordisProvenance = JSON.parse(
       await readFile(path.join(installedPackage, 'third_party', 'cordis-upstream.json'), 'utf8'),
     ) as { packages: Array<{ name: string; version: string }> };

@@ -16,9 +16,9 @@ $run = Read-Host '上一步返回的 runId'
 repoctopus.cmd spec create --change $change --json
 ```
 
-已有 OpenSpec Change 跳过创建。Full 默认采用 spec-driven 的 proposal、delta specs、design 和 tasks。用户明确选择局部修复且确认行为契约不变时，给 `run start` 添加 `--mode hotfix`，给 `spec create` 添加 `--mode hotfix --no-spec-change`。此时 quick-fix 只用 proposal.md 和 tasks.md，首次创建还需提交随包的 Schema。
+已有 OpenSpec Change 跳过创建。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。原有双工件 Run 按 ID 恢复，沿用原材料。
 
-按创建结果的工件说明填写材料。每项任务下缩进写 `**Acceptance:** 可观察条件`。按仓库授权提交规划文件并推送 Workspace Change 分支，保持工作区干净。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。Hotfix 另填 `specBehaviorChanged: false`。用户或团队要求独立复核时设 `requireIndependentReview: true`。
+按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权提交规划文件并推送 Workspace Change 分支，保持工作区干净。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
 
 ```json
 {
@@ -33,7 +33,7 @@ repoctopus.cmd spec create --change $change --json
 repoctopus.cmd run next --run $run --shape-file "$tmp/范围 确认.json" --auto --json
 ```
 
-向用户展示 `result.decision.presentation.messageMarkdown` 和实际选项。CodeArts 追加 `--skill-reference-host codearts` 并遵守[文件展示要求](human-decision.md)。取得真实答复后使用匹配的 `choiceArgv` 或补全 `result.decision.responseTemplate` 中的决定、交互渠道、授权依据和回复引用。仅选一种方式提交。
+在同一次审批中说明目标、改法、影响范围、重要取舍、非目标和每项验收条件。若摘要省略了关键选择，从设计原文补足。向用户展示 `result.decision.presentation.messageMarkdown` 和实际选项。CodeArts 追加 `--skill-reference-host codearts` 并遵守[文件展示要求](human-decision.md)。取得真实答复后使用匹配的 `choiceArgv` 或补全 `result.decision.responseTemplate` 中的决定、交互渠道、授权依据和回复引用。仅选一种方式提交。
 
 ```powershell
 repoctopus.cmd run decide --run $run --response-file "$tmp/decision.json" --json
@@ -41,7 +41,7 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/decision.json" --json
 
 ## 2. Build 交回提交和检查
 
-获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。保持原 Run 的模式，不能把规格级变化当作 Hotfix。
+获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
 候选模板预填当前 revision、所有任务 ID、仓库 ID 和验收 ID。为每个仓库填写当前干净的 HEAD，包括没有改动的仓库。用真实的检查名称、结果及观察替换占位值。一个检查可覆盖多个条件。独立复核还要填写实际实施者的 `candidate.implementationRunnerId`。返工时对照 `rework.reusableChecks`，只为未受影响且内容相同的检查填写 `reuseReason`。
 

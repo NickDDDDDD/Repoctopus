@@ -11,11 +11,12 @@ export interface PlanningMode {
   specBehaviorChanged?: boolean;
 }
 
+// Persisted two-artifact Runs keep their original Shape. Creation uses spec-driven only.
 export function selectPlanningSchema(input: PlanningMode = {}) {
   if (input.mode === 'hotfix') {
     if (input.userSelected !== true || input.specBehaviorChanged !== false) {
       throw new Error(
-        'Hotfix requires explicit user selection and confirmation of no spec-level behavior changes. Reconfirm scope or use Full.',
+        'Hotfix requires explicit user selection and confirmation of no spec-level behavior changes. Reconfirm scope before continuing the historical Run.',
       );
     }
     return 'quick-fix';
@@ -75,7 +76,9 @@ export function normalizePlanningArtifacts(
     schemaName === 'quick-fix' &&
     (change.affectedCapabilities.length || change.retiredCapabilities.length)
   ) {
-    throw new Error('quick-fix cannot change capabilities. Reconfirm scope and use Full.');
+    throw new Error(
+      'quick-fix cannot change capabilities. Reconfirm scope before switching to spec-driven.',
+    );
   }
   return planning
     .map((artifact) => {

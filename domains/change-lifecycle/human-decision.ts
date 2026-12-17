@@ -74,7 +74,8 @@ export function requiresDecisionIsolation(kind: LifecycleDecisionKind): boolean 
 
 const decisionCopy = {
   'specification-shape': {
-    question: 'Approve the Shape requirements, acceptance criteria, isolation and write scope?',
+    question:
+      'Approve the proposed change, implementation approach, acceptance criteria, isolation and write scope?',
     approve: 'Allow the agent to execute the approved Tasks in Build.',
     revise: 'Revise Shape and review it again before starting Build.',
     reject: 'Decline this proposal and stop this approval path.',

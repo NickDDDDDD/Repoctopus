@@ -70,7 +70,6 @@ function view(phase: string, status?: string, outcome = 'succeeded') {
     revision: 2,
     checkEpoch: 3,
     tasks,
-    mode: 'hotfix',
     scope: {
       requireIndependentReview: true,
       binding: { repositories: [{ repositoryId: 'web', branch: 'fix' }] },
@@ -111,7 +110,6 @@ it('drives the CLI with a real argument file, collects missing options, and neve
       1,
     );
     expect(executeCommand).not.toHaveBeenCalled();
-    executeCommand.mockResolvedValueOnce({ schemaName: 'quick-fix' });
     expect(
       await main([
         'spec',
@@ -123,13 +121,24 @@ it('drives the CLI with a real argument file, collects missing options, and neve
         '--no-spec-change',
         '--json',
       ]),
-    ).toBe(0);
-    expect(executeCommand).toHaveBeenCalledWith('specification.create', {
-      changeId: 'repair',
-      mode: 'hotfix',
-      userSelected: true,
-      specBehaviorChanged: false,
-    });
+    ).toBe(1);
+    expect(
+      await main([
+        'run',
+        'start',
+        '--change',
+        'repair',
+        '--target',
+        'main',
+        '--mode',
+        'hotfix',
+        '--json',
+      ]),
+    ).toBe(1);
+    expect(executeCommand).not.toHaveBeenCalled();
+    executeCommand.mockResolvedValueOnce({ schemaName: 'spec-driven' });
+    expect(await main(['spec', 'create', '--change', 'repair', '--json'])).toBe(0);
+    expect(executeCommand).toHaveBeenCalledWith('specification.create', { changeId: 'repair' });
     const waiting = view('shape');
     waiting.changeLifecycle!.status = 'waiting';
     waiting.changeLifecycle!.waitCondition = { kind: 'human-decision' } as NonNullable<
@@ -257,23 +266,18 @@ it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JS
 
 it('lists missing fields together and never implies a Hotfix confirmation or passing checks', () => {
   expect(hostStep(view('shape'))).toMatchObject({
-    schema: 'quick-fix',
-    createSpecArgv: [
-      'repoctopus',
-      'spec',
-      'create',
-      '--change',
-      'repair',
-      '--mode',
-      'hotfix',
-      '--no-spec-change',
-      '--json',
-    ],
-    resultTemplate: { isolation: 'branch', specBehaviorChanged: null, writeScopes: [] },
+    schema: 'spec-driven',
+    createSpecArgv: ['repoctopus', 'spec', 'create', '--change', 'repair', '--json'],
+    resultTemplate: { isolation: 'branch', writeScopes: [] },
   });
-  expect(() => taskInput(view('shape'), 'shape', {})).toThrow(
-    /writeScopes.*constraints.*specBehaviorChanged/,
-  );
+  expect(() => taskInput(view('shape'), 'shape', {})).toThrow(/writeScopes.*constraints/);
+  const old = view('shape');
+  old.changeLifecycle!.mode = 'hotfix';
+  expect(hostStep(old)).toMatchObject({
+    schema: 'quick-fix',
+    resultTemplate: { specBehaviorChanged: null },
+  });
+  expect(hostStep(old)).not.toHaveProperty('createSpecArgv');
   expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
     /expectedRevision.*implementationRunnerId.*taskIds.*commits.*checks/,
   );

@@ -232,9 +232,9 @@ function renderCliHelp(command: string): string {
   );
   if (commands.length === 0) return USAGE;
   if (command === 'spec create')
-    return 'Usage: repoctopus spec create --change <id> [--mode hotfix --no-spec-change] [--workspace <directory>] [--json]\nCreate a new OpenSpec change only after selecting its schema. Existing changes are preserved.';
+    return 'Usage: repoctopus spec create --change <id> [--workspace <directory>] [--json]\nCreate a spec-driven OpenSpec change. Existing changes are preserved.';
   if (command === 'run start')
-    return 'Usage: repoctopus run start --change <id> --target <branch> [--isolation current|branch|worktree] [--mode full|hotfix] [--protocol tasks-v1|legacy] [--json]\nNew Changes default to Full and tasks-v1. Read result.hostStep.';
+    return 'Usage: repoctopus run start --change <id> --target <branch> [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
   if (command === 'run recover')
     return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--evidence-file <json>] [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
@@ -409,13 +409,8 @@ function preflightCli(parsed: ParsedArguments): void {
     (!['run next', 'run work-outcome'].includes(command) || parsed.flags.get('auto') !== true)
   )
     throw new Error('Use --auto only with run next or run work-outcome');
-  if (
-    parsed.flags.has('no-spec-change') &&
-    (command !== 'spec create' ||
-      stringFlag(parsed, 'mode') !== 'hotfix' ||
-      parsed.flags.get('no-spec-change') !== true)
-  )
-    throw new Error('Use --no-spec-change only with spec create --mode hotfix');
+  if (parsed.flags.has('no-spec-change'))
+    throw new Error('Remove --mode hotfix and --no-spec-change. New changes use spec-driven.');
   if (
     parsed.flags.has('confirm-git-handoff') &&
     (command !== 'run archive-publish' || parsed.flags.get('confirm-git-handoff') !== true)
@@ -899,24 +894,18 @@ async function skillProject(parsed: ParsedArguments): Promise<CliEnvelope<unknow
 async function specificationCreate(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change', { required: true })!;
-  const mode = parsed.flags.has('mode') ? stringFlag(parsed, 'mode', { required: true }) : 'full';
-  if (mode !== 'full' && mode !== 'hotfix') throw new Error('Use --mode full|hotfix');
-  if (mode === 'hotfix' && !booleanFlag(parsed, 'no-spec-change'))
-    throw new Error(
-      'Confirm Hotfix with --no-spec-change only after excluding a spec-level behavior change',
-    );
+  if (parsed.flags.has('mode') && stringFlag(parsed, 'mode') !== 'full')
+    throw new Error('Remove --mode. New changes use spec-driven, including defect repairs.');
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const result = await app.context.commandRouter.execute('specification.create', {
       changeId,
-      mode,
-      ...(mode === 'hotfix' ? { userSelected: true, specBehaviorChanged: false } : {}),
     });
     return successEnvelope({
       command: 'spec create',
       result,
       nextActions: [
-        'Fill the returned OpenSpec artifacts, including Acceptance for every task. Then run repoctopus spec validate --change ' +
+        'Fill the returned OpenSpec artifacts, including how to verify each task in the checkbox text. Then run repoctopus spec validate --change ' +
           changeId +
           ' --json',
       ],
@@ -1485,6 +1474,10 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   const protocol = stringFlag(parsed, 'protocol', { fallback: 'tasks-v1' });
   if (protocol !== 'legacy' && protocol !== 'tasks-v1')
     throw new Error('Use --protocol tasks-v1|legacy');
+  if (protocol !== 'legacy' && mode === 'hotfix')
+    throw new Error(
+      'Remove --mode hotfix. New repairs use the same spec-driven Shape as other changes. Resume existing Runs by ID.',
+    );
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {

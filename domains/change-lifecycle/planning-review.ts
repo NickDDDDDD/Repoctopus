@@ -112,6 +112,11 @@ export function planningMessageMarkdown(
       : `**${phase} review · ${text(input.changeId)}**`,
     '',
   ];
+  if (input.phase === 'shape') {
+    const design = documents.find((file) => file.kind === 'design');
+    if (design)
+      lines.push(zh ? '**计划怎么改**' : '**Proposed approach**', '', text(design.summary), '');
+  }
   for (const file of documents) {
     const change = file.changeSinceOpen;
     const status = change
@@ -119,7 +124,12 @@ export function planningMessageMarkdown(
         ? `（对照已批准的 Open：${changes[change]}）`
         : ` (${change} since approved Open)`
       : '';
-    lines.push(`- ${documentLink(file, input.codearts)}${status} — ${text(file.summary)}`);
+    const link = documentLink(file, input.codearts);
+    lines.push(
+      input.phase === 'shape' && file.kind === 'design'
+        ? '- ' + link
+        : `- ${link}${status} — ${text(file.summary)}`,
+    );
   }
   for (const kind of planning.skipped)
     lines.push(zh ? `- ${kind} 由 Provider 跳过。` : `- ${kind} was skipped by the Provider.`);

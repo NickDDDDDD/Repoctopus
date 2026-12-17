@@ -573,6 +573,10 @@ export class WorkflowRuns extends Service {
         input.isolation === undefined ? undefined : parseExecutionIsolation(input.isolation);
       if (input.mode !== undefined && input.mode !== 'full' && input.mode !== 'hotfix')
         throw new Error('Change Run mode must be full or hotfix');
+      if (!legacy && input.mode === 'hotfix')
+        throw new Error(
+          'New repairs use spec-driven Shape. Omit mode and resume existing Runs by ID.',
+        );
       if (legacy && input.mode === 'hotfix' && (!plannedIsolation || executionMode || tddMode))
         throw new Error('Hotfix needs a prepared isolation and uses autonomous + direct');
       if (plannedIsolation) {

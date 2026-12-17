@@ -113,7 +113,7 @@ Build phase 固定执行 `Configure → Plan → Plan Evidence → Execute → C
 | Check         | 全部 package、Task acceptance、测试、独立 standard review 和仓库事实                                                            |
 
 启动 trigger 中的 `buildStrategyPreference` schema 2 只记录显式输入，两轴允许缺项；它不是批准。Design Work 通过 `build-strategy-candidate` 返回完整建议与理由，Runtime 将候选、原 submission 来源和当前请求保存在原 Design gate checkpoint。可信 Design receipt 先持久化，Run 在重验后的同一次 CAS 接受规划与 Strategy；响应丢失按原请求恢复。后期读取批准后的 BuildProtocol Strategy，不再从 trigger 重新推导策略。
-`BuildStrategy` 冻结执行方式、测试方式、标准审查和隔离意图。完整流程在 Design 批准策略，Hotfix 在 Open 批准时绑定 `autonomous + direct` 预设。
+旧协议的 `BuildStrategy` 冻结执行方式、测试方式、标准审查和隔离意图。完整流程在 Design 批准策略，Hotfix 在 Open 批准时绑定 `autonomous + direct` 预设。
 
 每个不可变 `WorkDescriptor` 声明当前 Action 所需的 capability。`WorkDispatcher` 在 claim、packet ownership 和 invocation 建立前比较 Host 的明确声明。能力不足只阻断当前 Work，并记录不含 capability 文本或 Host identity Metric label 的 `work.claim-capability-rejected`。Runtime 不会从 Work requirements 反向补齐 Host 声明。
 

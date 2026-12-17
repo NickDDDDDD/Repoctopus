@@ -2,14 +2,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parse } from 'yaml';
-import { atomicWriteText } from '../filesystem/atomic-write.js';
-
-const templates = path.resolve(
-  import.meta.dirname,
-  ...(path.basename(import.meta.dirname) === 'dist' ? ['..', 'platform', 'specification'] : []),
-  'templates',
-  'quick-fix',
-);
 
 async function readOptional(file: string) {
   try {
@@ -17,31 +9,6 @@ async function readOptional(file: string) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
-  }
-}
-
-/** Keep schemas portable across checkouts. Publish the schema last, never replace project files. */
-export async function installQuickFixSchema(workspace: string) {
-  const directory = path.join(workspace, 'openspec', 'schemas', 'quick-fix');
-  const files = await Promise.all(
-    ['templates/proposal.md', 'templates/tasks.md', 'schema.yaml'].map(async (file) => {
-      const target = path.join(directory, file);
-      const contents = await readFile(path.join(templates, file), 'utf8');
-      const existing = await readOptional(target);
-      if (
-        existing !== undefined &&
-        existing.replaceAll('\r\n', '\n') !== contents.replaceAll('\r\n', '\n')
-      ) {
-        throw new Error(
-          `Existing quick-fix schema differs at ${target}. Review it before creating a Hotfix.`,
-        );
-      }
-      return { target, contents, missing: existing === undefined };
-    }),
-  );
-  for (const { target, contents, missing } of files) {
-    if (missing)
-      await atomicWriteText(target, contents, { containedRoot: workspace, exclusive: true });
   }
 }
 
