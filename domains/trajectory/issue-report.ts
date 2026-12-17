@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { CHANGE_RUN_STATUSES } from '../change-lifecycle/transition.js';
+import { OBSERVED_RUN_STATUSES } from './recovery-transitions.js';
 import {
   allowed,
   DIAGNOSTIC_PHASES,
@@ -172,7 +172,7 @@ export function formatIssueReport(input: LocalRunInput): string {
   const repair = fields(build.verifyRepair);
   const invalidation = fields(lifecycle.verificationInvalidation);
   const { workRef, attemptRef, gateRef, factLine } = diagnosticFormatter();
-  const status = choice(state.status, CHANGE_RUN_STATUSES);
+  const status = choice(state.status, OBSERVED_RUN_STATUSES);
   const phase = choice(lifecycle.phase, DIAGNOSTIC_PHASES);
   if (status === unknown || phase === unknown) gaps.add('阶段或状态缺失或无法识别');
   const current = workRef(work.workId);

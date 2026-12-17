@@ -1,3 +1,4 @@
+import { applyLocalArchive } from './local-archive.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { access, readFile, readdir, realpath } from 'node:fs/promises';
@@ -7,6 +8,9 @@ import type { Context } from '@deepseek-ai/cordis';
 import { parse as parseYaml } from 'yaml';
 
 import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
+import { PLANNING_ARTIFACTS } from '../../domains/specification/artifacts.js';
+import { assertLocalPreset } from './openspec-schema.js';
+import { listOpenSpecStores } from './openspec-store-registration.js';
 import { provePublishedArchive } from './prove-published-archive.js';
 import type { SpecificationFileIdentity } from '../../domains/specification/closure-journal.js';
 import {
@@ -16,6 +20,7 @@ import {
   type SpecificationArtifact,
   type PlanningArtifactSnapshot,
   type PlanningReviewDocument,
+  type PlanningSnapshot,
   type SpecificationChange,
   type SpecificationClosurePlan,
   type SpecificationClosureResult,
@@ -54,6 +59,8 @@ import {
   createSpecificationPhaseContext,
   specificationPhaseArtifacts,
   type PrepareSpecificationClosureInput,
+  type CreateSpecificationChangeInput,
+  type SpecificationLifecycleAction,
   type SpecificationRoot,
   type SpecificationWorkspace,
 } from '../../services/specification.js';
@@ -115,6 +122,8 @@ interface ShowResult {
 }
 
 interface StatusResult {
+  schemaName?: string;
+  preset?: string;
   isPlanningComplete?: unknown;
   artifactPaths?: Record<string, { existingOutputPaths?: unknown }>;
   artifacts?: Array<{ id?: unknown; status?: unknown }>;
@@ -125,6 +134,8 @@ interface ValidationResult {
 }
 
 interface InstructionsResult {
+  context?: unknown;
+  rules?: unknown[];
   artifactId?: unknown;
   schemaName?: unknown;
   instruction?: unknown;
@@ -226,10 +237,12 @@ function reviewSummary(kind: PlanningArtifactSnapshot['kind'], contents: string)
   const lines = (section?.trim() || body).split(/\r?\n/u).map((line) => line.trim());
   const summary = lines
     .filter((line) => line && (!line.startsWith('#') || /^### Requirement:/iu.test(line)))
-    .slice(0, 2)
+    .slice(0, section?.trim() ? undefined : 2)
     .map((line) => line.replace(/^(?:### Requirement:\s*|-\s*(?:\[[ x]\]\s*)?)/iu, ''))
     .join(' ');
-  return (summary || lines.find(Boolean) || '').slice(0, 320);
+  const preview = summary || lines.find(Boolean) || '';
+  if (kind === 'design' && preview.length > 320) return preview.slice(0, 319) + '…';
+  return preview.slice(0, 320);
 }
 
 function diagnostics(value: unknown): SpecificationDiagnostic[] {
@@ -354,10 +367,20 @@ async function normalizedTextTree(root: string, prefix = ''): Promise<Map<string
   return output;
 }
 
+async function closureTreeDigest(workspace: string, changeId: string) {
+  const files = await normalizedTextTree(path.join(workspace, 'openspec', 'changes', changeId));
+  return sha256(
+    [...files.entries()]
+      .map(([file, digest]) => ({ file, digest }))
+      .sort((a, b) => a.file.localeCompare(b.file)),
+  );
+}
+
 export class OpenSpecProvider extends Specification {
   private readonly workspace: string;
   private readonly specificationRoot: SpecificationRoot;
   private readonly process: SpecificationProcessPort;
+  private readonly pendingRootChecks = new Map<AbortSignal | undefined, Promise<void>>();
 
   constructor(context: Context, config: OpenSpecProviderConfig) {
     super(context);
@@ -395,13 +418,29 @@ export class OpenSpecProvider extends Specification {
   }
 
   private async assertRoot(workspace: string, signal?: AbortSignal): Promise<void> {
-    const result = await this.process.execute(
-      ['context', '--json', '--store', this.specificationRoot.storeId],
-      {
+    // Share only concurrent probes of the same checkout and cancellation scope.
+    // A successful or failed probe is discarded before any caller resumes.
+    if (workspace !== this.workspace) return this.checkRoot(workspace, signal);
+    const active = this.pendingRootChecks.get(signal);
+    if (active) return active;
+    const pending = this.checkRoot(workspace, signal).finally(() => {
+      this.pendingRootChecks.delete(signal);
+    });
+    this.pendingRootChecks.set(signal, pending);
+    return pending;
+  }
+
+  private async checkRoot(workspace: string, signal?: AbortSignal): Promise<void> {
+    // OpenSpec 2 prefers the enclosing checkout over the registry, even with --store.
+    // Check both facts independently so a duplicate Store id cannot grant write access.
+    const { storeId } = this.specificationRoot;
+    const [result, stores] = await Promise.all([
+      this.process.execute(['context', '--json', '--store', storeId], {
         cwd: workspace,
         ...(signal ? { signal } : {}),
-      },
-    );
+      }),
+      listOpenSpecStores(this.process, workspace, signal),
+    ]);
     const parsed = parseJson<ContextResult>(result.stdout, 'context');
     if (result.exitCode !== 0 || !parsed.root) {
       const status = Array.isArray(parsed.status)
@@ -426,10 +465,18 @@ export class OpenSpecProvider extends Specification {
     if (typeof parsed.root.path !== 'string') {
       throw new Error(`OpenSpec Store ${this.specificationRoot.storeId} returned no root path`);
     }
-    const registeredRoot = path.isAbsolute(parsed.root.path)
-      ? await realpath(parsed.root.path).catch(() => null)
-      : null;
-    if (registeredRoot !== workspace) {
+    const registration = stores.find((store) => store.id === storeId);
+    const registeredRoot =
+      registration && path.isAbsolute(registration.root)
+        ? await realpath(registration.root).catch(() => null)
+        : null;
+    if (!registeredRoot)
+      throw new Error(`OpenSpec Store ${storeId} is unavailable: missing registration or checkout`);
+    if (
+      registeredRoot !== workspace ||
+      !path.isAbsolute(parsed.root.path) ||
+      (await realpath(parsed.root.path)) !== workspace
+    ) {
       throw new Error(
         `OpenSpec Store ${this.specificationRoot.storeId} is registered to a different checkout`,
       );
@@ -486,6 +533,60 @@ export class OpenSpecProvider extends Specification {
 
   async inspect(changeId: string, signal?: AbortSignal): Promise<SpecificationChange> {
     return this.inspectAt(this.workspace, changeId, signal);
+  }
+
+  override createChange(input: CreateSpecificationChangeInput) {
+    return this.createChangeAt(this.workspace, input);
+  }
+
+  private async createChangeAt(workspace: string, input: CreateSpecificationChangeInput) {
+    const { changeId, localPreset, signal } = input;
+    const schema = 'spec-driven';
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(changeId))
+      throw new Error('Invalid OpenSpec change id');
+    if (localPreset !== undefined) await assertLocalPreset(workspace, localPreset, schema);
+    if (workspace === this.workspace) await this.assertRoot(workspace, signal);
+    else {
+      const { root } = await this.json<ContextResult>(workspace, ['context'], signal);
+      if (typeof root?.path !== 'string' || (await realpath(root.path)) !== workspace)
+        throw new Error('OpenSpec resolved a different checkout');
+    }
+    if (await exists(path.join(workspace, 'openspec', 'changes', changeId))) {
+      throw new Error(`OpenSpec change already exists: ${changeId}`);
+    }
+    const selection = localPreset ? ['--preset', localPreset] : ['--schema', schema];
+    await this.json(workspace, ['new', 'change', changeId, ...selection], signal);
+    const planning = await this.planningContextAt(workspace, changeId, signal);
+    if (planning.schemaName !== schema) throw new Error(`Expected OpenSpec schema ${schema}`);
+    return planning;
+  }
+
+  override lifecycleActions(changeId: string, hook: string, signal?: AbortSignal) {
+    return this.lifecycleActionsAt(this.workspace, changeId, hook, signal);
+  }
+
+  private async lifecycleActionsAt(
+    workspace: string,
+    changeId: string,
+    hook: string,
+    signal?: AbortSignal,
+  ) {
+    const { preset } = await this.json<StatusResult>(
+      workspace,
+      ['status', '--change', changeId],
+      signal,
+    );
+    const result = await this.json<{
+      actions: SpecificationLifecycleAction[];
+      presets?: { name: string; actions?: SpecificationLifecycleAction[]; error?: unknown }[];
+    }>(workspace, ['lifecycle', 'actions', '--at', hook], signal);
+    const selected = result.presets?.find(({ name }) => name === preset);
+    if (selected?.error) throw new Error(`Invalid OpenSpec lifecycle actions for preset ${preset}`);
+    return [...(selected?.actions ?? []), ...result.actions].map(({ id, mode, instructions }) => ({
+      id,
+      mode,
+      instructions,
+    }));
   }
 
   override async tasks(changeId: string, signal?: AbortSignal): Promise<SpecificationTaskSet> {
@@ -675,12 +776,13 @@ export class OpenSpecProvider extends Specification {
     changeId: string,
     signal?: AbortSignal,
   ): Promise<SpecificationEvidenceProjection> {
-    const status = await this.json<StatusResult>(
-      workspace,
-      ['status', '--change', changeId],
-      signal,
-    );
-    const schema = await this.planningInstructionsAt(workspace, changeId, signal);
+    // A configured machine check includes the official template digests. Resolve
+    // them against exactly the status used to select its input files.
+    const observed = this.json<StatusResult>(workspace, ['status', '--change', changeId], signal);
+    const [status, schema] = await Promise.all([
+      observed,
+      this.planningInstructionsAt(workspace, changeId, signal, observed),
+    ]);
     let tasks: SpecificationTaskSet | undefined;
     const files: SpecificationEvidenceProjection['files'][number][] = [];
     for (const [artifactId, artifact] of Object.entries(status.artifactPaths ?? {}).sort()) {
@@ -876,7 +978,7 @@ export class OpenSpecProvider extends Specification {
       return createSpecificationPhaseContext({
         phase,
         provider: this.identity(),
-        artifacts: specificationPhaseArtifacts(phase, planning.artifacts),
+        artifacts: specificationPhaseArtifacts(phase, planning.artifacts, planning.schemaName),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -886,19 +988,14 @@ export class OpenSpecProvider extends Specification {
       ) {
         throw error;
       }
-      const bootstrapArtifacts = [
-        { id: 'proposal', kind: 'proposal' },
-        { id: 'specs', kind: 'delta-specs' },
-        { id: 'design', kind: 'design' },
-        { id: 'tasks', kind: 'tasks' },
-      ] as const;
+      const bootstrapArtifacts = PLANNING_ARTIFACTS;
       return createSpecificationPhaseContext({
         phase,
         provider: this.identity(),
         artifacts: bootstrapArtifacts.map(({ id: artifactId, kind }) => {
           const instruction =
             `Bootstrap ${artifactId} for the named change through the configured OpenSpec Store. ` +
-            'Create exactly the four standard planning artifacts and follow the configured OpenSpec schema; do not create a fifth planning authority.';
+            'Use spec-driven by default. Follow the artifacts and completion rules of the explicitly selected OpenSpec schema.';
           const template = `Use the official ${artifactId} template resolved by the configured OpenSpec schema when materializing this new change.`;
           return {
             id: artifactId,
@@ -917,8 +1014,9 @@ export class OpenSpecProvider extends Specification {
     workspace: string,
     changeId: string,
     signal?: AbortSignal,
+    sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationSchemaInstructions> {
-    const context = await this.planningContextAt(workspace, changeId, signal);
+    const context = await this.planningContextAt(workspace, changeId, signal, sharedStatus);
     const stable = {
       schemaVersion: 1 as const,
       schemaName: context.schemaName,
@@ -937,29 +1035,30 @@ export class OpenSpecProvider extends Specification {
     workspace: string,
     changeId: string,
     signal?: AbortSignal,
+    sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationPlanningContext> {
     const id = changeId.trim();
     if (!id) throw new Error('Specification change id is required');
-    const artifactIds = ['proposal', 'specs', 'design', 'tasks'] as const;
-    const results = await Promise.all(
-      artifactIds.map((artifactId) =>
-        this.json<InstructionsResult>(
-          workspace,
-          ['instructions', artifactId, '--change', id],
-          signal,
+    const definitions = PLANNING_ARTIFACTS;
+    const [status, results] = await Promise.all([
+      sharedStatus ?? this.json<StatusResult>(workspace, ['status', '--change', id], signal),
+      Promise.all(
+        definitions.map(({ id: artifactId }) =>
+          this.json<InstructionsResult>(
+            workspace,
+            ['instructions', artifactId, '--change', id],
+            signal,
+          ),
         ),
       ),
-    );
-    const schemaNames = new Set<string>();
+    ]);
     const artifacts = results.map((result, index) => {
-      const expectedId = artifactIds[index]!;
-      const kind = artifactKind(expectedId);
+      const { id: expectedId, kind } = definitions[index]!;
       if (
         result.artifactId !== expectedId ||
-        !kind ||
-        kind === 'verification' ||
         typeof result.schemaName !== 'string' ||
         !result.schemaName.trim() ||
+        result.schemaName !== status.schemaName ||
         typeof result.instruction !== 'string' ||
         !result.instruction.trim() ||
         typeof result.template !== 'string' ||
@@ -967,22 +1066,26 @@ export class OpenSpecProvider extends Specification {
       ) {
         throw new Error(`OpenSpec returned invalid official instructions for ${expectedId}`);
       }
-      schemaNames.add(result.schemaName);
+      const instruction = [
+        result.instruction,
+        result.context,
+        ...(Array.isArray(result.rules) ? result.rules : []),
+      ]
+        .filter((value) => typeof value === 'string' && value.trim())
+        .join('\n\n');
       return {
         id: expectedId,
         kind,
-        instruction: result.instruction,
+        instruction,
         template: result.template,
-        instructionDigest: sha256(result.instruction),
+        instructionDigest: sha256(instruction),
         templateDigest: sha256(result.template),
       };
     });
-    if (schemaNames.size !== 1) {
-      throw new Error('OpenSpec planning artifacts resolved to different schemas');
-    }
+    if (!status.schemaName) throw new Error('OpenSpec returned no schema name');
     const stable = {
       schemaVersion: 1 as const,
-      schemaName: [...schemaNames][0]!,
+      schemaName: status.schemaName,
       provider: this.identity(),
       artifacts,
     };
@@ -993,6 +1096,7 @@ export class OpenSpecProvider extends Specification {
     workspace: string,
     changeId: string,
     signal?: AbortSignal,
+    sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationChange> {
     const id = changeId.trim();
     if (!id) throw new Error('Specification change id is required');
@@ -1002,7 +1106,7 @@ export class OpenSpecProvider extends Specification {
         ['show', id, '--type', 'change', '--no-interactive'],
         signal,
       ),
-      this.json<StatusResult>(workspace, ['status', '--change', id], signal),
+      sharedStatus ?? this.json<StatusResult>(workspace, ['status', '--change', id], signal),
     ]);
     const metadataFile = path.join(workspace, 'openspec', 'changes', id, '.openspec.yaml');
     const metadata = (await exists(metadataFile))
@@ -1112,6 +1216,7 @@ export class OpenSpecProvider extends Specification {
     return {
       apiVersion: SPECIFICATION_API_VERSION,
       kind: 'SpecificationChange',
+      ...(status.schemaName ? { schemaName: status.schemaName } : {}),
       changeId: semantic.id,
       title: semantic.title,
       provider: this.identity(),
@@ -1134,6 +1239,7 @@ export class OpenSpecProvider extends Specification {
     workspace: string,
     changeId: string,
     options: { strict?: boolean; signal?: AbortSignal } = {},
+    sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationValidation> {
     const args = ['validate', changeId, '--type', 'change', '--no-interactive'];
     if (options.strict !== false) args.push('--strict');
@@ -1182,7 +1288,13 @@ export class OpenSpecProvider extends Specification {
             )),
           );
         const taskPath = `${changeRoot}/tasks.md`;
-        const tasks = await this.tasksAt(workspace, changeId, options.signal);
+        const tasks = sharedStatus
+          ? await this.taskSetFromPaths(
+              workspace,
+              changeId,
+              (await sharedStatus).artifactPaths?.tasks?.existingOutputPaths,
+            )
+          : await this.tasksAt(workspace, changeId, options.signal);
         for (const task of tasks.tasks) {
           if (!task.acceptanceCriteria.length)
             findings.push({
@@ -1190,13 +1302,6 @@ export class OpenSpecProvider extends Specification {
               severity: 'error',
               artifactId: 'tasks',
               message: `${taskPath}: Task ${task.taskId} requires at least one explicit Acceptance criterion. ${TASK_METADATA_FORMAT}`,
-            });
-          if (preflight.requirementIdentities.length && !task.requirementRefs.length)
-            findings.push({
-              code: 'repoctopus.task-requirements-missing',
-              severity: 'error',
-              artifactId: 'tasks',
-              message: `${taskPath}: Task ${task.taskId} requires a Requirements mapping. ${TASK_METADATA_FORMAT}`,
             });
         }
       } catch (error) {
@@ -1243,14 +1348,58 @@ export class OpenSpecProvider extends Specification {
     return this.prepareClosureAt(this.workspace, input);
   }
 
+  override async archiveLocal(input: Parameters<NonNullable<Specification['archiveLocal']>>[0]) {
+    const { approval, changeId, sourceOid, signal } = input;
+    if (
+      changeId !== approval.changeId ||
+      approval.specificationRoot.repositoryId !== this.root().repositoryId
+    )
+      throw new Error('Local Archive approval mismatch');
+    return applyLocalArchive({
+      ...input,
+      workspace: this.workspace,
+      capabilities: approval.affectedCapabilities,
+      stage: async (directory) => {
+        const plan = await this.prepareClosureAt(
+          this.workspace,
+          {
+            changeId,
+            expectedSourceOid: sourceOid,
+            mergeFactsDigest: approval.planningManifestDigest,
+            targetBaselineDigest: approval.digest,
+            ...(signal ? { signal } : {}),
+          },
+          approval,
+        );
+        return this.executeOfficialClosureAt(directory, plan, signal, approval);
+      },
+    });
+  }
+
+  override async closeReviewed(
+    input: PrepareSpecificationClosureInput,
+    approval: PlanningSnapshot,
+  ) {
+    if (
+      !input.expectedSourceOid ||
+      input.changeId !== approval.changeId ||
+      (await this.closureExecutionStarted(input.changeId))
+    )
+      throw new Error('Reviewed closure requires a new, bound execution');
+    const plan = await this.prepareClosureAt(this.workspace, input, approval);
+    return this.closeAt(this.workspace, plan, input.signal, approval);
+  }
+
   private async prepareClosureAt(
     workspace: string,
     input: PrepareSpecificationClosureInput,
+    approval?: PlanningSnapshot,
   ): Promise<SpecificationClosurePlan> {
     const frozen = await new FileSpecificationClosureJournalStore(workspace).planForChange(
       input.changeId,
     );
     if (frozen) {
+      if (approval) throw new Error('Resume the frozen Specification closure');
       if (
         frozen.mergeFactsDigest !== input.mergeFactsDigest ||
         frozen.targetBaselineDigest !== input.targetBaselineDigest ||
@@ -1261,25 +1410,37 @@ export class OpenSpecProvider extends Specification {
         );
       return frozen;
     }
+    const status = this.json<StatusResult>(
+      workspace,
+      ['status', '--change', input.changeId],
+      input.signal,
+    );
     const [change, validation] = await Promise.all([
-      this.inspectAt(workspace, input.changeId, input.signal),
-      this.validateAt(workspace, input.changeId, {
-        strict: true,
-        ...(input.signal ? { signal: input.signal } : {}),
-      }),
+      this.inspectAt(workspace, input.changeId, input.signal, status),
+      this.validateAt(
+        workspace,
+        input.changeId,
+        { strict: true, ...(input.signal ? { signal: input.signal } : {}) },
+        status,
+      ),
     ]);
+    if (approval) {
+      const manifest = createSpecificationPlanningManifest({
+        change,
+        specificationRoot: this.root(),
+        schema: approval.schema,
+      });
+      if (
+        manifest.semanticDigest !== approval.planningManifestDigest ||
+        validation.validationDigest !== approval.validationDigest
+      )
+        throw new Error('Reviewed OpenSpec inputs changed. Return to Shape before Archive.');
+    }
     if (!validation.valid) {
       throw new Error(`Specification change is not valid: ${input.changeId}`);
     }
     await this.newCapabilityPurposesAt(workspace, change.changeId, change.affectedCapabilities);
-    const changeFiles = await normalizedTextTree(
-      path.join(workspace, 'openspec', 'changes', change.changeId),
-    );
-    const closureChangeDigest = sha256(
-      [...changeFiles.entries()]
-        .map(([file, digest]) => ({ file, digest }))
-        .sort((left, right) => left.file.localeCompare(right.file)),
-    );
+    const closureChangeDigest = await closureTreeDigest(workspace, change.changeId);
     const base = {
       sourceOid:
         input.expectedSourceOid ??
@@ -1497,7 +1658,11 @@ export class OpenSpecProvider extends Specification {
     const active = path.join(workspace, 'openspec', 'changes', input.changeId);
     if (await exists(active))
       throw new Error(`Follow-up Specification Change already exists: ${input.changeId}`);
-    await this.json<unknown>(workspace, ['new', 'change', input.changeId], input.signal);
+    await this.json<unknown>(
+      workspace,
+      ['new', 'change', input.changeId, '--schema', 'spec-driven'],
+      input.signal,
+    );
     const references = input.affectedMergeRequests
       .map(
         (mergeRequest) =>
@@ -1549,6 +1714,7 @@ ${references}
     workspace: string,
     plan: SpecificationClosurePlan,
     signal?: AbortSignal,
+    reviewed?: PlanningSnapshot,
   ): Promise<SpecificationClosureResult> {
     const journals = new FileSpecificationClosureJournalStore(workspace);
     const priorReceipt = await journals.loadReceipt(plan.planDigest);
@@ -1558,15 +1724,17 @@ ${references}
       );
       if (!priorCheckout) return priorReceipt;
     }
-    const current = await this.prepareClosureAt(workspace, {
-      changeId: plan.changeId,
-      mergeFactsDigest: plan.mergeFactsDigest,
-      targetBaselineDigest: plan.targetBaselineDigest,
-      expectedSourceOid: plan.sourceOid,
-      ...(signal ? { signal } : {}),
-    });
-    if (current.planDigest !== plan.planDigest) {
-      throw new Error('Specification closure plan drifted before execution');
+    if (!reviewed) {
+      const current = await this.prepareClosureAt(workspace, {
+        changeId: plan.changeId,
+        mergeFactsDigest: plan.mergeFactsDigest,
+        targetBaselineDigest: plan.targetBaselineDigest,
+        expectedSourceOid: plan.sourceOid,
+        ...(signal ? { signal } : {}),
+      });
+      if (current.planDigest !== plan.planDigest) {
+        throw new Error('Specification closure plan drifted before execution');
+      }
     }
     const status = await execute('git', ['status', '--porcelain=v1', '--', 'openspec'], {
       cwd: workspace,
@@ -1580,7 +1748,7 @@ ${references}
       journals,
       checkouts,
       (checkoutRoot, closurePlan, transactionSignal) =>
-        this.executeOfficialClosureAt(checkoutRoot, closurePlan, transactionSignal),
+        this.executeOfficialClosureAt(checkoutRoot, closurePlan, transactionSignal, reviewed),
       undefined,
       (checkoutRoot, closurePlan, before, changedFiles, transactionSignal) =>
         this.recoverOfficialClosureAt(
@@ -1608,21 +1776,29 @@ ${references}
     workspace: string,
     plan: SpecificationClosurePlan,
     signal?: AbortSignal,
+    reviewed?: PlanningSnapshot,
   ): Promise<Omit<SpecificationClosureResult, 'candidate'>> {
-    const current = await this.prepareClosureAt(workspace, {
-      changeId: plan.changeId,
-      mergeFactsDigest: plan.mergeFactsDigest,
-      targetBaselineDigest: plan.targetBaselineDigest,
-      expectedSourceOid: plan.sourceOid,
-      ...(signal ? { signal } : {}),
-    });
-    if (current.planDigest !== plan.planDigest) {
-      const drift = (Object.keys(plan) as Array<keyof SpecificationClosurePlan>).filter(
-        (field) => canonicalJson(current[field]) !== canonicalJson(plan[field]),
-      );
-      throw new Error(
-        `Specification closure plan drifted inside the isolated checkout: ${drift.join(', ')}`,
-      );
+    if (reviewed) {
+      // The isolated checkout is created at the exact reviewed source OID. Validate
+      // its file projection before allowing the official archive to mutate it.
+      if ((await closureTreeDigest(workspace, plan.changeId)) !== plan.changeDigest)
+        throw new Error('Specification closure plan drifted inside the isolated checkout');
+    } else {
+      const current = await this.prepareClosureAt(workspace, {
+        changeId: plan.changeId,
+        mergeFactsDigest: plan.mergeFactsDigest,
+        targetBaselineDigest: plan.targetBaselineDigest,
+        expectedSourceOid: plan.sourceOid,
+        ...(signal ? { signal } : {}),
+      });
+      if (current.planDigest !== plan.planDigest) {
+        const drift = (Object.keys(plan) as Array<keyof SpecificationClosurePlan>).filter(
+          (field) => canonicalJson(current[field]) !== canonicalJson(plan[field]),
+        );
+        throw new Error(
+          `Specification closure plan drifted inside the isolated checkout: ${drift.join(', ')}`,
+        );
+      }
     }
     const newCapabilityPurposes = await this.newCapabilityPurposesAt(
       workspace,
@@ -1721,6 +1897,9 @@ ${references}
     const workspace = realpathSync.native(workspaceRoot);
     return {
       identity: () => this.identity(),
+      createChange: (input) => this.createChangeAt(workspace, input),
+      lifecycleActions: (changeId, hook, signal) =>
+        this.lifecycleActionsAt(workspace, changeId, hook, signal),
       root: () => this.root(),
       verifyRoot: async (signal) => {
         await this.assertRoot(workspace, signal);

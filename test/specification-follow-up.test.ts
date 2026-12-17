@@ -33,6 +33,12 @@ describe('semantic compensation through an ordinary OpenSpec Change', () => {
     const process: SpecificationProcessPort = {
       execute: async (args, options) => {
         commands.push([...args]);
+        if (args[0] === 'store')
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({ stores: [{ id: 'team', root: workspace }] }),
+            stderr: '',
+          };
         if (args[0] === 'context') {
           return {
             exitCode: 0,
@@ -78,7 +84,17 @@ describe('semantic compensation through an ordinary OpenSpec Change', () => {
     });
     expect(commands).toEqual([
       ['context', '--json', '--store', 'team'],
-      ['new', 'change', 'reconcile-original-a1b2c3d4', '--store', 'team', '--json'],
+      ['store', 'list', '--json'],
+      [
+        'new',
+        'change',
+        'reconcile-original-a1b2c3d4',
+        '--schema',
+        'spec-driven',
+        '--store',
+        'team',
+        '--json',
+      ],
     ]);
     expect(followUp).toMatchObject({
       status: 'opened',

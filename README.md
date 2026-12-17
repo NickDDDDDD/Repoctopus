@@ -4,6 +4,8 @@
 
 **[产品文档](https://nickdddddd.github.io/Repoctopus/)** · [下载与发布记录](https://github.com/NickDDDDDD/Repoctopus/releases) · [问题反馈](https://github.com/NickDDDDDD/Repoctopus/issues)
 
+新 Run 采用 Shape → Build ⇄ Verify → Archive。[按步骤执行一次 Change](docs/task-flow.md)，查看候选模板、验收与超时恢复方法。
+
 ## 项目维护
 
 [架构说明](docs/architecture.md) · [运行时参考](docs/runtime-state.md) · [维护者发布流程](docs/install.md#维护者发布版本)

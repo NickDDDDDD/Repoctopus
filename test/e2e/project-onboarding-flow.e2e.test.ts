@@ -356,7 +356,7 @@ describe('documented project onboarding flow', () => {
       args: ['run', 'start', '--change', 'verify-checkout-selection', '--target', 'main'],
     });
     expect(run.runId).toBeTruthy();
-    expect(run.result?.changeLifecycle.phase).toBe('open');
+    expect(run.result?.changeLifecycle.phase).toBe('shape');
   }, 120_000);
 
   it('plans selected personal and Workspace Skills for the additional hosts', async () => {
@@ -616,9 +616,10 @@ describe('documented project onboarding flow', () => {
     await expect(access(path.join(workspace, '.repoctopus/learning'))).rejects.toMatchObject({
       code: 'ENOENT',
     });
-    expect(await readFile(path.join(workspace, 'repoctopus.yaml'), 'utf8')).toContain(
-      'type: host-review',
-    );
+    const configFile = path.join(workspace, 'repoctopus.yaml');
+    const before = await readFile(configFile, 'utf8');
+    expect(parse(before)).not.toHaveProperty('profiles');
+    expect(parseSharedProjectConfig(parse(before)).profiles).toEqual([]);
 
     const profileFile = path.join(root, 'verify-profile.json');
     const candidate = {
@@ -640,42 +641,16 @@ describe('documented project onboarding flow', () => {
       ],
     };
     await writeFile(profileFile, JSON.stringify(candidate));
-    const configured = await invoke<{ file: string; request: ProjectConfigurationDecisionRequest }>(
-      'project',
-      'configure-verify',
-      '--candidate',
-      profileFile,
+    await expect(invoke('project', 'configure-verify', '--candidate', profileFile)).rejects.toThrow(
+      /lifecycle.skillBindings/,
     );
-    const configFile = path.join(workspace, 'repoctopus.yaml');
-    const before = parseSharedProjectConfig(parse(await readFile(configFile, 'utf8')));
-    expect(before.profiles).toMatchObject([{ id: 'verify', nodes: [{ type: 'host-review' }] }]);
-    expect(configured.result?.request.candidateConfig).toEqual({
-      ...before,
-      profiles: [candidate],
-    });
-    const profileRequest = configured.result!.request;
-    await writeFile(
-      responseFile,
-      JSON.stringify({
-        apiVersion: profileRequest.apiVersion,
-        kind: 'HumanDecisionResponse',
-        requestId: profileRequest.requestId,
-        snapshotDigest: profileRequest.snapshotDigest,
-        decision: 'approve',
-      }),
+    expect(await readFile(configFile, 'utf8')).toBe(before);
+    const args = ['run', 'start', '--change', 'sample', '--target', 'main'];
+    await expect(invoke(...args, '--profile', 'verify')).rejects.toThrow(
+      /remove profiles and --profile/,
     );
-    await invoke(
-      'project',
-      'review',
-      '--request',
-      configured.result!.file,
-      '--response-file',
-      responseFile,
-    );
-    expect(parseSharedProjectConfig(parse(await readFile(configFile, 'utf8')))).toEqual({
-      ...before,
-      profiles: [candidate],
-    });
+    await writeFile(configFile, JSON.stringify({ ...parse(before), profiles: [candidate] }));
+    await expect(invoke(...args)).rejects.toThrow(/evidence.verify/);
   });
   it('prepares and rejects the same minimal Init request through the public Host CLI', async () => {
     const root = await temporaryDirectory('repoctopus init host ');
@@ -700,7 +675,7 @@ describe('documented project onboarding flow', () => {
       'init-host-test',
     );
     expect(prepared.result?.request.candidateConfig).toMatchObject({
-      profiles: [{ id: 'verify', nodes: [{ type: 'host-review' }] }],
+      profiles: [],
       repositories: [{ id: 'workspace', path: '.' }],
     });
     const { file, request } = prepared.result!;
@@ -741,7 +716,7 @@ describe('documented project onboarding flow', () => {
       code: 'ENOENT',
     });
   });
-  it('runs detect, Agent completion, trusted confirmation and first Evidence', async () => {
+  it('runs detect, Agent completion, trusted confirmation and Verify Skill preview', async () => {
     const root = await temporaryDirectory('repoctopus-onboarding-flow-');
     cleanup.push(root);
     const app = await createGitRepository(root, 'app');
@@ -789,14 +764,10 @@ describe('documented project onboarding flow', () => {
       storeId: 'onboarding-store',
       workspaceRepositoryId: 'workspace',
     });
-    expect(detected.draft.unresolved).toContainEqual(
-      expect.objectContaining({ code: 'acceptance-coverage', repository: 'app' }),
+    expect(detected.draft.unresolved).not.toContainEqual(
+      expect.objectContaining({ code: 'acceptance-coverage' }),
     );
-    expect(
-      detected.draft.candidateConfig?.profiles
-        .flatMap((profile) => profile.nodes)
-        .find((node) => node.repository === 'app'),
-    ).toMatchObject({ required: true, covers: ['*'] });
+    expect(detected.draft.candidateConfig?.profiles).toEqual([]);
     expect(
       detected.draft.storeBinding?.repositories.find(
         (repository) => repository.repositoryId === 'app',
@@ -810,28 +781,39 @@ describe('documented project onboarding flow', () => {
     const candidate: SharedProjectConfig = {
       ...detected.draft.candidateConfig!,
       workspace: { ...detected.draft.candidateConfig!.workspace, id: 'onboarding-flow' },
-      profiles: [
-        {
-          id: 'verify',
-          nodes: [
-            {
-              id: 'app-build',
-              type: 'command',
-              repository: 'app',
-              dependsOn: [],
-              required: true,
-              covers: ['*'],
-              executable: process.execPath,
-              args: ['-e', "process.stdout.write('first evidence')"],
-              timeoutMs: 5000,
-              cache: false,
-            },
-          ],
-        },
-      ],
     };
     const candidateFile = path.join(workspace, '.repoctopus', 'drafts', 'candidate.yaml');
     await writeFile(candidateFile, JSON.stringify(candidate));
+    const profileFile = path.join(workspace, '.repoctopus', 'drafts', 'legacy.yaml');
+    await writeFile(
+      profileFile,
+      JSON.stringify({
+        ...candidate,
+        profiles: [
+          {
+            id: 'verify',
+            nodes: [
+              {
+                id: 'build',
+                type: 'command',
+                repository: 'app',
+                executable: process.execPath,
+                args: ['--version'],
+                covers: ['*'],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    await expect(
+      runCli({
+        packageRoot,
+        cwd: workspace,
+        args: ['project', 'prepare', '--draft', detected.file, '--candidate', profileFile],
+        environment,
+      }),
+    ).rejects.toThrow(/lifecycle.skillBindings/);
     const externalDecisions = path.join(root, 'external-decisions');
     const localDecisions = path.join(workspace, '.repoctopus', 'decisions');
     await mkdir(externalDecisions);
@@ -1007,18 +989,14 @@ describe('documented project onboarding flow', () => {
     );
     expect(coldContext.exitCode).toBe(0);
 
-    const evidence = await runCli({
+    const preview = await runCli({
       packageRoot,
       cwd: workspace,
-      args: ['evidence', 'run', '--workspace', workspace, '--profile', 'verify'],
+      args: ['skill', 'preview', '--workspace', workspace],
       environment,
     });
-    expect(evidence).toMatchObject({
-      protocolVersion: 1,
-      ok: true,
-      command: 'evidence run',
-      result: { bundle: { outcome: 'passed' } },
-    });
+    expect(preview).toMatchObject({ protocolVersion: 1, ok: true, command: 'skill preview' });
+    expect(JSON.stringify(preview.result)).toContain('evidence.verify');
 
     const otherCheckout = await createGitRepository(root, 'other-checkout');
     const decisions = path.join(otherCheckout, '.repoctopus', 'decisions');

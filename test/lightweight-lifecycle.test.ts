@@ -1,0 +1,315 @@
+import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
+import { WorkflowRunCoordinator } from '../domains/runtime/workflow-runs.js';
+import { FileRuntimeStore } from '../platform/runtime/file-runtime-store.js';
+import {
+  compositionFixture,
+  projectFixture,
+  workflowFixture,
+  temporaryDirectory,
+  removeTemporaryDirectory,
+} from './helpers/fixtures.js';
+import { verificationInputFixture } from './helpers/evidence-inputs.js';
+import { createHostReviewInput } from '../domains/change-lifecycle/verification-input.js';
+import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
+import {
+  assertCandidateHeads,
+  completedTasks,
+  assertTaskProjection,
+} from '../domains/change-lifecycle/task-flow.js';
+import path from 'node:path';
+import { expect, it } from 'vitest';
+import {
+  createChangeLifecycleSnapshot,
+  recoverChangeLifecycleSnapshot,
+  BUILTIN_CHANGE_LIFECYCLE_DEFINITION as definition,
+} from '../domains/change-lifecycle/definition.js';
+import {
+  evolveChangeLifecycle,
+  type ChangeLifecycleObservation,
+  type ChangeLifecycleSnapshot,
+} from '../domains/change-lifecycle/transition.js';
+import {
+  createExecutionWorkspaceBinding,
+  createExecutionWorkspaceIntent,
+} from '../domains/change-lifecycle/build-protocol.js';
+import { createShapeScope, assertTaskChanges } from '../domains/change-lifecycle/task-flow.js';
+import { parseSpecificationTasks } from '../domains/specification/tasks.js';
+
+const identity = { workspaceId: 'workspace', changeId: 'sample', runId: 'run-tasks' };
+const intent = createExecutionWorkspaceIntent({ ...identity, isolation: 'branch' });
+const binding = createExecutionWorkspaceBinding({
+  intent,
+  repositories: [
+    {
+      repositoryId: 'app',
+      branch: 'change/sample',
+      checkoutPath: path.resolve('app'),
+      head: 'a'.repeat(40),
+      worktreeId: null,
+      workspaceOwned: true,
+    },
+    {
+      repositoryId: 'lib',
+      branch: 'main',
+      checkoutPath: path.resolve('lib'),
+      head: 'b'.repeat(40),
+      worktreeId: null,
+      workspaceOwned: true,
+    },
+  ],
+});
+const tasks = parseSpecificationTasks(
+  'sample',
+  '- [ ] 1.1 Check results\n  **Acceptance:** Output matches input.',
+).tasks;
+const digest = ('sha256:' + 'a'.repeat(64)) as `sha256:${string}`;
+const approval = { requestId: 'shape-1', proposalDigest: digest, inputDigest: digest };
+function advance(current: ChangeLifecycleSnapshot, observation: ChangeLifecycleObservation) {
+  return evolveChangeLifecycle({ definition, current, observation }).snapshot;
+}
+it('persists Shape, approves the original Tasks once and accepts no legacy build machinery', () => {
+  const initial = createChangeLifecycleSnapshot({ identity, protocol: 'tasks-v1' });
+  expect(initial.phase).toBe('shape');
+  const scope = createShapeScope(
+    { intent, binding, writeScopes: [], constraints: ['only inspect'] },
+    ['main'],
+  );
+  const pending = advance(initial, {
+    kind: 'shape-proposed',
+    expectedRevision: 0,
+    ...approval,
+    scope,
+    tasks,
+  });
+  const resumed = recoverChangeLifecycleSnapshot({
+    persisted: structuredClone(pending),
+  }).snapshot;
+  expect(resumed.status).toBe('waiting');
+  expect(() =>
+    advance(resumed, {
+      kind: 'shape-approved',
+      ...approval,
+      requestId: 'old',
+      evidenceIds: [digest],
+    }),
+  ).toThrow();
+  const build = advance(resumed, { kind: 'shape-approved', ...approval, evidenceIds: [digest] });
+  expect(build).toMatchObject({
+    phase: 'build',
+    status: 'running',
+    tasks,
+    currentWork: null,
+    scope: { writeScopes: [] },
+  });
+  expect(build.buildProtocol).toBeUndefined();
+  expect(() => assertTaskChanges(scope, 'app', ['src/write.ts'])).toThrow();
+  expect(() =>
+    advance(createChangeLifecycleSnapshot({ identity }), {
+      kind: 'shape-proposed',
+      expectedRevision: 0,
+      ...approval,
+      scope,
+      tasks,
+    }),
+  ).toThrow();
+  expect(
+    advance(build, {
+      kind: 'shape-revision',
+      expectedRevision: build.revision,
+      reason: 'New requirements',
+    }),
+  ).toMatchObject({ phase: 'shape', status: 'running' });
+});
+it('restricts writes to the approved repository, branch and nonempty paths', () => {
+  const scope = (repositoryId: string, paths: string[]) =>
+    createShapeScope({ intent, binding, writeScopes: [{ repositoryId, paths }], constraints: [] }, [
+      'main',
+    ]);
+  expect(() => scope('lib', ['src/**'])).toThrow(/protected/i);
+  expect(() => scope('missing', ['src/**'])).toThrow();
+  for (const paths of [[], [''], ['../app'], ['a//b'], ['/abs']])
+    expect(() => scope('app', paths)).toThrow();
+  const approved = scope('app', ['src/**']);
+  assertTaskChanges(approved, 'app', ['src/main.ts']);
+  expect(() => assertTaskChanges(approved, 'app', ['docs/main.ts'])).toThrow();
+  expect(() => assertTaskChanges(approved, 'lib', ['src/main.ts'])).toThrow();
+});
+
+it.each(['full', 'hotfix'])(
+  'persists a %s Shape approval across reload, rework and Verify through Archive',
+  async (mode) => {
+    const root = await temporaryDirectory('rp-task-flow-');
+    try {
+      const runtime = () =>
+        new WorkflowRunCoordinator(
+          new FileRuntimeStore(root),
+          { async export() {} },
+          compositionFixture(),
+        );
+      const initial = createChangeLifecycleSnapshot({ identity, protocol: 'tasks-v1' });
+      if (mode === 'hotfix') initial.mode = 'hotfix';
+      const runId = identity.runId;
+      const options = {
+        workflow: workflowFixture(),
+        projectSnapshot: projectFixture(),
+        runId,
+        changeLifecycle: initial,
+      };
+      await runtime().start(options);
+      const scope = createShapeScope({ intent, binding, writeScopes: [], constraints: [] }, [
+        'main',
+      ]);
+      expect(JSON.stringify(scope)).not.toContain('checkoutPath');
+      const proposed = await runtime().acceptChangeObservation(runId, {
+        kind: 'shape-proposed',
+        expectedRevision: 0,
+        ...approval,
+        scope,
+        tasks,
+      });
+      expect(proposed.value.changeLifecycle?.protocol).toBe('tasks-v1');
+      const approved = { kind: 'shape-approved' as const, ...approval, evidenceIds: [digest] };
+      await expect(runtime().acceptChangeObservation(runId, approved)).rejects.toThrow(
+        /Specification evidence/,
+      );
+      await runtime().acceptChangeObservation(runId, approved, {
+        reobserve: async () => {},
+        specificationAcceptance: {
+          expectedRevision: 1,
+          expectedCheckEpoch: 1,
+          expectedWorkId: null,
+          expectedWaitId: proposed.value.changeLifecycle!.waitCondition!.waitId,
+          snapshot: {
+            schemaVersion: 1,
+            changeId: identity.changeId,
+            validationDigest: digest,
+            provider: {
+              id: 'test',
+              version: '1',
+              protocolVersion: 'repoctopus.specification/v1alpha1',
+            },
+          },
+        },
+      });
+      const candidate = {
+        checks: [
+          {
+            name: 'read',
+            result: 'passed' as const,
+            note: 'Outputs match',
+            acceptanceIds: tasks[0]!.acceptanceCriteria.map((c) => c.acceptanceId),
+          },
+        ],
+        taskIds: ['1.1'],
+        commits: binding.repositories.map(({ repositoryId, head }) => ({ repositoryId, head })),
+      };
+      assertCandidateHeads(scope, candidate, binding);
+      expect(() => assertCandidateHeads(scope, { ...candidate, commits: [] }, binding)).toThrow();
+      expect(() =>
+        assertCandidateHeads(scope, candidate, { ...binding, localDigest: digest }),
+      ).toThrow();
+      expect(() => completedTasks(tasks, { ...candidate, taskIds: [] })).toThrow();
+      async function submit() {
+        const build = (await runtime().status(runId)).changeLifecycle!;
+        expect(build).toMatchObject({ phase: 'build', currentWork: null, build: null });
+        const checkEpoch = build.checkEpoch + 1;
+        const fixture = verificationInputFixture(runId, checkEpoch);
+        const verificationInput = createHostReviewInput({
+          runId,
+          checkEpoch,
+          projectConfigDigest: fixture.projectConfigDigest,
+          compositionDigest: fixture.compositionDigest,
+          candidateDigest: evidenceInputDigest(candidate),
+          tasks: completedTasks(tasks, candidate),
+        });
+        const skill = fixture.skills[0]!;
+        const work = createVerifyWork({
+          definition,
+          checkEpoch,
+          verification: verificationInput,
+          workspaceRepositoryId: 'app',
+          repositoryIds: ['app', 'lib'],
+          actionSkill: { ...skill, name: 'repoctopus-verify-change' },
+          augmentationSkills: [{ ...skill, name: 'code-review' }],
+        });
+        const observation = {
+          kind: 'tasks-submitted' as const,
+          expectedRevision: build.revision,
+          candidate,
+          verificationInput,
+          work,
+        };
+        await expect(
+          runtime().acceptChangeObservation(runId, {
+            ...observation,
+            verificationInput: fixture,
+          } as unknown as typeof observation),
+        ).rejects.toThrow();
+        await runtime().acceptChangeObservation(runId, observation);
+        const replay = await runtime().acceptChangeObservation(runId, observation);
+        expect(replay.value.changeLifecycle).toMatchObject({
+          phase: 'verify',
+          revision: build.revision + 1,
+          candidate,
+        });
+        const verified = replay.value.changeLifecycle!;
+        assertTaskProjection(verified, tasks);
+        expect(() =>
+          assertTaskProjection(verified, [{ ...tasks[0]!, taskRevision: digest }]),
+        ).toThrow();
+        expect(() =>
+          assertTaskProjection({ ...verified, candidate: { ...candidate, taskIds: [] } }, tasks),
+        ).toThrow();
+        expect(() =>
+          assertTaskProjection(
+            { ...createChangeLifecycleSnapshot({ identity }), tasks: verified.tasks! },
+            verified.tasks!,
+          ),
+        ).toThrow();
+        return { work, verificationInput };
+      }
+      await submit();
+      await runtime().acceptChangeObservation(runId, {
+        kind: 'tasks-rework',
+        expectedRevision: 3,
+        reason: 'Test failed',
+      });
+      expect((await runtime().status(runId)).changeLifecycle?.rework).toMatchObject({
+        reason: 'Test failed',
+        reusableChecks: candidate.checks,
+      });
+      const { work } = await submit();
+      const sha256 = 'a'.repeat(64);
+      await runtime().acceptChangeObservation(runId, {
+        kind: 'tasks-reviewed',
+        expectedRevision: (await runtime().status(runId)).changeLifecycle!.revision,
+        workId: work.workId,
+        inputDigest: work.inputDigest,
+        review: {
+          id: 'review-' + sha256,
+          report: {
+            kind: 'ArtifactRef',
+            apiVersion: 'repoctopus/v1alpha1',
+            sha256,
+            redacted: true,
+            artifactType: 'verification-report',
+            size: 1,
+            mediaType: 'application/json',
+          },
+        },
+      });
+      const archive = await runtime().status(runId);
+      expect(archive.changeLifecycle).toMatchObject({
+        phase: 'archive',
+        status: 'running',
+        currentWork: null,
+        scope,
+        candidate,
+      });
+      expect(archive.state.acceptedEvidenceBundleIds).toEqual([]);
+      expect(archive.changeLifecycle?.publicationReceipt).toBeUndefined();
+    } finally {
+      await removeTemporaryDirectory(root);
+    }
+  },
+);

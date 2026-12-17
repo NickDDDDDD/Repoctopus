@@ -1,0 +1,99 @@
+schema: comet.native.v4
+name: lightweight-lifecycle
+language: zh-CN
+phase: archive
+status: done
+state_version: 1
+brief: brief.md
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/supervisor/simplify-openspec-lifecycle/lightweight-lifecycle
+  target_branch: codex/native-lifecycle
+  finish: merge
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A3
+    source: brief.md
+    text: 新 Run 使用 Shape、Build、Verify、Archive。一次确认需求、验收、隔离和约束后直接执行
+      Tasks，超出批准范围才重新决定。普通执行不创建占位 Plan 或 Package，不经过强制 Configure、Plan
+      Evidence、独立 Build Check。纯验证任务无需写权限，保留仓库、分支及隔离保护。
+    result: passed
+    reason:
+      text: CLI 默认持久化 tasks-v1，Shape 绑定原任务、隔离和授权。Full、Hotfix 服务测试覆盖一次批准直达
+        Build、候选、返工、重审与保护，空写范围可验证且没有旧 Plan 和 Package。独立运行 38 项通过。
+      truncated: false
+builder_handoff:
+  candidate_id: 4c6e9440a439392551488e43b249fb7382f62828
+  identity_provider: skill-coordinated
+  builder_execution_ref: 01a27f22-d5e4-7251-9c5b-9e2f8815e535
+  iteration: 1
+  summary:
+    text: 新 Run 默认 tasks-v1，一次批准 Shape 后按 Tasks 提交候选并交给 Verify，老 Run 保留
+      legacy。主会话代提交本地候选。
+    truncated: false
+  addressed_acceptance_ids:
+    - A3
+  checks: []
+  checks_truncated: false
+  known_limits: []
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-16T22:30:59+08:00
+blockers: []
+verification:
+  candidate_id: 4c6e9440a439392551488e43b249fb7382f62828
+  identity_provider: skill-coordinated
+  verifier_execution_ref: 01a27e43-bdd2-7462-af3b-e8c664d26e66
+  iteration: 1
+  attempt: 1
+  assurance: skill-coordinated
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: Vitest targeted regression
+        truncated: false
+      result: passed
+      note:
+        text: 子工作树 22 文件 241 项通过，含 Full、Hotfix、返工及保护。
+        truncated: false
+    - name:
+        text: Supervisor checks
+        truncated: false
+      result: passed
+      note:
+        text: 子工作树 typecheck、check:architecture、build:cli 与 5 文件 38 项含 change-run-cli
+          通过。
+        truncated: false
+  summary:
+    text: 4c6e9440 的生命周期和运行时测试通过，历史升级目录摘要留 A10 重新核对。
+    truncated: false
+  risks: []
+  risks_truncated: false
+  completed_at: 2026-12-16T22:30:59+08:00
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-16T22:30:59+08:00

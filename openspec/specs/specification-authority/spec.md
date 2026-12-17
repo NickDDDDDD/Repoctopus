@@ -384,12 +384,12 @@ Specification Provider MUST 保留 Tasks checkbox 作为规划权威，但在 fr
 
 ### Requirement: Design 在批准前验证结构化 Acceptance
 
-Specification Provider MUST 将每个 tracked Task 下层级更深的规范 `**Acceptance:**` 元数据投影为稳定 Acceptance identity；Design Validator MUST 在 Human Decision 前拒绝任何缺少 Acceptance 的 Task。Task checkbox 描述中的自然语言验证提示、无缩进文本、无粗体标签或旧别名不得被 Runtime 猜测为 Acceptance。
+Specification Provider MUST 将官方编号任务的正文作为待复核验收项。若声明了规范的缩进 `**Acceptance:**`，按显式条件逐项建立稳定身份。保留对显式需求引用的有效性校验。不得将验收项的存在或勾选状态当作检查通过。
 
 #### Scenario: Task 只有内联验证描述
 
 - **WHEN** `tasks.md` 的 checkbox 描述提到测试或验证，但没有 Provider 可识别的 `Acceptance` 元数据
-- **THEN** Design 保持 blocked，并精确报告缺少 Acceptance 的 Task identity，不创建 Human Decision 请求
+- **THEN** Provider 将完整任务文字作为验收项，在审批时展示，后续核对实际检查，无须重复输入同一条件
 
 #### Scenario: 每个 Task 都声明 Acceptance
 

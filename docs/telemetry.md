@@ -73,12 +73,24 @@ try {
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 启动 Run 总数和配置分布 | 窗口内启动的唯一 Workspace + Run。按截止时有效的执行、测试及隔离方式分组。两种执行方式、两种测试方式、三种隔离方式共 12 种组合。尚未批准和历史数据未知各自单列。                   |
 | 终态失败率              | 窗口内进入 `failed` 的唯一 Run 数除以同期进入 `failed` 或 `completed` 的唯一 Run 数。内置 Change 当前可到达 `completed`，Verify 失败会重试或返工，阻塞和需迁移归入未进入统计终态。 |
-| 未进入终态占比          | 窗口内启动且到截止时没有上述两种终态的唯一 Run 数除以同期启动数。分组显示最后观测到的 phase、status、原因，明细显示阶段和状态停留分钟数。                                          |
-| 完成 Run 平均回退次数   | 以窗口内完成的 Run 为同一分母，显示总平均、按目标阶段平均和六条来源 → 目标路径平均。计入完成前窗口之外的回退和零回退样本。同阶段重试不计。                                         |
+| 未进入终态占比          | 窗口内启动且到截止时未完成、未失败且未手动结束的唯一 Run 数除以同期启动数。分组显示最后观测到的 phase、status、原因，明细显示阶段和状态停留分钟数。                                |
+| 完成 Run 平均回退次数   | 以窗口内完成的 Run 为同一分母，显示总平均、按目标阶段平均和各条来源 → 目标路径平均。计入完成前窗口之外的回退和零回退样本。同阶段重试不计。                                         |
 
 统计窗口包含起点，排除终点。终态面板可计入窗口前启动的 Run。回退汇总随完成事件一起发送，避免日志保留期影响该 Run 的历史回退次数。历史完成事件缺少回退汇总时，覆盖面板会显示缺口，平均值显示无样本。分母为零时，比率显示无样本。
 
 以 `repoctopus.observation.correlation.workspace_id` 和 `repoctopus.run.id` 在 Logs Explorer 下钻。按 `repoctopus.event.sequence` 排序，使用 `repoctopus.event.id` 识别重放。状态字段为 `repoctopus.observation.attribute.health_status`、`health_reason` 和 `health_fact` 共用此前缀，配置字段为 `health_configuration`、`execution_mode`、`tdd_mode`、`isolation`，完成事件使用 `rollback_total` 和 `rollback_*`。表格使用已入库的观测数据。Collector 不可达、超出保留期、拒收或旧版本覆盖不足可能产生未知或缺口。完整名称与类型见 [遥测字段参考](telemetry-reference.md)。
+
+### 恢复与手动结束
+
+两个看板都读取已接受的 `change.lifecycle.transitioned`。Run 恢复的写入方使用 [恢复事件契约](../domains/trajectory/recovery-transitions.ts) 中的转换 ID。预览和重试不重复写入事实。操作者、理由和依据保存在本地 Run 记录中，不进入远端字段。
+
+| 转换 ID               | 目标阶段与状态               | 看板含义                                                                             |
+| --------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
+| `recovery.to-verify`  | Verify，`running`            | 跳过剩余 Build 编排。后续真实的 `verify.satisfied` 可计入正常验收。                  |
+| `recovery.to-archive` | Archive，`running`           | 进入归档准备。跳过的阶段单独标记，保留既有失败记录。                                 |
+| `run.manually-ended`  | 保留原阶段，`manually_ended` | 本地终态，单列展示。排除在归档、失败率的分子和分母、活动阻塞之外。外部结果仍需核实。 |
+
+正常验收与人工恢复面板按窗口内每类动作分别计算唯一 Workspace 和 Run 数。直达 Archive 与手动结束都不生成通过的 Gate 或交付统计。旧版 Open、Design 的历史事件仍按原阶段显示。tasks-v1 使用 Shape，回退汇总增加 Build → Shape 与 Verify → Shape。
 
 ### 看细粒度诊断
 
@@ -104,6 +116,8 @@ try {
 | `archive_code_lines_status`、`archive_token_usage_status`                              | `reported` 表示有真实值。无法读取完整数据时为 `unavailable`，数值字段留空。纯文档交付在可计算时报告零行。                                                  |
 
 宿主在调用 `repoctopus run archive-publish` 时可用 `--agent-host` 声明实际宿主。宿主或适配器拿到与本 Run 匹配的完整用量后，可用 `--token-usage-file` 传入本机 JSON。也可以通过进程环境变量 `REPOCTOPUS_RUN_TOKEN_USAGE_FILE` 指定同一文件。文件只需要 `schemaVersion: 1`、当前 `runId`、`coverage: "complete"`、`inputTokens` 和 `outputTokens`。各次执行应由宿主去重后再累计。无法取得整个 Run 的计数时省略用量文件，使用 `unavailable`。Repoctopus 不读取 IDE 通用聊天记录。
+
+归档总览与宿主对照表都按归档事件时间选取样本，同一 Workspace 和 Run 内去重重放事件。每条 Run 只选一次归档结果。`token_coverage` 是报告完整 Token 数的 Run 数除以全部归档 Run 数，范围为 0 到 1。每个宿主独立计算，缺宿主的归入 `unknown`。`code_runs` 为同时上报三个一致行数的 Run 数。没有有效样本时合计为空，真实零值参与统计。Desktop 的归档统计显示同一条 Run 的发布宿主和计数，缺数显示“不可用”。子 Agent 活动保留在运行详情中。
 
 ## Windows Desktop
 

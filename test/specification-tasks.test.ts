@@ -11,7 +11,7 @@ import {
 } from '../domains/specification/tasks.js';
 
 describe('Specification Tasks', () => {
-  it('requires explicit structured Acceptance for every tracked Task', () => {
+  it('uses standard inline verification without replacing explicit criteria', () => {
     const tasks = parseSpecificationTasks(
       'acceptance-contract',
       [
@@ -21,10 +21,18 @@ describe('Specification Tasks', () => {
       ].join('\n'),
     );
 
-    expect(() => assertSpecificationTaskAcceptance(tasks.tasks)).toThrow(
-      /Task 1\.2 requires at least one explicit Acceptance criterion/u,
+    expect(() => assertSpecificationTaskAcceptance(tasks.tasks)).not.toThrow();
+    expect(tasks.tasks.map((task) => task.acceptanceCriteria.map((item) => item.text))).toEqual([
+      ['The unit test observes the delivered behavior'],
+      ['Document it and verify the example runs.'],
+    ]);
+    const done = parseSpecificationTasks(
+      'acceptance-contract',
+      '- [x] 1.2 Document it and verify the example runs.',
     );
-    expect(() => assertSpecificationTaskAcceptance(tasks.tasks.slice(0, 1))).not.toThrow();
+    expect(done.tasks[0]?.acceptanceCriteria[0]?.acceptanceId).toBe(
+      tasks.tasks[1]?.acceptanceCriteria[0]?.acceptanceId,
+    );
   });
 
   it.each([

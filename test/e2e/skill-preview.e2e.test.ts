@@ -322,7 +322,8 @@ describe('public skill preview', () => {
       preview
         .result!.works.find((work) => work.kind === kind)!
         .variants[0]!.layers.map(({ name, role }) => ({ name, role }));
-    expect(layers('build.check').at(-1)).toEqual({
+    expect(layers('build.check').map(({ name }) => name)).not.toContain('team-api-review');
+    expect(layers('evidence.verify').at(-1)).toEqual({
       name: 'team-api-review',
       role: 'team-guidance',
     });
@@ -334,6 +335,8 @@ describe('public skill preview', () => {
     const { runId } = await cli(
       'run',
       'start',
+      '--protocol',
+      'legacy',
       '--change',
       'test-team-skill-preview',
       '--target',

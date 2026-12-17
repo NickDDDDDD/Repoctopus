@@ -1,13 +1,22 @@
 import { execFile, fork, type ChildProcess } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { isDesktopHostEvent } from '../app/desktop/shared/host-protocol.js';
+import {
+  isDesktopProjectionUpdate,
+  isDesktopShellState,
+} from '../app/desktop/shared/renderer-contract.js';
+import { DesktopBackendController } from '../app/desktop/main/backend-controller.js';
+import {
+  DesktopHostProcess,
+  type DesktopHostProjectionUpdate,
+} from '../app/desktop/main/host-process.js';
 import { encodeObservationOtlpJson } from '../app/desktop/host/otlp-envelope-codec.js';
 import type { ObservationEnvelope } from '../domains/trajectory/observation.js';
 
@@ -26,6 +35,150 @@ function nextMessage(child: ChildProcess): Promise<unknown> {
 }
 
 describe('Desktop Host process', () => {
+  it('retries a real failed Host after its history directory becomes available', async () => {
+    const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-retry-'));
+    const unavailable = path.join(dataRoot, 'projection');
+    const environment: NodeJS.ProcessEnv = {
+      ...process.env,
+      REPOCTOPUS_DESKTOP_DATA_ROOT: dataRoot,
+    };
+    delete environment.REPOCTOPUS_DESKTOP_DISCOVERY_ROOT;
+    const phases: string[] = [];
+    const controller = new DesktopBackendController(
+      (onFailure) =>
+        new DesktopHostProcess({
+          executable: process.execPath,
+          entry: hostEntry,
+          productRoot,
+          environment,
+          onFailure,
+        }),
+      (state) => phases.push(state.phase),
+    );
+    const start = () => controller.start(() => Promise.resolve());
+    try {
+      await writeFile(unavailable, 'occupied');
+      await expect(start()).rejects.toThrow('恢复本地观测历史');
+      expect(controller.state.phase).toBe('error');
+      if (controller.state.phase === 'error')
+        expect(controller.state.message).not.toContain(dataRoot);
+      await rm(unavailable);
+      await start();
+      expect(phases).toEqual(['starting', 'error', 'starting', 'ready']);
+      expect(controller.host).toBeDefined();
+    } finally {
+      try {
+        await controller.close();
+      } finally {
+        await rm(dataRoot, { recursive: true, force: true });
+      }
+    }
+  }, 20000);
+
+  it('restores a large projection and keeps receiving updates after a restart', async () => {
+    const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-host-recovery-'));
+    const environment: NodeJS.ProcessEnv = {
+      ...process.env,
+      REPOCTOPUS_DESKTOP_DATA_ROOT: dataRoot,
+    };
+    delete environment.REPOCTOPUS_DESKTOP_DISCOVERY_ROOT;
+    const updates: DesktopHostProjectionUpdate[] = [];
+    const createHost = () =>
+      new DesktopHostProcess({
+        executable: process.execPath,
+        entry: hostEntry,
+        productRoot,
+        environment,
+        onProjection: (update) => updates.push(update),
+      });
+    const observation = (id: number): ObservationEnvelope => ({
+      schemaVersion: 1,
+      envelopeId: `sha256:${String(id).padStart(64, '0')}`,
+      digest: `sha256:${String(id + 100).padStart(64, '0')}`,
+      observedAt: '2026-10-28T00:00:00.000Z',
+      eventType: 'work.created',
+      identity: { eventId: `event-${id}`, runId: `run-${id}`, sequence: 1 },
+      correlation: { workspaceId: 'team', changeId: `change-${id}`, phase: 'build' },
+      attributes: {},
+    });
+    const post = async (host: DesktopHostProcess, batch: ObservationEnvelope[]) => {
+      const { receiver } = await host.start();
+      const response = await fetch(`${receiver.endpoint}/v1/logs`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${receiver.sessionToken}`,
+          'content-type': 'application/json',
+        },
+        body: encodeObservationOtlpJson(batch, 'log'),
+      });
+      expect(response.status).toBe(200);
+    };
+    let host = createHost();
+    try {
+      await post(
+        host,
+        Array.from({ length: 40 }, (_, i) => observation(i)),
+      );
+      await vi.waitFor(() => expect(updates).toHaveLength(1));
+      const before = updates[0]!.snapshot;
+      expect(isDesktopProjectionUpdate(updates[0])).toBe(true);
+      const invalidChanges = [
+        { runId: undefined },
+        { phases: [null] },
+        { phases: [{ ...before.changes[0]!.phases[0], phase: '__proto__' }] },
+        { displayState: 'unknown-status' },
+        { health: {} },
+        { phases: [{ phase: 'open' }] },
+        { delegations: [{}] },
+        { health: { transition: { reasons: [null] } } },
+        { evidence: [{}] },
+      ];
+      expect(JSON.stringify(before).length).toBeGreaterThan(65536);
+      await host.stop();
+      host = createHost();
+      const restored = await host.start();
+      expect(restored.projection).toEqual(before);
+      for (const projection of [
+        ...invalidChanges.map((invalid) => ({
+          ...before,
+          changes: [{ ...before.changes[0], ...invalid }],
+        })),
+        { ...before, freshness: [] },
+        { ...before, pendingEnvelopes: {} },
+        { ...before, seenEnvelopeIds: ['private'] },
+        { ...before, receivedSequences: { run: [1] } },
+      ]) {
+        const update = { ...updates[0], snapshot: projection };
+        expect(
+          isDesktopHostEvent({ ...restored, type: 'ready', protocolVersion: 1, projection }),
+        ).toBe(false);
+        expect(
+          isDesktopShellState({
+            snapshot: restored.snapshot,
+            phase: 'ready',
+            protocolVersion: 1,
+            projection,
+          }),
+        ).toBe(false);
+        expect(
+          isDesktopHostEvent({ ...update, type: 'projection-updated', protocolVersion: 1 }),
+        ).toBe(false);
+        expect(isDesktopProjectionUpdate(update)).toBe(false);
+      }
+      await post(host, [observation(40)]);
+      await vi.waitFor(() => expect(updates).toHaveLength(2));
+      expect(updates[1]!.snapshot.changes).toHaveLength(41);
+      expect(updates[1]!.delta.previousVersion).toBe(before.version);
+      expect(updates[1]!.snapshot.version).toBe(before.version + 1);
+    } finally {
+      try {
+        await host.stop();
+      } finally {
+        await rm(dataRoot, { recursive: true, force: true });
+      }
+    }
+  }, 20000);
+
   it('boots the Cordis desktop composition and acknowledges graceful shutdown', async () => {
     const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-desktop-data-'));
     const child = fork(hostEntry, [productRoot], {

@@ -16,14 +16,14 @@ import { runPath } from '../../../lib/architecture.mjs';
 
 Agent 通过 CLI 交回结果，工作流服务核对后把接受的结果写入 Run。Agent 再次请求工作时，服务先读回进度，再给出当前任务或等待原因。
 
-在完整流程中，按以下顺序完成 Design 审批。
+在新 Run 中，按以下顺序完成 Shape 审批。
 
-1. **Agent 领取工作。** Codex、CodeBuddy 等运行 Agent 的工具叫宿主（Host）。宿主通过 Repoctopus 入口找到这次 Run，领取当前工作（Work），加载这一步指定的 Skill。
-2. **你审阅方案。** Agent 提交设计后，工作流服务核对提交与当前任务是否匹配。需要你审批时，宿主展示这次的材料和选项。即使 Open 已经获批，设计仍要单独确认。
+1. **Agent 准备材料。** 宿主通过 Repoctopus 入口找到这次 Run，按 OpenSpec 模板准备提案与任务，列出验收标准和各仓写入范围。
+2. **你审阅方案。** Agent 提交设计后，工作流服务核对提交与当前任务是否匹配。需要你审批时，宿主展示这次的材料和选项。需求、隔离与实施约束一起确认。
 3. **工作流检查决定。** 宿主传回你的选择。只有这份答复对应当前有效的审批请求，且前置条件满足，工作流才会进入 Build。Agent 不能自行指定目标阶段。
 4. **下一次调用接着执行。** 服务读取已接受的结果，给出接下来能做的工作。每次 CLI 调用结束后进程都可以退出，核心工作流无需后台守护进程。
 
-完整流程和 Hotfix 有不同的审批规则。[查看五阶段流程](../../workflow/change/)或[判断是否适合 Hotfix](../../workflow/hotfix/)。
+修复和功能遵循同一套 OpenSpec 四阶段流程。参见[开始开发](../../workflow/change/)和[修复示例](../../workflow/hotfix/)。
 
 ## Cordis 和插件负责什么
 
@@ -32,7 +32,7 @@ Agent 通过 CLI 交回结果，工作流服务核对后把接受的结果写入
 | 团队要改变什么 | 应该调整哪里 | 怎样确认生效 |
 | --- | --- | --- |
 | 补充代码审查规则 | [团队 Skill](../../team/skills/) | 核对审查结论和依据 |
-| 要求交付前运行指定测试 | [Verify 必检配置](../../team/verify/) | 逐项检查本次执行记录 |
+| 指导团队测试 | [Verify 方法配置](../../team/verify/) | 逐项检查本次执行记录 |
 | 改用另一套规格工具 | [规格提供方插件](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/specification.md#替换-provider) | 在隔离项目验证缺失或无效的规格能否被拦住 |
 
 默认的规格提供方是 OpenSpec。提供方（Provider）实现一种服务，扩展插件（Contributor）可以为指定步骤补充检查。插件要遵守声明的权限，不能自行批准请求或跳过验收。

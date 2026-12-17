@@ -10,6 +10,7 @@ import type {
 } from '../../services/execution-workspace.js';
 import { execute } from '../process/execute.js';
 import { readFileRaceSafe } from '../filesystem/race-safe-read.js';
+import { worktreeSummary } from './probe.js';
 import { normalizeRemoteIdentity } from './remote-identity.js';
 
 const execFileAsync = promisify(execFile);
@@ -138,6 +139,39 @@ export async function observeExecutionCleanupCommit(
   return clean && (await git(checkoutPath, ['rev-parse', 'HEAD'])) === head ? deleted.sort() : null;
 }
 
+export async function hasVisibleIndex(checkoutPath: string) {
+  // git status alone hides skip-worktree and assume-unchanged entries.
+  const index = await readGitRecords(checkoutPath, ['ls-files', '-v', '-z']);
+  return !index.some((entry) => /^[Sa-z]/u.test(entry));
+}
+
+export async function pendingTaskPaths(checkoutPath: string) {
+  const [records, visible] = await Promise.all([
+    readGitRecords(checkoutPath, [
+      'status',
+      '--porcelain=v1',
+      '--no-renames',
+      '--untracked-files=all',
+      '--ignore-submodules=none',
+      '-z',
+    ]),
+    hasVisibleIndex(checkoutPath),
+  ]);
+  if (
+    !visible ||
+    records.some(
+      (row) =>
+        row.length < 4 ||
+        row.includes('�') ||
+        row.includes('\\') ||
+        row[2] !== ' ' ||
+        /^(?:DD|AU|UD|UA|DU|AA|UU)/u.test(row),
+    )
+  )
+    throw new Error('Resolve conflicts or hidden index entries before continuing');
+  return records.map((row) => row.slice(3));
+}
+
 export async function isExecutionCheckoutClean(
   checkoutPath: string,
   projection?: { head: string; loadTasks: () => Promise<ExpectedTaskProjection | undefined> },
@@ -150,10 +184,8 @@ export async function isExecutionCheckoutClean(
       '--ignore-submodules=none',
       '-z',
     ]);
-  const readIndex = () => readGitRecords(checkoutPath, ['ls-files', '-v', '-z']);
-  const [status, index] = await Promise.all([readStatus(), readIndex()]);
-  // Git status can hide local edits for skip-worktree and assume-unchanged entries.
-  if (index.some((entry) => /^[Sa-z]/u.test(entry))) return false;
+  const [status, visible] = await Promise.all([readStatus(), hasVisibleIndex(checkoutPath)]);
+  if (!visible) return false;
   if (status.length === 0) return true;
   if (!projection || status.length !== 1 || !status[0]?.startsWith(' M ')) return false;
   const expectedTasks = await projection.loadTasks();
@@ -173,10 +205,7 @@ export async function isExecutionCheckoutClean(
   const digest = `sha256:${createHash('sha256').update(contents.bytes).digest('hex')}`;
   if (digest !== expectedTasks.rawDigest || !expectedTasks.matchesCommittedDocument(stdout))
     return false;
-  return (
-    (await readStatus()).join('\0') === status[0] &&
-    !(await readIndex()).some((entry) => /^[Sa-z]/u.test(entry))
-  );
+  return (await readStatus()).join('\0') === status[0] && (await hasVisibleIndex(checkoutPath));
 }
 
 async function git(
@@ -189,22 +218,72 @@ async function git(
   return value || null;
 }
 
+export async function observeExecutionRepository(root: string) {
+  const status = await execute(
+    'git',
+    [
+      'status',
+      '--porcelain=v2',
+      '--branch',
+      '--no-ahead-behind',
+      '--untracked-files=all',
+      '--ignore-submodules=none',
+      '-z',
+    ],
+    { cwd: root },
+  );
+  const header = /^# branch\.oid ([^\0]+)\0# branch\.head ([^\0]+)\0(?:# branch\.[^\0]+\0)*/u.exec(
+    status.stdout,
+  );
+  if (!header?.[2] || header[2] === '(detached)')
+    throw new Error('Archive requires a checked-out branch');
+  const checkout = await inspectExecutionCheckout(root, header[2]);
+  if (checkout.head !== header[1])
+    throw new Error('Archive checkout HEAD changed during observation');
+  return {
+    checkout,
+    repository: {
+      id: root,
+      path: root,
+      name: path.basename(root),
+      remoteIdentity: checkout.remoteIdentity,
+      branch: checkout.branch,
+      head: checkout.head,
+      worktree: worktreeSummary(status.stdout.slice(header[0].length)),
+    },
+  };
+}
+
 export async function inspectExecutionCheckout(
   checkoutPath: string,
+  observedBranch?: string,
 ): Promise<ExecutionCheckoutFacts> {
   const resolved = await realpath(checkoutPath);
-  const topLevel = await git(resolved, ['rev-parse', '--show-toplevel']);
+  const [identity, branch, remote] = await Promise.all([
+    git(resolved, [
+      'rev-parse',
+      '--path-format=absolute',
+      '--show-toplevel',
+      '--git-dir',
+      '--git-common-dir',
+      '--verify',
+      'HEAD',
+    ]),
+    observedBranch ?? git(resolved, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
+    git(resolved, ['remote', 'get-url', 'origin'], true),
+  ]);
+  const [topLevel, gitDirectory, commonDirectory, head, ...extra] = identity?.split(/\r?\n/u) ?? [];
   if (!topLevel || path.resolve(topLevel).toLowerCase() !== resolved.toLowerCase()) {
     throw new Error(`Execution checkout is not a Git repository root: ${checkoutPath}`);
   }
-  const [branch, head, gitDirectory, commonDirectory, remote] = await Promise.all([
-    git(resolved, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
-    git(resolved, ['rev-parse', 'HEAD']),
-    git(resolved, ['rev-parse', '--path-format=absolute', '--git-dir']),
-    git(resolved, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
-    git(resolved, ['remote', 'get-url', 'origin'], true),
-  ]);
-  if (!branch || !head || !gitDirectory || !commonDirectory) {
+  if (
+    !branch ||
+    !head ||
+    !gitDirectory ||
+    !commonDirectory ||
+    extra.length ||
+    !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(head)
+  ) {
     throw new Error(
       `Execution checkout requires branch, HEAD, and Git ownership facts: ${checkoutPath}`,
     );

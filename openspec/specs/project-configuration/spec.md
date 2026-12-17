@@ -360,15 +360,15 @@ Repoctopus MUST 在入口写入前校验目标、所有权和已有内容。对�
 - **WHEN** 获批请求已完成部分入口安装，但尚未报告接入完成
 - **THEN** 续接同一请求时核对已完成目标，仅补齐剩余目标，并在全部通过校验后报告完成
 
-### Requirement: Verify Profile 可按需独立配置
+### Requirement: 团队复用项目 Skill 配置 Verify
 
-Repoctopus MUST 提供独立 Verify 配置流程，在用户选定范围内检查实际命令和 Acceptance coverage，展示 Profile 变更，经可信批准后更新共享配置。生成的 required 检查 MUST 明确声明 coverage，推断的 coverage MUST 作为待确认内容。此流程 MUST 保留 Workspace、Store、其他共享配置和既有 Run。
+首次接入 MUST 允许省略 profiles，默认生成的共享配置 MUST NOT 写入验证节点。面向旧 Profile 的配置命令仅供原有 Run 修复，MUST NOT 为新 Change 建立机器检查。
 
-#### Scenario: 初始化后补配 Verify
+#### Scenario: 初始化后添加团队方法
 
-- **WHEN** 已接入 Workspace 的用户调用 Verify 配置流程
-- **THEN** Repoctopus 展示拟用的命令、仓库和覆盖范围
-- **AND** 仅获批后更新相关 Profile，返回当前 Run 的继续方式（如有）
+- **WHEN** 用户使用项目 Skill 配置 Verify
+- **THEN** 通过 lifecycle.skillBindings 选择 evidence.verify，可预览团队方法的来源和顺序
+- **AND** 未配置团队 Skill 的项目也可以使用同一验收流程
 
 ### Requirement: 新增宿主可按需安装 Workspace 入口
 

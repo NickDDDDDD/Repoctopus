@@ -1,60 +1,28 @@
 ---
-title: 设置交付前的必检项目
-description: 选择团队要求执行的检查，审核配置，并确认本次验收有真实的执行记录。
+title: 用团队 Skill 指导 Verify
+description: 把团队检查方法交给 Verifier，逐项核实候选结果，在 CI 设置合入条件。
 ---
 
-新接入的项目默认由 Agent 逐条对照验收条件提供依据（`host-review`）。如果团队要求每次交付前都运行指定测试，需要把它们加入验证配置（Verify Profile）。
+新项目直接使用 Verify，无需准备命令清单。Verifier 读取当前提交和批准的验收条件，检查每项行为并给出判断依据。
 
 <span id="提供可以复现的检查"></span>
 
-## 选择必检项目
+## 让团队方法出现在审查中
 
-在 Workspace 选择 `repoctopus-configure-verify`。如果已有任务在等待配置，告诉 Agent 你要继续哪一次 Run。
+按[项目 Skill 的配置示例](../skills/)创建项目方法。写明在哪个仓库运行哪些命令、预期看到什么、怎样判断失败或跳过。例如，要求在前端仓运行组件测试，核对用例数量，并在后端仓复现接口响应。
 
-```text
-请用 repoctopus-configure-verify 读取各仓现有的构建、测试和 CI 配置，找出可复现的检查，让我选择哪些必须通过。列出每项检查的仓库、执行目录、参数、依赖和覆盖的验收条件。保留无关设置，先给我看候选配置，等我批准后再写入。
-```
-
-<details>
-<summary>命令行 · 提交候选配置供审批</summary>
-
-准备好包含 `id` 和 `nodes` 的候选 Profile 文件后，在 Workspace 根目录运行。如果某次 Run 正等待补齐配置，输入它的编号。
-
-```powershell
-$profileFile = Read-Host '候选 Profile 文件路径'
-$runId = Read-Host '等待配置的 Run ID，没有则直接回车'
-$scope = @()
-if ($runId) { $scope = @('--run', $runId) }
-$prepared = repoctopus.cmd project configure-verify --candidate $profileFile @scope --json | ConvertFrom-Json
-if (-not $prepared.ok) { throw '准备失败，请先查看 CLI 诊断' }
-repoctopus.cmd project review --request $prepared.result.file
-```
-
-</details>
-
-## 批准前检查工作目录
-
-核对每项检查是否在正确的仓库运行，需要的服务能否启动，测试范围是否覆盖团队要求。批准后，检查 `repoctopus.yaml` 的变动，按团队流程提交。个人路径留在本机，凭据通过进程环境提供。
-
-## 检查命令有没有选对
+在 Workspace 的 `repoctopus.yaml` 中追加绑定。这里假设团队方法名为 `team-verify`。
 
 ```text
-请预览当前 Workspace 的 Repoctopus 验证计划，逐项核对仓库、目录、参数和服务依赖。如果已有本次 Run 的验证记录，再对照计划列出实际结果、测试数量和缺失项。把尚未执行的检查单独标出。
+请把 team-verify 追加到 lifecycle.skillBindings 的 bindings 列表。使用 schemaVersion 1，id 和 skill 均为 team-verify，target 为 evidence.verify，role 为 guidance，order 为 20。保留已有绑定，检查实际加载顺序并展示配置差异。
 ```
 
-<details>
-<summary>命令行 · 预览验证计划</summary>
+运行 `repoctopus.cmd skill preview --workspace .`，确认 `evidence.verify` 的默认代码审查之后出现团队方法。要替换默认方法，选择 `role: augmentation-replacement` 和 `slot: verify-review`。
 
-配置名为 `verify` 时直接运行。使用其他名称时，替换 `--profile` 后的值。
+## 核对验收结论
 
-```powershell
-repoctopus.cmd evidence plan --workspace . --profile verify --json
-```
+检查每条结论引用的实际观察。失败、未执行和结果未知的检查应明确记录。尚未证实的验收项交回 Build 修复。必须阻止合入的测试应设为 CI 必需检查。Skill 可以指导执行，无法保证每条命令都已运行。
 
-</details>
+## 迁移旧团队配置
 
-预览只说明计划。验收时，逐项查找本次 Run 的真实执行记录。如果测试数为零，先检查筛选条件和目录。团队需要拦截空跑时，可要求 Agent 设置 `zeroTests: blocking`。工具无法识别测试摘要时，仍需核对原始结果。[支持的测试摘要](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/evidence.md#零测试)
-
-## 继续等候中的 Run
-
-补齐配置后[恢复原 Run](../../workflow/recover/#恢复原-run)，沿用仍然有效的成果。必须在该 Run 的 Verify 阶段完成验收，单独试跑的结果不能代替本次记录。
+先用旧配置收尾已有 Run。将原命令和判断条件迁入团队 Skill，确认绑定后删除 `profiles` 和启动脚本里的 `--profile`。新 Change 遇到旧机器配置会提示迁移。已归档的 Run 保留原有记录。

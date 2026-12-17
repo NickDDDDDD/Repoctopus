@@ -155,6 +155,30 @@ describe('resumable multi-repository publication', () => {
     expect(result.items[0]?.manualHandoff).toBe('git');
   });
 
+  it('never accepts an initial remote observation as a receipt or as proof on replay', async () => {
+    const item = { ...intent('app', 'app', 'business'), operation: 'push-only' as const };
+    const store = new MemoryStore();
+    const port = adapter({ remoteOids: new Map(), mergeRequests: new Map() });
+    const observe = vi
+      .fn()
+      .mockResolvedValueOnce('b'.repeat(40))
+      .mockResolvedValueOnce(item.expectedOid)
+      .mockResolvedValueOnce(null);
+    const push = vi.fn(port.push.bind(port));
+    const publish = () =>
+      new ResumablePublicationExecutor(store, { ...port, push, observePush: observe }).publish({
+        runId: 'run',
+        changeId: 'change',
+        items: [item],
+        observedSources: new Map([[item.publicationId, item.expectedOid]]),
+      });
+    await expect(publish()).rejects.toThrow(/remote OID drifted/);
+    await expect(publish()).resolves.toMatchObject({ items: [{ status: 'published' }] });
+    await expect(publish()).rejects.toThrow();
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('never converts an unknown create result into a manual handoff', async () => {
     const item = {
       ...intent('app', 'app', 'business'),

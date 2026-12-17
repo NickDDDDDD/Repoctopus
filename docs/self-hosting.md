@@ -2,7 +2,11 @@
 
 Repoctopus 使用自己的 Project composition 执行开发、Archive 发布和一致性检查。没有常驻 Runner、Webhook、Inbox、Lease 或后台轮询；每个命令装配同一套受保护 Service/Contributor，完成后通过 Cordis 生命周期释放资源。
 
-## 自举闭环
+## 新 Run
+
+[统一流程](task-flow.md)采用 Shape、Build、Verify 和 Archive。先在 OpenSpec 中说明目标、改法和验收，经一次 Shape 授权后交付实际提交与检查。只有交付得到授权时，才能执行发布。
+
+## 历史协议的自举闭环
 
 ```text
 公开 Change 分支并启动 Run
@@ -99,7 +103,7 @@ node bin/repoctopus.js run resume --workspace $workspace --run $runId --json
 
 同一 Workspace/change 的 `run start` 使用同一个稳定 runId。新 Run 用 `run isolation --change <change-id> --target <branch> --json` 预览隔离。干净、当前分支可承载变更且没有其他活动 Change 时沿用当前检出。若当前检出在目标分支或受保护分支，干净时建议另建分支。显式并行时选 worktree。有未提交改动、其他活动 Change 或未指定方式的隔离要求时，先根据预览选择。Runner 按该选择准备并公开 source branch，再用 `run start --isolation <choice>` 启动。Runtime 检查 checkout、target、remote 和多仓关系，恢复时沿用原绑定。Runtime 负责校验，Runner 负责创建和切换 Git checkout。
 
-完整流程默认经过 Open 和 Design 两次审批。用户也可以请 Agent「用 Hotfix 修这个 bug」，或明确接受 Agent 的 Hotfix 推荐。CLI 启动时使用 `run start --change <id> --target <branch> --isolation <choice> --mode hotfix`。Hotfix 适用于范围明确的已有行为缺陷，使用 autonomous + direct。展示并批准 Open 文件后进入 Build，完成根因修复和回归检查，再走 Verify 和 Archive。恢复使用 `run resume --run <run-id>`。发现必须改接口、架构或已批准范围时，先说明原因。用户同意后，用 `run revise-strategy --run <run-id> --mode full` 在同一 Run 进入完整 Design 和审批。
+新 Run 使用[统一 Shape](task-flow.md)。所有修复和功能均在一次审批中核对计划改法、验收和范围。已有 Run 通过 `run resume --run <run-id>` 恢复，旧协议仍按保存的 Open 或 Design 决定继续。
 
 不要把四类分支事实混成一个字段：`ChangeStartBinding` 只冻结 Run 启动时 Workspace 的 source/target 坐标；Open 的 `ExecutionWorkspaceIntent` 只记录用户选择的 `current|branch|worktree` 隔离模式；Configure 的 `ExecutionWorkspaceBinding` 逐仓记录各自 branch、HEAD 和 worktree ownership；Delivery intent 最后声明每个发布项的 source/target。branch isolation 不要求全部仓使用 Workspace 的 source branch，也不要求它们位于 delivery target。恢复时 Runtime 比较逐仓 Binding，不能从分支命名推断或回填 Open Intent。
 

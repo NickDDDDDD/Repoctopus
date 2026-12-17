@@ -186,6 +186,8 @@ describe('external Build Host Work-scoped capabilities', () => {
         args: [
           'run',
           'start',
+          '--protocol',
+          'legacy',
           '--workspace',
           workspace,
           '--change',

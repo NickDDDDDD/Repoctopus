@@ -51,6 +51,7 @@ export function compositionIdentity(composition: CompiledComposition): Compositi
       configDigest: digest(identityConfig ?? config ?? null),
       codeDigest: descriptor.codeDigest,
       descriptorDigest: descriptorDigest(descriptor),
+      contractDigest: digest({ ...descriptor, codeDigest: null }),
       authorities: [...descriptor.authorities],
       stateSchemas: { ...descriptor.stateSchemas },
       ...(descriptor.compatibleImplementations

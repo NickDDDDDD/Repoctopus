@@ -1,7 +1,10 @@
+import { retainsTaskComposition } from '../domains/runtime/run-upgrade.js';
 import {
   assertVerificationReview,
   assertAttributableFailure,
 } from '../domains/change-lifecycle/verification-review.js';
+import { assertTaskReviewer } from '../domains/change-lifecycle/task-acceptance.js';
+import { assertTaskProjection } from '../domains/change-lifecycle/task-flow.js';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +23,10 @@ import {
   type RepositoryFingerprint,
 } from '../domains/evidence/fingerprint.js';
 import { projectEvidenceGate } from '../domains/evidence/gate.js';
-import { assertEvidenceNodeInputSnapshot } from '../domains/evidence/input-snapshot.js';
+import {
+  assertEvidenceNodeInputSnapshot,
+  createEvidenceNodeInputSnapshot,
+} from '../domains/evidence/input-snapshot.js';
 import { createAcceptanceTrace } from '../domains/evidence/acceptance-trace.js';
 import { recoverEvidenceAttempt } from '../domains/evidence/recovery.js';
 import { EvidenceService, type EvidenceRunResult } from '../domains/evidence/service.js';
@@ -345,6 +351,25 @@ export class EvidenceCoordinator extends Service {
       throw new VerifyEvidenceCheckpointError(
         'Evidence requires the exact active Verify Work and succeeded Host review',
       );
+    if (lifecycle.candidate) {
+      assertTaskReviewer(
+        !!lifecycle.scope?.requireIndependentReview,
+        lifecycle.candidate,
+        execution.hostInvocation?.executor?.runnerId ?? execution.hostInvocation?.host.id,
+      );
+      const verification = lifecycle.verificationInput;
+      if (
+        !verification ||
+        verification.candidateDigest !== evidenceInputDigest(lifecycle.candidate)
+      )
+        throw new VerifyEvidenceCheckpointError('Verify candidate changed');
+      assertVerificationReview(
+        execution.hostOutcome?.result,
+        verification.digest,
+        verification.acceptanceCriteria.map((c) => c.acceptanceId),
+        lifecycle.candidate.checks,
+      );
+    }
     return execution.receiptId;
   }
 
@@ -401,10 +426,64 @@ export class EvidenceCoordinator extends Service {
     config: EffectiveProjectConfig,
     workflowRunId: string | null = null,
     selected?: { nodeIds: readonly string[]; priorRepositories: readonly RepositoryFingerprint[] },
+    recoveryState?: RunState,
   ): Promise<EvidenceFingerprint> {
+    const executionPlan = compileEvidenceProfile(config, profileId);
+    const state =
+      recoveryState ?? (workflowRunId ? await this.ctx.runStore.loadRun(workflowRunId) : null);
+    const lifecycle = state?.changeLifecycle;
+    const hostOnly =
+      executionPlan.nodes.length === 1 && executionPlan.nodes[0]?.type === 'host-review';
+    if (
+      (hostOnly || lifecycle?.protocol === 'tasks-v1') &&
+      lifecycle &&
+      (state?.trigger?.facts.projectConfigDigest !== 'sha256:' + config.effectiveDigest ||
+        (lifecycle.verificationInput &&
+          lifecycle.verificationInput.projectConfigDigest !== 'sha256:' + config.effectiveDigest))
+    )
+      throw new VerifyEvidenceCheckpointError(
+        hostOnly
+          ? 'host-review cannot replace the Verify policy bound to this Run. Restore the approved configuration'
+          : 'Restore the approved Verify policy before continuing Tasks',
+      );
+    // Host review has no machine inputs. The Work separately freezes the candidate
+    // and its checks. Keep the normal receipt, trace and Archive report pipeline.
+    if (hostOnly && lifecycle?.protocol === 'tasks-v1') {
+      if (
+        !lifecycle.scope ||
+        !lifecycle.planningDigest ||
+        state?.trigger?.facts.verificationProfileId !== profileId
+      )
+        throw new VerifyEvidenceCheckpointError('Host review requires approved Shape and profile');
+      const node = executionPlan.nodes[0]!;
+      return createEvidenceFingerprint({
+        schemaVersion: 3,
+        profileId,
+        sharedConfigDigest: config.sharedDigest,
+        localConfigDigest: config.localDigest,
+        repositories: [],
+        planningProjection: null,
+        tools: {},
+        adapters: {},
+        inputArtifactDigests: [],
+        nodeInputs: [
+          createEvidenceNodeInputSnapshot({
+            node,
+            repositories: [],
+            derivedFrom: [],
+            outputs: [],
+            executionIdentity: {
+              workflowRunId,
+              shape: lifecycle.scope.digest,
+              planning: lifecycle.planningDigest,
+            },
+            environmentDigest: evidenceInputDigest({}),
+          }),
+        ],
+      });
+    }
     const hasVisualAdapter = this.ctx.evidenceAdapters.has('visual') && !!config.local?.visual;
     const inputPolicy = this.ctx.repositoryInputPolicies.current();
-    const executionPlan = compileEvidenceProfile(config, profileId);
     const gitRepositories = selected
       ? new Set(
           executionPlan.nodes
@@ -435,56 +514,23 @@ export class EvidenceCoordinator extends Service {
       ),
     );
     let projection;
-    if (workflowRunId) {
-      const state = await this.ctx.runStore.loadRun(workflowRunId);
-      const lifecycle = state.changeLifecycle;
-      if (lifecycle) {
-        if (
-          executionPlan.nodes.some((n) => n.type === 'host-review') &&
-          (state.trigger?.facts.projectConfigDigest !== 'sha256:' + config.effectiveDigest ||
-            (lifecycle.verificationInput &&
-              lifecycle.verificationInput.projectConfigDigest !==
-                'sha256:' + config.effectiveDigest))
-        ) {
-          throw new VerifyEvidenceCheckpointError(
-            'host-review cannot replace the Verify policy bound to this Run. Restore the approved configuration',
-          );
-        }
-        const specification = this.ctx.get('specification');
-        if (!specification) throw new Error('Evidence requires the bound Specification Provider');
-        projection = await specification.evidenceProjection(lifecycle.identity.changeId);
-        const { digest: projectionDigest, ...projectionFacts } = projection;
-        if (
-          projection.schemaVersion !== 1 ||
-          projection.changeId !== lifecycle.identity.changeId ||
-          projectionDigest !== evidenceInputDigest(projectionFacts) ||
-          evidenceInputDigest(projection.provider) !==
-            evidenceInputDigest(specification.identity()) ||
-          evidenceInputDigest(projection.root) !== evidenceInputDigest(specification.root()) ||
-          projection.tasks.tasks.length !== (lifecycle.tasks ?? []).length
-        ) {
-          throw new Error(
-            'Specification Evidence projection does not match the bound Run authority',
-          );
-        }
-        for (const task of projection.tasks.tasks) {
-          const accepted = lifecycle.tasks?.find(
-            (entry) => entry.taskId === task.taskId && entry.taskRevision === task.taskRevision,
-          );
-          if (
-            !accepted ||
-            task.status !== accepted.status ||
-            (task.status === 'completed' &&
-              (task.completion?.source !== 'runtime-work' ||
-                accepted.completion?.source !== 'runtime-work' ||
-                task.completion.workId !== accepted.completion.workId))
-          ) {
-            throw new Error(
-              'Official Task completion is not backed by the current Run accepted facts',
-            );
-          }
-        }
+    if (lifecycle) {
+      const specification = this.ctx.get('specification');
+      if (!specification) throw new Error('Evidence requires the bound Specification Provider');
+      projection = await specification.evidenceProjection(lifecycle.identity.changeId);
+      const { digest: projectionDigest, ...projectionFacts } = projection;
+      if (
+        projection.schemaVersion !== 1 ||
+        projection.changeId !== lifecycle.identity.changeId ||
+        projectionDigest !== evidenceInputDigest(projectionFacts) ||
+        evidenceInputDigest(projection.provider) !==
+          evidenceInputDigest(specification.identity()) ||
+        evidenceInputDigest(projection.root) !== evidenceInputDigest(specification.root()) ||
+        projection.tasks.tasks.length !== (lifecycle.tasks ?? []).length
+      ) {
+        throw new Error('Specification Evidence projection does not match the bound Run authority');
       }
+      assertTaskProjection(lifecycle, projection.tasks.tasks);
     }
     const adapters = {
       command: 'local/v3',
@@ -525,8 +571,9 @@ export class EvidenceCoordinator extends Service {
       this.ctx.runStore.loadRun(workflowRunId),
       this.ctx.runStore.loadWorkflow(workflowRunId),
     ]);
-    const compositionDigest = this.ctx.compositionIdentity.current().compositionDigest;
-    if (state.composition.compositionDigest !== compositionDigest) {
+    const current = this.ctx.compositionIdentity.current();
+    const { compositionDigest } = current;
+    if (!retainsTaskComposition(state, current)) {
       throw new Error(
         `Workflow run ${workflowRunId} requires composition ${state.composition.compositionDigest}; current composition ${compositionDigest} is migration_required`,
       );
@@ -540,6 +587,7 @@ export class EvidenceCoordinator extends Service {
         !work ||
         work.kind !== 'evidence.verify' ||
         !verification ||
+        verification.schemaVersion !== 4 ||
         work.inputDigest !== verification.digest
       ) {
         throw new VerifyEvidenceCheckpointError(
@@ -612,6 +660,14 @@ export class EvidenceCoordinator extends Service {
     return this.planWithRepositories(profileId, null, workflowRunId);
   }
 
+  async planHandoff(state: RunState, profileId: string) {
+    const config = await this.effectiveConfig(profileId, null);
+    return {
+      plan: compileEvidenceProfile(config, profileId),
+      fingerprint: await this.fingerprint(profileId, config, state.runId, undefined, state),
+    };
+  }
+
   async compile(profileId: string): Promise<EvidenceExecutionPlan> {
     const config = await this.effectiveConfig(profileId, null);
     return compileEvidenceProfile(config, profileId);
@@ -627,10 +683,8 @@ export class EvidenceCoordinator extends Service {
     fingerprint: EvidenceFingerprint;
   }> {
     const config = await this.effectiveConfig(profileId, repositoryOverrides);
-    const [fingerprint, plan] = await Promise.all([
-      this.fingerprint(profileId, config, workflowRunId),
-      Promise.resolve(compileEvidenceProfile(config, profileId)),
-    ]);
+    const plan = compileEvidenceProfile(config, profileId);
+    const fingerprint = await this.fingerprint(profileId, config, workflowRunId);
     if (repositoryOverrides !== null) {
       const expectedHeads = new Map(
         repositoryOverrides.flatMap((repository) =>
@@ -699,6 +753,13 @@ export class EvidenceCoordinator extends Service {
   ): Promise<
     EvidenceRunResult & { gate: EvidenceGateProjection; telemetry: EvidenceTelemetryStatus }
   > {
+    const current = this.ctx.compositionIdentity.current();
+    const boundRun =
+      context.workflowBinding?.checkEpoch !== undefined
+        ? await this.ctx.runStore.loadRun(context.workflowBinding.workflowRunId)
+        : undefined;
+    if (boundRun && !retainsTaskComposition(boundRun, current))
+      throw new VerifyEvidenceCheckpointError('Verify composition changed');
     let hostReviewReceiptId: string | undefined;
     if (context.plan.nodes.some((node) => node.type === 'host-review')) {
       const binding = context.workflowBinding;
@@ -706,7 +767,7 @@ export class EvidenceCoordinator extends Service {
         throw new VerifyEvidenceCheckpointError(
           'host-review cannot run outside a managed Verify Work',
         );
-      const state = await this.ctx.runStore.loadRun(binding.workflowRunId);
+      const state = boundRun ?? (await this.ctx.runStore.loadRun(binding.workflowRunId));
       const verification = state.changeLifecycle?.verificationInput;
       if (!verification || verification.digest !== binding.workflowInputDigest)
         throw new VerifyEvidenceCheckpointError('host-review requires the current candidate');
@@ -716,11 +777,12 @@ export class EvidenceCoordinator extends Service {
         inputDigest: verification.digest,
         reviewReceiptId: binding.reviewReceiptId,
       });
-      assertVerificationReview(
-        state.workExecution?.hostOutcome?.result,
-        verification.digest,
-        verification.acceptanceCriteria.map((c) => c.acceptanceId),
-      );
+      if (!state.changeLifecycle?.candidate)
+        assertVerificationReview(
+          state.workExecution?.hostOutcome?.result,
+          verification.digest,
+          verification.acceptanceCriteria.map((c) => c.acceptanceId),
+        );
     }
     const artifacts = new FileArtifactStore(this.workspace);
     const adapters = this.ctx.evidenceAdapters.create(config, artifacts);
@@ -771,7 +833,7 @@ export class EvidenceCoordinator extends Service {
         ...(specification ? { specification } : {}),
       },
     ).run(context.plan, context.fingerprint.digest, {
-      compositionDigest: this.ctx.compositionIdentity.current().compositionDigest,
+      compositionDigest: (boundRun?.composition ?? current).compositionDigest,
       attemptId: context.attemptId,
       nodeInputs: context.fingerprint.manifest.nodeInputs,
       inputProofs,
@@ -1264,7 +1326,11 @@ export class EvidenceCoordinator extends Service {
     return gate;
   }
 
-  async assessInputs(attemptId: string, workflowRunId: string): Promise<'same' | 'drift'> {
+  async assessInputs(
+    attemptId: string,
+    workflowRunId: string,
+    expected?: { id: string; fingerprintDigest: string },
+  ): Promise<'same' | 'drift'> {
     const status = await this.status(attemptId);
     if (status.context.workflowBinding?.workflowRunId !== workflowRunId || !status.bundle) {
       throw new Error('Evidence input observation requires the owning Run and completed Bundle');
@@ -1274,6 +1340,17 @@ export class EvidenceCoordinator extends Service {
       status.context.repositoryOverrides,
     );
     const current = await this.fingerprint(status.context.profileId, config, workflowRunId);
+    // For the ordinary Run configuration this observation already computes
+    // the entire profile fingerprint. Only an override needs a second view.
+    if (
+      expected &&
+      (expected.id !== status.context.profileId ||
+        expected.fingerprintDigest !== current.digest ||
+        (status.context.repositoryOverrides !== null &&
+          (await this.plan(expected.id, workflowRunId)).fingerprint.digest !==
+            expected.fingerprintDigest))
+    )
+      return 'drift';
     if (current.digest !== status.bundle.inputFingerprint) {
       return 'drift';
     }
@@ -1317,11 +1394,12 @@ export class EvidenceCoordinator extends Service {
     bundleId: string,
     workflowRunId: string,
     verificationInputDigest: string,
+    expected?: { id: string; fingerprintDigest: string },
   ): Promise<'same' | 'drift'> {
     const bundle = await this.store.loadBundle(bundleId);
     if (bundle.acceptanceTrace?.verificationInputDigest !== verificationInputDigest)
       throw new Error('Archive Evidence Bundle does not match its frozen Verification Input');
-    return this.assessInputs(bundle.attemptId, workflowRunId);
+    return this.assessInputs(bundle.attemptId, workflowRunId, expected);
   }
 
   async verifyRepairFacts(state: RunState, attemptId: string) {
@@ -1332,6 +1410,7 @@ export class EvidenceCoordinator extends Service {
     const owner = status.context.workflowBinding;
     if (
       !verification ||
+      verification.schemaVersion !== 4 ||
       !protocol?.plan ||
       !status.bundle ||
       lifecycle?.phase !== 'verify' ||

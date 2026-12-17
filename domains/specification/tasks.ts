@@ -104,6 +104,7 @@ export function parseSpecificationTasks(changeId: string, document: string): Spe
     status: SpecificationTask['status'];
     explicitDependencies: string[] | null;
     acceptanceCriteria: string[];
+    hasAcceptanceLabel: boolean;
     requirementRefs: string[];
   }> = [];
   for (const line of document.replaceAll('\r\n', '\n').split('\n')) {
@@ -121,6 +122,7 @@ export function parseSpecificationTasks(changeId: string, document: string): Spe
         status: task[2]!.toLowerCase() === 'x' ? 'completed' : 'pending',
         explicitDependencies: null,
         acceptanceCriteria: [],
+        hasAcceptanceLabel: false,
         requirementRefs: [],
       });
       continue;
@@ -133,6 +135,9 @@ export function parseSpecificationTasks(changeId: string, document: string): Spe
       }
       current.explicitDependencies = parseDependencies(dependency[1]!);
       continue;
+    }
+    if (parsed.length && /^\s*(?:-\s*)?(?:\*\*)?Acceptance(?: criteria)?:/iu.test(line)) {
+      parsed.at(-1)!.hasAcceptanceLabel = true;
     }
     const acceptance = line.match(ACCEPTANCE);
     if (acceptance && parsed.length > 0) {
@@ -160,7 +165,11 @@ export function parseSpecificationTasks(changeId: string, document: string): Spe
       }
     }
     ids.add(task.taskId);
-    const acceptanceTexts = task.acceptanceCriteria.map(normalizeText).filter(Boolean);
+    // OpenSpec 2.4 puts verification in the checkbox itself. A malformed legacy
+    // annotation must never silently discard the user's explicit criterion.
+    const acceptanceTexts = task.hasAcceptanceLabel
+      ? task.acceptanceCriteria.map(normalizeText).filter(Boolean)
+      : [task.title].filter(Boolean);
     if (new Set(acceptanceTexts).size !== acceptanceTexts.length) {
       throw new Error(`Task ${task.taskId} declares duplicate Acceptance criteria`);
     }

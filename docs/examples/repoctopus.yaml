@@ -13,20 +13,6 @@ repositories:
 #   endpoint: https://signoz-collector.example.internal
 composition:
   plugins: []
-profiles:
-  - id: verify
-    nodes:
-      - id: app-build
-        type: command
-        repository: app
-        executable: npm
-        args: [run, build]
-        # 用于正式 Verify 前，按真实验收范围填写 covers。
-        # 例如 covers: ['task:1.1'] 仅适用于这个构建能证明任务 1.1 的验收条件时。
-evidence:
-  retention:
-    maxAgeDays: 30
-    minRecentSuccesses: 1
 delivery:
   checkpoint:
     automatic: true

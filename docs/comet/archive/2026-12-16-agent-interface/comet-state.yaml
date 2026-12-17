@@ -1,0 +1,99 @@
+schema: comet.native.v4
+name: agent-interface
+language: zh-CN
+phase: archive
+status: done
+state_version: 1
+brief: brief.md
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/supervisor/simplify-openspec-lifecycle/agent-interface
+  target_branch: codex/native-lifecycle
+  finish: merge
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A5
+    source: brief.md
+    text: 新 CLI 和 Skill 提供当前任务、可填结果模板和可执行的下一步，连续处理已授权的内部步骤。验证 UTF-8
+      文件、中文及空格参数、一次列全缺项、超时恢复和重复提交。更新入口、阶段引导和用户文档。
+    result: passed
+    reason:
+      text: 检查 spec create、任务模板、--auto 授权停止条件及缺项汇总。中文、BOM、空格参数、超时恢复和重复提交回归通过，最终候选独立复测
+        80 项含工作区安装、Full/Hotfix 和原生硬链接。
+      truncated: false
+builder_handoff:
+  candidate_id: d78bf6c3d7e2b17f1cf1d7bea477a91a5d7f85ef
+  identity_provider: skill-coordinated
+  builder_execution_ref: 01a27f64-8f64-71e2-b427-b439569945a3
+  iteration: 1
+  summary:
+    text: 新增 spec create、hostStep 模板和 --auto 推进，支持 UTF-8 与错误恢复，同步 Skill 及网站文档。
+    truncated: false
+  addressed_acceptance_ids:
+    - A5
+  checks: []
+  checks_truncated: false
+  known_limits: []
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-16T23:24:25+08:00
+blockers: []
+verification:
+  candidate_id: d78bf6c3d7e2b17f1cf1d7bea477a91a5d7f85ef
+  identity_provider: skill-coordinated
+  verifier_execution_ref: 01a27e43-bdd2-7462-af3b-e8c664d26e66
+  iteration: 1
+  attempt: 1
+  assurance: skill-coordinated
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: CLI and templates
+        truncated: false
+      result: passed
+      note:
+        text: Child offline suite 109 tests, typecheck, lint, format and diff check
+          passed.
+        truncated: false
+    - name:
+        text: Windows verification
+        truncated: false
+      result: passed
+      note:
+        text: Supervisor built CLI, 27 CLI and workspace tests passed, then final
+          candidate 80 tests passed including native hardlinks, workspace guide
+          installs and Task service checks.
+        truncated: false
+  summary:
+    text: CLI、Skill 与用户指导覆盖新协议，主会话原生文件操作复测成功。
+    truncated: false
+  risks: []
+  risks_truncated: false
+  completed_at: 2026-12-16T23:24:25+08:00
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-16T23:24:25+08:00

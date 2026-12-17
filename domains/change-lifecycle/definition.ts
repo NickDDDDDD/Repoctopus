@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import {
-  CHANGE_PHASES,
+  LEGACY_PHASES as CHANGE_PHASES,
   CHANGE_RUN_STATUSES,
   assertChangeLifecycleSnapshot,
   type ChangeLifecycleDefinition,
@@ -30,7 +30,12 @@ const declaredTransitionKinds = new Set<string>([
   'halt',
   'complete',
 ]);
-const terminalStatuses = new Set<RunStatus>(['completed', 'failed', 'migration_required']);
+const terminalStatuses = new Set<RunStatus>([
+  'completed',
+  'failed',
+  'manually_ended',
+  'migration_required',
+]);
 const sideEffectClasses = new Set([
   'none',
   'specification-write',
@@ -1178,6 +1183,7 @@ function assertChangeRunIdentity(identity: ChangeRunIdentity): void {
 }
 
 export function createChangeLifecycleSnapshot(options: {
+  protocol?: 'tasks-v1';
   identity: ChangeRunIdentity;
   definition?: ChangeLifecycleDefinition;
 }): ChangeLifecycleSnapshot {
@@ -1189,7 +1195,8 @@ export function createChangeLifecycleSnapshot(options: {
     definition: prepared.snapshot,
     revision: 0,
     checkEpoch: 0,
-    phase: 'open',
+    ...(options.protocol ? { protocol: options.protocol } : {}),
+    phase: options.protocol ? 'shape' : 'open',
     status: 'running',
     currentWork: null,
     waitCondition: null,
@@ -1221,11 +1228,16 @@ export function recoverChangeLifecycleSnapshot(options: {
     expected.digest === current.digest;
 
   const verificationSchemaVersion = (
-    options.persisted.verificationInput as unknown as { schemaVersion?: number } | undefined
+    options.persisted.verificationInput as unknown as
+      | { schemaVersion?: number | string }
+      | undefined
   )?.schemaVersion;
   if (
     options.persisted.verificationInput &&
     verificationSchemaVersion !== 4 &&
+    !(
+      options.persisted.protocol === 'tasks-v1' && verificationSchemaVersion === 'host-review-v1'
+    ) &&
     options.persisted.status !== 'completed'
   ) {
     const evidenceIds = [

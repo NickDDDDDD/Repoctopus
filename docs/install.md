@@ -1,6 +1,6 @@
 # 获取与安装 Repoctopus
 
-准备 Git 和 Node.js 22.16 或更新的 22.x 版本，或 Node.js 24 及以上。团队指定版本后，请在各次 Change 中使用同一份 CLI。
+准备 Git 和 Node.js 22.20 或更新的 22.x 版本，或 Node.js 24 及以上。团队指定版本后，请在各次 Change 中使用同一份 CLI。
 
 从发布地址安装、手动安装 `.tgz`、临时运行 npx 和更新已有版本的操作见产品文档。安装后直接运行 `repoctopus`。 [安装与升级](https://nickdddddd.github.io/Repoctopus/start/install/)
 
@@ -70,7 +70,7 @@ npm.cmd run test:windows-multirepo-package-e2e -- "./repoctopus-$version.tgz"
 
 测试会安装该包的生产依赖，在三个临时 Git 仓中完成一条 Change。第一驱动进程完成首包后退出，第二进程恢复同一 Run。本地 Git 服务在写入归档分支后断开响应并暂时拒绝读取。恢复后逐仓核对远端提交，确认没有重复推送或访问 MR API。
 
-同一入口可追加 `--host-review` 验证免配置验收，或追加 `--hotfix` 验证精简流程。用 `--archive-upgrade <已发布的 v1.1.0.tgz 路径>` 验证升级。旧 CLI 冻结 MR 计划后切换候选包，先验证未确认时不产生写入，再明确转为 Git 分支交接。
+同一入口可追加 `--tasks-full` 验证团队 Skill 验收，或追加 `--tasks-hotfix` 验证使用四类标准工件的缺陷修复夹具。历史 `--hotfix` 只测试旧协议。用 `--archive-upgrade <已发布的 v1.1.0.tgz 路径>` 验证升级。旧 CLI 冻结 MR 计划后切换候选包，先验证未确认时不产生写入，再明确转为 Git 分支交接。
 
 成功时输出 `PASSED Windows multirepo package acceptance` 和证据路径。默认在系统临时目录的 `repoctopus-workflow-evidence-<本次时间戳>/` 保存收据、CLI 原始输出、Skill 消费记录和服务请求账本。需要固定证据路径时，在本次终端设置 `REPOCTOPUS_WORKFLOW_E2E_EVIDENCE` 指向打包目录以外的目标 JSON 文件。失败时查看收据的 `failure.stage` 和同目录的 `driver.log`。测试退出会清理临时仓、安装目录和自己启动的服务。
 

@@ -1,3 +1,4 @@
+import { invalidPackageScope } from './build-protocol.js';
 import { createHash } from 'node:crypto';
 
 import type { SpecificationTask, SpecificationTaskSet } from '../specification/types.js';
@@ -9,11 +10,7 @@ import {
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import type { ChangeLifecycleDefinition, WorkDescriptor } from './transition.js';
 import { materializeLifecycleWorkBinding } from './work-definition.js';
-import type {
-  BuildActionKind,
-  BuildExecutionMode,
-  BuildTddMode,
-} from './build-protocol.js';
+import type { BuildActionKind, BuildExecutionMode, BuildTddMode } from './build-protocol.js';
 
 function sha256(value: unknown): `sha256:${string}` {
   return `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`;
@@ -155,9 +152,12 @@ export function createBuildActionWork(facts: {
     tddMode: facts.tddMode ?? null,
   };
   const inputDigest = sha256(stableInput);
+  const error =
+    facts.writeScopes && invalidPackageScope(facts.packageId ?? facts.kind, facts.writeScopes);
+  if (error) throw new Error(error);
   const writeScopes = facts.writeScopes
     ? facts.writeScopes.map((scope) => {
-        if (!facts.repositoryIds.includes(scope.repositoryId) || scope.paths.length === 0) {
+        if (!facts.repositoryIds.includes(scope.repositoryId)) {
           throw new Error('Build Work write scope exceeds registered repositories');
         }
         return {

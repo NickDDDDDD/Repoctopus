@@ -12,6 +12,7 @@ import type {
 } from '../domains/action/types.js';
 import type { EngineAction } from '../domains/engine/types.js';
 import { matchesPreservedDesign } from '../domains/runtime/design-upgrade.js';
+import { matchesSubmittedBuild, retainsTaskComposition } from '../domains/runtime/run-upgrade.js';
 import { compareCompositions } from '../domains/composition/compatibility.js';
 import type { CompositionIdentitySnapshot } from '../domains/composition/types.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
@@ -93,7 +94,7 @@ export class ActionDispatcher extends Service {
   }
 
   async claim(input: ActionClaimInput): Promise<ActionIntent> {
-    await this.assertCompatibleComposition(input.composition);
+    await this.assertCompatibleComposition(input);
     if (!input.runId.trim() || !input.workId.trim()) {
       throw new Error('Action claim requires Run and Work identities');
     }
@@ -166,8 +167,10 @@ export class ActionDispatcher extends Service {
     ) {
       throw new Error('Action Outcome does not match its claimed Work');
     }
-    const current = this.ctx.compositionIdentity.current();
-    await this.assertCompatibleComposition(intent.composition, { intent, outcome: input });
+    const receiptComposition = await this.assertCompatibleComposition(intent, {
+      intent,
+      outcome: input,
+    });
     const adapter = this.adapters.get(intent.adapter);
     if (!adapter) throw new Error(`Action adapter is not active: ${intent.adapter}`);
     const receiptId = identity('receipt', intent.intentId, input.outcomeId);
@@ -179,7 +182,7 @@ export class ActionDispatcher extends Service {
     const receipt = await adapter.complete(intent, {
       ...structuredClone(input),
       receiptId,
-      compositionDigest: current.compositionDigest,
+      compositionDigest: receiptComposition.compositionDigest,
     });
     if (
       receipt.receiptId !== receiptId ||
@@ -199,20 +202,48 @@ export class ActionDispatcher extends Service {
 
   // A new Host submission cannot consume an adoption receipt. Only complete()
   // may finish a result that was explicitly preserved during the handoff.
-  assertSubmissionCompatible(intent: ActionIntent): Promise<void> {
-    return this.assertCompatibleComposition(intent.composition);
+  async assertSubmissionCompatible(intent: ActionIntent): Promise<void> {
+    await this.assertCompatibleComposition(intent);
   }
 
   private async assertCompatibleComposition(
-    expected: CompositionIdentitySnapshot,
+    claim: ActionClaimInput | ActionIntent,
     completion?: { intent: ActionIntent; outcome: ClaimedActionOutcome },
-  ): Promise<void> {
+  ): Promise<CompositionIdentitySnapshot> {
+    const expected = claim.composition;
     const current = this.ctx.compositionIdentity.current();
+    if (expected.compositionDigest !== current.compositionDigest && this.ctx.runStore) {
+      const state = await this.ctx.runStore.loadRun(claim.runId);
+      if (state.changeLifecycle?.protocol === 'tasks-v1') {
+        const work = state.changeLifecycle.currentWork;
+        if (
+          state.composition.compositionDigest !== expected.compositionDigest ||
+          work?.workId !== claim.workId ||
+          work.checkEpoch !== claim.checkEpoch ||
+          !retainsTaskComposition(state, current)
+        )
+          throw new Error(
+            'Task Action requires its current authorized composition: migration_required',
+          );
+        return state.composition;
+      }
+    }
     const compatibility = compareCompositions(expected, current);
     if (compatibility.status === 'migration_required') {
       if (completion && this.ctx.runStore) {
         const { intent, outcome } = completion;
         const state = await this.ctx.runStore.loadRun(intent.runId);
+        if (
+          state.changeLifecycle?.currentWork?.kind === 'build.execute' &&
+          matchesSubmittedBuild(
+            state,
+            await this.ctx.runStore.loadTrajectory(intent.runId),
+            intent,
+            outcome,
+            current,
+          )
+        )
+          return current;
         if (
           state.changeLifecycle?.currentWork?.kind === 'specification.plan' &&
           state.workExecution?.status === 'submitted' &&
@@ -224,12 +255,13 @@ export class ActionDispatcher extends Service {
             current.compositionDigest,
           )
         )
-          return;
+          return current;
       }
       throw new Error(
         `Action requires composition ${expected.compositionDigest}; current composition ${current.compositionDigest} is migration_required: ${compatibility.reason}`,
       );
     }
+    return current;
   }
 }
 

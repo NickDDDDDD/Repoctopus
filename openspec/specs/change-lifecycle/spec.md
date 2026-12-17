@@ -2,9 +2,38 @@
 
 ## Purpose
 
-定义 Repoctopus 的权威 Change Run、固定五阶段状态机、阶段与执行状态的正交模型，以及 Work、转换守卫、恢复和兼容边界。
+定义 Repoctopus 的权威 Change Run、四阶段任务和历史五阶段状态机、阶段与执行状态的正交模型，以及 Work、转换守卫、恢复和兼容边界。
 
 ## Requirements
+
+### Requirement: 当前任务按复核结果验收
+
+tasks-v1 MUST 对修复和功能使用同一套 proposal、规格增量、design 和 tasks。Verify MUST 将实际判断交给 Verifier，Runtime 核对当前提交、授权、执行者和逐项结论。新 Change MUST NOT 构建验证 Profile、机器执行计划、指纹、节点依赖图、缓存、派生证明或 Evidence Bundle。Archive MUST 核对当前审查报告和候选，MUST NOT 复算机器证据。
+
+#### Scenario: 候选没有机器检查或记录了失败
+
+- **WHEN** Builder 提交授权范围内的干净提交，未报告检查或报告了失败、未运行、超时或未知
+- **THEN** Runtime 允许进入 Verify，Verifier 根据代码和实际行为逐项给出理由，缺失结论、过期候选或尚未通过的验收项不能进入 Archive
+
+#### Scenario: 本地归档
+
+- **WHEN** 当前审批、候选和逐项复核一致，业务仓没有推送或远端不可用
+- **THEN** 新 Run MUST 只在本地验证和归档 OpenSpec，归档成功即 completed，返回独立 Git 交付指引，不生成发布意图、推送日志或发布回执
+
+#### Scenario: 归档中断
+
+- **WHEN** 审查通过的规格差异只写入了一部分
+- **THEN** 原 Run MUST 能恢复已验证的差异，不覆盖期间被第三方改写的文件，不重复执行已完成的归档
+
+#### Scenario: 保护工作区中的个人修改
+
+- **WHEN** 在当前工作区提交候选、验收或本地归档
+- **THEN** Runtime MUST 保留无关修改，阻止验收候选文件或规格输入的未决修改、隐藏索引和分支漂移。新分支切换保留干净工作区要求
+
+#### Scenario: 在当前任务恢复或停止
+
+- **WHEN** 操作者预览并确认恢复到 Verify、结算到 Archive 或本地结束
+- **THEN** 复用当前授权提交或有效复核，沿用真实校验，本地结束记录未决事项且不声称归档完成
 
 ### Requirement: 每个活动 Change 使用唯一权威 Run
 
@@ -207,7 +236,7 @@ Change lifecycle MUST 区分 pending Task、Runtime Work Outcome 形成的 compl
 
 ### Requirement: Verify 到 Archive 受 Acceptance Gate 保护
 
-Change lifecycle MUST 只接受绑定当前 Verification Input、完整 Acceptance Set 和 coverage plan 的 satisfied Evidence Gate；Task revision 全部完成、Profile 节点总体成功或 Bundle identity 单独匹配均不足以触发 `Verify → Archive`。
+旧协议和配置机器检查的 Change lifecycle MUST 只接受绑定当前 Verification Input、完整 Acceptance Set 和 coverage plan 的 satisfied Evidence Gate；Task revision 全部完成、Profile 节点总体成功或 Bundle identity 单独匹配均不足以触发 `Verify → Archive`。
 
 #### Scenario: 弱 Profile 通过
 
@@ -443,9 +472,24 @@ Runtime MUST 根据当前权威身份、持久化失败事实、输入依赖和�
 - **WHEN** Plugin code/descriptor 或 lifecycle definition digest 没有被当前实现精确列为兼容，或者 authority、state schema、effective config 已变化
 - **THEN** Run 保持 `migration_required`，Runtime 不重建 Work且不执行任何外部副作用
 
+### Requirement: 新 Change 的统一 Shape
+
+新建任务协议的 Change MUST 使用 OpenSpec spec-driven 工件并在一次 Shape 审批中展示改法、范围、验收、隔离和授权。Agent 应补充摘要未包含的重要决定和非目标。规划和批准都必须核对四类工件。
+
+#### Scenario: 修复已有行为
+
+- **WHEN** 用户请求修复一个已查明的缺陷
+- **THEN** Agent 使用与功能开发相同的提案、规格增量、设计和任务，展示具体改法后等待一次批准
+- **AND** 批准后直接按 Tasks 进行 Build
+
+#### Scenario: 缺少设计和规格的变更
+
+- **WHEN** Change 只提供 proposal 和 tasks
+- **THEN** Runtime 拒绝生成有效审批，修复与新功能使用相同的工件要求。按官方规则跳过规格增量时仍保留该工件的跳过状态
+
 ### Requirement: 显式选择已有行为缺陷的 Hotfix 流程
 
-Repoctopus MUST 默认使用完整流程。宿主只可在用户主动选择或接受推荐后启动 Hotfix，并由 Runtime 在同一 Run 保留该模式。Hotfix 的 Open MUST 继续完成 Provider 产物的严格校验，展示四类材料，取得绑定当前内容、隔离和预设策略的用户批准。
+该要求仅适用于旧协议。旧协议 MUST 默认使用完整流程。宿主只可在用户主动选择或接受推荐后启动 Hotfix，并由 Runtime 在同一 Run 保留该模式。Hotfix 的 Open MUST 继续完成 Provider 产物的严格校验，展示四类材料，取得绑定当前内容、隔离和预设策略的用户批准。
 
 #### Scenario: Hotfix 通过 Open 后继续开发
 
@@ -1284,19 +1328,19 @@ Runtime MUST 拒绝缺项、重复、过期或无依据的通过结论，区分�
 - **WHEN** 仅一条广域检查失败而无法定位到具体包
 - **THEN** 保留原完成事实，先诊断或重新验证后再决定范围
 
-### Requirement: 区分宿主普通验收和团队必检
+### Requirement: 团队通过 Verify Skill 提供审查方法
 
-Runtime MUST 仅在明确允许普通验收且逐项结果有效时接受宿主依据；团队必检的机器证据不能由宿主说明替代。
+新 Run MUST 通过已有的 `evidence.verify` 绑定装配团队方法，由 Verifier 对实际结果负责。旧 Run 的 Profile、Build Check 与机器执行要求仅适用于其原有协议。
 
-#### Scenario: 新接入项目选择普通验收且每项有当前候选的依据
+#### Scenario: 团队追加检查方法
 
-- **WHEN** 新接入项目选择普通验收且每项有当前候选的依据
-- **THEN** 无需额外配置命令即可完成验证
+- **WHEN** 团队使用 guidance 追加检查或使用 verify-review 插槽替换默认审查方法
+- **THEN** Verify 领取包含相应方法，逐条审查通过后可以进入 Archive，无需机器回执
 
-#### Scenario: 团队必检不存在、被移除或未执行
+#### Scenario: 团队仍使用旧机器配置
 
-- **WHEN** 团队必检不存在、被移除或未执行
-- **THEN** 暂停并提示修复，不使用普通验收替代
+- **WHEN** 新 Change 指定 Profile 或共享配置仍声明机器检查
+- **THEN** 启动失败并提示先迁移到团队 Skill，已有 Run 的批准与证据保持原样
 
 ### Requirement: 宿主只读定位与续跑指引
 
@@ -1311,3 +1355,56 @@ Runtime MUST 只读定位原运行，在当前审批、纠正、待核实及终�
 
 - **WHEN** 运行已结束或仍在等待真实人工答复
 - **THEN** 终态没有后续命令，等待时仅提供当前决定的读取入口
+
+### Requirement: 由 Runtime 关联普通任务与候选
+
+任务协议 MUST 使用获批 revision、真实执行者和原领取记录补齐任务与验收标识、提交标识和摘要。必须明确报告 Skill 阅读情况。Runtime MUST 读取各仓 HEAD 并按原写入范围复核。保留显式提交接口。
+
+#### Scenario: 合并报告多条检查
+
+- **WHEN** 宿主使用模板提交检查结果、观察与所覆盖的验收序号
+- **THEN** Runtime 只映射明确覆盖的条件，单项可省略序号。缺项、越界、重复条目、失败、未知和脏仓不得形成通过结论
+
+#### Scenario: 迟到或跨身份回报
+
+- **WHEN** 宿主回报旧 action 或使用其他执行者身份
+- **THEN** 拒绝把结果绑定到当前领取，已提交的原结果只能按原记录恢复
+
+### Requirement: 按当前操作判断运行依赖
+
+任务协议 MUST 在每次推进时按当前操作复核所需插件和授权。审批展示文案可单独修改。旧版本升级仍遵守已审阅的迁移范围。
+
+#### Scenario: 无关实现更新
+
+- **WHEN** 插件契约、配置与权限不变且仅当前操作不使用的实现改变
+- **THEN** 继续使用原执行和证据身份，在后续操作使用该依赖时重新核对
+
+#### Scenario: 受保护依赖变化
+
+- **WHEN** 当前执行依赖、配置或权限变化，或未决的外部结果仍需核对
+- **THEN** 禁止无条件继承批准和结果，保留恢复或核对路径
+
+#### Scenario: 宿主按高层步骤提交中文结果
+
+- **WHEN** 普通 Run 需要填写 Shape、候选、审批答复、验收、归档意图或归档工作结果
+- **THEN** CLI 默认提供当前任务、必要上下文、填写指导和预填绑定的模板。占位符提示真实输入和可选值。完整输入 Schema 按需查看。中文正文可使用 UTF-8 JSON 传递，命令行只需选项、标识和短路径。已有本次完整审批材料时不要求再次查询或自动代答
+
+
+### Requirement: 按需查看任务约束并在原任务纠错
+
+tasks-v1 高层 CLI MUST 保留提交校验，默认省略完整 Schema、执行包和无关状态。常规路径无需另行取回 Schema，不要求宿主维护第二份约束。真实执行、授权与外部效果仍由原有边界核对。
+
+#### Scenario: 只读查看
+
+- **WHEN** 宿主通过 run next --details 查看当前输入约束
+- **THEN** 只读取当前 Run 和必要的决策或原执行包，不推进、不领取、不采纳审批、不清理工作树。读取已领取任务须匹配原执行者，查看本身不授予执行权
+
+#### Scenario: 修正本地输入
+
+- **WHEN** 宿主提交未替换的检查占位符、错误枚举或缺失的必填字段
+- **THEN** 在提交前拒绝，按字段位置汇总可定位的问题和可选值，返回原文件修正入口。宿主保留正确字段和原绑定，无需为修正另行领取
+
+#### Scenario: 过期或结果未知
+
+- **WHEN** 当前绑定已失效，执行者不匹配，或外部执行结果未知
+- **THEN** 不作为可就地纠正的普通字段错误处理，不自动重试或绑定到另一任务

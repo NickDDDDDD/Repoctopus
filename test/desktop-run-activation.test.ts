@@ -41,21 +41,6 @@ describe('Change Run Desktop activation production slice', () => {
         kind: 'RepoctopusWorkspace',
         workspace: { id: 'desktop-run', repositoryId: 'workspace' },
         repositories: [{ id: 'workspace', path: '.' }],
-        profiles: [
-          {
-            id: 'verify',
-            nodes: [
-              {
-                id: 'check',
-                type: 'command',
-                repository: 'workspace',
-                covers: ['*'],
-                executable: process.execPath,
-                args: ['-e', 'process.exit(0)'],
-              },
-            ],
-          },
-        ],
         specificationProvider: {
           id: 'specification-openspec',
           store: { id: 'desktop-run', repositoryId: 'workspace' },
@@ -117,7 +102,6 @@ describe('Change Run Desktop activation production slice', () => {
         remote: 'origin',
         projectSnapshot,
         projectConfigDigest: `sha256:${'a'.repeat(64)}`,
-        verificationProfileId: 'verify',
         executionCheckouts: [{ repositoryId: 'workspace', checkoutPath: workspace }],
       };
 
@@ -201,7 +185,7 @@ describe('Change Run Desktop activation production slice', () => {
       );
       expect(activate).toHaveBeenCalledOnce();
       expect(recordComposition).toHaveBeenCalledOnce();
-      expect(recordWork).toHaveBeenCalledOnce();
+      expect(recordWork).not.toHaveBeenCalled();
       const startObservations = appendObservations.mock.calls
         .flatMap(([envelopes]) => envelopes)
         .filter((envelope) => envelope.eventType === 'platform.change-start');
@@ -218,7 +202,7 @@ describe('Change Run Desktop activation production slice', () => {
           result: 'created',
           bindingError: 'none',
           runCreated: true,
-          workCreated: true,
+          workCreated: false,
           checkpointChanged: true,
           recovery: 'none',
         }),
@@ -285,8 +269,9 @@ describe('Change Run Desktop activation production slice', () => {
         );
         expect(result.value.changeLifecycle).toMatchObject({
           identity: { changeId: scenario.changeId },
-          phase: 'open',
-          currentWork: { kind: 'change.intake' },
+          phase: 'shape',
+          protocol: 'tasks-v1',
+          currentWork: null,
         });
         const events = await app.context.runStore.loadTrajectory(result.value.state.runId);
         expect(events.filter((event) => event.type === 'desktop.activation')).toHaveLength(1);

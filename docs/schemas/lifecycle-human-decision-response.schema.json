@@ -18,9 +18,10 @@
     "apiVersion": { "const": "repoctopus/v1alpha1" },
     "kind": { "const": "LifecycleHumanDecisionResponse" },
     "runId": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S" },
-    "phase": { "enum": ["open", "design", "build", "verify"] },
+    "phase": { "enum": ["shape", "open", "design", "build", "verify"] },
     "decisionKind": {
       "enum": [
+        "specification-shape",
         "specification-open",
         "specification-design",
         "workspace-intent-revision",
@@ -45,6 +46,10 @@
     }
   },
   "allOf": [
+    {
+      "if": { "properties": { "decisionKind": { "const": "specification-shape" } } },
+      "then": { "properties": { "phase": { "const": "shape" } } }
+    },
     {
       "if": {
         "properties": {

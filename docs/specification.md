@@ -1,10 +1,10 @@
 # Specification Provider
 
-Repoctopus 通过唯一的 Cordis `specification` Service 读取、校验和关闭规格变更。Workflow 使用稳定领域契约，不读取 `openspec/` 路径，也不解析 OpenSpec CLI 输出。当前内置 Provider 使用 OpenSpec `1.14.3`。
+Repoctopus 通过唯一的 Cordis `specification` Service 读取、校验和关闭规格变更。Workflow 使用稳定领域契约，不读取 `openspec/` 路径，也不解析 OpenSpec CLI 输出。当前内置 Provider 使用 OpenSpec `2.4.1`。
 
 ## Workspace、Store 与实现仓
 
-- **Workspace** 是团队使用 Repoctopus 的入口，保存 `repoctopus.yaml`、四类 Change 产物和工作流文档，团队也在这里发起最终 Change MR。单仓项目以业务仓作为 Workspace。多仓项目使用与业务仓同级的独立 Git 仓库作为 Workspace。
+- **Workspace** 是团队使用 Repoctopus 的入口，保存 `repoctopus.yaml`、Change 产物和工作流文档，团队也在这里发起最终 Change MR。单仓项目以业务仓作为 Workspace。多仓项目使用与业务仓同级的独立 Git 仓库作为 Workspace。
 - **OpenSpec Store** 是 Workspace 中规格树的逻辑身份，不要求再建立第二个 Git 仓。`store: team-platform` 这类 ID 由团队自定义，但必须是 lowercase kebab-case。
 - **实现仓** 保存产品代码并交付业务分支。它们的 `openspec/config.yaml` 只是可选 pointer，方便人在该目录直接运行 OpenSpec；Repoctopus Runtime 始终使用 Workspace 配置中的显式 Store identity，不依赖 pointer 猜测权威根。
 
@@ -12,25 +12,28 @@ Store registration 是每台机器的本地登记，不随 Git clone 同步。�
 
 ```powershell
 $storeId = Read-Host 'repoctopus.yaml 中的团队 Store ID'
-npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec context --store $storeId --json
-npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec doctor --store $storeId --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store list --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec context --store $storeId --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec doctor --store $storeId --json
 ```
 
 ### 注销本机 Store 登记
 
-先停止使用该 Workspace 的 CLI 和 Desktop Host。用上面的 `context` 命令确认路径指向准备注销的 checkout，再在同一终端运行下面的命令。
+先停止使用该 Workspace 的 CLI 和 Desktop Host。OpenSpec 2.4.1 优先使用当前目录所属的同名 checkout。核对 `store list` 登记路径与 `context` 实际路径均指向准备注销的 checkout，再在同一终端运行下面的命令。
 
 ```powershell
-npx.cmd --yes --package=@fission-ai/openspec@1.14.3 openspec store unregister $storeId --json
+npx.cmd --yes --package=@fission-ai/openspec@2.4.1 openspec store unregister $storeId --json
 ```
 
 `unregister` 只移除本机登记，保留 checkout 和规格文件。`store remove` 会删除 Store 目录。需要删除或调整业务仓的 pointer 时，单独走 Git 评审。
 
 ## 规划产物与决策记录
 
-OpenSpec 的 spec-driven schema 使用 Proposal、Delta Specs、Design 和 Tasks 四类规划产物。Repoctopus 只读取 Provider 状态明确声明的产物，不根据目录中出现的其他 Markdown 文件推断第五类产物。
+所有新 Change 使用 OpenSpec 自带的 `spec-driven`。提案说明动机和影响，规格增量记录行为，设计列出改法和取舍，任务描述可验证的工作。修复和功能使用同一个入口。用户只需在 Shape 审阅一次。
 
-Provider 把四类工件规范化为 `ready | skipped | missing`。`ready` 必须由官方输出路径和内容摘要证明；`skipped` 只接受 OpenSpec 官方 status 明确声明，并生成绑定 Provider、change、artifact 与 change metadata 的稳定语义摘要；`missing` 永远不能满足规划 Gate。因而 `skip_specs: true` 的内部架构 change 可以合法省略 Delta Specs，但不会把任意缺文件误当成完成。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`；未知 level 或 `valid=true` 同时包含 error 会作为 Provider contract conflict fail closed。
+首次创建用 `repoctopus spec create --change <id> --json` 或 `specification.createChange({ changeId })`。已有 Change 使用同一套四类工件校验。也可用 `localPreset` 指定已链接、Schema 匹配的本地 Preset。`lifecycleActions(changeId, hook)` 按需读取项目和所选 Preset 的指令，包含 `auto` 在内的指令均不产生必检结果。
+
+Provider 把工件规范化为 `ready | skipped | missing`。`ready` 需要官方输出路径和内容摘要。`skipped` 只接受 OpenSpec 官方 status 明确声明的 Delta Specs，仍占四类工件中的一个位置。`missing` 不能满足规划条件。OpenSpec `issues[].level` 大小写无关地映射为 `info | warning | error`。未知级别或 `valid=true` 同时包含 error 时校验失败。
 
 普通设计决定、实施约束和偏差写入当前 change 的 `design.md`，测试结果进入 Evidence 和正式验证报告。需要长期约束多个组件、难以回退或影响公共契约、持久数据、安全及团队边界的架构变更，应为该工作单独建立一个普通 change；这不是特殊的 change 类型。该 change 的 Design 记录背景、备选方案、取舍、迁移与回退方式，并通过正常评审确认。纯内部架构调整没有改变可观察行为时，OpenSpec change 使用 `skip_specs: true`，不虚构 delta spec；行为契约改变时才同时更新 delta specs。归档后的 change 保留决策历史，`docs/architecture.md` 只描述当前架构，不再维护独立 ADR 或实施日志权威。
 
@@ -45,11 +48,15 @@ repoctopus.cmd spec validate --workspace . --change '<change-id>' --json
 
 `spec inspect` 返回规范化的 change 身份、规划产物状态、受影响能力和语义摘要。结果不暴露 Provider 的绝对路径。
 
-Open 与 Design gate 不直接拼接 `inspect`、目录或 CLI 输出，而只消费版本化 `SpecificationPlanningManifest`。该契约由 Provider 映射 change、Specification Root、Provider/schema identity、Proposal、Delta Specs、Design、Tasks、会影响 Provider 行为的 Change-local 元数据与受影响能力，并计算稳定 `semanticDigest`；OpenSpec 的文件路径和命令结果不会进入 Engine 或持久 Run。Provider contract test 会验证四类工件完整、元数据语义变化会改变摘要、摘要可重算且序列化结果不泄露 checkout 路径。
+Shape 与旧版的 Open、Design gate 不直接拼接 `inspect`、目录或 CLI 输出，而只消费版本化 `SpecificationPlanningManifest`。该契约由 Provider 映射 change、Specification Root、Provider/schema identity、Proposal、Delta Specs、Design、Tasks、会影响 Provider 行为的 Change-local 元数据与受影响能力，并计算稳定 `semanticDigest`；OpenSpec 的文件路径和命令结果不会进入 Engine 或持久 Run。Provider contract test 会验证四类工件完整、元数据语义变化会改变摘要、摘要可重算且序列化结果不泄露 checkout 路径。
 
-`spec validate` 始终执行严格校验。传入 `--run <run-id>` 时，CLI 核对当前 Workspace、Run 和 Change 的归属，并返回本次严格校验的结果。Runtime 在接受 Open 或 Design 时记录该阶段的有效规格证据。恢复时继续核对已绑定的 Provider 身份和版本。
+`spec validate` 始终执行严格校验。传入 `--run <run-id>` 时，CLI 核对当前 Workspace、Run 和 Change 的归属，并返回本次严格校验的结果。Runtime 在接受 Shape 或旧版的 Open、Design 时记录该阶段的有效规格证据。恢复时继续核对已绑定的 Provider 身份和版本。
 
 ## 公开 Change 分支与规划批准
+
+新 Run 先将规划文件提交并在授权范围内推送到 Workspace Change 分支。编号任务中直接写明可验证的结果。用 `run next --run <id> --shape-file <file> --auto --json` 获取当前 Shape 决定。获批后直接按任务实施并提交 [候选与检查](task-flow.md)，无需构造计划或工作包。
+
+### 旧 Run 的 Open 和 Design
 
 规划完成后，将 Workspace 中当前的 Change 分支推送到远端。准备批准时，工作区必须检出该分支并保持干净，本地 HEAD 必须与远端 OID 一致。使用本次工作的真实 Run ID。
 
@@ -70,7 +77,7 @@ Open 先创建或修复完整四件套，严格校验后在 `open/waiting` 形�
 
 Open 审批前，Provider 会先在内存中把每份 delta 应用到对应的主规格，再对预期归档内容执行 OpenSpec 严格校验。新增能力的 `## Purpose` 应解释这项能力服务谁、解决什么问题。简短的占位句可能导致成品规格校验失败。此时主规格仍保持原样，可按诊断修改原 Change 并在同一 Run 继续。
 
-每个 checkbox Task 下都要有缩进的 `**Acceptance:** <可观察条件>`。有规格需求可关联时，再用同级的 `**Requirements:** <需求引用>` 标明映射。同一行的多个验收条件用分号分隔。Open Work 会指出需要修复的工件和原因。遇到未提交或未推送的规划变更时，核对并同步指定 Workspace 的 Git 状态；遇到 Provider 暂时不可用时，恢复服务后在原 Run 重试。诊断会区分需要修改文件和需要重试观测的情况。
+按官方格式写，例如 `- [ ] 1.1 将提交结算移到后继派发之前，重试两次仍显示 1/2。` 没有单独标注时，整条任务正文就是待复核条目。Agent 要检查验证方法是否充分，Runtime 不推断通过。已有的缩进 `**Acceptance:**` 可以细分成多条条件，显式 `**Requirements:**` 会校验引用，省略时不自动关联需求。团队配置中按需求筛选的检查仍需相应映射。Open Work 会指出需要修复的工件和原因。遇到未提交或未推送的规划变更时，核对并同步指定 Workspace 的 Git 状态；遇到 Provider 暂时不可用时，恢复服务后在原 Run 重试。诊断会区分需要修改文件和需要重试观测的情况。
 
 Design 成果已提交给 Runtime 后，`run next`、`run status` 和 `run resume` 能指出工作区尚未提交、尚未推送或检出了错误分支。按提示恢复正确的已发布 Change 分支，再运行 `run next`，即可在原 Run 请求 Design 审批。接受的 Design 成果和 Open 决定保持有效。
 
@@ -82,7 +89,7 @@ BuildPlan 保存 package DAG、repository binding、write scope、acceptance ref
 
 批准只授权当前 `PlanningSemanticIdentity`。四类工件、Provider/schema、Specification Root、受影响能力、planning policy 或目标分支改变时，下一次门禁会生成新请求；完整 Cordis composition、无关项目配置、source branch 表示或 published OID 不属于规划语义。严格校验结果使用独立 validation observation identity，Human Decision 使用独立 approval authority identity。
 
-Change 分支每次仍必须已公开、工作区干净且本地 HEAD 与远端 OID 一致。stable repository ID 优先标识仓库；平台 Adapter 只按平台明确规则规范化 remote，无法证明等价时返回 publication reconciliation。推送非规划 commit 只刷新 `PublicationProvenanceIdentity`，不会撤销相同规划语义的批准。后续 Delivery approval 单独授权 Business MR 和最终 Change MR 的发布；全部远端身份形成完整 Publication Receipt 后原 Run 完成，所有 MR 仍由人或托管平台合入。因此三个事实不能互相替代：
+规划审批仍需公开 Change 分支，本地 HEAD 与远端 OID 一致，规划输入无未提交修改。stable repository ID 优先标识仓库；平台 Adapter 只按平台明确规则规范化 remote，无法证明等价时返回 publication reconciliation。推送非规划 commit 只刷新 `PublicationProvenanceIdentity`，不会撤销相同规划语义的批准。后续 Delivery approval 单独授权 Business MR 和最终 Change MR 的发布；全部远端身份形成完整 Publication Receipt 后原 Run 完成，所有 MR 仍由人或托管平台合入。因此三个事实不能互相替代：
 
 Build 或 Verify 每次继续前都会重新核对 planning semantic identity。发生变化时，Runtime 追加有界 invalidation fact、退役当前 execution，并把 Build Protocol 暂停为不可调度候选后返回 Design；它不删除 Tasks、Configuration、Plan 或 completion。新批准按 Configuration → Plan → package completion → Evidence 重验，只失效依赖变化输入的后继。Trajectory 和 OTLP 记录 classification、disposition、scope、retained/invalidated counts 与 continuation。官方 Tasks checkbox 不进入 planning semantic identity，因此有效的任务完成更新不会触发返工。
 
@@ -115,9 +122,17 @@ profiles:
 
 Specification 节点直接调用当前 Provider。验证失败会生成 `verified` Evidence Receipt，并阻断依赖节点；调用方不能用自述成功替代该 Receipt。
 
-## 关闭与发布协议
+## 本地关闭与交付
 
-Archive 在推送归档分支前调用 `prepareClosure`，把以下事实绑定到不可变计划：
+新 Run 在本地归档并保留结果，独立的 Git 操作遵循[交付指南](delivery.md)。
+
+## 历史关闭与发布协议
+
+本地 Archive 在临时目录内使用当前 Change、配置和正式规格运行官方归档及严格校验。不会复制其他 Change 或历史归档。只将批准的规格差异和归档文件写回工作区，再移除当前 Change 的原文件。若发生中断，重试同一命令，遇到外部修改会报告冲突。
+
+### 历史 Run 的发布协议
+
+旧 Archive 在推送归档分支前调用 `prepareClosure`，把以下事实绑定到不可变计划：
 
 - change 语义摘要和 Specification Provider 身份；
 - 已通过的 Verify Evidence 与 Delivery plan 摘要；

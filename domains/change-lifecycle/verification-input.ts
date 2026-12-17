@@ -8,7 +8,7 @@ import type {
   SpecificationTask,
 } from '../specification/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
-import { resolveAcceptanceCoverage } from './acceptance-coverage.js';
+import { approvedAcceptanceSet, resolveAcceptanceCoverage } from './acceptance-coverage.js';
 import {
   createEvidenceDependencyRecord,
   assertEvidenceDependencyRecord,
@@ -19,6 +19,7 @@ import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 
 export interface VerificationInput {
   schemaVersion: 4;
+  candidateDigest?: `sha256:${string}`;
   runId: string;
   checkEpoch: number;
   taskRevisions: readonly { taskId: string; taskRevision: `sha256:${string}` }[];
@@ -46,6 +47,48 @@ export interface VerificationInput {
   };
   digest: `sha256:${string}`;
   dependencies: EvidenceDependencyRecord;
+}
+
+// A verifier decision binds approved work, not a synthetic machine test plan.
+export type HostReviewInput = Pick<
+  VerificationInput,
+  | 'runId'
+  | 'checkEpoch'
+  | 'taskRevisions'
+  | 'acceptanceCriteria'
+  | 'acceptanceSetHash'
+  | 'projectConfigDigest'
+  | 'compositionDigest'
+  | 'digest'
+> & {
+  schemaVersion: 'host-review-v1';
+  candidateDigest: VerificationInput['digest'];
+};
+export type VerificationBinding = VerificationInput | HostReviewInput;
+
+export function createHostReviewInput(input: {
+  runId: string;
+  checkEpoch: number;
+  tasks: readonly SpecificationTask[];
+  candidateDigest: VerificationInput['digest'];
+  projectConfigDigest: VerificationInput['projectConfigDigest'];
+  compositionDigest: string;
+}): HostReviewInput {
+  const { tasks, ...binding } = input;
+  const facts = {
+    ...binding,
+    schemaVersion: 'host-review-v1' as const,
+    taskRevisions: tasks.map(({ taskId, taskRevision }) => ({ taskId, taskRevision })),
+    ...approvedAcceptanceSet(tasks),
+  };
+  return { ...facts, digest: sha256(facts) };
+}
+
+export function assertVerificationBinding(input: VerificationBinding) {
+  if (input.schemaVersion !== 'host-review-v1') return assertVerificationInput(input);
+  const { digest, ...facts } = input;
+  if (!facts.candidateDigest || !facts.acceptanceCriteria.length || digest !== sha256(facts))
+    throw new Error('Invalid host review binding');
 }
 
 function sha256(value: unknown): `sha256:${string}` {
@@ -104,6 +147,7 @@ export function assertVerificationInput(value: unknown): asserts value is Verifi
 export function createVerificationInput(input: {
   runId: string;
   checkEpoch: number;
+  candidateDigest?: `sha256:${string}`;
   tasks: readonly SpecificationTask[];
   fingerprint: EvidenceFingerprint;
   plan: EvidenceExecutionPlan;
@@ -133,7 +177,14 @@ export function createVerificationInput(input: {
   if (input.plan.nodes.length === 0) {
     throw new Error(`Verification Evidence Profile has no nodes: ${input.plan.profileId}`);
   }
-  if (input.fingerprint.manifest.repositories.length === 0) {
+  if (
+    input.fingerprint.manifest.repositories.length === 0 &&
+    !(
+      input.candidateDigest &&
+      input.plan.nodes.length === 1 &&
+      input.plan.nodes[0]?.type === 'host-review'
+    )
+  ) {
     throw new Error('Verification input requires at least one repository fingerprint');
   }
   if (input.skills.length === 0) throw new Error('Verification input requires bound Skills');
@@ -144,6 +195,7 @@ export function createVerificationInput(input: {
   const acceptance = resolveAcceptanceCoverage(input.tasks, input.plan);
   const stable = {
     schemaVersion: 4 as const,
+    ...(input.candidateDigest ? { candidateDigest: input.candidateDigest } : {}),
     runId: input.runId,
     checkEpoch: input.checkEpoch,
     taskRevisions: input.tasks

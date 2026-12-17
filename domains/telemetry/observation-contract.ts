@@ -1,3 +1,4 @@
+import { OBSERVED_RUN_STATUSES } from '../trajectory/recovery-transitions.js';
 import {
   OBSERVATION_ATTRIBUTE_KEYS,
   WORKFLOW_ROLLBACK_KEYS,
@@ -176,18 +177,11 @@ const OBSERVATION_ENUMS: Readonly<Record<string, readonly string[]>> = {
   delegationStage: ['started', 'verifying', 'returned'],
   delegationResult: ['succeeded', 'failed', 'unknown'],
   healthFact: ['state', 'configuration', 'unchanged'],
-  healthStatus: [
-    'running',
-    'waiting',
-    'blocked',
-    'completed',
-    'failed',
-    'migration_required',
-    'unknown',
-  ],
+  healthStatus: [...OBSERVED_RUN_STATUSES, 'unknown'],
   healthConfiguration: ['approved', 'unapproved', 'unknown'],
   healthReason: [
     'none',
+    'shape-approval',
     'open-approval',
     'design-approval',
     'workspace-intent',

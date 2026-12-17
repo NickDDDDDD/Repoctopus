@@ -54,7 +54,7 @@ export interface LifecycleHumanDecisionView {
   kind: 'LifecycleHumanDecisionView';
   runId: string;
   changeId: string;
-  phase: 'open' | 'design' | 'build' | 'verify' | null;
+  phase: 'shape' | 'open' | 'design' | 'build' | 'verify' | null;
   currentPhase: string;
   currentStatus: string;
   status:
@@ -210,6 +210,7 @@ export class LifecycleHumanDecisions {
     let materialization: NonNullable<LifecycleHumanDecisionView['presentation']>['codearts'];
     const participated = observations.find((observation) =>
       [
+        'shape-proposed',
         'open-gate',
         'design-gate',
         'workspace-intent-revision-required',
@@ -222,8 +223,9 @@ export class LifecycleHumanDecisions {
       ? 'waiting'
       : observations.some(
             (observation) =>
-              (observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
-              observation.result === 'approved',
+              observation.kind === 'shape-approved' ||
+              ((observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
+                observation.result === 'approved'),
           )
         ? 'adopted'
         : 'historical';
@@ -234,17 +236,21 @@ export class LifecycleHumanDecisions {
         ? 'workspace-intent-revision'
         : waitId.startsWith('build-plan')
           ? 'build-plan-risk'
-          : waitId.startsWith('design')
-            ? 'specification-design'
-            : 'specification-open';
+          : waitId.startsWith('shape-')
+            ? 'specification-shape'
+            : waitId.startsWith('design')
+              ? 'specification-design'
+              : 'specification-open';
     const phase =
       decisionKind === 'verify-repair-stagnation'
         ? 'verify'
-        : decisionKind === 'specification-design'
-          ? 'design'
-          : decisionKind === 'build-plan-risk'
-            ? 'build'
-            : 'open';
+        : decisionKind === 'specification-shape'
+          ? 'shape'
+          : decisionKind === 'specification-design'
+            ? 'design'
+            : decisionKind === 'build-plan-risk'
+              ? 'build'
+              : 'open';
     Object.assign(view, {
       decisionKind,
       phase,
@@ -252,7 +258,7 @@ export class LifecycleHumanDecisions {
       status: currentRequest ? 'pending' : 'superseded',
     });
     if (decisionKind.startsWith('specification-')) {
-      const approvalPhase = phase as 'open' | 'design';
+      const approvalPhase = phase === 'shape' ? 'design' : (phase as 'open' | 'design');
       const approval = await this.ports.planning.status(lifecycle.identity.changeId, approvalPhase);
       const root = state.trigger?.facts.specificationRoot as
         | { storeId?: string; repositoryId?: string }
@@ -293,7 +299,7 @@ export class LifecycleHumanDecisions {
         ) as OpenReviewReference | undefined;
         try {
           planningReview = presentPlanningReview(
-            approvalPhase,
+            phase === 'shape' ? 'shape' : approvalPhase,
             approval.snapshot.artifacts,
             await this.ports.planning.reviewDocuments(approval.snapshot),
             open,
@@ -311,12 +317,40 @@ export class LifecycleHumanDecisions {
           };
         }
         review.push(...planningReview.review);
+        const scope = lifecycle.scope;
+        if (scope) {
+          review.push(
+            'Shape isolation: ' + scope.intent.isolation,
+            ...(lifecycle.tasks ?? []).flatMap((task) => [
+              task.taskId + ' ' + task.title,
+              ...task.acceptanceCriteria
+                .filter((criterion) => criterion.text !== task.title)
+                .map((criterion) => 'Acceptance: ' + criterion.text),
+            ]),
+            ...(scope.requireIndependentReview ? ['Independent Verify runner required.'] : []),
+            ...scope.constraints,
+            ...scope.binding.repositories.map(
+              (repo) =>
+                repo.repositoryId +
+                ' @ ' +
+                repo.branch +
+                ' ' +
+                repo.head +
+                ' — ' +
+                (scope.writeScopes
+                  .filter((item) => item.repositoryId === repo.repositoryId)
+                  .flatMap((item) => item.paths)
+                  .join(', ') || 'read only'),
+            ),
+          );
+        }
         const documents = planningReview.materials.documents;
         const language =
           input.language ??
           (documents.some((file) => /[\u3400-\u9fff]/u.test(file.summary)) ? 'zh' : 'en');
         messageMarkdown = planningMessageMarkdown(planningReview, {
-          phase: approvalPhase,
+          phase: phase === 'shape' ? 'shape' : approvalPhase,
+          ...(scope ? { scopeReview: review.slice(planningReview.review.length) } : {}),
           ...(lifecycle.mode === 'hotfix' ? { hotfix: true } : {}),
           changeId: view.changeId,
           language,
@@ -387,6 +421,7 @@ export class LifecycleHumanDecisions {
         materials: same
           ? {
               request: approval.decisionRequest,
+              ...(lifecycle.scope ? { scope: lifecycle.scope } : {}),
               ...planningReview?.materials,
               specificationRoot: approval.snapshot.specificationRoot,
               ...(phase === 'design' && lifecycle.strategyProposal
@@ -408,15 +443,17 @@ export class LifecycleHumanDecisions {
           : { historical: true },
         choices: same ? approval.decisionRequest.options : [],
         selectedIsolation:
-          phase === 'open'
-            ? ((currentRequest ? lifecycle.workspaceIntent?.isolation : undefined) ??
-              (
-                observations.find(
-                  (observation) => observation.kind === 'open-workspace-intent-selected',
-                )?.intent as { isolation?: ExecutionIsolation } | undefined
-              )?.isolation ??
-              null)
-            : null,
+          phase === 'shape'
+            ? (lifecycle.workspaceIntent?.isolation ?? null)
+            : phase === 'open'
+              ? ((currentRequest ? lifecycle.workspaceIntent?.isolation : undefined) ??
+                (
+                  observations.find(
+                    (observation) => observation.kind === 'open-workspace-intent-selected',
+                  )?.intent as { isolation?: ExecutionIsolation } | undefined
+                )?.isolation ??
+                null)
+              : null,
       });
     } else {
       if (currentRequest && wait) {
@@ -522,7 +559,7 @@ export class LifecycleHumanDecisions {
     if (
       recovery.continuation !== 'ask' ||
       wait.presentationHost === 'other' ||
-      !/^(open|design)-approval:/u.test(wait.waitId)
+      !/^(shape|open|design)-approval:/u.test(wait.waitId)
     )
       return recovery;
     const input = { runId, requestId: wait.requestId, proposalHash: wait.proposalDigest };
@@ -721,7 +758,7 @@ export class LifecycleHumanDecisions {
         throw new Error('Human Decision cannot replace the already selected isolation');
     } else if (input.isolation !== undefined)
       throw new Error('Isolation is not applicable to this Human Decision');
-    if (view.decisionKind.startsWith('specification-'))
+    if (view.decisionKind === 'specification-open' || view.decisionKind === 'specification-design')
       await this.ports.planning.assertCurrentProposal(
         view.changeId,
         view.phase as 'open' | 'design',

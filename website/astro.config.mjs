@@ -51,7 +51,7 @@ export default defineConfig({
           label: '开始和继续工作',
           items: [
             { label: '完成一次 Change', slug: 'workflow/change' },
-            { label: '使用 Hotfix', slug: 'workflow/hotfix' },
+            { label: '修复已知缺陷', slug: 'workflow/hotfix' },
             { label: '核对各仓交付', slug: 'workflow/deliver' },
             { label: '看桌面与诊断', slug: 'team/dashboard' },
             { label: '找回进度与排查', slug: 'workflow/recover' },
@@ -61,7 +61,7 @@ export default defineConfig({
           label: '团队维护者',
           items: [
             { label: '升级 CLI、Workspace 与 Skill', slug: 'team/refresh-guides' },
-            { label: '要求测试通过', slug: 'team/verify' },
+            { label: '配置团队审查', slug: 'team/verify' },
             { label: '添加审查规则', slug: 'team/skills' },
             { label: '在 SigNoz 看趋势', slug: 'team/observability' },
           ],

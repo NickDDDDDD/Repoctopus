@@ -58,6 +58,11 @@ export interface DeliveryTelemetryPort {
 }
 
 export interface DeliveryGitPort {
+  observeSource?(
+    repository: RepositorySnapshot,
+    remote: string,
+    branch: string,
+  ): Promise<string | null>;
   checkpoint(
     repository: RepositorySnapshot,
     intent: DeliveryRepositoryIntent,
@@ -67,6 +72,7 @@ export interface DeliveryGitPort {
     repository: RepositorySnapshot,
     intent: DeliveryRepositoryIntent,
     policy: DeliveryPolicy,
+    observation?: 'current-checkout',
   ): Promise<DeliveryRepositoryFacts>;
   push(
     repository: RepositorySnapshot,

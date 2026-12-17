@@ -4,7 +4,7 @@
   "title": "Repoctopus shared Workspace configuration",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "workspace", "repositories", "profiles"],
+  "required": ["apiVersion", "kind", "workspace", "repositories"],
   "properties": {
     "apiVersion": {
       "const": "repoctopus/v1alpha1"
@@ -47,6 +47,8 @@
       }
     },
     "profiles": {
+      "deprecated": true,
+      "description": "Legacy Runs only. Move team checks to lifecycle.skillBindings targeting evidence.verify.",
       "type": "array",
       "items": {
         "type": "object",

@@ -506,6 +506,15 @@ if (
   }
   const dshBaseline = upstreamBaselines.upstreams.find((entry) => entry.id === 'dsh');
   const cometBaseline = upstreamBaselines.upstreams.find((entry) => entry.id === 'comet');
+  const openSpec = upstreamBaselines.upstreams.find((entry) => entry.id === 'openspec');
+  if (
+    !openSpec ||
+    openSpec.pinnedTag !== 'v' + openSpec.version ||
+    openSpec.version !== packageJson.dependencies['@fission-ai/openspec'] ||
+    openSpec.version !== packageLock.packages['node_modules/@fission-ai/openspec']?.version
+  ) {
+    findings.push('OpenSpec baseline disagrees with package or lockfile');
+  }
   if (
     dshBaseline?.pinnedTagCommit !== dshAdoption.upstream.commit ||
     dshBaseline?.pinnedTagCommit !== cordisManifest.upstream.commit

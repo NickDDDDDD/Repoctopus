@@ -1,20 +1,20 @@
 import type { SkillUsageSnapshot } from '../skill/types.js';
 import type { EffectiveWorkSkillComposition } from '../skill/composition.js';
 import type { ChangeLifecycleDefinition, WorkDescriptor } from './transition.js';
-import { assertVerificationInput, type VerificationInput } from './verification-input.js';
+import { assertVerificationBinding, type VerificationBinding } from './verification-input.js';
 import { materializeLifecycleWorkBinding } from './work-definition.js';
 
 export function createVerifyWork(facts: {
   definition: ChangeLifecycleDefinition;
   checkEpoch: number;
-  verification: VerificationInput;
+  verification: VerificationBinding;
   actionSkill: SkillUsageSnapshot;
   augmentationSkills: readonly SkillUsageSnapshot[];
   skillComposition?: EffectiveWorkSkillComposition;
   workspaceRepositoryId: string;
   repositoryIds: readonly string[];
 }): WorkDescriptor {
-  assertVerificationInput(facts.verification);
+  assertVerificationBinding(facts.verification);
   const binding = materializeLifecycleWorkBinding({
     definition: facts.definition,
     kind: 'evidence.verify',

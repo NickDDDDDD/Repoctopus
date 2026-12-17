@@ -11,10 +11,22 @@ import {
 } from './projection-view.js';
 import {
   CHANGE_PHASES,
-  CHANGE_RUN_STATUSES,
+  LEGACY_PHASES,
+  TASK_PHASES,
   type ChangePhase,
-  type RunStatus,
 } from '../change-lifecycle/transition.js';
+import {
+  archiveAgentHost,
+  archiveCodeLines,
+  nonnegativeCount,
+  type ArchiveChangeMetrics,
+} from '../telemetry/archive-change-metrics.js';
+import {
+  isObservedRunStatus,
+  isRecoveryHandoff,
+  MANUALLY_ENDED,
+  type ObservedRunStatus,
+} from './recovery-transitions.js';
 import type {
   ObservationBuildAction,
   ObservationEnvelope,
@@ -43,6 +55,8 @@ export const PROJECTION_BUILD_ACTIONS = [
 
 export type ProjectedTimelineState =
   | 'not-reported'
+  | 'skipped'
+  | 'manually_ended'
   | 'pending'
   | 'running'
   | 'waiting'
@@ -62,12 +76,13 @@ export type DashboardDisplayState =
   | 'waiting'
   | 'rework'
   | 'blocked'
+  | 'manually_ended'
   | 'complete'
   | 'failed';
 
 export interface ProjectedLifecycle {
   phase: ChangePhase;
-  status: RunStatus;
+  status: ObservedRunStatus;
   decisionId: string | null;
   reason: string | null;
   rework: boolean;
@@ -187,7 +202,7 @@ export interface ProjectedEvidence {
 
 export interface ProjectedRecovery {
   eventId: string;
-  kind: 'fallback' | 'recovery';
+  kind: 'fallback' | 'recovery' | 'handoff';
   fromPhase: ChangePhase | null;
   toPhase: ChangePhase | null;
   packageId: string | null;
@@ -248,6 +263,7 @@ export interface ProjectedHealth {
 }
 
 export interface ProjectedChange {
+  archiveMetrics?: ArchiveChangeMetrics;
   branchHandoff?: BranchHandoff[];
   diagnostics?: ProjectedRunDiagnostics;
   workspaceId: string;
@@ -311,7 +327,7 @@ export function changeProjectionView(snapshot: ChangeProjectionSnapshot): Change
     changes: structuredClone(snapshot.changes).map((change) => {
       if (
         !change.lifecycle &&
-        (change.displayState === 'complete' || change.displayState === 'failed')
+        ['complete', 'failed', MANUALLY_ENDED].includes(change.displayState)
       ) {
         change.displayState = 'sparse';
       }
@@ -348,8 +364,8 @@ function emptyHealth(): ProjectedHealth {
   };
 }
 
-function emptyPhases(): ProjectedPhase[] {
-  return CHANGE_PHASES.map((phase) => ({
+function emptyPhases(phases: readonly ChangePhase[] = LEGACY_PHASES): ProjectedPhase[] {
+  return phases.map((phase) => ({
     phase,
     state: 'not-reported',
     attempts: [],
@@ -433,6 +449,7 @@ function resultState(value: string | null): ProjectedTimelineState | null {
     return 'completed';
   }
   if (['failed', 'failure', 'rejected', 'error'].includes(value)) return 'failed';
+  if (value === MANUALLY_ENDED) return MANUALLY_ENDED;
   if (value === 'blocked') return 'blocked';
   if (value === 'waiting' || value === 'ask' || value === 'wait') return 'waiting';
   if (value === 'pending') return 'pending';
@@ -461,7 +478,7 @@ function updateAttempt(
     current.state = state;
     current.lastObservedAt = observedAt;
   }
-  if (state === 'completed' || state === 'failed' || state === 'rework') {
+  if (['completed', 'failed', 'rework', 'skipped', MANUALLY_ENDED].includes(state)) {
     current.exitedAt = observedAt;
   }
   return current;
@@ -478,21 +495,30 @@ function phaseIndex(phase: ChangePhase): number {
 function projectPhases(change: ProjectedChange, envelope: ObservationEnvelope): void {
   const targetPhase = envelope.correlation.phase ?? null;
   if (targetPhase === null) return;
-  const target = change.phases.find((candidate) => candidate.phase === targetPhase)!;
+  const target = change.phases.find((candidate) => candidate.phase === targetPhase);
+  if (!target) return;
   const fromPhase = changePhase(stringAttribute(envelope.attributes, 'fromPhase'));
   const fallback =
     stringAttribute(envelope.attributes, 'observationKind')?.includes('fallback') === true ||
     (fromPhase !== null && phaseIndex(fromPhase) > phaseIndex(targetPhase));
 
   if (envelope.eventType === 'change.lifecycle.transitioned' && fromPhase !== null) {
-    const from = change.phases.find((candidate) => candidate.phase === fromPhase)!;
+    const from = change.phases.find((candidate) => candidate.phase === fromPhase);
+    if (!from) return;
+    const handoff = isRecoveryHandoff(envelope.attributes.transitionId, targetPhase);
+    if (handoff && fromPhase === 'build' && targetPhase === 'archive') {
+      const verify = change.phases.find((item) => item.phase === 'verify');
+      if (verify && verify.attempts.length === 0) verify.state = 'skipped';
+    }
     const fromAttempt = from.attempts.at(-1)?.attempt ?? 1;
     const leavingState: ProjectedTimelineState =
       fromPhase === targetPhase
         ? (resultState(stringAttribute(envelope.attributes, 'fromStatus')) ?? 'running')
-        : fallback
-          ? 'rework'
-          : 'completed';
+        : handoff
+          ? 'skipped'
+          : fallback
+            ? 'rework'
+            : 'completed';
     updateAttempt(from.attempts, fromAttempt, leavingState, envelope.observedAt);
     from.state = leavingState;
     from.latestObservedAt = envelope.observedAt;
@@ -668,7 +694,8 @@ function projectBuildAction(change: ProjectedChange, envelope: ObservationEnvelo
     envelope.correlation.buildAction ??
     (envelope.correlation.workId !== undefined ? change.buildAction : null);
   if (actionName === null) return;
-  const action = change.buildActions.find((candidate) => candidate.action === actionName)!;
+  const action = change.buildActions.find((candidate) => candidate.action === actionName);
+  if (!action) return;
   const attempt = envelope.correlation.attempt ?? action.attempts.at(-1)?.attempt ?? 1;
   const state = fallback
     ? 'rework'
@@ -873,12 +900,15 @@ function projectRecovery(change: ProjectedChange, envelope: ObservationEnvelope)
     (fromPhase !== null &&
       envelope.correlation.phase !== undefined &&
       phaseIndex(fromPhase) > phaseIndex(envelope.correlation.phase));
-  if (!fallback && envelope.correlation.recovery === undefined) return;
+  const handoff =
+    envelope.eventType === 'change.lifecycle.transitioned' &&
+    isRecoveryHandoff(envelope.attributes.transitionId, envelope.correlation.phase);
+  if (!handoff && !fallback && envelope.correlation.recovery === undefined) return;
   if (change.recoveries.some((candidate) => candidate.eventId === envelope.identity.eventId))
     return;
   change.recoveries.push({
     eventId: envelope.identity.eventId,
-    kind: fallback ? 'fallback' : 'recovery',
+    kind: handoff ? 'handoff' : fallback ? 'fallback' : 'recovery',
     fromPhase,
     toPhase: envelope.correlation.phase ?? null,
     packageId: envelope.correlation.packageId ?? null,
@@ -1071,6 +1101,7 @@ function displayState(
   freshness: ChangeProjectionSnapshot['freshness'],
 ): DashboardDisplayState {
   const lifecycle = change.lifecycle;
+  if (lifecycle?.status === MANUALLY_ENDED) return MANUALLY_ENDED;
   if (lifecycle?.status === 'failed') return 'failed';
   if (lifecycle?.status === 'completed') return 'complete';
   if (freshness.status === 'error') return 'error';
@@ -1116,17 +1147,36 @@ function projectLifecycle(change: ProjectedChange, envelope: ObservationEnvelope
     (isTransition ? stringAttribute(envelope.attributes, 'toStatus') : null) ??
     stringAttribute(envelope.attributes, 'healthStatus') ??
     (envelope.eventType === 'run.started' ? 'running' : null);
-  if (!CHANGE_RUN_STATUSES.includes(status as RunStatus)) return;
+  if (!isObservedRunStatus(status)) return;
   const from = changePhase(stringAttribute(envelope.attributes, 'fromPhase'));
   const previousPhase = change.lifecycle?.phase ?? change.phase;
   if (phase === 'archive' && status === 'completed') {
+    const { attributes } = envelope;
+    if (isTransition && attributes.transitionId === 'archive.completed') {
+      change.archiveMetrics = {
+        agentHost: archiveAgentHost(attributes.archiveAgentHost) ?? 'unknown',
+        codeLines:
+          attributes.archiveCodeLinesStatus === 'reported'
+            ? archiveCodeLines(
+                attributes.archiveCodeLinesAdded,
+                attributes.archiveCodeLinesDeleted,
+                attributes.archiveCodeLinesChanged,
+              )
+            : null,
+        totalTokens:
+          attributes.archiveTokenUsageStatus === 'reported' &&
+          nonnegativeCount(attributes.archiveTokensTotal)
+            ? attributes.archiveTokensTotal
+            : null,
+      };
+    }
     const branches = handoffBranches(envelope.desktopDiagnostics?.branchHandoff);
     if (branches.length) change.branchHandoff = branches;
   }
   const waiting = status === 'waiting';
   change.lifecycle = {
     phase,
-    status: status as RunStatus,
+    status,
     decisionId: waiting ? (envelope.correlation.decisionId ?? null) : null,
     reason:
       stringAttribute(envelope.attributes, 'healthReason') ??
@@ -1135,7 +1185,8 @@ function projectLifecycle(change: ProjectedChange, envelope: ObservationEnvelope
       status === 'running' && isTransition && from !== null && phaseIndex(from) > phaseIndex(phase),
     observedAt: envelope.observedAt,
   };
-  if (previousPhase !== phase) {
+  if (status === MANUALLY_ENDED) change.workspaceReconciliationRequired = false;
+  if (previousPhase !== phase || status === MANUALLY_ENDED) {
     change.currentWork = null;
     change.buildAction = null;
   }
@@ -1208,6 +1259,7 @@ function projectChange(
 ): ProjectedChange | undefined {
   const change = current ?? createProjectedChange(envelope);
   if (change === undefined || envelope.identity.sequence < change.latestSequence) return change;
+  if (change.lifecycle?.status === MANUALLY_ENDED) return change;
   change.observedFreshness = explicitFreshness(envelope) ?? 'live';
   if (
     envelope.eventType === DELEGATION_ACTIVITY_EVENT ||
@@ -1224,10 +1276,24 @@ function projectChange(
   change.bindingRevalidations ??= [];
   const value = <T>(next: T | undefined, previous: T | null): T | null =>
     next === undefined ? previous : next;
+  if (
+    (envelope.correlation.phase === 'shape' || envelope.attributes.fromPhase === 'shape') &&
+    !change.phases.some(({ phase }) => phase === 'shape')
+  ) {
+    const reported = change.phases;
+    change.phases = emptyPhases(TASK_PHASES).map(
+      (item) => reported.find((previous) => previous.phase === item.phase) ?? item,
+    );
+    change.buildActions = [];
+  }
   projectRunDiagnostics(change, envelope);
   projectLifecycle(change, envelope);
   change.phase = change.lifecycle?.phase ?? value(envelope.correlation.phase, change.phase);
-  if (envelope.correlation.phase === 'build' && change.phase === 'build') {
+  if (
+    change.buildActions.length &&
+    envelope.correlation.phase === 'build' &&
+    change.phase === 'build'
+  ) {
     change.buildAction = value(envelope.correlation.buildAction, change.buildAction);
   }
   change.status =

@@ -48,6 +48,26 @@ interface StoreListResult {
   stores?: Array<{ id?: unknown; root?: unknown }>;
 }
 
+export async function listOpenSpecStores(
+  process: SpecificationProcessPort,
+  workspace: string,
+  signal?: AbortSignal,
+) {
+  const listed = await process.execute(['store', 'list', '--json'], {
+    cwd: workspace,
+    ...(signal ? { signal } : {}),
+  });
+  if (listed.exitCode !== 0) {
+    throw new Error(`OpenSpec Store registry is unavailable: ${listed.stderr || listed.stdout}`);
+  }
+  const stores = parseJson<StoreListResult>(listed.stdout, 'OpenSpec Store list').stores ?? [];
+  return stores.flatMap((store) =>
+    typeof store.id === 'string' && typeof store.root === 'string'
+      ? [{ id: store.id, root: store.root }]
+      : [],
+  );
+}
+
 interface DoctorResult {
   root?: { path?: unknown; healthy?: unknown };
   status?: Array<{ code?: unknown }>;
@@ -180,16 +200,7 @@ export class OpenSpecStoreRegistration implements OpenSpecStoreRegistrationPort 
 
   async inspect(input: { storeId: string; workspace: string }): Promise<OpenSpecRootEvidence> {
     const workspace = await realpath(input.workspace);
-    const listed = await this.process.execute(['store', 'list', '--json'], { cwd: workspace });
-    if (listed.exitCode !== 0) {
-      throw new Error(`OpenSpec Store registry is unavailable: ${listed.stderr || listed.stdout}`);
-    }
-    const stores = parseJson<StoreListResult>(listed.stdout, 'OpenSpec Store list').stores ?? [];
-    const listedStores = stores.flatMap((store) =>
-      typeof store.id === 'string' && typeof store.root === 'string'
-        ? [{ id: store.id, root: store.root }]
-        : [],
-    );
+    const listedStores = await listOpenSpecStores(this.process, workspace);
     const registrations = await Promise.all(
       listedStores.map(async (store) => ({
         ...store,

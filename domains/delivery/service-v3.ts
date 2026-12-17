@@ -214,7 +214,9 @@ export class DeliveryServiceV3 {
 
   async publishArchive(
     options: DeliveryV3Preparation & {
+      assertRecoveryReview?: (reviewId: string) => Promise<void>;
       confirmGitHandoff?: boolean;
+      observation?: 'current-checkout';
       expectedRepositoryHeads: Readonly<Record<string, string>>;
       authorizeBusinessEffect?: (facts: {
         repositoryId: string;
@@ -228,10 +230,22 @@ export class DeliveryServiceV3 {
     if (options.policy.publication.provider !== 'git' && !options.confirmGitHandoff)
       throw new Error('Frozen MR plan requires --confirm-git-handoff before Archive publication');
     this.validate(options.intent, options.policy);
-    await this.evidence.assertSatisfied(
-      options.evidenceBundleIds,
-      options.evidenceCompositionDigest ?? this.compositionDigest,
-    );
+    // A recovery review is a separate, Run-bound report. Never look it up
+    // as an ordinary Verify bundle or accept a caller-supplied ID by itself.
+    if (options.assertRecoveryReview) {
+      const [reviewId] = options.evidenceBundleIds;
+      if (
+        options.evidenceBundleIds.length !== 1 ||
+        !/^(?:recovery|review)-[a-f0-9]{64}$/u.test(reviewId ?? '')
+      )
+        throw new Error('Archive requires exactly one recovery review');
+      await options.assertRecoveryReview(reviewId!);
+    } else {
+      await this.evidence.assertSatisfied(
+        options.evidenceBundleIds,
+        options.evidenceCompositionDigest ?? this.compositionDigest,
+      );
+    }
     const repositories = selectedRepositories(options.project, options.intent);
     const priorJournal = await this.publicationJournal.load(options.runId);
     const facts: BusinessDeliveryFactsV3[] = [];
@@ -245,6 +259,7 @@ export class DeliveryServiceV3 {
         repositories.get(delivery.deliveryId)!,
         businessIntent(delivery),
         options.policy,
+        ...(options.observation ? ([options.observation] as const) : []),
       );
       const priorItem = priorJournal?.items.find(
         (item) => item.intent.deliveryId === delivery.deliveryId,
@@ -317,18 +332,14 @@ export class DeliveryServiceV3 {
     };
     const authorize = async (item: PublicationJournalItemIntent) => {
       if (!options.authorizeBusinessEffect) return;
-      const { delivery, repository } = resolve(item);
+      const { repository, push } = resolve(item);
       try {
-        const current = await this.git.inspect(
-          repository,
-          businessIntent(delivery),
-          options.policy,
-        );
+        // Authorize exactly the target that push must check again before writing.
         await options.authorizeBusinessEffect({
           repositoryId: repository.id,
           sourceBranch: item.sourceBranch,
           head: item.expectedOid,
-          targetHead: current.remoteTargetOid,
+          targetHead: push.expectedRemoteTargetOid,
         });
       } catch (error) {
         throw new PublicationNotAppliedError(
@@ -345,6 +356,8 @@ export class DeliveryServiceV3 {
     const adapter: PublicationItemExecutor = {
       observePush: async (item) => {
         const { delivery, repository } = resolve(item);
+        if (this.git.observeSource)
+          return this.git.observeSource(repository, item.remote, item.sourceBranch);
         return (await this.git.inspect(repository, businessIntent(delivery), options.policy))
           .remoteSourceOid;
       },
@@ -363,6 +376,15 @@ export class DeliveryServiceV3 {
       changeId: options.intent.changeId,
       runId: options.runId,
       items,
+      ...(options.observation === 'current-checkout' && !priorJournal
+        ? {
+            observedSources: new Map(
+              facts.flatMap((f) =>
+                f.remoteSourceOid ? [['business:' + f.deliveryId, f.remoteSourceOid] as const] : [],
+              ),
+            ),
+          }
+        : {}),
       confirmGitHandoff: options.confirmGitHandoff === true,
     });
     const receipts: ArchivePublicationReceipt[] = [];

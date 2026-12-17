@@ -45,7 +45,7 @@ CLI / IDE / API Application Plugin
 公共入口都必须经 App Boot。当前已切换的真实调用链为：
 
 ```text
-run start/status/next/verify/record/resume/archive-*
+run start/status/next/verify/record/resume/archive/archive-*
 CLI → App Boot → CommandRouter → run.* Contributor → WorkflowRuns Service
 
 evidence plan/run/status/resume/inspect/clean
@@ -58,7 +58,7 @@ project detect/prepare/review 与 browser/provenance 维护
 CLI → App Boot → CommandRouter → 对应 Contributor → ProjectOnboarding 或 BrowserMaintenance Service
                    detect → 显式 scan root → Git Project Provider
 
-run archive-prepare / archive-publish
+run archive 本地归档，历史 Run 仍可分步执行 run archive-prepare / archive-publish
 CLI → App Boot → WorkflowRuns → isolated Specification close
                                 → Business Publication Journal
                                 → Specification prepared/committed/pushed/completed Journal
@@ -97,7 +97,9 @@ Build Configure 在冻结 Binding 前按仓库输入策略检查所有登记 che
 4. Outcome 必须匹配 invocation、Host、packet 和原 claim；成功的 Build Host 回报先成为 pending submission。Runtime 按注册的 Configure、Plan、Execute、Check 处理器完成 result schema、领域语义与当前 Validator 后，使用一个 guarded commit 重新核对 Work、claim、attempt、checkEpoch、invocation、submission、candidate 和 stable input digest，并一次绑定 accepted submission、Host/Action Outcome、Receipt 与 validation record。Action Store 中提前幂等保存但未被该 commit 绑定的 Receipt 没有执行权，Agent 不能直接改 phase。
 5. Runtime 在同一响应选择下一 continuation。`auto_transition` 只决定客户端是否继续拉取下一项，不改变 transition 合法性。
 
-Build phase 在该执行链内固定使用 `Configure → Plan → Plan Evidence → Execute → Check`。Configure 冻结 Runner 提供的多仓 checkout binding、Host 能力、`autonomous|subagent-driven-development`、`tdd|direct` 和 standard review；Runtime 不创建 checkout。Plan 把 OpenSpec Tasks 投影为有界 Work Packages，但不建立第二套规格或 ticket 权威。Plan Evidence 可以按 definition 风险策略自动接受或建立 Human Decision。Execute 只处理当前 package；Check 汇总全部 completion、Task acceptance、测试、独立 review 和仓库事实后，Runtime 才能进入 Verify。
+`tasks-v1` 的 Shape 和 Build 消费 OpenSpec Tasks 与用户批准的范围，Agent 在约束内自行实施。CLI 从当前 Run 投影生成填写模板。`--auto` 只让 Runtime 在同一 Work 和 checkEpoch 内处理候选提交和逐项验收，遇到相同执行状态、授权边界或新 Work 时停止。这样进程中断后仍可从已保存的结果恢复，无需另存客户端阶段或调用脚本。详见 [新 Run 操作顺序](task-flow.md)。
+
+旧 Run 的 Build 为保留原有审批与执行回执，继续使用 `Configure → Plan → Plan Evidence → Execute → Check`。Configure 冻结 Runner 提供的多仓 checkout binding、Host 能力、`autonomous|subagent-driven-development`、`tdd|direct` 和 standard review；Runtime 不创建 checkout。Plan 把 OpenSpec Tasks 投影为有界 Work Packages，但不建立第二套规格或 ticket 权威。Plan Evidence 可以按 definition 风险策略自动接受或建立 Human Decision。Execute 只处理当前 package；Check 汇总全部 completion、Task acceptance、测试、独立 review 和仓库事实后，Runtime 才能进入 Verify。
 
 受管子代理不会创建并列 Run 或并行 `currentWork`。具有 `subagent.dispatch.attested` 的协调 Host 在父 invocation 下返回 package-bound delegation receipts；Runtime 校验 execution identity、role、结果和父调用，再把它们写入同一 Trajectory。Autonomous Host 返回 delegation receipt 会被拒绝。
 
@@ -105,7 +107,17 @@ Intent 与 Receipt 独立保存在 `.repoctopus/actions/`，但 `RunState.workEx
 
 Project Snapshot reconciliation 区分内容变化和身份变化。HEAD/worktree 内容变化只触发阶段 authority 的精确失效与重验；仓库集合、Project/root、path、remote、branch、拓扑或 diagnostics 等身份变化才设置全局 reconciliation blocker。这样正常提交不会把同一 Change 误判为换了项目，同时真正的执行边界漂移仍然 fail closed。
 
+## 归档时的仓库读取
+
+1.3.0 通过创建 Run 时保存的 localArchive 标志选择本地归档，缺失标志的旧 Run 沿用原发布和恢复语义。正常路径只读取一次各仓绑定并核对候选 HEAD、分支、当前复核和批准的 Shape。用 Shape 基线与候选的本地差异统计行数，保留 Agent 与 token 指标。归档阶段不访问远端。
+
+OpenSpec 在独立临时目录中执行官方归档并校验规格和 Store。只将已验证的文件差异写回 Workspace，先写目的文件，再移除原活动文件。中断后按原 Run 与复核恢复，若同一路径出现第三种内容则停止。未授权的业务文件、无关改动和暂存区保持原样。
+
+本地归档以 archive.completed 记录结果。Git 交付信息是给 Agent 的逐仓指引，缺少外部授权时保留当前目录。旧发布执行器与日志仅处理原协议。这样远端故障不会卡住已验收的本地规格，也不会把未发生的推送记录为成功。
+
 ## Evidence 与 Gate
+
+新 Change 的 Verify 仅创建审查任务。Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。团队 Skill 和内置方法使用相同的上下文装配机制。候选、配置或范围变动会使原有审查失效。下述机器执行协议仅用于历史 Run 和独立 Evidence 工具。
 
 Evidence 保持 Attempt、Node Journal、Receipt、Artifact、Bundle 与 Gate Projection 的独立生命周期。Evidence Provider 不能写 Run。WorkflowRuns 在持有 RunStore 转换锁时重新核对 Gate 的 `runId`、`actionId`、`stepId`、`stateVersion`、Profile、多仓输入指纹、freshness 和 trust，然后把接受的 Bundle 与下一状态一同提交。
 

@@ -71,7 +71,17 @@ try {
   await writeFile(evidenceFile, JSON.stringify(receipt, null, 2) + '\n');
   const input = process.argv[2];
   const hotfixUpgrade = process.argv[3] === '--hotfix-upgrade';
-  const hotfix = process.argv[3] === '--hotfix' || hotfixUpgrade;
+  const scenario = process.argv[3];
+  const tasks = ['--tasks-full', '--tasks-hotfix'].includes(scenario);
+  const recover = [
+    '--recover-verify',
+    '--recover-archive',
+    '--recover-end',
+    '--recover-submitted',
+  ].includes(scenario)
+    ? scenario.slice('--recover-'.length)
+    : null;
+  const hotfix = ['--hotfix', '--tasks-hotfix'].includes(scenario) || hotfixUpgrade || !!recover;
   const archiveUpgrade = process.argv[3] === '--archive-upgrade';
   const gitPublication = process.argv[3] === '--git-publication';
   const upgrade = process.argv[3] === '--design-upgrade';
@@ -79,7 +89,7 @@ try {
   const revisedDesign = process.argv[3] === '--revised-design';
   assert(
     input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--archive-upgrade <v1.1.0.tgz>|--worktree|--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
+    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--tasks-full|--tasks-hotfix|--recover-verify <v1.2.0.tgz>|--recover-archive <v1.2.0.tgz>|--recover-end <v1.2.0.tgz>|--recover-submitted <v1.2.0.tgz>|--archive-upgrade <v1.1.0.tgz>|--worktree|--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
   );
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
@@ -113,6 +123,17 @@ try {
   const bridgeRoot = await installPackage('installation', archive);
   let packageRoot = bridgeRoot;
   let releaseRoot;
+  if (recover) {
+    assert(process.argv[4]?.endsWith('.tgz'), 'Supply the official repoctopus 1.2.0 tarball');
+    const old = path.resolve(process.argv[4]);
+    const source = await describeFile(path.dirname(old), path.basename(old));
+    assert.notEqual(source.digest, receipt.candidate.digest);
+    packageRoot = await installPackage('legacy', old);
+    const pkg = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
+    assert.equal(pkg.name, 'repoctopus');
+    assert.equal(pkg.version, '1.2.0');
+    receipt.releases = [source];
+  }
   if (archiveUpgrade) {
     const old = path.resolve(process.argv[4]);
     const source = await describeFile(path.dirname(old), path.basename(old));
@@ -183,6 +204,8 @@ try {
       root,
       evidence: path.join(root, 'evidence'),
       packageRoot,
+      tasks,
+      ...(recover ? { recover, candidateRoot: bridgeRoot } : {}),
       ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
       ...(archiveUpgrade ? { archiveRoot: bridgeRoot } : {}),
       ...(buildUpgrade ? { resumeRoot: bridgeRoot } : {}),
@@ -191,7 +214,10 @@ try {
       hotfixUpgrade,
       gitPublication,
       revisedDesign,
-      hostReview: process.argv[3] === '--host-review',
+      hostReview:
+        process.argv[3] === '--tasks-hotfix' ||
+        process.argv[3] === '--host-review' ||
+        recover === 'archive',
       ...ready,
     }),
   );
@@ -221,7 +247,21 @@ try {
       { cwd: root, timeout: 900_000 },
     );
     stage = 'verify-receipt';
-    if (revisedDesign) {
+    if (tasks || recover) {
+      const result = JSON.parse(
+        await readFile(path.join(root, 'evidence', 'comparison.json'), 'utf8'),
+      );
+      assert.equal(result.scenario, scenario.slice(2));
+      assert.equal(
+        result.finalStatus,
+        recover === 'end' || recover === 'submitted' ? 'manually_ended' : 'completed',
+      );
+      assert.deepEqual(
+        await describeFile(path.dirname(archive), path.basename(archive)),
+        receipt.candidate,
+      );
+      Object.assign(receipt, result, { status: 'passed' });
+    } else if (revisedDesign) {
       const reviewed = JSON.parse(
         await readFile(path.join(root, 'evidence', 'design-revision.json'), 'utf8'),
       );

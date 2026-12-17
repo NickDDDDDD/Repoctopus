@@ -155,7 +155,13 @@ describe('CLI preflight', () => {
     },
     {
       args: ['run', 'decide', '--run', 'sample', '--proposal-hash', 'old'],
-      message: 'Missing required option: --interaction-ref',
+      message:
+        'Missing required option: --phase, --decision-kind, --request-id, --choice, --channel, --interaction-ref',
+    },
+    {
+      args: ['run', 'work-outcome'],
+      message:
+        'Missing required option: --run, --status, --submission-id, --invocation-id, --host-id, --packet-digest, --summary',
     },
   ] as const)(
     'rejects invalid input before composition and persistence',

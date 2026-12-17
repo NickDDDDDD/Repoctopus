@@ -1,10 +1,13 @@
+import * as runner from '../platform/process/execute.js';
+import { inspectExecutionCheckout } from '../platform/git/execution-workspace.js';
 import { execFile } from 'node:child_process';
 import { mkdir, open, readFile, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  inspectRepository,
   probeProject,
   normalizeRemoteIdentity,
   repositoryCheckoutIdentity,
@@ -21,6 +24,50 @@ const execFileAsync = promisify(execFile);
 afterEach(async () => Promise.all(cleanup.splice(0).map(removeTemporaryDirectory)));
 
 describe('multi-repository project probe', () => {
+  it('batches Git identity reads and re-observes commits, dirty state and linked ownership', async () => {
+    const root = await temporaryDirectory('rp-probe-batch-');
+    cleanup.push(root);
+    const repo = await createGitRepository(root, 'project with spaces');
+    const git = (...args: string[]) => execFileAsync('git', args, { cwd: repo });
+    const spy = vi.spyOn(runner, 'execute');
+    try {
+      const snapshot = await inspectRepository(repo);
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(4);
+      spy.mockClear();
+      expect(await inspectExecutionCheckout(repo)).toMatchObject({
+        head: snapshot!.head,
+        branch: 'main',
+        worktreeId: null,
+      });
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(3);
+      await writeFile(path.join(repo, 'new.txt'), 'added');
+      expect((await inspectRepository(repo))!.worktree.dirty).toBe(true);
+      await git('add', 'new.txt');
+      await git('commit', '-m', 'new revision');
+      const linked = path.join(root, 'linked path');
+      await git('worktree', 'add', '-b', 'linked-branch', linked);
+      const checkout = await inspectExecutionCheckout(linked);
+      expect(checkout.branch).toBe('linked-branch');
+      expect(checkout.worktreeId).toBeTruthy();
+      expect(checkout.head).not.toBe(snapshot!.head);
+      expect((await inspectRepository(repo))!.head).toBe(checkout.head);
+      await git('checkout', '--detach');
+      expect((await inspectRepository(repo))!.branch).toBeNull();
+      await expect(inspectExecutionCheckout(repo)).rejects.toThrow();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it('rejects an unborn repository and never treats a nested directory as its root', async () => {
+    const root = await temporaryDirectory('rp-probe-unborn-');
+    cleanup.push(root);
+    await execFileAsync('git', ['init', '--initial-branch=main'], { cwd: root });
+    const nested = path.join(root, 'nested');
+    await mkdir(nested);
+    expect(await inspectRepository(nested)).toBeNull();
+    await expect(inspectRepository(root)).rejects.toThrow(/no HEAD commit/);
+    await expect(inspectExecutionCheckout(root)).rejects.toThrow();
+  });
   it('discovers only direct sibling repositories without writing to them', async () => {
     const root = await temporaryDirectory('repoctopus-probe-');
     cleanup.push(root);

@@ -243,20 +243,6 @@ describe('public Change Run Desktop activation', () => {
             kind: 'RepoctopusWorkspace',
             workspace: { id: 'desktop-unavailable-e2e', repositoryId: 'workspace' },
             repositories: [{ id: 'workspace', path: '.' }],
-            profiles: [
-              {
-                id: 'verify',
-                nodes: [
-                  {
-                    id: 'check',
-                    type: 'command',
-                    repository: 'workspace',
-                    executable: process.execPath,
-                    args: ['-e', 'process.exit(0)'],
-                  },
-                ],
-              },
-            ],
             specificationProvider: {
               id: 'specification-openspec',
               store: { id: 'desktop-unavailable-e2e', repositoryId: 'workspace' },
@@ -365,20 +351,6 @@ describe('public Change Run Desktop activation', () => {
             kind: 'RepoctopusWorkspace',
             workspace: { id: 'desktop-e2e', repositoryId: 'workspace' },
             repositories: [{ id: 'workspace', path: '.' }],
-            profiles: [
-              {
-                id: 'verify',
-                nodes: [
-                  {
-                    id: 'check',
-                    type: 'command',
-                    repository: 'workspace',
-                    executable: process.execPath,
-                    args: ['-e', 'process.exit(0)'],
-                  },
-                ],
-              },
-            ],
             specificationProvider: {
               id: 'specification-openspec',
               store: { id: 'desktop-e2e', repositoryId: 'workspace' },

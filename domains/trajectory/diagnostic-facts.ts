@@ -1,7 +1,8 @@
+import { RECOVERY_TRANSITIONS } from './recovery-transitions.js';
 import type { ObservationEnvelope } from './observation.js';
 import type { ProjectedChange } from './projection.js';
 
-export const DIAGNOSTIC_PHASES = ['open', 'design', 'build', 'verify', 'archive'] as const;
+export const DIAGNOSTIC_PHASES = ['shape', 'open', 'design', 'build', 'verify', 'archive'] as const;
 export const DIAGNOSTIC_ACTIONS = [
   'revise-design',
   'revise-plan',
@@ -55,6 +56,7 @@ export const DIAGNOSTIC_REASONS = [
   'planning-invalid',
   'publication-incomplete',
   'migration-required',
+  'shape-approval',
   'open-approval',
   'design-approval',
   'workspace-intent',
@@ -88,6 +90,13 @@ const VERIFY_REASONS = [
   'evidence-observation-unavailable',
 ] as const;
 export const DIAGNOSTIC_TRANSITIONS = [
+  ...Object.values(RECOVERY_TRANSITIONS),
+  'shape-proposed',
+  'shape-approved',
+  'shape-revision',
+  'tasks-submitted',
+  'tasks-reviewed',
+  'tasks-rework',
   'verify.failed',
   'verify.retry',
   'verify.await-repair-decision',
@@ -204,7 +213,7 @@ export const DIAGNOSTIC_RECENT_LIMIT = 8;
 /** Upgrade from a compacted snapshot without claiming its receive history was complete. */
 export function diagnosticsFromSnapshot(change: ProjectedChange): ProjectedRunDiagnostics {
   const recoveryFact = (recovery: ProjectedChange['recoveries'][number]): DiagnosticFact => ({
-    kind: recovery.kind,
+    kind: recovery.kind === 'handoff' ? 'recovery' : recovery.kind,
     from: allowed(recovery.fromPhase, DIAGNOSTIC_PHASES),
     phase: allowed(recovery.toPhase, DIAGNOSTIC_PHASES),
     reason: allowed(recovery.findingKind, DIAGNOSTIC_REASONS),

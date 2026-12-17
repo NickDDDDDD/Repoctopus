@@ -23,6 +23,7 @@ import type {
   SpecificationApprovalMigrationPlan,
   SpecificationPlanningManifest,
 } from '../domains/specification/types.js';
+import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { SpecificationChangeMissingError } from '../domains/specification/types.js';
 import { FilePlanningApprovalStore } from '../platform/specification/file-planning-approval-store.js';
 
@@ -476,6 +477,53 @@ export class SpecificationPlanning extends Service {
         'strict-validation-failed',
         'Specification planning requires successful strict validation',
       );
+    }
+    // Reconstruct only the exact approved 1.14.3 identity. The new provider
+    // still owns validation. Never rewrite the source approval or accept new content.
+    const prior = current?.snapshot;
+    if (
+      manifest.semanticDigest !== input.expectedPlanningDigest &&
+      prior?.provider.id === 'openspec' &&
+      prior.provider.version === '1.14.3' &&
+      manifest.change.provider.id === 'openspec' &&
+      validation.changeId === input.changeId &&
+      validation.provider.id === manifest.change.provider.id &&
+      validation.provider.version === manifest.change.provider.version &&
+      validation.provider.protocolVersion === manifest.change.provider.protocolVersion &&
+      prior.approvalPhase === approvalPhase &&
+      manifest.change.provider.version === '2.4.1' &&
+      manifest.change.provider.protocolVersion === prior.provider.protocolVersion &&
+      prior.schema.schemaName === 'spec-driven' &&
+      manifest.schema.schemaName === prior.schema.schemaName &&
+      prior.changeDigest === manifest.change.changeDigest &&
+      prior.planningManifestDigest === input.expectedPlanningDigest &&
+      prior.buildStrategyDigest === input.buildStrategyDigest &&
+      !input.changeBranch &&
+      current?.status === 'approved' &&
+      current.decision?.decision === 'approve' &&
+      current.decision.approvalHash &&
+      current.decision.snapshotDigest === prior.digest
+    ) {
+      const change = { ...manifest.change, provider: prior.provider };
+      delete change.schemaName;
+      const original = createSpecificationPlanningManifest({
+        change,
+        schema: prior.schema,
+        specificationRoot: manifest.specificationRoot,
+      });
+      if (original.semanticDigest === prior.planningManifestDigest) {
+        assertSpecificationApprovalState(current);
+        return {
+          status: 'authorized',
+          observationKind: 'same',
+          invalidationKind: null,
+          planningDigest: original.semanticDigest,
+          reasonCode: 'authorized',
+          reason: 'Original OpenSpec approval matches current planning content',
+          evidenceDigests: [...evidenceDigests, prior.digest, current.decision.approvalHash],
+          snapshot: prior,
+        };
+      }
     }
     if (manifest.semanticDigest !== input.expectedPlanningDigest) {
       return invalid(

@@ -121,6 +121,12 @@ function createChangeInputs(input: {
     inputDigest: input.work.inputDigest,
     ...(input.work.openRepair ? { openRepair: input.work.openRepair } : {}),
     tasks: input.lifecycle.tasks ?? [],
+    ...(input.lifecycle.candidate && input.work.kind === 'evidence.verify'
+      ? {
+          candidate: input.lifecycle.candidate,
+          requireIndependentReview: !!input.lifecycle.scope?.requireIndependentReview,
+        }
+      : {}),
     workspaceIntent: input.lifecycle.workspaceIntent ?? null,
     strategyPreference: input.strategyPreference ?? null,
     strategyRevisionRequest: input.lifecycle.strategyRevisionRequest ?? null,

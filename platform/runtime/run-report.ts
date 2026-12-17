@@ -59,7 +59,7 @@ export interface ReportCandidate {
   incomplete: boolean;
 }
 
-const historical = new Set(['completed', 'failed', 'migration_required']);
+const historical = new Set(['completed', 'failed', 'manually_ended', 'migration_required']);
 
 function readRecord(source: LocalSource): Partial<RunState & Checkpoint> | undefined {
   if ('problem' in source) return;

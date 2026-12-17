@@ -116,7 +116,8 @@ export function classifyWorkContinuation(
     reason,
   });
 
-  if (input.runStatus === 'completed') return result('done', 'terminal');
+  if (input.runStatus === 'completed' || input.runStatus === 'manually_ended')
+    return result('done', 'terminal');
   if (input.lifecycle.waitCondition?.kind === 'human-decision') {
     return {
       ...result('ask', 'human-decision'),
@@ -269,7 +270,8 @@ export function projectLifecycleNextActions(
   snapshot: ChangeLifecycleSnapshot,
   continuation?: WorkExecutionRecovery,
 ): readonly ChangeNextAction[] {
-  if (['completed', 'failed', 'migration_required'].includes(snapshot.status)) return [];
+  if (['completed', 'failed', 'manually_ended', 'migration_required'].includes(snapshot.status))
+    return [];
   if (snapshot.phase === 'archive' && continuation?.reason === 'publication-checkpoint-stale')
     return [
       {
@@ -278,6 +280,26 @@ export function projectLifecycleNextActions(
         label: 'Refresh the authorized Archive publication preflight',
       },
     ];
+  if (snapshot.protocol === 'tasks-v1') {
+    if (snapshot.phase === 'shape')
+      return snapshot.waitCondition
+        ? [{ id: 'shape.decision', kind: 'decision', label: 'Confirm Shape scope and acceptance' }]
+        : [
+            {
+              id: 'shape.prepare',
+              kind: 'work',
+              label: 'Prepare OpenSpec artifacts and propose Shape scope',
+            },
+          ];
+    if (snapshot.phase === 'build')
+      return [
+        {
+          id: 'build.candidate',
+          kind: 'work',
+          label: 'Execute approved Tasks and submit candidate commits',
+        },
+      ];
+  }
   if (snapshot.phase === 'open') {
     if (snapshot.currentWork) {
       if (
@@ -373,6 +395,14 @@ export function projectLifecycleNextActions(
     ];
   }
   if (snapshot.phase === 'archive' && snapshot.currentWork === null) {
+    if (snapshot.localArchive)
+      return [
+        {
+          id: 'archive.local',
+          kind: 'work',
+          label: 'Archive the reviewed specification locally. Git delivery is separate.',
+        },
+      ];
     return [{ id: 'archive.prepare', kind: 'work', label: 'Prepare Archive Delivery input' }];
   }
   return [];

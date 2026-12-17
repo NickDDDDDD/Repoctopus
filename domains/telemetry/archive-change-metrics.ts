@@ -23,6 +23,19 @@ export function nonnegativeCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+export function archiveCodeLines(
+  added: unknown,
+  deleted: unknown,
+  changed: unknown,
+): ArchiveCodeLines | null {
+  return nonnegativeCount(added) &&
+    nonnegativeCount(deleted) &&
+    nonnegativeCount(changed) &&
+    changed === added + deleted
+    ? { added, deleted, changed }
+    : null;
+}
+
 export function parseArchiveTokenTotal(input: unknown, runId: string): number | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Change token usage must be a JSON object');

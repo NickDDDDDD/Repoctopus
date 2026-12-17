@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { Context } from '@deepseek-ai/cordis';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 
 import { bootApp, AppBootError } from '../app/boot/boot.js';
@@ -19,6 +19,7 @@ import {
   type SpecificationProcessPort,
 } from '../platform/specification/openspec-process.js';
 import { Specification, type SpecificationRoot } from '../services/specification.js';
+import { createPlanningSnapshot } from '../domains/specification/planning-approval.js';
 import { assertSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { SpecificationChangeMissingError } from '../domains/specification/types.js';
 import {
@@ -183,6 +184,113 @@ The system MUST add behavior.
 }
 
 describe('Specification authority', () => {
+  it('binds reviewed closure to the actual approved files without requesting authoring instructions', async () => {
+    const { workspace, process, specificationRoot } = await openSpecFixture();
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: workspace,
+      process,
+      specificationRoot,
+    });
+    try {
+      const spec = context.specification;
+      const manifest = await spec.planningManifest('sample');
+      const validation = await spec.validate('sample', { strict: true });
+      const approval = createPlanningSnapshot({
+        ...manifest,
+        buildStrategyDigest: `sha256:${'3'.repeat(64)}`,
+        validation,
+        changeBranch: {
+          repositoryId: 'workspace',
+          sourceBranch: 'spec/sample',
+          targetBranch: 'main',
+          remoteIdentity: 'example.org/team/workspace',
+          remoteOid: 'a'.repeat(40),
+        },
+      });
+      const file = path.join(workspace, 'openspec/changes/sample/design.md');
+      await writeFile(file, (await readFile(file, 'utf8')) + '\nChanged after Verify.\n');
+      const calls = vi.spyOn(process, 'execute');
+      await expect(
+        spec.closeReviewed!(
+          {
+            changeId: 'sample',
+            mergeFactsDigest: ('sha256:' + '1'.repeat(64)) as `sha256:${string}`,
+            targetBaselineDigest: ('sha256:' + '2'.repeat(64)) as `sha256:${string}`,
+            expectedSourceOid: 'a'.repeat(40),
+          },
+          approval,
+        ),
+      ).rejects.toThrow(/Reviewed OpenSpec inputs changed/);
+      const commands = calls.mock.calls.map(([args]) => args[0]);
+      expect(commands.sort()).toEqual(['context', 'show', 'status', 'store', 'validate']);
+      expect(await spec.closureExecutionStarted('sample')).toBe(false);
+    } finally {
+      await context.fiber.dispose();
+    }
+  }, 30000);
+  it('uses spec-driven for new changes and reads linked local preset guidance and lifecycle instructions only on request', async () => {
+    const { workspace, process, specificationRoot } = await openSpecFixture();
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: workspace,
+      specificationRoot,
+      process,
+    });
+    const provider = context.specification;
+    try {
+      await write(
+        'openspec/config.yaml',
+        stringify({ schema: 'spec-driven', presets: [{ path: './team', use: ['review'] }] }),
+        workspace,
+      );
+      await write(
+        'openspec/team/presets/review.yaml',
+        stringify({
+          schema: 'spec-driven',
+          rules: { proposal: ['Include the regression case'] },
+          lifecycle: {
+            actions: { review: { instructions: 'Run the team check' } },
+            triggers: [{ on: 'change.apply.before', action: 'review', mode: 'auto' }],
+          },
+        }),
+        workspace,
+      );
+      await expect(provider.createChange({ changeId: 'sample' })).rejects.toThrow(/already exists/);
+      expect(await readdir(path.join(workspace, 'openspec'))).not.toContain('schemas');
+      const full = await provider.createChange({ changeId: 'default-full' });
+      expect(full.artifacts).toHaveLength(4);
+      expect(full.artifacts[0]!.instruction).not.toContain('Include the regression case');
+      await expect(
+        provider.lifecycleActions!('default-full', 'change.apply.before'),
+      ).resolves.toEqual([]);
+      const linked = await provider.createChange({
+        changeId: 'custom-full',
+        localPreset: 'review',
+      });
+      expect(linked.artifacts[0]!.instruction).toContain('Include the regression case');
+      await expect(
+        provider.lifecycleActions!('custom-full', 'change.apply.before'),
+      ).resolves.toEqual([{ id: 'review', mode: 'auto', instructions: 'Run the team check' }]);
+      await expect(
+        provider.createChange({ changeId: 'bad-preset', localPreset: 'unlinked' }),
+      ).rejects.toThrow(/linked local/);
+      await write(
+        'openspec/config.yaml',
+        stringify({
+          presets: [
+            { repo: 'https://invalid.example/preset.git', sha: 'a'.repeat(40), use: ['remote'] },
+          ],
+        }),
+        workspace,
+      );
+      await expect(
+        provider.createChange({ changeId: 'never-download', localPreset: 'remote' }),
+      ).rejects.toThrow(/linked local/);
+    } finally {
+      await context.fiber.dispose();
+    }
+  }, 30000);
   it('resolves every current document including multiple deltas and refuses changed bytes', async () => {
     const fixture = await openSpecFixture();
     const context = new Context();
@@ -195,6 +303,11 @@ describe('Specification authority', () => {
       const first = 'openspec/changes/sample/specs/demo/spec.md';
       const second = 'openspec/changes/sample/specs/another/spec.md';
       await write(
+        'openspec/changes/sample/design.md',
+        '# Design\n## Context\nBackground.\n## Decisions\n- Validate before dispatch.\n- Reuse the receipt.\n- Preserve authorization.\n## Risks / Trade-offs\nRetries.\n',
+        fixture.workspace,
+      );
+      await write(
         second,
         (await readFile(path.join(fixture.workspace, first), 'utf8')).replaceAll(
           'Added behavior',
@@ -206,6 +319,9 @@ describe('Specification authority', () => {
       const artifacts = normalizePlanningArtifacts(change);
       const documents = await context.specification.reviewDocuments('sample', artifacts);
       expect(documents).toHaveLength(5);
+      expect(documents.find((item) => item.kind === 'design')?.summary).toBe(
+        'Validate before dispatch. Reuse the receipt. Preserve authorization.',
+      );
       expect(documents).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -250,8 +366,13 @@ describe('Specification authority', () => {
     try {
       const tasksPath = 'openspec/changes/sample/tasks.md';
       await write('ordinary-notes.md', '- [ ] ordinary checkbox\n', fixture.workspace);
+      const calls = vi.spyOn(fixture.process, 'execute');
       const snapshots = async () => {
+        calls.mockClear();
         const projection = await context.specification.evidenceProjection('sample');
+        const commands = calls.mock.calls.map(([args]) => args[0]);
+        expect(commands.filter((cmd) => cmd === 'status')).toHaveLength(1);
+        expect(commands.filter((cmd) => cmd === 'instructions')).toHaveLength(4);
         const files = await collectEvidenceInputFiles({
           root: fixture.workspace,
           files: [tasksPath, 'ordinary-notes.md'],
@@ -301,6 +422,12 @@ describe('Specification authority', () => {
   it('ignores undeclared implementation notes instead of inventing a fifth OpenSpec artifact', async () => {
     const process: SpecificationProcessPort = {
       execute(args) {
+        if (args[0] === 'store')
+          return Promise.resolve({
+            exitCode: 0,
+            stdout: JSON.stringify({ stores: [{ id: 'repoctopus-test', root: productRoot }] }),
+            stderr: '',
+          });
         if (args[0] === 'context') {
           return Promise.resolve({
             exitCode: 0,
@@ -382,7 +509,7 @@ describe('Specification authority', () => {
     expect(inspected).toMatchObject({
       apiVersion: 'repoctopus.specification/v1alpha1',
       changeId: 'sample',
-      provider: { id: 'openspec', version: '1.14.3' },
+      provider: { id: 'openspec', version: '2.4.1' },
       planningComplete: true,
       affectedCapabilities: ['demo'],
     });
@@ -400,7 +527,7 @@ describe('Specification authority', () => {
     );
     expect(instructions).toMatchObject({
       schemaName: 'spec-driven',
-      provider: { id: 'openspec', version: '1.14.3' },
+      provider: { id: 'openspec', version: '2.4.1' },
     });
     expect(instructions.artifacts.map((artifact) => artifact.kind)).toEqual([
       'proposal',
@@ -414,7 +541,7 @@ describe('Specification authority', () => {
       kind: 'SpecificationPlanningManifest',
       change: {
         changeId: 'sample',
-        provider: { id: 'openspec', version: '1.14.3' },
+        provider: { id: 'openspec', version: '2.4.1' },
         affectedCapabilities: ['demo'],
       },
       specificationRoot: { storeId: 'specification-test', repositoryId: 'workspace' },
@@ -718,7 +845,7 @@ The system MUST provide fresh behavior.
         'utf8',
       ),
     ).toContain(
-      '## Purpose\nDefine the fresh behavior owned by this capability.\n\n## Requirements',
+      '## Purpose\n\nDefine the fresh behavior owned by this capability.\n\n## Requirements',
     );
     await context.fiber.dispose();
   }, 30_000);
@@ -967,6 +1094,12 @@ Use the official OpenSpec retirement metadata.
     let selected = 0;
     const process: SpecificationProcessPort = {
       execute(args) {
+        if (args[0] === 'store')
+          return Promise.resolve({
+            exitCode: 0,
+            stdout: JSON.stringify({ stores: [{ id: 'repoctopus-test', root: productRoot }] }),
+            stderr: '',
+          });
         if (args[0] === 'context') {
           return Promise.resolve({
             exitCode: 0,
@@ -1058,7 +1191,7 @@ Use the official OpenSpec retirement metadata.
       await context.fiber.dispose();
     }
   });
-  it('rejects missing structured Task Acceptance during strict Provider validation', async () => {
+  it('accepts OpenSpec inline verification without custom metadata or guessed requirement mappings', async () => {
     const fixture = await openSpecFixture();
     await writeFile(
       path.join(fixture.workspace, 'openspec', 'changes', 'sample', 'tasks.md'),
@@ -1073,21 +1206,11 @@ Use the official OpenSpec retirement metadata.
     await fiber;
 
     const result = await context.specification.validate('sample', { strict: true });
-    expect(result).toMatchObject({
-      valid: false,
-      diagnostics: [
-        {
-          code: 'repoctopus.task-acceptance-missing',
-          severity: 'error',
-          artifactId: 'tasks',
-          message: expect.stringMatching(/tasks\.md.*Task 1\.1.*Acceptance/iu) as unknown,
-        },
-        {
-          code: 'repoctopus.task-requirements-missing',
-          artifactId: 'tasks',
-          message: expect.stringMatching(/1\.1.*Requirements/iu) as unknown,
-        },
-      ],
+    expect(result.valid).toBe(true);
+    const parsed = await context.specification.tasks('sample');
+    expect(parsed.tasks[0]).toMatchObject({
+      acceptanceCriteria: [{ text: 'Complete and verify the fixture.' }],
+      requirementRefs: [],
     });
     await context.fiber.dispose();
   });
@@ -1124,6 +1247,39 @@ Use the official OpenSpec retirement metadata.
       ],
     });
     await context.fiber.dispose();
+  });
+
+  it('shares only live Store checks within one cancellation scope and rejects later drift', async () => {
+    const fixture = await openSpecFixture();
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: fixture.workspace,
+      specificationRoot: fixture.specificationRoot,
+      process: fixture.process,
+    });
+    const probe = vi.spyOn(fixture.process, 'execute');
+    try {
+      const { signal } = new AbortController();
+      const verify = () => context.specification.verifyRoot(signal);
+      await Promise.all([
+        verify(),
+        verify(),
+        context.specification.verifyRoot(new AbortController().signal),
+      ]);
+      const calls = () => probe.mock.calls.filter(([argv]) => argv[0] === 'context').length;
+      expect(calls()).toBe(2);
+      await verify();
+      expect(calls()).toBe(3);
+      const metadata = '.openspec-store/store.yaml';
+      await write(metadata, 'version: 1\nid: other-store\n', fixture.workspace);
+      await expect(verify()).rejects.toThrow(/metadata id/);
+      await write(metadata, 'version: 1\nid: specification-test\n', fixture.workspace);
+      await verify();
+      expect(calls()).toBe(5);
+    } finally {
+      probe.mockRestore();
+      await context.fiber.dispose();
+    }
   });
 
   it('fails closed for an unregistered Store instead of falling back to nearest or default roots', async () => {
@@ -1170,6 +1326,14 @@ Use the official OpenSpec retirement metadata.
     const fixture = await openSpecFixture();
     const wrongCheckout = path.join(fixture.workspace, 'wrong-checkout');
     await mkdir(wrongCheckout);
+    await write(
+      '.openspec-store/store.yaml',
+      'version: 1\nid: specification-test\n',
+      wrongCheckout,
+    );
+    await write('openspec/config.yaml', 'schema: spec-driven\n', wrongCheckout);
+    await mkdir(path.join(wrongCheckout, 'openspec', 'changes', 'archive'), { recursive: true });
+    await mkdir(path.join(wrongCheckout, 'openspec', 'specs'));
     const context = new Context();
     const fiber = context.plugin(OpenSpecProvider, {
       workspaceRoot: wrongCheckout,
@@ -1181,6 +1345,17 @@ Use the official OpenSpec retirement metadata.
     await expect(context.specification.inspect('sample')).rejects.toThrow(
       /registered to a different checkout/u,
     );
+    await expect(
+      context.specification.createChange({
+        changeId: 'no-cross-write',
+      }),
+    ).rejects.toThrow(/different checkout/);
+    for (const checkout of [wrongCheckout, fixture.workspace]) {
+      expect(await readdir(path.join(checkout, 'openspec'))).not.toContain('schemas');
+      expect(await readdir(path.join(checkout, 'openspec', 'changes'))).not.toContain(
+        'no-cross-write',
+      );
+    }
     await context.fiber.dispose();
   });
 

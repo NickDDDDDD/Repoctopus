@@ -142,9 +142,11 @@ function ownsSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
 }
 
 async function startBackend(): Promise<void> {
-  hostReady = undefined;
   try {
-    await controller.start(() => Promise.resolve());
+    await controller.start(() => {
+      hostReady = undefined;
+      return Promise.resolve();
+    });
     if (pendingContext !== null) controller.host?.activate(pendingContext);
   } catch {
     // The controller has already published a bounded error state.
@@ -295,8 +297,8 @@ if (ownsInstance) {
     return publicState(controller.state);
   });
   ipcMain.on(DESKTOP_RETRY_CHANNEL, (event) => {
-    if (!ownsSender(event)) return;
-    void controller.stop().then(startBackend);
+    if (!ownsSender(event) || controller.state.phase !== 'error') return;
+    void startBackend();
   });
   ipcMain.on(DESKTOP_SELECT_CHANGE_CHANNEL, (event, selection: unknown) => {
     if (!ownsSender(event)) return;

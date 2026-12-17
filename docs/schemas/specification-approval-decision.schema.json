@@ -35,6 +35,15 @@
         "templateDigest": { "$ref": "#/$defs/digest" }
       }
     },
+    "planningArtifacts": {
+      "minItems": 4,
+      "allOf": [
+        { "contains": { "properties": { "kind": { "const": "proposal" } } } },
+        { "contains": { "properties": { "kind": { "const": "tasks" } } } },
+        { "contains": { "properties": { "kind": { "const": "design" } } } },
+        { "contains": { "properties": { "kind": { "const": "delta-specs" } } } }
+      ]
+    },
     "schemaInstructions": {
       "type": "object",
       "additionalProperties": false,
@@ -44,8 +53,8 @@
         "schemaName": { "type": "string", "minLength": 1 },
         "provider": { "$ref": "#/$defs/provider" },
         "artifacts": {
+          "$ref": "#/$defs/planningArtifacts",
           "type": "array",
-          "minItems": 4,
           "maxItems": 4,
           "items": { "$ref": "#/$defs/schemaArtifact" }
         },
@@ -92,6 +101,8 @@
             "digest": { "$ref": "#/$defs/digest" }
           }
         },
+        "approvalPhase": { "enum": ["open", "design"] },
+        "buildStrategyDigest": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
         "semanticDigest": { "$ref": "#/$defs/digest" },
         "affectedCapabilities": {
           "type": "array",
@@ -140,14 +151,15 @@
         "decisionType": { "const": "specification-approval" },
         "requestId": { "type": "string", "minLength": 1 },
         "changeId": { "type": "string", "minLength": 1 },
+        "approvalPhase": { "enum": ["open", "design"] },
         "snapshotDigest": { "$ref": "#/$defs/digest" },
         "proposal": { "$ref": "#/$defs/approvalProposal" },
         "proposalHash": { "$ref": "#/$defs/digest" },
         "provider": { "$ref": "#/$defs/provider" },
         "schema": { "$ref": "#/$defs/schemaInstructions" },
         "artifacts": {
+          "$ref": "#/$defs/planningArtifacts",
           "type": "array",
-          "minItems": 4,
           "maxItems": 4,
           "items": { "$ref": "#/$defs/artifact" }
         },

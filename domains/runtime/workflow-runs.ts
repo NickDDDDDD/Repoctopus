@@ -1,4 +1,10 @@
-import { compareRunCompositions, executionOrigin } from './run-upgrade.js';
+import {
+  recoveryCommit,
+  recoveryReplay,
+  type RecoveryRequest,
+  type recoveryPreview,
+} from './legacy-recovery.js';
+import { compareRunCompositions, executionOrigin, retainsTaskComposition } from './run-upgrade.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { decide, recordOutcome, startRun } from '../engine/loop.js';
@@ -112,6 +118,12 @@ function stableEventId(...parts: string[]): string {
 function lifecycleState(snapshot: ChangeLifecycleSnapshot): ChangeLifecycleState {
   return {
     schemaVersion: snapshot.schemaVersion,
+    ...(snapshot.protocol ? { protocol: snapshot.protocol } : {}),
+    ...(snapshot.localArchive ? { localArchive: structuredClone(snapshot.localArchive) } : {}),
+    ...(snapshot.hostReview ? { hostReview: structuredClone(snapshot.hostReview) } : {}),
+    ...(snapshot.scope ? { scope: structuredClone(snapshot.scope) } : {}),
+    ...(snapshot.rework ? { rework: structuredClone(snapshot.rework) } : {}),
+    ...(snapshot.candidate ? { candidate: structuredClone(snapshot.candidate) } : {}),
     identity: structuredClone(snapshot.identity),
     definition: structuredClone(snapshot.definition),
     ...(snapshot.skillCompositionDigest
@@ -389,10 +401,39 @@ export class WorkflowRunCoordinator {
     }
   }
 
+  async acceptHandoff(
+    expected: RunState,
+    input: RecoveryRequest,
+    preview: ReturnType<typeof recoveryPreview>,
+    next: RunState,
+    reobserve: () => Promise<void>,
+  ) {
+    const result = await this.store.commitGuarded<
+      ReturnType<typeof recoveryCommit>['value'] | NonNullable<ReturnType<typeof recoveryReplay>>
+    >(input.runId, async ({ state, trajectory }) => {
+      const replay = recoveryReplay(trajectory, input);
+      if (replay) return { value: replay };
+      if (
+        input.to === 'end' ||
+        canonicalJson(state) !== canonicalJson(expected) ||
+        next.runId !== state.runId ||
+        next.changeLifecycle?.phase !== input.to ||
+        next.status !== 'running'
+      )
+        throw new Error('Run changed. Preview again.');
+      this.assertWritableComposition(next);
+      await reobserve();
+      return recoveryCommit(state, trajectory.length + 1, input, preview, next);
+    });
+    await this.flushTelemetry(input.runId);
+    return result;
+  }
+
   async completedChangeStatus(runId: string): Promise<RunStatusView | null> {
     const state = await this.store.loadRun(runId);
     const checkpoint = await this.store.loadCheckpoint(runId);
-    return isCompletedChangeRun(state) ||
+    return state.status === 'manually_ended' ||
+      isCompletedChangeRun(state) ||
       (checkpoint.runStatus === 'completed' && checkpoint.changeLifecycle !== undefined)
       ? this.status(runId)
       : null;
@@ -454,18 +495,29 @@ export class WorkflowRunCoordinator {
         : undefined;
     const verifyWait = state.changeLifecycle?.waitCondition;
     const pausedVerify = verifyWait?.kind === 'human-decision' ? verifyWait.verifyRepair : null;
-    const latestVerifyObservation = [...trajectory]
-      .reverse()
-      .find(
-        (entry) =>
-          entry.data.observationKind === 'verify-gate-satisfied' ||
-          entry.data.observationKind === 'verify-gate-rejected',
-      )?.data.observation as { kind?: string; attemptId?: string } | undefined;
+    // In Tasks, only Archive owns a satisfied gate. A new candidate must never
+    // inherit a previous attempt's verdict after rework or re-verification.
+    const lifecycle = state.changeLifecycle;
+    const latestVerifyObservation =
+      lifecycle?.hostReview || lifecycle?.legacyHandoff?.archiveReview
+        ? undefined
+        : lifecycle?.protocol === 'tasks-v1' && lifecycle.phase !== 'archive'
+          ? lifecycle.rework && { kind: 'tasks-rework', attemptId: lifecycle.rework.attemptId }
+          : ([...trajectory]
+              .reverse()
+              .find(
+                (entry) =>
+                  entry.data.observationKind === 'verify-gate-satisfied' ||
+                  entry.data.observationKind === 'verify-gate-rejected',
+              )?.data.observation as { kind?: string; attemptId?: string } | undefined);
     const persistedContinuation = state.changeLifecycle
       ? projectCommittedContinuation(checkpoint, pausedVerify ? [] : trajectory)
       : undefined;
     const continuation =
-      state.changeLifecycle && state.reconciliationRequired && !isCompletedChangeRun(state)
+      state.changeLifecycle &&
+      state.status !== 'manually_ended' &&
+      state.reconciliationRequired &&
+      !isCompletedChangeRun(state)
         ? {
             schemaVersion: 2 as const,
             continuation: 'reconcile' as const,
@@ -487,18 +539,24 @@ export class WorkflowRunCoordinator {
               currentTaskId: state.changeLifecycle.currentWork?.taskId ?? null,
             },
             evidence: {
-              gateStatus: pausedVerify
-                ? 'failed'
-                : latestVerifyObservation?.kind === 'verify-gate-satisfied'
-                  ? 'satisfied'
-                  : latestVerifyObservation?.kind === 'verify-gate-rejected'
-                    ? 'failed'
-                    : state.changeLifecycle.phase === 'verify'
-                      ? 'pending'
-                      : 'not-evaluated',
+              gateStatus:
+                pausedVerify || state.changeLifecycle.rework
+                  ? 'failed'
+                  : lifecycle?.hostReview ||
+                      latestVerifyObservation?.kind === 'verify-gate-satisfied'
+                    ? 'satisfied'
+                    : latestVerifyObservation?.kind === 'verify-gate-rejected'
+                      ? 'failed'
+                      : state.changeLifecycle.phase === 'verify'
+                        ? 'pending'
+                        : 'not-evaluated',
               acceptedBundleIds: [...state.acceptedEvidenceBundleIds],
               latestAttemptId:
-                pausedVerify?.attemptId ?? latestVerifyObservation?.attemptId ?? null,
+                lifecycle?.hostReview?.id ??
+                lifecycle?.legacyHandoff?.archiveReview?.id ??
+                pausedVerify?.attemptId ??
+                latestVerifyObservation?.attemptId ??
+                null,
             },
             nextActions: projectLifecycleNextActions(
               {
@@ -613,8 +671,9 @@ export class WorkflowRunCoordinator {
       );
       if (replayed) return { value: undefined };
       const approvesSpecification =
-        (observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
-        observation.result === 'approved';
+        observation.kind === 'shape-approved' ||
+        ((observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
+          observation.result === 'approved');
       if (approvesSpecification !== Boolean(acceptance))
         throw new Error(
           'Specification evidence is required only for an approved planning transition',
@@ -631,8 +690,14 @@ export class WorkflowRunCoordinator {
         )
           throw new Error('Specification evidence belongs to a stale lifecycle checkpoint');
         if (
-          (observation.kind !== 'open-gate' && observation.kind !== 'design-gate') ||
-          (observation.kind === 'open-gate' ? 'open' : 'design') !== lifecycle.phase ||
+          (observation.kind !== 'open-gate' &&
+            observation.kind !== 'design-gate' &&
+            observation.kind !== 'shape-approved') ||
+          (observation.kind === 'open-gate'
+            ? 'open'
+            : observation.kind === 'shape-approved'
+              ? 'shape'
+              : 'design') !== lifecycle.phase ||
           !observation.requestId ||
           !observation.proposalDigest ||
           (lifecycle.waitCondition?.kind === 'human-decision' &&
@@ -1607,7 +1672,7 @@ export class WorkflowRunCoordinator {
   }
 
   private assertWritableComposition(state: RunState): void {
-    if (state.composition.compositionDigest !== this.composition.compositionDigest) {
+    if (!retainsTaskComposition(state, this.composition)) {
       throw new Error(
         `Run ${state.runId} requires composition ${state.composition.compositionDigest}; current composition ${this.composition.compositionDigest} is migration_required`,
       );
@@ -1692,7 +1757,7 @@ export class WorkflowRunCoordinator {
     });
   }
 
-  private async flushTelemetry(runId: string): Promise<RuntimeDiagnostic[]> {
+  async flushTelemetry(runId: string): Promise<RuntimeDiagnostic[]> {
     try {
       const [cursor, run, workflow, projectSnapshot, trajectory] = await Promise.all([
         this.store.readTelemetryCursor(runId),

@@ -38,7 +38,7 @@ export function parseArchiveNumstat(output: string): ArchiveCodeLines {
 
 export async function measureArchiveCodeLines(
   project: ProjectSnapshot,
-  deliveries: readonly BusinessDeliveryFactsV3[],
+  deliveries: readonly Pick<BusinessDeliveryFactsV3, 'repositoryId' | 'head' | 'remoteTargetOid'>[],
 ): Promise<ArchiveCodeLines | null> {
   const seen = new Set<string>();
   let added = 0;

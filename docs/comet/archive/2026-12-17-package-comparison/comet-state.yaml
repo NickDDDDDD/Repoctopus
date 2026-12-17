@@ -1,0 +1,133 @@
+schema: comet.native.v4
+name: package-comparison
+language: zh-CN
+phase: archive
+status: done
+state_version: 1
+brief: brief.md
+spec_changes: []
+workspace:
+  isolation: worktree
+  change_branch: comet/supervisor/simplify-openspec-lifecycle/package-comparison
+  target_branch: codex/native-lifecycle
+  finish: merge
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A11
+    source: brief.md
+    text: 用可安装包回归新 Full、两工件 Hotfix、团队必检、旧 Run 直达验收、归档准备与手动结束、跨进程恢复、SigNoz 与
+      Desktop。以相同修复和相同起止点对照 1.2.0，分列 CLI 往返、Runtime
+      耗时、工程耗时和可测的人为等待。正常路径无临时胶水脚本、无缺参重试，争取减少至少 60% 的 CLI 往返，如实说明差距。
+    result: passed
+    reason:
+      text: 同一双仓修复从 run start 至首次 archive-prepare，CLI 58→9，排除 17 次查询和 1 次规格故障后 40→9，减少
+        77.5%。CLI 进程累计 141.414→58.955 秒，Git 与工程检查合计 7.304→4.437
+        秒，人为等待不可测。Full、双工件小修、必检、旧 Run 两种交接、提交结算与手动结束均通过，正常流程无缺参重试，真实远端在本地隔离。
+      truncated: false
+builder_handoff:
+  candidate_id: f64d5659d545d790111674d05a66743eb9ac2e5c
+  identity_provider: skill-coordinated
+  builder_execution_ref: 01a27f9f-a6e4-78a0-a54c-1a0d0c39ef61
+  iteration: 1
+  summary:
+    text: "Added the Windows comparison harness and reviewed package checks. The
+      supervisor ran installed-package tests and corrected strategy and Skill
+      reuse, publication revalidation, and validated settlement of an original
+      submitted 1.2.0 Build in the child workspace. Parent integration must
+      reconcile Desktop wire validation introduced by #167 and bind the final
+      package report."
+    truncated: false
+  addressed_acceptance_ids:
+    - A11
+  checks: []
+  checks_truncated: false
+  known_limits: []
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-12-17T00:59:14+08:00
+blockers: []
+verification:
+  candidate_id: f64d5659d545d790111674d05a66743eb9ac2e5c
+  identity_provider: skill-coordinated
+  verifier_execution_ref: 01a27e43-bdd2-7462-af3b-e8c664d26e66
+  iteration: 1
+  attempt: 1
+  assurance: skill-coordinated
+  verdict: pass
+  checks: []
+  reported_checks:
+    - name:
+        text: Windows package comparison
+        truncated: false
+      result: passed
+      note:
+        text: Both tasks scenarios and all four 1.2.0 recoveries passed on package
+          f9628762. Hotfix 58 to 9 CLI calls, adjusted 40 to 9. No missing
+          arguments or failed calls.
+        truncated: false
+    - name:
+        text: Dual delivery
+        truncated: false
+      result: passed
+      note:
+        text: Authenticated local collector and Desktop Host matched terminal event IDs
+          on all six cases plus a separate lost Git push response followed by
+          manual end.
+        truncated: false
+    - name:
+        text: Candidate regression
+        truncated: false
+      result: passed
+      note:
+        text: 1714 passed, 4 skipped. Both type checks, ESLint, build, generated assets,
+          brand, architecture, provenance, dashboard checks and 15 OpenSpec
+          specs passed. The final report check still requires parent A12 to
+          record the integrated commit and package digest.
+        truncated: false
+    - name:
+        text: Windows vitest
+        truncated: false
+      result: passed
+      note:
+        text: 1714 passed, 4 skipped
+        truncated: false
+    - name:
+        text: Installed workflows
+        truncated: false
+      result: passed
+      note:
+        text: All six package receipts passed. Desktop and authenticated collector
+          agreed on all seven terminal observations.
+        truncated: false
+  summary:
+    text: 在 Windows 核对官方包与 f9628762 候选包、六份跨进程验收记录及一次 Git 已接收但响应丢失演练。双端事件和终态一致。主线后加的
+      IPC 校验与最终包报告留在父级验证。
+    truncated: false
+  risks: []
+  risks_truncated: false
+  completed_at: 2026-12-17T00:59:14+08:00
+history: []
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-12-17T00:59:14+08:00

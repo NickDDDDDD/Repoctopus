@@ -1,3 +1,4 @@
+import { decisionCopy } from './decision-copy.js';
 import { createHash } from 'node:crypto';
 
 import type { SpecificationApprovalDecision } from '../specification/types.js';
@@ -5,6 +6,7 @@ import type { ExecutionIsolation } from './build-protocol.js';
 
 export const HUMAN_DECISION_RESPONSE_MAX_BYTES = 64 * 1024;
 export type LifecycleDecisionKind =
+  | 'specification-shape'
   | 'specification-open'
   | 'specification-design'
   | 'workspace-intent-revision'
@@ -26,7 +28,7 @@ export interface LifecycleHumanDecisionResponse {
   apiVersion: 'repoctopus/v1alpha1';
   kind: 'LifecycleHumanDecisionResponse';
   runId: string;
-  phase: 'open' | 'design' | 'build' | 'verify';
+  phase: 'shape' | 'open' | 'design' | 'build' | 'verify';
   decisionKind: LifecycleDecisionKind;
   requestId: string;
   proposalHash: `sha256:${string}`;
@@ -70,42 +72,6 @@ function text(value: unknown, max: number, label: string): string {
 export function requiresDecisionIsolation(kind: LifecycleDecisionKind): boolean {
   return kind === 'specification-open' || kind === 'workspace-intent-revision';
 }
-
-const decisionCopy = {
-  'specification-open': {
-    question: 'Does the Open proposal describe the change you want?',
-    approve: 'Accept this scope and continue to Design after selecting how to isolate the work.',
-    revise: 'Keep this Change in Open and revise its proposal or requirements.',
-    reject: 'Decline this proposal and stop this approval path.',
-  },
-  'specification-design': {
-    question: 'Approve the Design and its recommended execution and testing strategy?',
-    approve: 'Accept the design and strategy and proceed to Build.',
-    revise: 'Keep the Change in Design and adjust the design or strategy for another review.',
-    reject: 'Decline this design and stop this approval path.',
-  },
-  'workspace-intent-revision': {
-    question: 'Change where this Run performs work?',
-    approve: 'Apply the selected checkout isolation to this Run.',
-    revise: 'Keep this Run waiting so you can review the checkout choice again.',
-    reject: 'Decline the offered checkout. This Run stays paused.',
-  },
-  'build-plan-risk': {
-    question: 'Proceed with this Build Plan and its stated risks?',
-    approve: 'Allow execution of these work packages in the proposed order and scope.',
-    revise: 'Return the plan for adjustment before any of these packages run.',
-    reject: 'Decline this plan and require a new plan before implementation.',
-  },
-  'verify-repair-stagnation': {
-    question: 'Approve a Build repair for the failed Verify checks?',
-    approve: 'Allow one repair cycle for the affected packages, followed by Verify.',
-    revise: '',
-    reject: '',
-  },
-} satisfies Record<
-  LifecycleDecisionKind,
-  Record<'question' | SpecificationApprovalDecision, string>
->;
 
 export const executionIsolationOptions = [
   {
@@ -237,6 +203,7 @@ export function parseLifecycleHumanDecisionResponse(
   if (item.apiVersion !== 'repoctopus/v1alpha1' || item.kind !== 'LifecycleHumanDecisionResponse')
     throw new Error('Unsupported Human Decision response version or kind');
   const phases = {
+    'specification-shape': 'shape',
     'specification-open': 'open',
     'specification-design': 'design',
     'workspace-intent-revision': 'open',

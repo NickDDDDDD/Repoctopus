@@ -1,3 +1,5 @@
+import type { TaskCandidate } from '../domains/change-lifecycle/task-flow.js';
+import { assertTaskReviewer } from '../domains/change-lifecycle/task-acceptance.js';
 import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -481,11 +483,26 @@ export class ManagedWorkExecutor extends Service {
         if (packet.work.kind === 'evidence.verify' && hostOutcome.status === 'succeeded') {
           const inputs = JSON.parse(
             packet.context.layers.find((l) => l.kind === 'change-inputs')?.content ?? '{}',
-          ) as { tasks?: { acceptanceCriteria: { acceptanceId: string }[] }[] };
+          ) as {
+            tasks?: { acceptanceCriteria: { acceptanceId: string }[] }[];
+            candidate?: TaskCandidate;
+            requireIndependentReview?: boolean;
+          };
+          if (inputs.candidate && hostOutcome.findings?.length)
+            throw new Error(
+              'Verify cannot pass with unresolved findings. Report a failed or unknown outcome.',
+            );
+          if (inputs.candidate)
+            assertTaskReviewer(
+              !!inputs.requireIndependentReview,
+              inputs.candidate,
+              invocation.executor?.runnerId ?? invocation.host.id,
+            );
           assertVerificationReview(
             hostOutcome.result,
             packet.work.inputDigest,
             inputs.tasks?.flatMap((t) => t.acceptanceCriteria.map((c) => c.acceptanceId)) ?? [],
+            inputs.candidate?.checks,
           );
         } else if (hostOutcome.result?.kind === 'verification-review') {
           throw new Error('Verification review requires a successful Verify Work');
@@ -766,19 +783,24 @@ export class ManagedWorkExecutor extends Service {
     return packet;
   }
 
-  async resumePendingDesign(runId: string, checkpoint: WorkExecutionCheckpoint) {
+  async resumePendingOutcome(runId: string, checkpoint: WorkExecutionCheckpoint) {
     const { intent, packet } = await this.ctx.workExecutionAuthority.loadAuthoritativePacket(runId);
     const pending = checkpoint.pendingSubmission,
       invocation = checkpoint.hostInvocation;
     if (
-      packet.work.kind !== 'specification.plan' ||
+      ![
+        'specification.plan',
+        'evidence.verify',
+        'specification.close',
+        'delivery.publish',
+      ].includes(packet.work.kind) ||
       checkpoint.status !== 'submitted' ||
       !pending ||
       !invocation ||
       intent.intentId !== checkpoint.intentId ||
       invocation.packet.packetDigest !== packet.identity.packetDigest
     ) {
-      throw new Error('Pending Design no longer matches the authoritative invocation');
+      throw new Error('Pending result no longer matches the authoritative invocation');
     }
     const parsed = parseHostOutcomeEnvelope(pending.outcome, {
       invocationId: invocation.invocationId,

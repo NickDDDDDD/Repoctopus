@@ -6,6 +6,7 @@ import { parse, stringify } from 'yaml';
 
 import {
   hashProjectConfig,
+  verifyMigration,
   parseSharedProjectConfig,
 } from '../../domains/project-configuration/config.js';
 import { projectDetectionDraftId } from '../../domains/project-configuration/detection.js';
@@ -451,7 +452,15 @@ async function assertDetectedRepositoryScope(
   }
 }
 
+function sharedConfigYaml(config: SharedProjectConfig) {
+  return stringify(
+    { ...config, profiles: config.profiles.length ? config.profiles : undefined },
+    { lineWidth: 0 },
+  );
+}
+
 export async function prepareProjectConfigurationDecision(input: {
+  preserveLegacyProfiles?: boolean;
   workspace: string;
   draftFile: string;
   completedCandidate: unknown;
@@ -481,6 +490,12 @@ export async function prepareProjectConfigurationDecision(input: {
     currentConfig,
     ...(input.requestId ? { requestId: input.requestId } : {}),
   });
+  if (
+    input.preserveLegacyProfiles &&
+    request.candidateConfig.profiles.length &&
+    JSON.stringify(request.candidateConfig.profiles) !== JSON.stringify(currentConfig?.profiles)
+  )
+    throw new Error(verifyMigration);
   if (projectDetectionDraftId(draft) !== draft.draftId) {
     throw new Error('Project detection draft changed. Run project detect again.');
   }
@@ -772,21 +787,17 @@ export async function applyProjectConfigurationDecision(
           { containedRoot: workspace },
         );
         if (currentDigest !== candidateDigest) {
-          await atomicWriteText(
-            configFile,
-            stringify(state.request.candidateConfig, { lineWidth: 0 }),
-            {
-              containedRoot: workspace,
-              beforeCommit: async () => {
-                const latest = await loadProjectConfig(workspace);
-                if (hashProjectConfig(latest.shared) !== currentDigest) {
-                  throw new Error(
-                    'Shared project configuration changed before applying the Verify Profile',
-                  );
-                }
-              },
+          await atomicWriteText(configFile, sharedConfigYaml(state.request.candidateConfig), {
+            containedRoot: workspace,
+            beforeCommit: async () => {
+              const latest = await loadProjectConfig(workspace);
+              if (hashProjectConfig(latest.shared) !== currentDigest) {
+                throw new Error(
+                  'Shared project configuration changed before applying the Verify Profile',
+                );
+              }
             },
-          );
+          });
         }
         const written = await loadProjectConfig(workspace);
         if (hashProjectConfig(written.shared) !== candidateDigest) {
@@ -859,26 +870,22 @@ export async function applyProjectConfigurationDecision(
       await entries.verify();
       await ensureRepoctopusGitignore(workspace);
       if (currentDigest !== candidateDigest) {
-        await atomicWriteText(
-          configFile,
-          stringify(state.request.candidateConfig, { lineWidth: 0 }),
-          {
-            containedRoot: workspace,
-            beforeCommit: async () => {
-              const latest = await optionalCurrentConfig(workspace);
-              if ((latest ? hashProjectConfig(latest) : null) !== currentDigest) {
-                throw new Error('Shared project configuration changed during onboarding');
-              }
-              await assertDetectedRepositoryScope(
-                workspace,
-                checkouts,
-                state.request.candidateConfig,
-              );
-              await verifyWorkspaceGuides(workspace, guides);
-              await entries.verify();
-            },
+        await atomicWriteText(configFile, sharedConfigYaml(state.request.candidateConfig), {
+          containedRoot: workspace,
+          beforeCommit: async () => {
+            const latest = await optionalCurrentConfig(workspace);
+            if ((latest ? hashProjectConfig(latest) : null) !== currentDigest) {
+              throw new Error('Shared project configuration changed during onboarding');
+            }
+            await assertDetectedRepositoryScope(
+              workspace,
+              checkouts,
+              state.request.candidateConfig,
+            );
+            await verifyWorkspaceGuides(workspace, guides);
+            await entries.verify();
           },
-        );
+        });
       }
       const written = await loadProjectConfig(workspace);
       const writtenDigest = hashProjectConfig(written.shared);

@@ -27,6 +27,8 @@ export interface SpecificationArtifact {
 export interface SpecificationChange {
   apiVersion: typeof SPECIFICATION_API_VERSION;
   kind: 'SpecificationChange';
+  /** Older snapshots predate explicit schema identity and use the full artifact set. */
+  schemaName?: string;
   changeId: string;
   title: string;
   provider: SpecificationProviderIdentity;
@@ -149,7 +151,7 @@ export type SpecificationPhaseOperation =
 
 export interface SpecificationPhaseContext {
   schemaVersion: 1;
-  phase: 'open' | 'design' | 'build' | 'verify' | 'archive';
+  phase: 'shape' | 'open' | 'design' | 'build' | 'verify' | 'archive';
   provider: SpecificationProviderIdentity;
   instruction: string;
   allowedOperations: readonly SpecificationPhaseOperation[];

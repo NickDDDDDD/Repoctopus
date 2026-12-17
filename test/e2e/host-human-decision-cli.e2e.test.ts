@@ -181,6 +181,8 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   const started = await cli([
     'run',
     'start',
+    '--protocol',
+    'legacy',
     '--change',
     'host-decision',
     '--target',
@@ -576,7 +578,7 @@ it('lets a non-TTY Host read and answer the actual Open request, then recover th
   }
   const validDelta = await readFile(path.join(workspace, change, 'specs/demo/spec.md'), 'utf8');
   const validTasks = await readFile(path.join(workspace, change, 'tasks.md'), 'utf8');
-  await write(`${change}/tasks.md`, validTasks.replace(/ {2}\*\*Acceptance:\*\*[^\n]*\n/u, ''));
+  await write(`${change}/tasks.md`, validTasks.replace('  **Acceptance:**', '  - **Acceptance:**'));
   await git(['add', '.']);
   await git(['commit', '-m', 'spec: exercise deterministic Design rejection']);
   await git(['push']);

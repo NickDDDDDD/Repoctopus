@@ -7,7 +7,7 @@ import type {
   SpecificationPlanningManifest,
   SpecificationSchemaInstructions,
 } from './types.js';
-import { normalizePlanningArtifacts } from './artifacts.js';
+import { assertPlanningArtifacts, normalizePlanningArtifacts } from './artifacts.js';
 
 function sha256(value: unknown): `sha256:${string}` {
   return `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`;
@@ -21,7 +21,14 @@ export function createSpecificationPlanningManifest(input: {
   if (canonicalJson(input.change.provider) !== canonicalJson(input.schema.provider)) {
     throw new Error('Planning manifest Provider and schema identities do not match');
   }
-  normalizePlanningArtifacts(input.change);
+  if (
+    input.change.schemaName !== undefined &&
+    input.change.schemaName !== input.schema.schemaName
+  ) {
+    throw new Error('Planning manifest change and instructions resolved to different schemas');
+  }
+  normalizePlanningArtifacts(input.change, input.schema.schemaName);
+  assertPlanningArtifacts(input.schema.schemaName, input.schema.artifacts);
   const artifacts = input.change.artifacts.filter((artifact) => artifact.kind !== 'verification');
   const change = structuredClone(input.change);
   change.artifacts = [...artifacts].sort((left, right) => left.kind.localeCompare(right.kind));

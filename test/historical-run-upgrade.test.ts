@@ -131,3 +131,73 @@ it('classifies every historical checkpoint against current code without substitu
     planRunUpgrade({ ...sample.frames[0]!, composition: sample.composition }, target).kind,
   ).toBe('blocked');
 });
+
+it('keeps the task identity for an unrelated implementation and rechecks the next operation', () => {
+  const frame = sample.frames.find((f) => f.changeLifecycle.phase === 'verify')!;
+  const state: RunState = {
+    ...frame,
+    composition: current,
+    changeLifecycle: { ...frame.changeLifecycle, protocol: 'tasks-v1' },
+  };
+  const changed = (authority: string) => {
+    const target = structuredClone(current);
+    const plugin = target.plugins.find((p) => p.authorities.includes(authority))!;
+    plugin.codeDigest = ('sha256:' + 'd'.repeat(64)) as `sha256:${string}`;
+    plugin.descriptorDigest = plugin.codeDigest;
+    target.compositionDigest = plugin.codeDigest;
+    return { target, plugin };
+  };
+  const { target, plugin } = changed('delivery-state-write');
+  expect(planRunUpgrade(state, target)).toMatchObject({ kind: 'same' });
+  expect(
+    planRunUpgrade(
+      { ...state, changeLifecycle: { ...state.changeLifecycle!, phase: 'archive' } },
+      target,
+    ).kind,
+  ).toBe('blocked');
+  expect(
+    planRunUpgrade(
+      { ...state, workExecution: { ...frame.workExecution!, status: 'unknown' } },
+      target,
+    ).kind,
+  ).toBe('blocked');
+  for (const authority of [
+    'workflow-transition',
+    'specification-authority',
+    'evidence-gate',
+    'action-adapter:manual',
+    'work-execution-state',
+    'run-store-write',
+  ]) {
+    expect(planRunUpgrade(state, changed(authority).target).kind, authority).toBe('blocked');
+  }
+  for (const patch of [{ configDigest: target.compositionDigest }, { version: '98.0.0' }]) {
+    const inactive = structuredClone(target);
+    Object.assign(inactive.plugins.find((p) => p.id === plugin.id)!, patch);
+    expect(planRunUpgrade(state, inactive).kind).toBe('same');
+    expect(
+      planRunUpgrade(
+        { ...state, changeLifecycle: { ...state.changeLifecycle!, phase: 'archive' } },
+        inactive,
+      ).kind,
+    ).toBe('blocked');
+  }
+  const reordered = {
+    ...current,
+    compositionDigest: target.compositionDigest,
+    plugins: [...current.plugins].reverse(),
+  };
+  expect(planRunUpgrade(state, reordered).kind).toBe('same');
+  for (const patch of [
+    { authorities: ['workflow-transition'] },
+    { stateSchemas: { changed: '2' } },
+    { contractDigest: target.compositionDigest },
+  ]) {
+    const drift = structuredClone(target);
+    Object.assign(drift.plugins.find((p) => p.id === plugin.id)!, patch);
+    expect(planRunUpgrade(state, drift).kind).toBe('blocked');
+  }
+  const unclassified = structuredClone(current);
+  unclassified.compositionDigest = target.compositionDigest;
+  expect(planRunUpgrade(state, unclassified).kind).toBe('blocked');
+});

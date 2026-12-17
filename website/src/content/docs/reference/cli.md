@@ -35,7 +35,22 @@ repoctopus.cmd run isolation --change $changeId --target $target --json
 
 </details>
 
-准备开始时，选择[完整开发流程](../../workflow/change/)或[修复已知缺陷](../../workflow/hotfix/)。
+通过[统一入口](../../workflow/change/)启动。修复缺陷时参考[具体示例](../../workflow/hotfix/)。
+
+## 按模板提交结果
+
+新 Run 读取 `result.hostStep`。保留模板预填的绑定，用真实值替换尖括号占位符。按 `resultTemplate` 填写 UTF-8 JSON，把路径作为单个参数传递。以下三条命令分别用于准备好的 Shape、已批准且实现完成的 Build，以及中断后有待结算结果时。按当前阶段使用。
+
+```powershell
+$runId = Read-Host 'Run ID'
+repoctopus.cmd run next --run $runId --shape-file ".repoctopus/host-tmp/shape.json" --auto --json
+repoctopus.cmd run next --run $runId --candidate-file ".repoctopus/host-tmp/candidate.json" --auto --json
+repoctopus.cmd run next --run $runId --auto --json
+```
+
+`--auto` 只连续结算已经授权的步骤。已准备的分支使用 `run start --change <id> --target <branch> --auto` 一并选择隔离并取得四份 OpenSpec 材料的要求。候选检查和覆盖范围可选，复核者逐项说明 reason。提交候选时可一并提供执行者和能力，验收成功后按 hostStep.argv 使用 `run archive --run <id>` 完成本地归档。分步执行时，用 `run next --runner <id> --host-capabilities <实际能力> --auto` 领取，逐项核对后用相同 runner 和 `--task-result <file> --auto` 回报。发布仍需明确授权。[完整调用顺序和字段](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/task-flow.md)
+
+需要核对字段时可按 `result.detailsArgv` 执行 `run next --run <id> --details --json`，查看当前步骤的 `inputSchema`。已领取任务须提供原 `--runner`。详情只读，不推进、不重新领取。收到 `needs-correction` 时按 `result.errors` 修正原文件，使用 `result.hostStep.argv` 重新提交。过期任务或发布结果未知时先核对原 Run。
 
 ## 检查规格
 

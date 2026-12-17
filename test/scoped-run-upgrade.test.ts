@@ -20,7 +20,68 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   // Reconstruct the actual pre-handoff catalog (80675e2a). Never mix today's
   // Git-only delivery, lifecycle and guide refresh descriptors into a historical source.
   const baseline = structuredClone(target);
+  // Published snapshots predate the implementation-independent contract digest.
+  for (const plugin of baseline.plugins) delete plugin.contractDigest;
   for (const [id, codeDigest, descriptorDigest] of [
+    // These plugins also changed after v1.2.0. Pin the original identities from the tagged catalog.
+    // The legacy source predates batched archive probes. Its Git identities
+    // must not be inherited from the currently installed providers.
+    [
+      'execution-workspace-git',
+      'sha256:3cac63dca885215aee1721df5bcb986cecd56083d6352bee3cab920d3d9eca72',
+      'sha256:f3f94596574838980dc235dd793c0f4113efb58e8e7d09bc22678d9cc5b72989',
+    ],
+    [
+      'project-git',
+      'sha256:02b6746cf24b12ce345f909f557daa04a070d61c678c09fddbb3d9aa1f6b1c54',
+      'sha256:2e571d806b59bc6788431c85489f6da1de130bb43e3d9ddbaa8e9e35014d6b6b',
+    ],
+    // The registry includes the DSH adoption manifest, even for a CLI-only Run.
+    [
+      'skill-registry',
+      'sha256:3af72da4067fc7ea68ad3fbde64b6f1c42fa4a15368a955d80dc6be2a16a517f',
+      'sha256:6e26f6de5ec24b7a7660f93f0fb7f7d5472ecf0dc597743caa7e309c5ea86a36',
+    ],
+    [
+      'action-manual',
+      'sha256:1272b63d738fe89a81f05856b266e5fa2d9c5c6f7acd47dc65a4b5cf5eded5df',
+      'sha256:fce7a13eeb9c91ccfc0811f191959e04581522499495b97e097d10bf52a74571',
+    ],
+    [
+      'action-work-contributors',
+      'sha256:c859197d8c1cf28951720f41da832a853d5a79a6f1aaf6aa1bc576c0f96ef9ab',
+      'sha256:c40f1ccbda2989bf687a620cb7add3a01b0e98dccae027759146caf117059db7',
+    ],
+    [
+      'evidence-coordinator',
+      'sha256:f0e4b5c1e02f9fcf5be8382f3bd8aab58cad866d49d15026d10b76062096a67e',
+      'sha256:0653fdcb2cf76951bce5608b52dd3a62851ec9fbf9ef7a4cc20b7379342872d2',
+    ],
+    [
+      'run-store-file',
+      'sha256:864c5b3640b831d7f9f4623778717523e034cd6fab54ef362474e0f4aee9421e',
+      'sha256:f6912a9888f305334565a6a74ae73b2c0a1857a67a3dce4a226d85b8aabf6e81',
+    ],
+    [
+      'specification-command',
+      'sha256:1d3e2ddb3e5a8d9d4ba7d01a9835447ec95da509c2efdad0ea18f45a27cb4c8e',
+      'sha256:3f1d6744dae51eed7b9a7f2dfda5fe8a6075f2ea8db69675d48c310114fd7b47',
+    ],
+    [
+      'specification-planning',
+      'sha256:17dafc7f38ed43a5d710fd0fd3689079e3e26c2d2f2622a3d1fbcc6c55d4dd04',
+      'sha256:bfd042d250c7b216a38862f9873325fc99f8e95cfe8247cad9e31b06f19bf9f0',
+    ],
+    [
+      'work-execution-authority',
+      'sha256:97b513f23f01f7fc898e254f23256476d88b179558a20ceb1a672f81fc35290c',
+      'sha256:0b3419e1f1edbb58667739150f1e2042d2d33ef74736d5a32c9944398fbd1e7d',
+    ],
+    [
+      'workflow-run-command',
+      'sha256:9d90d6d08ed1b67a458641f601b0b5d2c6d96d4c74435a17bc0671d954bc30b3',
+      'sha256:5b23b872ec8e834ff69c01d742b1f74de856ef3d4ce0f5d830d3f264bbae6a87',
+    ],
     [
       'action-dispatcher',
       'sha256:a12c4b50d623b1182cf30377563676c1e51df9c614cec811a216d5fca5c6ec8a',

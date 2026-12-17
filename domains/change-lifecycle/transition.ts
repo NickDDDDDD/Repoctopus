@@ -1,3 +1,6 @@
+import type { ArtifactRef } from '../evidence/types.js';
+import type { TaskRework } from './task-acceptance.js';
+import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 import type { SkillUsageSnapshot } from '../skill/types.js';
 import type { ArchiveChangeMetrics } from '../telemetry/archive-change-metrics.js';
 import type { OpenReviewReference } from './planning-review.js';
@@ -7,7 +10,11 @@ import type { SpecificationArtifactKind } from '../specification/types.js';
 import type { BuildStrategyProposal, StrategyRevisionRequest } from './strategy-selection.js';
 import type { SpecificationTask } from '../specification/types.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
-import { assertVerificationInput, type VerificationInput } from './verification-input.js';
+import {
+  assertVerificationBinding,
+  type VerificationBinding,
+  type VerificationInput,
+} from './verification-input.js';
 import { assertVerifyRepair, type VerifyRepair } from './verify-repair.js';
 import type { ObservedVerifyGate } from './verify-gate.js';
 import type { ArchiveDeliveryInput } from './archive-input.js';
@@ -32,6 +39,8 @@ import type {
 } from './build-protocol.js';
 import {
   advanceBuildProtocol,
+  invalidPackageScope,
+  readyBuildPackage,
   assertBuildCheckEvidenceCurrent,
   compareBuildPlanAuthorizationEnvelope,
   suspendBuildProtocolForDesign,
@@ -44,7 +53,16 @@ import {
   type RecoveryDecision,
 } from '../runtime/recovery.js';
 
-export const CHANGE_PHASES = ['open', 'design', 'build', 'verify', 'archive'] as const;
+import {
+  reduceTasks,
+  createShapeScope,
+  type ShapeScope,
+  type TaskCandidate,
+  type TaskObservation,
+} from './task-flow.js';
+export const LEGACY_PHASES = ['open', 'design', 'build', 'verify', 'archive'] as const;
+export const TASK_PHASES = ['shape', 'build', 'verify', 'archive'] as const;
+export const CHANGE_PHASES = ['shape', ...LEGACY_PHASES] as const;
 export type ChangePhase = (typeof CHANGE_PHASES)[number];
 
 export const CHANGE_RUN_STATUSES = [
@@ -54,6 +72,7 @@ export const CHANGE_RUN_STATUSES = [
   'completed',
   'failed',
   'migration_required',
+  'manually_ended',
 ] as const;
 export type RunStatus = (typeof CHANGE_RUN_STATUSES)[number];
 
@@ -293,6 +312,19 @@ export interface ChangeRunBlocker {
 }
 
 export interface ChangeLifecycleState {
+  /** Missing on persisted 1.2 Runs. Never infer protocol from phase or installed version. */
+  protocol?: 'tasks-v1';
+  /** Missing on old runs, whose publication protocol must be preserved. */
+  localArchive?:
+    | { status: 'pending' }
+    | { status: 'archived'; archiveId: string; changedFiles: readonly string[] };
+  legacyHandoff?: {
+    strategyDigest: `sha256:${string}`;
+    archiveReview?: { id: string; report: ArtifactRef };
+  };
+  scope?: ShapeScope;
+  candidate?: TaskCandidate;
+  rework?: TaskRework;
   schemaVersion: 2;
   identity: ChangeRunIdentity;
   definition: ChangeLifecycleDefinitionSnapshot;
@@ -313,7 +345,8 @@ export interface ChangeLifecycleState {
   openApprovalInvalidated?: boolean;
   planningDigest?: `sha256:${string}`;
   adoptedCompletionClaimDigest?: `sha256:${string}`;
-  verificationInput?: VerificationInput;
+  verificationInput?: VerificationBinding;
+  hostReview?: { id: string; report: ArtifactRef };
   verificationInvalidation?: VerificationInvalidation;
   archiveDeliveryInput?: ArchiveDeliveryInput;
   specificationClosure?: SpecificationClosureResult;
@@ -456,6 +489,7 @@ export type OpenRepairReasonCode =
   | 'approval-drift';
 
 export type ChangeLifecycleObservation =
+  | TaskObservation
   | {
       kind: 'strategy-revision-requested';
       request: StrategyRevisionRequest;
@@ -616,7 +650,7 @@ export type ChangeLifecycleObservation =
       completion: PackageCompletionEvidence;
       retentionInvalidation?: BuildInvalidation;
       workspaceCheckpoint: BuildWorkspaceCheckpoint;
-      work: WorkDescriptor;
+      work: WorkDescriptor | null;
       tasks: readonly SpecificationTask[];
     }
   | {
@@ -727,7 +761,55 @@ const blockerStatuses = new Set<RunStatus>(['blocked', 'failed', 'migration_requ
 export function assertChangeLifecycleSnapshot(
   snapshot: ChangeLifecycleSnapshot,
 ): asserts snapshot is ChangeLifecycleSnapshot {
+  if (snapshot.status === 'manually_ended') {
+    if (
+      snapshot.currentWork ||
+      snapshot.waitCondition ||
+      snapshot.blocker ||
+      !(snapshot.protocol === 'tasks-v1'
+        ? TASK_PHASES.some((p) => p === snapshot.phase)
+        : ['build', 'verify', 'archive'].includes(snapshot.phase))
+    )
+      throw new Error('Invalid manually ended Run');
+    return;
+  }
   if (!phaseSet.has(snapshot.phase)) throw new Error(`Unknown Change phase: ${snapshot.phase}`);
+  if (snapshot.protocol !== undefined && snapshot.protocol !== 'tasks-v1')
+    throw new Error('Unknown lifecycle protocol');
+  if (
+    snapshot.localArchive &&
+    (snapshot.protocol !== 'tasks-v1' ||
+      snapshot.publicationReceipt ||
+      snapshot.archiveDeliveryInput ||
+      (snapshot.localArchive.status === 'archived') !== (snapshot.status === 'completed'))
+  )
+    throw new Error('Invalid local Archive checkpoint');
+  if (snapshot.protocol === 'tasks-v1') {
+    if (
+      !TASK_PHASES.some((phase) => phase === snapshot.phase) ||
+      snapshot.buildProtocol ||
+      (['shape', 'build'].includes(snapshot.phase) && snapshot.currentWork)
+    )
+      throw new Error('Tasks lifecycle cannot carry legacy phase work');
+    if (snapshot.scope && createShapeScope(snapshot.scope, []).digest !== snapshot.scope.digest)
+      throw new Error('Persisted Shape authorization changed');
+    if (['verify', 'archive'].includes(snapshot.phase) && !snapshot.candidate)
+      throw new Error('Missing Tasks candidate');
+    if (
+      snapshot.candidate &&
+      snapshot.verificationInput?.candidateDigest !== evidenceInputDigest(snapshot.candidate)
+    )
+      throw new Error('Verify input no longer matches the Tasks candidate');
+    if (snapshot.rework && snapshot.phase !== 'build') throw new Error('Rework requires Build');
+    if (
+      snapshot.phase !== 'shape' &&
+      (!snapshot.scope ||
+        !snapshot.planningDigest ||
+        snapshot.workspaceIntent?.semanticDigest !== snapshot.scope.intent.semanticDigest)
+    )
+      throw new Error('Tasks lifecycle requires approved Shape authority');
+  } else if (snapshot.phase === 'shape' || snapshot.scope || snapshot.candidate || snapshot.rework)
+    throw new Error('Legacy lifecycle cannot carry Shape authority');
   if (snapshot.mode !== undefined && (snapshot.mode !== 'hotfix' || snapshot.phase === 'design'))
     throw new Error('Hotfix must be explicitly upgraded before entering Design');
   if (!statusSet.has(snapshot.status))
@@ -788,8 +870,19 @@ export function assertChangeLifecycleSnapshot(
   ) {
     throw new Error('Verify phase requires a Work bound to the immutable verification input');
   }
-  if (snapshot.verificationInput?.schemaVersion === 4)
-    assertVerificationInput(snapshot.verificationInput);
+  if (
+    snapshot.verificationInput?.schemaVersion === 4 ||
+    snapshot.verificationInput?.schemaVersion === 'host-review-v1'
+  )
+    assertVerificationBinding(snapshot.verificationInput);
+  if (
+    snapshot.hostReview &&
+    (snapshot.protocol !== 'tasks-v1' ||
+      snapshot.phase !== 'archive' ||
+      snapshot.verificationInput?.schemaVersion !== 'host-review-v1' ||
+      snapshot.hostReview.id !== 'review-' + snapshot.hostReview.report.sha256)
+  )
+    throw new Error('Invalid accepted host review');
   if (
     snapshot.verificationInvalidation &&
     (snapshot.phase !== 'build' ||
@@ -961,18 +1054,25 @@ export function applyChangeLifecycleTransition(options: {
   else if (options.next.publicationReceipt) {
     snapshot.publicationReceipt = structuredClone(options.next.publicationReceipt);
   }
+  return transitionResult(options.current, snapshot, transition.id);
+}
+export function transitionResult(
+  current: ChangeLifecycleSnapshot,
+  snapshot: ChangeLifecycleSnapshot,
+  transitionId: string,
+) {
   assertChangeLifecycleSnapshot(snapshot);
   return {
     snapshot,
     fact: {
-      schemaVersion: 2,
-      transitionId: transition.id,
+      schemaVersion: 2 as const,
+      transitionId,
       definition: structuredClone(snapshot.definition),
       revision: snapshot.revision,
       from: {
-        phase: options.current.phase,
-        status: options.current.status,
-        checkEpoch: options.current.checkEpoch,
+        phase: current.phase,
+        status: current.status,
+        checkEpoch: current.checkEpoch,
       },
       to: { phase: snapshot.phase, status: snapshot.status, checkEpoch: snapshot.checkEpoch },
       workId: snapshot.currentWork?.workId ?? null,
@@ -1003,7 +1103,22 @@ export function evolveChangeLifecycle(options: {
     current.status !== 'completed' &&
     current.status !== 'migration_required'
   )
-    assertVerificationInput(current.verificationInput);
+    assertVerificationBinding(current.verificationInput);
+  switch (observation.kind) {
+    case 'shape-proposed':
+    case 'shape-approved':
+    case 'shape-revision':
+    case 'tasks-submitted':
+    case 'tasks-reviewed':
+    case 'tasks-rework':
+      assertChangeLifecycleSnapshot(current);
+      return transitionResult(current, reduceTasks(current, observation), observation.kind);
+    case 'tasks-archived':
+      assertChangeLifecycleSnapshot(current);
+      return transitionResult(current, reduceTasks(current, observation), 'archive.completed');
+  }
+  if (current.protocol === 'tasks-v1' && ['shape', 'build'].includes(current.phase))
+    throw new Error('Legacy observations cannot advance Shape or Tasks');
   if (observation.kind === 'open-repair-required') {
     if (
       current.phase === 'open' &&
@@ -1865,7 +1980,10 @@ export function evolveChangeLifecycle(options: {
       workspaceCheckpoint: observation.workspaceCheckpoint,
     });
     const expectedKind = buildProtocol.currentAction === 'check' ? 'build.check' : 'build.execute';
-    if (observation.work.kind !== expectedKind) {
+    const completed = new Set(buildProtocol.packageCompletions.map((item) => item.packageId));
+    const pending = readyBuildPackage(buildProtocol.plan!, completed);
+    const invalid = pending && invalidPackageScope(pending.packageKey, pending.writeScopes);
+    if (invalid ? observation.work !== null : observation.work?.kind !== expectedKind) {
       throw new Error('Runtime-selected Work does not match the next Build Action');
     }
     const previousTasks = current.tasks ?? [];
@@ -1892,7 +2010,11 @@ export function evolveChangeLifecycle(options: {
         waitCondition: null,
         blocker: null,
         tasks: observation.tasks,
-        buildProtocol,
+        // Preserve the original contracts and envelope. A replacement Plan
+        // retains matching completions and still needs approval for expansion.
+        buildProtocol: invalid
+          ? { ...buildProtocol, currentAction: 'plan', planEvidence: null }
+          : buildProtocol,
       },
     });
   }
@@ -2027,6 +2149,7 @@ export function evolveChangeLifecycle(options: {
       work.inputDigest !== observation.inputDigest ||
       !verification ||
       verification.digest !== observation.inputDigest ||
+      verification.schemaVersion !== 4 ||
       verification.evidenceProfile.fingerprintDigest !== observation.evidenceInputFingerprint
     ) {
       throw new Error('Satisfied Verify Gate does not match the active verification input');
@@ -2562,7 +2685,7 @@ export function projectChangeRun(
   ) {
     throw new Error('Change task progress is outside its valid range');
   }
-  const protocol = snapshot.buildProtocol;
+  const protocol = snapshot.status === 'manually_ended' ? undefined : snapshot.buildProtocol;
   const build: ChangeBuildSummary | null = protocol
     ? {
         action: protocol.currentAction,

@@ -2,13 +2,8 @@ import { createHash } from 'node:crypto';
 
 import { BUILTIN_METHOD_PROFILE_REGISTRY } from '../change-lifecycle/method-profile.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
-import type {
-  SpecificationArtifactKind,
-  SpecificationPlanningGuidance,
-  SpecificationSchemaInstructions,
-} from './types.js';
-
-type PlanningArtifactKind = Exclude<SpecificationArtifactKind, 'verification'>;
+import { assertPlanningArtifacts } from './artifacts.js';
+import type { SpecificationPlanningGuidance, SpecificationSchemaInstructions } from './types.js';
 
 function sha256(value: unknown): `sha256:${string}` {
   return `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`;
@@ -17,6 +12,7 @@ function sha256(value: unknown): `sha256:${string}` {
 export function createSpecificationPlanningGuidance(
   schema: SpecificationSchemaInstructions,
 ): SpecificationPlanningGuidance {
+  assertPlanningArtifacts(schema.schemaName, schema.artifacts);
   const profile = BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.design', '1.0.0');
   const context = BUILTIN_METHOD_PROFILE_REGISTRY.assemble({
     profile,
@@ -31,15 +27,6 @@ export function createSpecificationPlanningGuidance(
       .map((rule) => structuredClone(rule)),
   }));
   const artifactKinds = artifacts.map((artifact) => artifact.artifactKind);
-  if (
-    artifacts.length !== 4 ||
-    new Set(artifactKinds).size !== 4 ||
-    ['proposal', 'delta-specs', 'design', 'tasks'].some(
-      (kind) => !artifactKinds.includes(kind as PlanningArtifactKind),
-    )
-  ) {
-    throw new Error('Planning guidance requires exactly four official planning artifacts');
-  }
   const stable = {
     schemaVersion: 1 as const,
     kind: 'SpecificationPlanningGuidance' as const,

@@ -1,14 +1,14 @@
-# Evidence
+# Verify 与历史 Evidence
 
-Evidence 是 Repoctopus 对“实现已经获得正确反馈”的可审计证明。Agent 的文字说明不能替代 Receipt 或 Bundle。
+## 当前验收
 
-## 普通验收与团队必检
+Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。
 
-新 Workspace 默认使用 `host-review`。宿主在 Verify 对每条验收标准提供当前候选的检查结果和依据。Runtime 核对完整性与来源，不会替宿主运行项目命令。团队通过 `repoctopus-configure-verify` 换成必检命令后，仍需逐项审查，且每条必检都要有真实的机器证据。原配置缺失或损坏时不会自动降级。
+项目中仍有旧命令、服务或浏览器 Profile 时，先用原配置收尾已有 Run。把实际工作目录、命令、前置条件、预期结果和失败处理写入团队 Skill。用 `lifecycle.skillBindings` 绑定 `evidence.verify`，用 `repoctopus skill preview --workspace .` 检查顺序。移除共享配置的 `profiles` 和启动脚本中的 `--profile`，再启动新 Change。原有单独的 host-review 声明可删去。
 
-Verify Work 读取当前 `change-inputs` 的 `inputDigest` 和所有任务的 `acceptanceCriteria`。成功时提交 `verification-review`，每项包含唯一的 `acceptanceId`、`passed` 状态和可复查的 `evidenceRef`。引用表示宿主提供了依据，Runtime 不会根据引用推断命令真实执行。若结果未知或失败，报告阻塞，不要提交通过结论。
+## 历史协议与独立诊断
 
-仅在正式 Run 内才能形成 `host-review` 回执。它证明当前候选有完整的宿主复核，记录原审查回执标识。团队命令的回执由执行器单独产生。多包共用的 `*` 检查若失败，先核对具体失败和输入，避免将所有包直接判为失败。
+下文的机器执行、缓存和恢复规则适用于旧 Run 及独立 Evidence 工具。新 Change 不创建执行计划、输入指纹、节点回执、派生证明或 Bundle。独立运行的检查不能直接推进新 Change。
 
 ## 核心对象
 

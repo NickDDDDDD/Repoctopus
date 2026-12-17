@@ -60,7 +60,8 @@ export async function locateChange(workspace: string, workspaceId: string, chang
       continue;
     }
     const done =
-      ['completed', 'failed', 'migration_required'].includes(state.status) && !pendingTransition;
+      ['completed', 'failed', 'manually_ended', 'migration_required'].includes(state.status) &&
+      !pendingTransition;
     if (done && !selected) continue;
     const decision =
       !pendingTransition &&

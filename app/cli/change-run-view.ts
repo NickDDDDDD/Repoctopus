@@ -5,7 +5,12 @@ type ChangeRunProjection = NonNullable<RunStatusView['changeLifecycle']>;
 export function changeProjection(value: unknown): ChangeRunProjection | null {
   if (!value || typeof value !== 'object') return null;
   const candidate = value as { changeLifecycle?: unknown };
-  if (!candidate.changeLifecycle || typeof candidate.changeLifecycle !== 'object') return null;
+  if (
+    !candidate.changeLifecycle ||
+    typeof candidate.changeLifecycle !== 'object' ||
+    !('identity' in candidate.changeLifecycle)
+  )
+    return null;
   return candidate.changeLifecycle as ChangeRunProjection;
 }
 
@@ -33,9 +38,10 @@ export function renderChangeProjection(projection: ChangeRunProjection): string[
     `Tasks: ${projection.taskProgress.completed}/${projection.taskProgress.total}${projection.taskProgress.currentTaskId ? ` (current ${projection.taskProgress.currentTaskId})` : ''}`,
     `Evidence: ${projection.evidence.gateStatus} (${projection.evidence.acceptedBundleIds.length} accepted)`,
   ];
-  const currentTask = projection.tasks?.find(
-    (task) => task.taskId === projection.taskProgress.currentTaskId,
-  );
+  const currentTask =
+    projection.protocol === 'tasks-v1' && projection.phase === 'build'
+      ? projection.tasks?.find((task) => task.status === 'pending')
+      : projection.tasks?.find((task) => task.taskId === projection.taskProgress.currentTaskId);
   if (projection.build) {
     const build = projection.build;
     lines.push(
@@ -70,6 +76,11 @@ export function renderChangeProjection(projection: ChangeRunProjection): string[
       ...projection.nextActions.map((action) => `- ${action.label} [${action.id}]`),
     );
   }
+  if (projection.localArchive?.status === 'archived')
+    lines.push(
+      'Archived locally. Git delivery is separate.',
+      ...projection.localArchive.changedFiles,
+    );
   if (projection.publicationReceipt)
     lines.push(...renderBranchHandoff(projection.publicationReceipt.items));
   return lines;

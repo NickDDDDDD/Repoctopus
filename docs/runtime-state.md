@@ -2,7 +2,7 @@
 
 ## Change Run 是唯一生命周期权威
 
-一个 Workspace/change 只有一个由二者确定性派生的权威 Change Run。完整流程按 `Open → Design → Build → Verify → Archive` 推进。显式选择的 Hotfix 在 Open 获批后进入 Build，需要扩展范围时可在同一 Run 升级到完整流程。
+一个 Workspace/change 只有一个由二者确定性派生的权威 Change Run。新建 Change 默认使用 `tasks-v1`，按 `Shape → Build ⇄ Verify → Archive` 推进。未标记该协议的旧 Run 继续使用原 Open、Design 和 Build 协议，按原阶段查询。详见 [CLI 顺序与恢复](task-flow.md)。
 
 `phase`、`status`、`checkEpoch`、当前 Work、Task progress、wait、blocker、Evidence 和 next actions 都来自同一条 accepted trajectory。Specification、Delivery、CLI、Desktop 与 OTLP 只能提交事实或读取 `ChangeRunProjection`，不能维护另一套阶段状态。
 
@@ -14,6 +14,33 @@ repoctopus.cmd run status --workspace . --run $runId --json
 ```
 
 文本和 JSON 输出使用同一投影。`freshness.stateVersion` 与 `freshness.trajectoryOffset` 表示投影对应的持久版本；看到等待或阻断时应处理投影给出的 next action，不能通过编辑 `.repoctopus/`、分支名或 MR 状态跳过转换。
+
+### 当前 Run 的恢复与结束
+
+在 tasks-v1 的 Build 中，已有提交可用 `run recover --run <id> --to verify` 预览，独立复核时带上真实实施者 `--runner <id>`。Verify 已提交成功且仍匹配当前候选时可用 `--to archive` 结算，保留团队 Skill 指导下已完成的审查结论。两者都沿用正常转换，无需 evidence-file。要直接停止 Shape、Build、Verify 或 Archive，使用 `--to end`。预览后追加 `--confirm <confirmation> --reason "<原因>"`，若状态或提交变化请重新预览。本地结束保留代码与未决事实，标记 manually_ended，不触发发布、撤销或补记成功。
+
+### 旧 Run 的恢复与结束
+
+1.2.0 允许计划写入空的 `writeScopes[i].paths`。新计划和实际派发都会指明出错的包和字段。若前一个包仍为 `submitted`，先在原 Run 执行一次 `repoctopus run next --run <id>`，让 Runtime 按原调用身份核验结果。合法完成记录只结算一次。遇到无效后继包时可以修正计划，或用已完成实现的真实证据交接。不要重做已完成的包。
+
+在 Workspace 根目录先预览。下例的 `$target` 可选 `verify` 或 `archive`。
+
+```powershell
+$target = 'verify'
+repoctopus.cmd run recover --run $runId --to $target --json
+# 按 resultTemplate 准备证据，核对每个仓库的 HEAD、路径和 missing
+repoctopus.cmd run recover --run $runId --to $target --evidence-file recovery.json --json
+$confirm = Read-Host '核对以上预览后输入 confirmation'
+repoctopus.cmd run recover --run $runId --to $target --evidence-file recovery.json --confirm $confirm --reason '已核对实现与提交，跳过旧编排' --json
+```
+
+保留模板中 `candidate.taskIds` 和 `candidate.commits` 的真实值。每条 `candidate.checks` 写清检查名称、实际结果、观察记录和覆盖的 `acceptanceIds`。交接要求检查通过并完整覆盖验收项。已有授权边界按仓库分别核对。缺少旧计划时仅确认实际改动的路径。范围变化、失败或结果未知时，按 `missing` 核实原操作，再重新预览。
+
+- `verify` 创建真实的 Verify Work。团队配置了必检节点时走这条路径。
+- `archive` 仅适用于单个 host-review 节点。文件另需 `review` 数组，每项填写 `acceptanceId`、实际通过的 `status`（`passed`）和引用覆盖该项检查名称的 `evidenceRef`。确认后将返回的 `reviewId` 传给 `run archive-prepare --evidence-attempt`。交接保留独立评审依据，不生成普通 Verify 通过收据，也不自动推送。
+- 仅需停止本地 Build、Verify 或 Archive 时，先执行 `repoctopus run recover --run <id> --to end --json`，核对未决事实后再追加 `--confirm <confirmation> --reason "<原因>"`。即使无收据、远端不可用或发布结果未知，也能记录终态 `manually_ended`。该操作不取消外部请求，不归档或清理工作区。按原 Run ID 仍可查看历史。
+
+升级只识别已审阅的历史 catalog。旧 OpenSpec 1.14.3 的批准会按原 provider 和原策略重算语义摘要，内容一致时才沿用。保留旧协议读取和核验逻辑是为了处理已持久化的批准与未决调用，新建 Run 直接使用 `tasks-v1`。
 
 每个 Run 都保存在 `.repoctopus/runs/<run-id>/`：
 
@@ -77,7 +104,7 @@ claim、context delivery、Host invocation、Outcome、Validator 与 lifecycle t
 
 进程外 Host 的 Outcome 必须同时匹配原 invocation ID、Host ID 和 packet digest。受保护操作还必须携带活动 session identity；跨 Run/Work、过期 session、越仓或越 scope 操作全部 fail closed。Repoctopus 不是 OS 沙箱，旁路文件变化只能成为 drift，不能形成受管 Receipt。
 
-## Build 内部协议
+## 旧 Run 的 Build 内部协议
 
 Build phase 固定执行 `Configure → Plan → Plan Evidence → Execute → Check`。Runtime 选择当前 Action；Host 只能执行当前 Work 并返回结构化 Outcome。`auto_transition` 只决定 Runner 是否继续调用 `run next`，不允许 Host 跳过 Action 或直接进入 Verify。
 
@@ -90,7 +117,7 @@ Build phase 固定执行 `Configure → Plan → Plan Evidence → Execute → C
 | Check         | 全部 package、Task acceptance、测试、独立 standard review 和仓库事实                                                            |
 
 启动 trigger 中的 `buildStrategyPreference` schema 2 只记录显式输入，两轴允许缺项；它不是批准。Design Work 通过 `build-strategy-candidate` 返回完整建议与理由，Runtime 将候选、原 submission 来源和当前请求保存在原 Design gate checkpoint。可信 Design receipt 先持久化，Run 在重验后的同一次 CAS 接受规划与 Strategy；响应丢失按原请求恢复。后期读取批准后的 BuildProtocol Strategy，不再从 trigger 重新推导策略。
-`BuildStrategy` 冻结执行方式、测试方式、标准审查和隔离意图。完整流程在 Design 批准策略，Hotfix 在 Open 批准时绑定 `autonomous + direct` 预设。
+旧协议的 `BuildStrategy` 冻结执行方式、测试方式、标准审查和隔离意图。完整流程在 Design 批准策略，Hotfix 在 Open 批准时绑定 `autonomous + direct` 预设。
 
 每个不可变 `WorkDescriptor` 声明当前 Action 所需的 capability。`WorkDispatcher` 在 claim、packet ownership 和 invocation 建立前比较 Host 的明确声明。能力不足只阻断当前 Work，并记录不含 capability 文本或 Host identity Metric label 的 `work.claim-capability-rejected`。Runtime 不会从 Work requirements 反向补齐 Host 声明。
 
@@ -155,9 +182,9 @@ Verify/Archive 恢复在通用启动 HEAD 检查前使用同一 Evidence authori
 | `transition.json` | 尚未完成的交付状态转换 Journal           |
 | `transition.lock` | 跨进程交付锁；进程退出后的陈旧锁可回收   |
 
-旧 Delivery 状态仍可只读诊断和迁移，但新写入已经并入同一 Change Run 的 Archive phase。Archive 关闭规格，推送业务分支与归档规格分支，并核对完整 `PublicationReceipt`；Receipt 被同一 Run 接受后立即进入 `completed`，不等待 MR 合入。MR 由团队创建、审查和合入，Runtime 不执行 merge。
+新 Run 的 `localArchive.status` 从 `pending` 变为 `archived` 时，Run 进入 `completed`。本地归档只保存归档位置、改动清单和统计。中断时用 `.repoctopus/local-archives/` 下的临时记录恢复，完成写入后清除该记录。Git 交付由 Agent 根据已有授权逐仓处理。运行状态不说明提交、推送或 MR 结果。
 
-Publication Receipt 是完成证明，不是第二套状态机。后续审查、流水线或人工修改造成的远端 head/state 变化由 `change reconcile` 或下一次 `run start` 有界拉取。Reconciler 不修改已完成 Run；需要规格补偿时创建普通后续 Change。
+历史 Run 未设置 `localArchive` 时沿用创建时的协议。已经进入发布流程的 Run 必须核对完整 `PublicationReceipt`，不等待 MR 合入。旧 Delivery 状态仍可只读诊断和迁移。后续远端变化由 `change reconcile` 或下一次 `run start` 有界拉取。需要规格补偿时创建普通后续 Change。
 
 ## 跨版本续跑
 
