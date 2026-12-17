@@ -30,6 +30,11 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Check workflow evaluation and historical regressions
+        run: |
+          npm run test:eval
+          npm run build:cli
+          npm run eval:regressions
       - name: Verify repository
         env:
           REPOCTOPUS_CI_GROUP: repository

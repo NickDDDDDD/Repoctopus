@@ -44,6 +44,10 @@
     "node": "^22.20.0 || >=24.0.0"
   },
   "scripts": {
+    "eval": "node eval/cli.mjs",
+    "eval:skill": "node eval/autonomous.mjs",
+    "eval:regressions": "node eval/regression.mjs",
+    "test:eval": "node --test eval/suite.test.mjs",
     "build": "npm run build:cli && npm run build:desktop",
     "build:cli": "node scripts/build.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",

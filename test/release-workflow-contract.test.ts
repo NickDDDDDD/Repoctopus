@@ -109,6 +109,9 @@ describe('GitHub release workflow contract', () => {
       expect(job.steps.some((step) => step.env?.RELEASE_CLI_DIGEST === digest)).toBe(true);
     }
     expect(commands(acceptance)).toContain('test:package-e2e');
+    expect(commands(acceptance)).toContain(
+      'eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default',
+    );
     expect(commands(acceptance)).toContain('test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE');
     expect(commands(acceptance)).toContain(
       'test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE',

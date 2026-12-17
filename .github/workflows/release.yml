@@ -158,12 +158,22 @@ jobs:
             npm.cmd run test:package-e2e
             npm.cmd run test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
           } elseif ($env:CHECK -eq 'same-version') {
+            # Exercise the default new Run on the same sealed bytes before the legacy recovery proof.
+            npm.cmd run eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default --out (Join-Path $directory '..' 'tasks-proof')
+            Assert-CliDigest
             npm.cmd run test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
           } else {
             $env:RELEASE_UPGRADE_CASE = $env:CHECK
             npm.cmd run test:release-upgrade -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
           }
           Assert-CliDigest
+      - name: Preserve tasks-v1 results
+        if: always() && matrix.check == 'same-version'
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoctopus-eval-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tasks-proof/report.*
+          if-no-files-found: error
       # A failed-job rerun can reuse the CLI job. Bind proofs to its immutable artifact ID.
       - name: Preserve bounded acceptance receipt
         if: always() && matrix.check != 'package'

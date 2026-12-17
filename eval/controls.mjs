@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+// Re-read driver observations. A green top-level receipt alone is insufficient.
+export function controls({ id, ok, raw, file, m, trace, grade, r }) {
+  const json = (name) => (raw[name] ? JSON.parse(fs.readFileSync(file(name), 'utf8')) : null);
+  const rows = (name) =>
+    raw[name]
+      ? fs
+          .readFileSync(file(name), 'utf8')
+          .trim()
+          .split(/\r?\n/)
+          .filter(Boolean)
+          .map((x) => JSON.parse(x))
+      : [];
+  const cli = rows('commands.jsonl').filter((x) => /[\\/]repoctopus\.js$/.test(x.argv[0]));
+  const run = cli.filter((x) => x.argv[1] === 'run');
+  const sum = (k) => (trace.length ? trace.reduce((total, t) => total + t[k], 0) : null);
+  if (ok) {
+    grade.trace =
+      trace.length > 0 &&
+      cli.length === trace.length &&
+      cli.every((x, i) => x.argv[2] === trace[i].command);
+    if (m) {
+      const drivers = json('cold-recovery.json');
+      const work = rows('package-executions.jsonl');
+      const review = json('review.json');
+      grade.cold = drivers?.before?.runId === r.runId && drivers?.firstPID !== drivers?.secondPID;
+      grade.business =
+        work.length === 2 &&
+        ['web-front', 'backend'].every((name) =>
+          work.some(
+            (w) =>
+              w.repository === name &&
+              w.before !== w.after &&
+              w.red === 1 &&
+              w.green === 0 &&
+              w.regression === 0 &&
+              review?.inspected?.some((x) => x.name === name && x.head === w.after),
+          ),
+        );
+      grade.review =
+        review?.structured?.entries?.length === 2 &&
+        review.structured.entries.every((e) => e.status === 'passed' && !!e.reason?.trim());
+      grade.flow =
+        run.map((x) => x.argv[2]).join(',') === 'start,next,decide,next,next,archive,archive' &&
+        run.every((x) => x.exit === 0) &&
+        !run[0].argv.includes('legacy');
+      grade.team =
+        id === 'team'
+          ? rows('verify-commands.jsonl').length === 2
+          : !rows('verify-commands.jsonl').length;
+      grade.archive =
+        json('transitions.json')?.filter((x) => x === 'archive.completed').length === 1;
+    } else if (id !== 'legacy') {
+      const expected = {
+        submitted: 'submitted-settled-once',
+        verify: 'recover-verify',
+        archive: 'recover-archive',
+        end: 'archive-blocked-no-publication',
+      };
+      grade.recovery = r.checks.some((x) => x.id === expected[id]);
+    }
+  }
+  const modelCalls = ['builder', 'reviewer']
+    .map((x) => json('subject-' + x + '.json'))
+    .filter(Boolean);
+  return {
+    usage: modelCalls.length
+      ? {
+          input: modelCalls.reduce((n, x) => n + x.usage.input_tokens, 0),
+          output: modelCalls.reduce((n, x) => n + x.usage.output_tokens, 0),
+          cached: modelCalls.every((x) => Number.isInteger(x.usage.cached_input_tokens))
+            ? modelCalls.reduce((n, x) => n + x.usage.cached_input_tokens, 0)
+            : null,
+        }
+      : null,
+    allGit: sum('git'),
+    allOpenSpec: sum('openspec'),
+    decisions: run.length ? run.filter((x) => x.argv[2] === 'decide').length : null,
+    retries: cli.length ? cli.filter((x) => x.exit !== 0).length : null,
+    stages: trace.map(({ command, git, openspec }) => ({
+      command,
+      git,
+      openspec,
+    })),
+    observedTokens: modelCalls.length
+      ? modelCalls.reduce((n, x) => n + x.usage.input_tokens + x.usage.output_tokens, 0)
+      : null,
+  };
+}
