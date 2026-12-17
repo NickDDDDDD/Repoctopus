@@ -696,7 +696,7 @@ export function testManagedChanges(scenarios: ManagedScenario[]) {
           const originalWorkId = beforeRepair.changeLifecycle?.currentWork?.workId;
           await writeFile(
             path.join(workspace, 'openspec', 'changes', 'managed-blackbox', 'tasks.md'),
-            '# Tasks\n\n- [ ] 1.1 Missing acceptance evidence.\n',
+            '# Tasks\n\n- [ ] 1.1 Write the first managed output.\n  - **Acceptance:** first output exists\n',
           );
           const repaired = (await next()).value;
           expect(repaired.state.workExecution).toBeUndefined();
@@ -712,7 +712,7 @@ export function testManagedChanges(scenarios: ManagedScenario[]) {
               .map(({ message }) => message)
               .join('\n');
             expect(messages).toMatch(/tasks\.md.*1\.1.*Acceptance/iu);
-            expect(messages).toMatch(/tasks\.md.*1\.1.*Requirements/iu);
+            expect(messages).toContain('without a sub-list bullet');
           }
 
           await next();
