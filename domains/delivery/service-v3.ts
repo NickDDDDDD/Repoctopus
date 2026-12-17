@@ -216,6 +216,7 @@ export class DeliveryServiceV3 {
     options: DeliveryV3Preparation & {
       assertRecoveryReview?: (reviewId: string) => Promise<void>;
       confirmGitHandoff?: boolean;
+      observation?: 'current-checkout';
       expectedRepositoryHeads: Readonly<Record<string, string>>;
       authorizeBusinessEffect?: (facts: {
         repositoryId: string;
@@ -258,6 +259,7 @@ export class DeliveryServiceV3 {
         repositories.get(delivery.deliveryId)!,
         businessIntent(delivery),
         options.policy,
+        ...(options.observation ? ([options.observation] as const) : []),
       );
       const priorItem = priorJournal?.items.find(
         (item) => item.intent.deliveryId === delivery.deliveryId,
@@ -358,6 +360,8 @@ export class DeliveryServiceV3 {
     const adapter: PublicationItemExecutor = {
       observePush: async (item) => {
         const { delivery, repository } = resolve(item);
+        if (this.git.observeSource)
+          return this.git.observeSource(repository, item.remote, item.sourceBranch);
         return (await this.git.inspect(repository, businessIntent(delivery), options.policy))
           .remoteSourceOid;
       },
@@ -376,6 +380,15 @@ export class DeliveryServiceV3 {
       changeId: options.intent.changeId,
       runId: options.runId,
       items,
+      ...(options.observation === 'current-checkout' && !priorJournal
+        ? {
+            observedSources: new Map(
+              facts.flatMap((f) =>
+                f.remoteSourceOid ? [['business:' + f.deliveryId, f.remoteSourceOid] as const] : [],
+              ),
+            ),
+          }
+        : {}),
       confirmGitHandoff: options.confirmGitHandoff === true,
     });
     const receipts: ArchivePublicationReceipt[] = [];

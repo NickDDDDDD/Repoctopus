@@ -5,6 +5,7 @@ import {
   type ExecutionWorkspaceBinding,
   type ExecutionWorkspaceIntent,
 } from '../domains/change-lifecycle/build-protocol.js';
+import type { WorkspaceSnapshotInput } from './project.js';
 import type { ProjectSnapshot } from '../domains/project/types.js';
 
 export interface ExecutionCheckoutRequest {
@@ -139,6 +140,10 @@ export abstract class ExecutionWorkspaceService extends Service {
     super(context, 'executionWorkspace');
   }
 
+  observeWorkspace?(
+    workspace: WorkspaceSnapshotInput,
+    input: Omit<BindExecutionWorkspaceInput, 'project'>,
+  ): Promise<{ project: ProjectSnapshot; binding: ExecutionWorkspaceBinding }>;
   protected abstract inspect(checkoutPath: string): Promise<ExecutionCheckoutFacts>;
   protected abstract revisionIsAncestor(
     checkoutPath: string,
@@ -147,7 +152,7 @@ export abstract class ExecutionWorkspaceService extends Service {
   ): Promise<boolean>;
 
   abstract readTrackedInputs(checkoutPath: string, head: string): Promise<readonly string[]>;
-  abstract isCheckoutClean(checkoutPath: string): Promise<boolean>;
+  abstract isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean>;
   abstract commitPaths(
     checkoutPath: string,
     previousHead: string,
@@ -162,6 +167,23 @@ export abstract class ExecutionWorkspaceService extends Service {
 
   async bind(input: BindExecutionWorkspaceInput): Promise<ExecutionWorkspaceBinding> {
     return bindExecutionWorkspace(input, (checkoutPath) => this.inspect(checkoutPath));
+  }
+
+  async assertCurrentCheckout(
+    expected: ExecutionWorkspaceBinding['repositories'][number],
+    remoteIdentity: string | null,
+  ) {
+    const current = await this.inspect(expected.checkoutPath);
+    if (
+      current.checkoutPath !== expected.checkoutPath ||
+      current.worktreeId !== expected.worktreeId ||
+      current.branch !== expected.branch ||
+      current.head !== expected.head ||
+      current.remoteIdentity !== remoteIdentity
+    )
+      throw new Error(
+        'Archive Business checkout changed before publication: ' + expected.repositoryId,
+      );
   }
 
   async isAncestor(checkoutPath: string, ancestor: string, descendant: string): Promise<boolean> {

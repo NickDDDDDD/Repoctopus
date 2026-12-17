@@ -48,18 +48,16 @@ function samePaths(actual: readonly string[], expected: readonly string[]): bool
 }
 
 async function changedPaths(cwd: string): Promise<string[]> {
-  const [unstaged, staged, untracked] = await Promise.all([
-    executeArchiveGit(cwd, ['diff', '--name-only', '--no-renames', '-z']).then((value) =>
-      nulPaths(value.stdout),
-    ),
-    executeArchiveGit(cwd, ['diff', '--cached', '--name-only', '--no-renames', '-z']).then(
-      (value) => nulPaths(value.stdout),
-    ),
-    executeArchiveGit(cwd, ['ls-files', '--others', '--exclude-standard', '-z']).then((value) =>
-      nulPaths(value.stdout),
-    ),
+  // Disabling rename detection retains both sides for the receipt allowlist.
+  const { stdout } = await executeArchiveGit(cwd, [
+    'status',
+    '--porcelain=v1',
+    '--no-renames',
+    '--untracked-files=all',
+    '--ignore-submodules=none',
+    '-z',
   ]);
-  return [...new Set([...unstaged, ...staged, ...untracked])].sort();
+  return [...new Set(nulPaths(stdout).map((record) => record.slice(3)))].sort();
 }
 
 async function remoteOid(cwd: string, remote: string, branch: string): Promise<string | null> {

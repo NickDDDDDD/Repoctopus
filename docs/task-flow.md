@@ -83,7 +83,7 @@ repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.j
 repoctopus.cmd run archive --run $run --intent "$tmp/intent.json" --confirm-publish $revision --agent-host codex --json
 ```
 
-默认内置动作会连续检查意图、关闭规格、发布分支并返回 branchHandoff。团队扩展或异常会停在当前步骤，按 hostStep 继续。没有授权时不得调用。以下分步入口可供单独审查，已发布后不要重复执行。
+默认内置动作会连续检查意图、关闭规格、发布分支并返回 branchHandoff。Runtime 直接执行这两项内置动作，宿主无需领取或填写归档结果。若发布结果未知，保留原 Run 和策略，按当前 hostStep 对账，不要重新发起归档。团队扩展或异常会停在当前步骤，按 hostStep 继续。没有授权时不得调用。以下分步入口可供单独审查，已发布后不要重复执行。
 
 ```powershell
 repoctopus.cmd run archive-prepare --run $run --evidence-attempt $evidenceAttempt --intent "$tmp/intent.json" --json

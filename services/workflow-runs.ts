@@ -102,6 +102,12 @@ import type {
   SpecificationChange,
   SpecificationValidation,
 } from '../domains/specification/types.js';
+import { assertSpecificationApprovalState } from '../domains/specification/planning-approval.js';
+import {
+  authorizedArchiveWork,
+  builtinArchiveAction,
+  unresolvedArchivePublication,
+} from './authorized-archive.js';
 import { PlanningWorkspaceError } from '../domains/project/types.js';
 import { bindOperationOwnership, type OperationOwnership } from './operation-ownership.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
@@ -316,6 +322,17 @@ export interface VerifyChangeRunResult {
   bundleId: string | null;
   gate: 'satisfied' | 'blocked';
   run: RunStatusView;
+}
+
+interface ReviewedWorkspace {
+  project: ProjectSnapshot;
+  binding: ExecutionWorkspaceBinding;
+}
+
+interface DirectArchive {
+  digest: string;
+  kind: 'specification.close' | 'delivery.publish';
+  work: WorkDescriptor;
 }
 
 export interface PrepareArchiveDeliveryInput {
@@ -2096,11 +2113,7 @@ export class WorkflowRuns extends Service {
     };
   }
 
-  private async bindExecutionWorkspaceIntent(
-    state: RunState,
-    intent: ExecutionWorkspaceIntent,
-    projectSnapshot: ProjectSnapshot,
-  ): Promise<ExecutionWorkspaceBinding> {
+  private executionCheckouts(state: RunState) {
     const checkoutInput = state.trigger?.facts.executionCheckouts;
     if (!Array.isArray(checkoutInput)) {
       throw new Error('Runner did not provide execution checkout bindings');
@@ -2116,10 +2129,18 @@ export class WorkflowRuns extends Service {
       }
       return entry as { repositoryId: string; checkoutPath: string };
     });
+    return checkouts;
+  }
+
+  private async bindExecutionWorkspaceIntent(
+    state: RunState,
+    intent: ExecutionWorkspaceIntent,
+    projectSnapshot: ProjectSnapshot,
+  ): Promise<ExecutionWorkspaceBinding> {
     return this.ctx.executionWorkspace.bind({
       intent,
       project: projectSnapshot,
-      checkouts,
+      checkouts: this.executionCheckouts(state),
     });
   }
 
@@ -3702,6 +3723,7 @@ export class WorkflowRuns extends Service {
     signal?: AbortSignal,
     checkPlanning = true,
     project?: ProjectSnapshot,
+    binding?: ExecutionWorkspaceBinding,
   ): Promise<void> {
     const lifecycle = state.changeLifecycle;
     if (!lifecycle || !this.projectInput || state.reconciliationRequired)
@@ -3720,7 +3742,7 @@ export class WorkflowRuns extends Service {
       this.ctx.runStore.loadProjectSnapshot(state.runId),
       project ?? this.ctx.project.snapshot(this.projectInput),
     ]);
-    const observed = await this.bindExecutionWorkspace(state, lifecycle, current);
+    const observed = binding ?? (await this.bindExecutionWorkspace(state, lifecycle, current));
     if (lifecycle.protocol === 'tasks-v1') {
       if (
         !lifecycle.scope ||
@@ -8895,7 +8917,10 @@ export class WorkflowRuns extends Service {
           'Archive requires a writable repository and its accepted candidate: ' + repositoryId,
         );
       const git = this.ctx.executionWorkspace;
-      if (!(await git.isAncestor(checkoutPath, original.head, targetHead)))
+      if (
+        original.head !== targetHead &&
+        !(await git.isAncestor(checkoutPath, original.head, targetHead))
+      )
         throw new Error(
           'Archive target does not contain the approved Shape base in ' + repositoryId,
         );
@@ -8964,10 +8989,11 @@ export class WorkflowRuns extends Service {
     heads: ReadonlyMap<string, string>,
     policy: DeliveryPolicy,
     project: ProjectSnapshot,
+    binding?: ExecutionWorkspaceBinding,
   ): Promise<void> {
     const lifecycle = state.changeLifecycle!;
     if ((!lifecycle.scope && !lifecycle.buildProtocol?.planEvidence) || routes.length === 0) return;
-    const observed = await this.bindExecutionWorkspace(state, lifecycle, project);
+    const observed = binding ?? (await this.bindExecutionWorkspace(state, lifecycle, project));
     await Promise.all(
       routes.map(async ({ repositoryId, sourceBranch, targetBranch }) => {
         if (
@@ -9016,11 +9042,147 @@ export class WorkflowRuns extends Service {
     );
   }
 
+  private async reviewedWorkspace(state: RunState): Promise<ReviewedWorkspace> {
+    const intent = state.changeLifecycle?.workspaceIntent;
+    if (!intent || !this.projectInput) throw new Error('Missing reviewed Archive workspace');
+    const workspace = this.ctx.executionWorkspace;
+    if (workspace.observeWorkspace)
+      return workspace.observeWorkspace(this.projectInput, {
+        intent,
+        checkouts: this.executionCheckouts(state),
+      });
+    const project = await this.ctx.project.snapshot(this.projectInput);
+    return { project, binding: await this.bindExecutionWorkspaceIntent(state, intent, project) };
+  }
+
+  private async reviewedPlanning(state: RunState) {
+    const lifecycle = state.changeLifecycle!;
+    const phase = lifecycle.mode === 'hotfix' ? 'open' : 'design';
+    const approval = await this.ctx.specificationPlanning.status(
+      lifecycle.identity.changeId,
+      phase,
+    );
+    if (
+      !approval ||
+      approval.status !== 'approved' ||
+      approval.decision?.decision !== 'approve' ||
+      approval.snapshot.changeId !== lifecycle.identity.changeId ||
+      approval.snapshot.approvalPhase !== phase ||
+      approval.decision.snapshotDigest !== approval.snapshot.digest ||
+      approval.snapshot.planningManifestDigest !== lifecycle.planningDigest ||
+      approval.snapshot.buildStrategyDigest !== this.approvedStrategyDigest(state, lifecycle)
+    )
+      throw new Error('Archive no longer has the reviewed Shape approval');
+    assertSpecificationApprovalState(approval);
+    return approval.snapshot;
+  }
+
+  archiveAuthorized(
+    input: Omit<PrepareArchiveDeliveryInput, 'attemptId'> & {
+      revision: string;
+      agentHost?: string;
+      totalTokens?: number | null;
+    },
+    signal?: AbortSignal,
+  ) {
+    return this.archiveOperation<
+      RuntimeResult<
+        { run: RunStatusView } & Partial<
+          Pick<ExecuteArchiveDeliveryResult, 'branchHandoff' | 'stage' | 'worktreeCleanupRunId'>
+        >
+      >
+    >(input.runId, signal, async () => {
+      const view = await this.coordinator.status(input.runId);
+      const state = view.state;
+      const attemptId = view.changeLifecycle?.evidence.latestAttemptId;
+      const lifecycle = state.changeLifecycle;
+      if (
+        lifecycle?.protocol !== 'tasks-v1' ||
+        !lifecycle.candidate ||
+        lifecycle.phase !== 'archive' ||
+        lifecycle.currentWork ||
+        state.status !== 'running' ||
+        state.workExecution ||
+        state.reconciliationRequired ||
+        lifecycle.specificationClosure ||
+        lifecycle.archiveDeliveryInput ||
+        !attemptId ||
+        String(lifecycle.revision) !== input.revision
+      )
+        throw new Error(
+          'Stale or unavailable publication preview. Resume this Run and review its current delivery intent.',
+        );
+      const [close, publish] = await Promise.all(
+        (['specification.close', 'delivery.publish'] as const).map((kind) =>
+          this.resolveLifecycleWorkSkills(kind, signal, [], input.runId),
+        ),
+      );
+      const builtin =
+        builtinArchiveAction('specification.close', close?.skillComposition) &&
+        builtinArchiveAction('delivery.publish', publish?.skillComposition) &&
+        !lifecycle.legacyHandoff &&
+        !(await this.ctx.specification.closureExecutionStarted(lifecycle.identity.changeId));
+      const direct =
+        builtin &&
+        lifecycle.hostReview &&
+        lifecycle.verificationInput?.schemaVersion === 'host-review-v1' &&
+        this.ctx.specification.closeReviewed
+          ? await this.ctx.runStore.loadProjectSnapshot(state.runId)
+          : undefined;
+      const prepared = await this.prepareArchive(
+        { ...input, attemptId },
+        signal,
+        direct,
+        input.revision,
+      );
+      const diagnostics = [...prepared.diagnostics];
+      let run = prepared.value;
+      const digest = run.changeLifecycle?.archiveDeliveryInput?.digest;
+      if (!builtin || !digest) return { value: { run }, diagnostics };
+      for (const kind of ['specification.close', 'delivery.publish'] as const) {
+        const work = run.changeLifecycle?.currentWork;
+        if (!work || !authorizedArchiveWork(run.state, kind, digest, work)) break;
+        const result = await this.executeArchive(
+          { ...input, project: direct ?? (await this.ctx.project.snapshot(this.projectInput!)) },
+          signal,
+          {
+            kind,
+            digest,
+            work,
+          },
+        );
+        diagnostics.push(...result.diagnostics);
+        run = result.value.run;
+        const { stage, branchHandoff, worktreeCleanupRunId } = result.value;
+        if (stage !== 'specification-closed')
+          return {
+            value: {
+              run,
+              stage,
+              ...(branchHandoff ? { branchHandoff } : {}),
+              ...(worktreeCleanupRunId ? { worktreeCleanupRunId } : {}),
+            },
+            diagnostics,
+          };
+      }
+      return { value: { run }, diagnostics };
+    });
+  }
+
   prepareArchiveDelivery(
     input: PrepareArchiveDeliveryInput,
     signal?: AbortSignal,
   ): Promise<RuntimeResult<RunStatusView>> {
-    return this.archiveOperation<RuntimeResult<RunStatusView>>(input.runId, signal, async () => {
+    return this.archiveOperation(input.runId, signal, () => this.prepareArchive(input, signal));
+  }
+
+  private async prepareArchive(
+    input: PrepareArchiveDeliveryInput,
+    signal?: AbortSignal,
+    direct?: ProjectSnapshot,
+    revision?: string,
+  ): Promise<RuntimeResult<RunStatusView>> {
+    try {
       await this.assertSpecificationChange(input.runId, input.intent.changeId);
       assertDeliveryIntentV3(input.intent);
       if (validateDeliveryPolicy(input.policy).length)
@@ -9066,6 +9228,11 @@ export class WorkflowRuns extends Service {
       ) {
         throw new Error(`Change Run is not ready to plan Archive Delivery: ${input.runId}`);
       }
+      if (
+        revision !== undefined &&
+        (lifecycle.currentWork || state.workExecution || String(lifecycle.revision) !== revision)
+      )
+        throw new Error('Archive preview changed during preparation');
       const replacing = lifecycle.currentWork !== null;
       if (
         replacing &&
@@ -9097,19 +9264,23 @@ export class WorkflowRuns extends Service {
         }
         return { id: evidence.bundle.bundleId, report: evidence.bundle.verificationReport };
       })();
-      const planningAuthority = await this.observeChangePlanning(state, lifecycle, signal);
-      if (planningAuthority.status === 'unavailable')
-        return this.planningObservationUnavailable(input.runId);
-      if (planningAuthority.status === 'invalid') {
-        return this.returnToDesignForPlanningRevision(
-          state,
-          lifecycle,
-          planningAuthority,
-          projectSnapshot,
-          planningAuthority.projectConfigDigest,
-          planningAuthority.workspaceRepositoryId,
-          signal,
-        );
+      if (direct) {
+        await this.reviewedPlanning(state);
+      } else {
+        const planningAuthority = await this.observeChangePlanning(state, lifecycle, signal);
+        if (planningAuthority.status === 'unavailable')
+          return this.planningObservationUnavailable(input.runId);
+        if (planningAuthority.status === 'invalid') {
+          return this.returnToDesignForPlanningRevision(
+            state,
+            lifecycle,
+            planningAuthority,
+            projectSnapshot,
+            planningAuthority.projectConfigDigest,
+            planningAuthority.workspaceRepositoryId,
+            signal,
+          );
+        }
       }
       if (!review) {
         const reverify = await this.reverifyArchiveIfFingerprintChanged(
@@ -9132,18 +9303,40 @@ export class WorkflowRuns extends Service {
         lifecycle.buildProtocol?.workspaceCheckpoint,
         input.policy.publication.remote,
       );
-      const publicationProject = await this.ctx.project.snapshot(this.projectInput!);
-      const publicationCheckpoint = createArchivePublicationCheckpoint(publicationProject, intent);
+      // Freeze what was reviewed. Only the guarded effect below observes and
+      // compares the live checkout. Never adopt a newer HEAD during preflight.
+      const publicationProject = direct ?? (await this.ctx.project.snapshot(this.projectInput!));
+      const coordinates = direct
+        ? {
+            repositories: direct.repositories.map(({ id, remoteIdentity }) => ({
+              id,
+              remoteIdentity,
+              branch:
+                lifecycle.scope?.binding.repositories.find((r) => r.repositoryId === id)?.branch ??
+                null,
+              head: lifecycle.candidate?.commits.find((r) => r.repositoryId === id)?.head ?? '',
+            })),
+          }
+        : publicationProject;
+      const publicationCheckpoint = createArchivePublicationCheckpoint(coordinates, intent);
       const businessHeads = new Map(
         publicationCheckpoint.repositories.map(({ repositoryId, head }) => [repositoryId, head]),
       );
-      await this.inspectBusinessPublicationScopes(
-        state,
-        intent.businessDeliveries,
-        businessHeads,
-        input.policy,
-        publicationProject,
-      );
+      if (
+        direct &&
+        businessHeads.get(intent.changeBranch.repositoryId) !== intent.changeBranch.remoteOid
+      )
+        throw new Error(
+          'Archive requires the reviewed Workspace HEAD on the published Change branch',
+        );
+      if (!direct)
+        await this.inspectBusinessPublicationScopes(
+          state,
+          intent.businessDeliveries,
+          businessHeads,
+          input.policy,
+          publicationProject,
+        );
       const archiveInput = createArchiveDeliveryInput({
         runId: input.runId,
         changeId: lifecycle.identity.changeId,
@@ -9192,6 +9385,14 @@ export class WorkflowRuns extends Service {
         },
         {
           reobserve: async (latest) => {
+            if (
+              revision !== undefined &&
+              (String(latest.changeLifecycle?.revision) !== revision ||
+                latest.workExecution ||
+                latest.changeLifecycle?.currentWork)
+            )
+              throw new Error('Archive preview changed before preflight commit');
+            if (direct) return;
             await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
             if (review) await this.assertArchiveReview(latest, input.attemptId);
             else if (
@@ -9221,10 +9422,10 @@ export class WorkflowRuns extends Service {
           },
         },
       );
-      await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, work);
+      if (!direct) await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, work);
       return {
         ...created,
-        value: await this.coordinator.status(input.runId),
+        value: direct ? created.value : await this.coordinator.status(input.runId),
         diagnostics: legacySettings
           ? [
               ...created.diagnostics,
@@ -9237,10 +9438,10 @@ export class WorkflowRuns extends Service {
             ]
           : created.diagnostics,
       };
-    }).catch((error: unknown) => {
+    } catch (error) {
       if (!planningObservationUnavailableError(error)) throw error;
       return this.planningObservationUnavailable(input.runId);
-    });
+    }
   }
 
   private archiveExecutionContext(state: RunState): ArchiveExecutionContext {
@@ -9267,10 +9468,22 @@ export class WorkflowRuns extends Service {
 
   private withArchiveEffectAuthority<T>(
     state: RunState,
-    effect: (execution: ArchiveExecutionContext) => Promise<T>,
+    effect: (
+      execution: ArchiveExecutionContext,
+      project: ProjectSnapshot,
+      binding?: ExecutionWorkspaceBinding,
+    ) => Promise<T>,
     signal?: AbortSignal,
+    direct?: DirectArchive,
+    closingPolicy?: DeliveryPolicy,
   ): Promise<T> {
     return this.coordinator.withArchiveEffectAuthority(state, async (latest) => {
+      if (
+        direct &&
+        (state.stateVersion !== latest.stateVersion ||
+          !authorizedArchiveWork(latest, direct.kind, direct.digest, direct.work))
+      )
+        throw new Error('Archive authorization changed before execution');
       await this.verifyIntegratedTargets(latest);
       const closing =
         latest.changeLifecycle!.currentWork?.kind === 'specification.close' &&
@@ -9278,10 +9491,53 @@ export class WorkflowRuns extends Service {
           latest.changeLifecycle!.identity.changeId,
         ));
       // One fresh observation per protected effect. Never carry preflight facts across the lock.
-      const project = await this.ctx.project.snapshot(this.projectInput!);
-      await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, closing, project);
+      if (direct?.kind === 'specification.close' && !closing)
+        throw new Error('Resume the original Specification closure');
+      const reviewed =
+        direct &&
+        latest.changeLifecycle?.hostReview &&
+        typeof this.ctx.specification.closeReviewed === 'function';
+      const fresh = reviewed ? await this.reviewedWorkspace(latest) : undefined;
+      const project = fresh?.project ?? (await this.ctx.project.snapshot(this.projectInput!));
+      await this.assertEvidenceWorkspaceAuthorityCurrent(
+        latest,
+        signal,
+        closing && !reviewed,
+        project,
+        fresh?.binding,
+      );
+      if (reviewed) {
+        const archive = latest.changeLifecycle!.archiveDeliveryInput!;
+        if (!closing) {
+          await this.reviewedPlanning(latest);
+          await this.assertArchiveReview(latest, archive.evidenceBundleId);
+        }
+      }
       if (closing) {
         const archive = latest.changeLifecycle!.archiveDeliveryInput!;
+        if (!closingPolicy) throw new Error('Missing Archive closure policy');
+        // A paused direct preflight may be resumed through the manual path.
+        // Both paths must check scopes before the first protected effect.
+        await Promise.all([
+          ...(fresh
+            ? fresh.binding.repositories.map(async (repo) => {
+                if (
+                  !(await this.ctx.executionWorkspace.isCheckoutClean(repo.checkoutPath, project))
+                )
+                  throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
+              })
+            : []),
+          this.inspectBusinessPublicationScopes(
+            latest,
+            archive.businessDeliveries,
+            new Map(
+              archive.publicationCheckpoint.repositories.map((r) => [r.repositoryId, r.head]),
+            ),
+            closingPolicy,
+            project,
+            fresh?.binding,
+          ),
+        ]);
         const checkpoint = createArchivePublicationCheckpoint(project, {
           schemaVersion: 3,
           changeId: archive.changeId,
@@ -9315,7 +9571,7 @@ export class WorkflowRuns extends Service {
             throw new Error('Archive derived inputs changed before protected closure');
         }
       }
-      return effect(this.archiveExecutionContext(latest));
+      return effect(this.archiveExecutionContext(latest), project, fresh?.binding);
     });
   }
 
@@ -9323,156 +9579,174 @@ export class WorkflowRuns extends Service {
     input: ExecuteArchiveDeliveryInput,
     signal?: AbortSignal,
   ): Promise<RuntimeResult<ExecuteArchiveDeliveryResult>> {
-    return this.archiveOperation<RuntimeResult<ExecuteArchiveDeliveryResult>>(
-      input.runId,
-      signal,
-      async () => {
-        await this.coordinator.recoverChangeLifecycleDefinition(input.runId);
-        const state = await this.ctx.runStore.loadRun(input.runId);
-        const lifecycle = state.changeLifecycle;
-        if (state.reconciliationRequired)
-          throw new Error('Archive execution requires workspace reconciliation');
-        const currentProject = await this.ctx.project.snapshot(this.projectInput!);
+    return this.archiveOperation(input.runId, signal, async () => {
+      const view = await this.coordinator.status(input.runId);
+      return this.executeArchive(input, signal, unresolvedArchivePublication(view));
+    });
+  }
+
+  private async executeArchive(
+    input: Omit<ExecuteArchiveDeliveryInput, 'executor'>,
+    signal?: AbortSignal,
+    direct?: DirectArchive,
+  ): Promise<RuntimeResult<ExecuteArchiveDeliveryResult>> {
+    try {
+      await this.coordinator.recoverChangeLifecycleDefinition(input.runId);
+      const state = await this.ctx.runStore.loadRun(input.runId);
+      const lifecycle = state.changeLifecycle;
+      if (state.reconciliationRequired)
+        throw new Error('Archive execution requires workspace reconciliation');
+      if (direct && !authorizedArchiveWork(state, direct.kind, direct.digest, direct.work))
+        throw new Error('Stale built-in Archive authorization');
+      const reviewed =
+        direct &&
+        lifecycle?.hostReview &&
+        typeof this.ctx.specification.closeReviewed === 'function';
+      const currentProject = reviewed
+        ? input.project
+        : await this.ctx.project.snapshot(this.projectInput!);
+      if (!reviewed)
         await this.assertEvidenceWorkspaceAuthorityCurrent(state, signal, false, currentProject);
-        if (
-          lifecycle &&
-          state.status === 'running' &&
-          lifecycle.phase === 'archive' &&
-          lifecycle.currentWork === null &&
-          lifecycle.archiveDeliveryInput &&
-          lifecycle.specificationClosure &&
-          !lifecycle.publicationReceipt
-        ) {
-          const skills = await this.resolveLifecycleWorkSkills(
-            'delivery.publish',
-            signal,
-            [],
-            input.runId,
-          );
-          const restoredWork = createDeliveryPublishWork({
-            definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-            checkEpoch: lifecycle.checkEpoch + 1,
-            archive: lifecycle.archiveDeliveryInput,
-            closure: lifecycle.specificationClosure,
-            actionSkill: skills.actionSkill,
-            skillComposition: skills.skillComposition,
-            workspaceRepositoryId: lifecycle.archiveDeliveryInput.changeBranch.repositoryId,
-            repositoryIds: input.project.repositories.map((repository) => repository.id),
-          });
-          await this.coordinator.bindSkill(input.runId, skills.actionSkill);
-          const restored = await this.coordinator.acceptChangeObservation(input.runId, {
-            kind: 'archive-work-restored',
-            work: restoredWork,
-            reason: 'Compatible lifecycle definition upgrade restored interrupted Archive Work',
-          });
-          await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, restoredWork);
-          return {
-            value: {
-              stage: 'definition-recovered',
-              publication: null,
-              receipt: null,
-              run: await this.coordinator.status(input.runId),
+      if (
+        lifecycle &&
+        state.status === 'running' &&
+        lifecycle.phase === 'archive' &&
+        lifecycle.currentWork === null &&
+        lifecycle.archiveDeliveryInput &&
+        lifecycle.specificationClosure &&
+        !lifecycle.publicationReceipt
+      ) {
+        const skills = await this.resolveLifecycleWorkSkills(
+          'delivery.publish',
+          signal,
+          [],
+          input.runId,
+        );
+        const restoredWork = createDeliveryPublishWork({
+          definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+          checkEpoch: lifecycle.checkEpoch + 1,
+          archive: lifecycle.archiveDeliveryInput,
+          closure: lifecycle.specificationClosure,
+          actionSkill: skills.actionSkill,
+          skillComposition: skills.skillComposition,
+          workspaceRepositoryId: lifecycle.archiveDeliveryInput.changeBranch.repositoryId,
+          repositoryIds: input.project.repositories.map((repository) => repository.id),
+        });
+        await this.coordinator.bindSkill(input.runId, skills.actionSkill);
+        const restored = await this.coordinator.acceptChangeObservation(input.runId, {
+          kind: 'archive-work-restored',
+          work: restoredWork,
+          reason: 'Compatible lifecycle definition upgrade restored interrupted Archive Work',
+        });
+        await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, restoredWork);
+        return {
+          value: {
+            stage: 'definition-recovered',
+            publication: null,
+            receipt: null,
+            run: await this.coordinator.status(input.runId),
+          },
+          diagnostics: [
+            ...restored.diagnostics,
+            {
+              level: 'warning',
+              code: 'change.archive-work-restored',
+              message:
+                'Archive publication Work was rebuilt after an explicitly compatible definition upgrade',
             },
-            diagnostics: [
-              ...restored.diagnostics,
-              {
-                level: 'warning',
-                code: 'change.archive-work-restored',
-                message:
-                  'Archive publication Work was rebuilt after an explicitly compatible definition upgrade',
+          ],
+        };
+      }
+      const archive = lifecycle?.archiveDeliveryInput;
+      const workKind = lifecycle?.currentWork?.kind;
+      if (
+        !lifecycle ||
+        state.status !== 'running' ||
+        lifecycle.phase !== 'archive' ||
+        !['specification.close', 'delivery.publish'].includes(workKind ?? '') ||
+        !archive
+      ) {
+        throw new Error(`Change Run has no active Archive Delivery Work: ${input.runId}`);
+      }
+      if (!reviewed && workKind === 'specification.close') {
+        const intent: DeliveryIntentV3 = {
+          schemaVersion: 3,
+          changeId: archive.changeId,
+          changeBranch: archive.changeBranch,
+          businessDeliveries: archive.businessDeliveries,
+          ...(archive.businessSplitReason
+            ? { businessSplitReason: archive.businessSplitReason }
+            : {}),
+        };
+        const checkpoint = createArchivePublicationCheckpoint(currentProject, intent);
+        if (checkpoint.digest !== archive.publicationCheckpoint.digest)
+          throw new Error(
+            'Archive publication checkpoint changed; re-prepare preflight when its original execution has not started',
+          );
+        if (!(await this.ctx.specification.closureExecutionStarted(archive.changeId))) {
+          const planning = await this.observeChangePlanning(state, lifecycle, signal);
+          if (planning.status !== 'authorized') {
+            const unavailable = planning.status === 'unavailable';
+            const observed = unavailable
+              ? await this.planningObservationUnavailable(input.runId)
+              : await this.returnToDesignForPlanningRevision(
+                  state,
+                  lifecycle,
+                  planning,
+                  planning.projectSnapshot,
+                  planning.projectConfigDigest,
+                  planning.workspaceRepositoryId,
+                  signal,
+                );
+            return {
+              value: {
+                stage: unavailable
+                  ? 'planning-observation-unavailable'
+                  : 'planning-revision-required',
+                publication: null,
+                receipt: null,
+                run: observed.value,
               },
-            ],
-          };
-        }
-        const archive = lifecycle?.archiveDeliveryInput;
-        const workKind = lifecycle?.currentWork?.kind;
-        if (
-          !lifecycle ||
-          state.status !== 'running' ||
-          lifecycle.phase !== 'archive' ||
-          !['specification.close', 'delivery.publish'].includes(workKind ?? '') ||
-          !archive
-        ) {
-          throw new Error(`Change Run has no active Archive Delivery Work: ${input.runId}`);
-        }
-        if (workKind === 'specification.close') {
-          const intent: DeliveryIntentV3 = {
-            schemaVersion: 3,
-            changeId: archive.changeId,
-            changeBranch: archive.changeBranch,
-            businessDeliveries: archive.businessDeliveries,
-            ...(archive.businessSplitReason
-              ? { businessSplitReason: archive.businessSplitReason }
-              : {}),
-          };
-          const checkpoint = createArchivePublicationCheckpoint(currentProject, intent);
-          if (checkpoint.digest !== archive.publicationCheckpoint.digest)
-            throw new Error(
-              'Archive publication checkpoint changed; re-prepare preflight when its original execution has not started',
-            );
-          if (!(await this.ctx.specification.closureExecutionStarted(archive.changeId))) {
-            const planning = await this.observeChangePlanning(state, lifecycle, signal);
-            if (planning.status !== 'authorized') {
-              const unavailable = planning.status === 'unavailable';
-              const observed = unavailable
-                ? await this.planningObservationUnavailable(input.runId)
-                : await this.returnToDesignForPlanningRevision(
-                    state,
-                    lifecycle,
-                    planning,
-                    planning.projectSnapshot,
-                    planning.projectConfigDigest,
-                    planning.workspaceRepositoryId,
-                    signal,
-                  );
-              return {
-                value: {
-                  stage: unavailable
-                    ? 'planning-observation-unavailable'
-                    : 'planning-revision-required',
-                  publication: null,
-                  receipt: null,
-                  run: observed.value,
-                },
-                diagnostics: observed.diagnostics,
-              };
-            }
-            const reverify = await this.reverifyArchiveIfFingerprintChanged(
-              input.runId,
-              state,
-              lifecycle,
-              signal,
-            );
-            if (reverify) {
-              return {
-                value: {
-                  stage: 'reverify-required',
-                  publication: null,
-                  receipt: null,
-                  run: reverify.value,
-                },
-                diagnostics: reverify.diagnostics,
-              };
-            }
+              diagnostics: observed.diagnostics,
+            };
+          }
+          const reverify = await this.reverifyArchiveIfFingerprintChanged(
+            input.runId,
+            state,
+            lifecycle,
+            signal,
+          );
+          if (reverify) {
+            return {
+              value: {
+                stage: 'reverify-required',
+                publication: null,
+                receipt: null,
+                run: reverify.value,
+              },
+              diagnostics: reverify.diagnostics,
+            };
           }
         }
-        const legacyPublication = archive.businessDeliveries.some((d) =>
-          d.actions.includes('merge_request'),
+      }
+      const legacyPublication = archive.businessDeliveries.some((d) =>
+        d.actions.includes('merge_request'),
+      );
+      if (!legacyPublication) input = { ...input, policy: branchPolicy(input.policy) };
+      if (deliveryPolicyDigest(input.policy) !== archive.publicationPolicyDigest) {
+        throw new Error('Archive Delivery policy changed after Work planning');
+      }
+      if (legacyPublication && workKind === 'delivery.publish' && !input.confirmGitHandoff)
+        throw new Error(
+          'Frozen MR publication: review the original branches and policy, then explicitly confirm Git-only delivery with run archive-publish --confirm-git-handoff. Existing MR records are retained. No MR API will be called.',
         );
-        if (!legacyPublication) input = { ...input, policy: branchPolicy(input.policy) };
-        if (deliveryPolicyDigest(input.policy) !== archive.publicationPolicyDigest) {
-          throw new Error('Archive Delivery policy changed after Work planning');
-        }
-        if (legacyPublication && workKind === 'delivery.publish' && !input.confirmGitHandoff)
-          throw new Error(
-            'Frozen MR publication: review the original branches and policy, then explicitly confirm Git-only delivery with run archive-publish --confirm-git-handoff. Existing MR records are retained. No MR API will be called.',
-          );
-        const currentWork = lifecycle.currentWork!;
-        const execution = state.workExecution;
-        const reconcilingExternalPublication =
-          execution?.status === 'unknown' &&
-          execution.unknownKind === 'external-side-effect' &&
-          execution.continuation === 'reconcile';
+      const currentWork = lifecycle.currentWork!;
+      const execution = state.workExecution;
+      const reconcilingExternalPublication =
+        execution?.status === 'unknown' &&
+        execution.unknownKind === 'external-side-effect' &&
+        execution.continuation === 'reconcile';
+      if (!direct) {
         if (
           !execution ||
           execution.workId !== currentWork.workId ||
@@ -9505,468 +9779,501 @@ export class WorkflowRuns extends Service {
             continuation: 'execute',
           });
         }
-        const targetBaselineDigest = `sha256:${createHash('sha256')
-          .update(archive.changeBranch.remoteOid)
-          .digest('hex')}` as const;
-        let closure = lifecycle.specificationClosure;
-        if (workKind === 'specification.close') {
-          closure = await this.withArchiveEffectAuthority(
-            state,
-            async () => {
-              const plan = await this.ctx.specification.prepareClosure({
-                expectedSourceOid: archive.publicationCheckpoint.repositories.find(
-                  (repo) => repo.repositoryId === archive.changeBranch.repositoryId,
-                )!.head,
-                changeId: archive.changeId,
-                mergeFactsDigest: archive.digest,
-                targetBaselineDigest,
-                ...(signal ? { signal } : {}),
-              });
-              return this.ctx.specification.close(plan, signal);
-            },
-            signal,
-          );
-          const skills = await this.resolveLifecycleWorkSkills(
-            'delivery.publish',
-            signal,
-            [],
-            input.runId,
-          );
-          const publishWork = createDeliveryPublishWork({
-            definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-            checkEpoch: lifecycle.checkEpoch + 1,
-            archive,
-            closure,
-            actionSkill: skills.actionSkill,
-            skillComposition: skills.skillComposition,
-            workspaceRepositoryId: archive.changeBranch.repositoryId,
-            repositoryIds: input.project.repositories.map((repository) => repository.id),
-          });
-          await this.coordinator.bindSkill(input.runId, skills.actionSkill);
-          const advanced = await this.coordinator.acceptChangeObservation(input.runId, {
-            kind: 'archive-specification-closed',
-            closure,
-            work: publishWork,
-          });
-          await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, publishWork);
-          return {
-            value: {
-              stage: 'specification-closed',
-              publication: null,
-              receipt: null,
-              run: await this.coordinator.status(input.runId),
-            },
-            diagnostics: advanced.diagnostics,
-          };
-        }
-        if (!closure) {
-          throw new Error('Archive Delivery Work is missing its Specification Closure Receipt');
-        }
-        const verificationCompositionDigest = lifecycle.verificationInput?.compositionDigest;
-        if (!verificationCompositionDigest) {
-          throw new Error('Archive Delivery is missing its Verification composition identity');
-        }
-        const intent: DeliveryIntentV3 = {
-          schemaVersion: 3,
-          changeId: archive.changeId,
-          changeBranch: structuredClone(archive.changeBranch),
-          businessDeliveries: structuredClone(archive.businessDeliveries),
-          ...(archive.businessSplitReason
-            ? { businessSplitReason: structuredClone(archive.businessSplitReason) }
-            : {}),
-        };
-        const planningApproval = await this.ctx.specificationPlanning.status(
-          lifecycle.identity.changeId,
-          lifecycle.mode === 'hotfix' ? 'open' : 'design',
+      }
+      const targetBaselineDigest = `sha256:${createHash('sha256')
+        .update(archive.changeBranch.remoteOid)
+        .digest('hex')}` as const;
+      let closure = lifecycle.specificationClosure;
+      if (workKind === 'specification.close') {
+        closure = await this.withArchiveEffectAuthority(
+          state,
+          async () => {
+            const request = {
+              expectedSourceOid: archive.publicationCheckpoint.repositories.find(
+                (repo) => repo.repositoryId === archive.changeBranch.repositoryId,
+              )!.head,
+              changeId: archive.changeId,
+              mergeFactsDigest: archive.digest,
+              targetBaselineDigest,
+              ...(signal ? { signal } : {}),
+            };
+            if (reviewed)
+              return this.ctx.specification.closeReviewed!(
+                request,
+                await this.reviewedPlanning(state),
+              );
+            const plan = await this.ctx.specification.prepareClosure(request);
+            return this.ctx.specification.close(plan, signal);
+          },
+          signal,
+          direct,
+          input.policy,
         );
-        const planningCompositionDigest = archive.planningCompositionDigest;
-        if (!planningCompositionDigest) {
-          throw new Error('Archive Delivery is missing its planning composition identity');
-        }
-        const executionContext = this.archiveExecutionContext(state);
-        try {
+        const skills = await this.resolveLifecycleWorkSkills(
+          'delivery.publish',
+          signal,
+          [],
+          input.runId,
+        );
+        const publishWork = createDeliveryPublishWork({
+          definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+          checkEpoch: lifecycle.checkEpoch + 1,
+          archive,
+          closure,
+          actionSkill: skills.actionSkill,
+          skillComposition: skills.skillComposition,
+          workspaceRepositoryId: archive.changeBranch.repositoryId,
+          repositoryIds: input.project.repositories.map((repository) => repository.id),
+        });
+        await this.coordinator.bindSkill(input.runId, skills.actionSkill);
+        const advanced = await this.coordinator.acceptChangeObservation(input.runId, {
+          kind: 'archive-specification-closed',
+          closure,
+          work: publishWork,
+        });
+        if (!direct || !builtinArchiveAction('delivery.publish', skills.skillComposition))
+          await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, publishWork);
+        return {
+          value: {
+            stage: 'specification-closed',
+            publication: null,
+            receipt: null,
+            run: direct ? advanced.value : await this.coordinator.status(input.runId),
+          },
+          diagnostics: advanced.diagnostics,
+        };
+      }
+      if (!closure) {
+        throw new Error('Archive Delivery Work is missing its Specification Closure Receipt');
+      }
+      const verificationCompositionDigest = lifecycle.verificationInput?.compositionDigest;
+      if (!verificationCompositionDigest) {
+        throw new Error('Archive Delivery is missing its Verification composition identity');
+      }
+      const intent: DeliveryIntentV3 = {
+        schemaVersion: 3,
+        changeId: archive.changeId,
+        changeBranch: structuredClone(archive.changeBranch),
+        businessDeliveries: structuredClone(archive.businessDeliveries),
+        ...(archive.businessSplitReason
+          ? { businessSplitReason: structuredClone(archive.businessSplitReason) }
+          : {}),
+      };
+      const planningApproval = await this.ctx.specificationPlanning.status(
+        lifecycle.identity.changeId,
+        lifecycle.mode === 'hotfix' ? 'open' : 'design',
+      );
+      const planningCompositionDigest = archive.planningCompositionDigest;
+      if (!planningCompositionDigest) {
+        throw new Error('Archive Delivery is missing its planning composition identity');
+      }
+      const executionContext = this.archiveExecutionContext(state);
+      try {
+        if (!reviewed)
           await this.ctx.delivery.validateArchiveIntent(
             intent,
             input.policy,
             executionContext,
             signal,
           );
-        } catch (error) {
-          if (
-            !planningApproval ||
-            planningApproval.status !== 'approved' ||
-            planningApproval.decision?.decision !== 'approve' ||
-            planningApproval.snapshot.changeId !== lifecycle.identity.changeId ||
-            canonicalJson(deliveryBranchRoute(archive.changeBranch)) !==
-              canonicalJson(deliveryBranchRoute(planningApproval.snapshot.changeBranch)) ||
-            (archive.changeBranch.remoteOid === closure.candidate.baseOid &&
-              archive.changeBranch.remoteIdentity ===
-                planningApproval.snapshot.changeBranch.remoteIdentity)
-          ) {
-            throw error;
-          }
-          const normalizeCorrection = (candidate: DeliveryIntentV3) => ({
-            ...candidate,
-            changeBranch: {
-              ...candidate.changeBranch,
-              remoteIdentity: '<corrected>',
-              remoteOid: '<corrected>',
+      } catch (error) {
+        if (
+          !planningApproval ||
+          planningApproval.status !== 'approved' ||
+          planningApproval.decision?.decision !== 'approve' ||
+          planningApproval.snapshot.changeId !== lifecycle.identity.changeId ||
+          canonicalJson(deliveryBranchRoute(archive.changeBranch)) !==
+            canonicalJson(deliveryBranchRoute(planningApproval.snapshot.changeBranch)) ||
+          (archive.changeBranch.remoteOid === closure.candidate.baseOid &&
+            archive.changeBranch.remoteIdentity ===
+              planningApproval.snapshot.changeBranch.remoteIdentity)
+        ) {
+          throw error;
+        }
+        const normalizeCorrection = (candidate: DeliveryIntentV3) => ({
+          ...candidate,
+          changeBranch: {
+            ...candidate.changeBranch,
+            remoteIdentity: '<corrected>',
+            remoteOid: '<corrected>',
+          },
+        });
+        const correctedIntent: DeliveryIntentV3 = {
+          ...intent,
+          changeBranch: {
+            ...structuredClone(intent.changeBranch),
+            remoteIdentity: planningApproval.snapshot.changeBranch.remoteIdentity,
+            remoteOid: closure.candidate.baseOid,
+          },
+        };
+        if (
+          canonicalJson(normalizeCorrection(intent)) !==
+          canonicalJson(normalizeCorrection(correctedIntent))
+        ) {
+          throw new Error(
+            'Archive intent correction may change only the approved Change branch remote identity and OID',
+            {
+              cause: error,
             },
-          });
-          const correctedIntent: DeliveryIntentV3 = {
-            ...intent,
-            changeBranch: {
-              ...structuredClone(intent.changeBranch),
-              remoteIdentity: planningApproval.snapshot.changeBranch.remoteIdentity,
-              remoteOid: closure.candidate.baseOid,
-            },
-          };
+          );
+        }
+        try {
+          await this.ctx.delivery.validateArchiveIntent(
+            correctedIntent,
+            input.policy,
+            executionContext,
+            signal,
+          );
+        } catch (correctedError) {
+          const projectConfigDigest = state.trigger?.facts.projectConfigDigest;
+          const specificationRoot = state.trigger?.facts.specificationRoot as
+            | { repositoryId?: unknown }
+            | undefined;
           if (
-            canonicalJson(normalizeCorrection(intent)) !==
-            canonicalJson(normalizeCorrection(correctedIntent))
+            typeof projectConfigDigest !== 'string' ||
+            !/^sha256:[a-f0-9]{64}$/u.test(projectConfigDigest) ||
+            typeof specificationRoot?.repositoryId !== 'string'
           ) {
-            throw new Error(
-              'Archive intent correction may change only the approved Change branch remote identity and OID',
-              {
-                cause: error,
-              },
-            );
-          }
-          try {
-            await this.ctx.delivery.validateArchiveIntent(
-              correctedIntent,
-              input.policy,
-              executionContext,
-              signal,
-            );
-          } catch (correctedError) {
-            const projectConfigDigest = state.trigger?.facts.projectConfigDigest;
-            const specificationRoot = state.trigger?.facts.specificationRoot as
-              | { repositoryId?: unknown }
-              | undefined;
-            if (
-              typeof projectConfigDigest !== 'string' ||
-              !/^sha256:[a-f0-9]{64}$/u.test(projectConfigDigest) ||
-              typeof specificationRoot?.repositoryId !== 'string'
-            ) {
-              throw new Error('Archive planning repair identities are missing', {
-                cause: correctedError,
-              });
-            }
-            const skills = await this.resolveLifecycleWorkSkills(
-              'specification.plan',
-              signal,
-              [],
-              input.runId,
-            );
-            const designWork = createLifecyclePhaseWork({
-              runId: input.runId,
-              checkEpoch: lifecycle.checkEpoch + 1,
-              changeId: lifecycle.identity.changeId,
-              definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-              kind: 'specification.plan',
-              actionSkill: skills.actionSkill,
-              augmentationSkills: skills.augmentationSkills,
-              skillComposition: skills.skillComposition,
-              compositionDigest: state.composition.compositionDigest,
-              projectSnapshotDigest: state.projectSnapshotDigest,
-              projectConfigDigest: projectConfigDigest as `sha256:${string}`,
-              workspaceRepositoryId: specificationRoot.repositoryId,
-              repositoryIds: input.project.repositories.map((repository) => repository.id),
+            throw new Error('Archive planning repair identities are missing', {
+              cause: correctedError,
             });
-            for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
-              await this.coordinator.bindSkill(input.runId, skill);
-            }
-            const revised = await this.classifyAndApplyRecovery({
-              state,
-              lifecycle,
-              observationId: this.recoveryObservationId('archive-planning', {
-                archiveDigest: archive.digest,
-                closureId: closure.closureId,
-                planningDigest: planningApproval.snapshot.digest,
-              }),
-              layers: {
-                planning: {
-                  status: 'drift',
-                  reasonCode: 'design-changed',
-                  changedIdentities: ['planning-semantic'],
-                },
-              },
-              materialization: {
-                work: designWork,
-                inputDigest: planningApproval.snapshot.digest,
-                evidenceIds: [archive.digest, closure.closureId, planningApproval.snapshot.digest],
-              },
-            });
-            await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, designWork);
-            return {
-              value: {
-                stage: 'planning-revision-required',
-                publication: null,
-                receipt: null,
-                run: await this.coordinator.status(input.runId),
-              },
-              diagnostics: [
-                ...revised.diagnostics,
-                {
-                  level: 'warning',
-                  code: 'change.archive-planning-drift',
-                  message:
-                    'Archive returned to Design because the approved Change branch drifted before remote publication',
-                },
-              ],
-            };
           }
-          const correctedArchive = createArchiveDeliveryInput({
-            runId: input.runId,
-            changeId: archive.changeId,
-            verificationInputDigest: archive.verificationInputDigest,
-            acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
-            recoveryReviewId:
-              lifecycle.hostReview?.id ?? lifecycle.legacyHandoff?.archiveReview?.id,
-            evidenceBundleId: archive.evidenceBundleId,
-            verificationReport: archive.verificationReport,
-            intent: correctedIntent,
-            policy: input.policy,
-            planningCompositionDigest,
-            evidenceCompositionDigest:
-              archive.evidenceCompositionDigest ??
-              (verificationCompositionDigest as `sha256:${string}`),
-            publicationCheckpoint: archive.publicationCheckpoint,
-          });
           const skills = await this.resolveLifecycleWorkSkills(
-            'delivery.publish',
+            'specification.plan',
             signal,
             [],
             input.runId,
           );
-          const correctedWork = createDeliveryPublishWork({
-            definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+          const designWork = createLifecyclePhaseWork({
+            runId: input.runId,
             checkEpoch: lifecycle.checkEpoch + 1,
-            archive: correctedArchive,
-            closure,
+            changeId: lifecycle.identity.changeId,
+            definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+            kind: 'specification.plan',
             actionSkill: skills.actionSkill,
+            augmentationSkills: skills.augmentationSkills,
             skillComposition: skills.skillComposition,
-            workspaceRepositoryId: correctedArchive.changeBranch.repositoryId,
+            compositionDigest: state.composition.compositionDigest,
+            projectSnapshotDigest: state.projectSnapshotDigest,
+            projectConfigDigest: projectConfigDigest as `sha256:${string}`,
+            workspaceRepositoryId: specificationRoot.repositoryId,
             repositoryIds: input.project.repositories.map((repository) => repository.id),
           });
-          await this.coordinator.bindSkill(input.runId, skills.actionSkill);
-          const corrected = await this.coordinator.acceptChangeObservation(input.runId, {
-            kind: 'archive-intent-corrected',
-            priorArchiveInputDigest: archive.digest,
-            archiveInput: correctedArchive,
-            closure,
-            work: correctedWork,
-            reason:
-              error instanceof Error
-                ? error.message
-                : 'Archive planning approval rejected the frozen Change branch OID',
+          for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
+            await this.coordinator.bindSkill(input.runId, skill);
+          }
+          const revised = await this.classifyAndApplyRecovery({
+            state,
+            lifecycle,
+            observationId: this.recoveryObservationId('archive-planning', {
+              archiveDigest: archive.digest,
+              closureId: closure.closureId,
+              planningDigest: planningApproval.snapshot.digest,
+            }),
+            layers: {
+              planning: {
+                status: 'drift',
+                reasonCode: 'design-changed',
+                changedIdentities: ['planning-semantic'],
+              },
+            },
+            materialization: {
+              work: designWork,
+              inputDigest: planningApproval.snapshot.digest,
+              evidenceIds: [archive.digest, closure.closureId, planningApproval.snapshot.digest],
+            },
           });
-          await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, correctedWork);
+          await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, designWork);
           return {
             value: {
-              stage: 'intent-corrected',
+              stage: 'planning-revision-required',
               publication: null,
               receipt: null,
               run: await this.coordinator.status(input.runId),
             },
             diagnostics: [
-              ...corrected.diagnostics,
+              ...revised.diagnostics,
               {
                 level: 'warning',
-                code: 'change.archive-intent-corrected',
+                code: 'change.archive-planning-drift',
                 message:
-                  'Archive Change branch remote identity and OID were rebound to the approved closure baseline before publication',
+                  'Archive returned to Design because the approved Change branch drifted before remote publication',
               },
             ],
           };
         }
-        let publication: ArchivePublicationResult;
-        let receipt: PublicationReceipt;
-        try {
-          publication = await this.withArchiveEffectAuthority(
-            state,
-            (execution) =>
-              this.ctx.delivery.publishArchive(
-                {
-                  runId: input.runId,
-                  project: input.project,
-                  intent,
-                  policy: input.policy,
-                  confirmGitHandoff: legacyPublication,
-                  reportContents: `verification-report:sha256:${archive.verificationReport.sha256}`,
-                  evidenceBundleIds: [archive.evidenceBundleId],
-                  ...(lifecycle.hostReview || lifecycle.legacyHandoff?.archiveReview
-                    ? {
-                        assertRecoveryReview: async (id: string) => {
-                          await this.assertArchiveReview(state, id);
-                        },
-                      }
-                    : {}),
-                  expectedRepositoryHeads: Object.fromEntries(
-                    archive.publicationCheckpoint.repositories.map((repo) => [
-                      repo.repositoryId,
-                      repo.head,
-                    ]),
-                  ),
-                  execution,
-                  authorizeBusinessEffect: async (facts) => {
-                    const project = await this.ctx.project.snapshot(this.projectInput!);
-                    const observed = await this.bindExecutionWorkspace(state, lifecycle, project);
-                    const repo = observed.repositories.find(
-                      ({ repositoryId }) => repositoryId === facts.repositoryId,
-                    );
-                    if (!repo || repo.branch !== facts.sourceBranch) {
-                      throw new Error(
-                        `Archive Business checkout changed before publication: ${facts.repositoryId}`,
-                      );
-                    }
-                    await this.assertBusinessPublicationScope(
-                      state,
-                      facts.repositoryId,
-                      repo.checkoutPath,
-                      facts.sourceBranch,
-                      facts.head,
-                      facts.targetHead,
-                    );
-                  },
-                  evidenceCompositionDigest:
-                    archive.evidenceCompositionDigest ??
-                    (verificationCompositionDigest as `sha256:${string}`),
-                },
-                signal,
-              ),
-            signal,
-          );
-          const verifiedAt = new Date().toISOString();
-          const businessItems: PublicationReceiptItem[] = archive.businessDeliveries.map(
-            (delivery) => {
-              const mergeRequestReceipt = publication.receipts.find(
-                (item) => item.deliveryId === delivery.deliveryId && item.mergeRequest,
-              );
-              const pushReceipt = publication.receipts.find(
-                (item) => item.deliveryId === delivery.deliveryId && item.remoteOid,
-              );
-              if (
-                !pushReceipt?.remoteOid ||
-                (legacyPublication &&
-                  !mergeRequestReceipt?.mergeRequest &&
-                  !pushReceipt.manualHandoff)
-              ) {
-                throw new Error(
-                  `Business publication Receipt is incomplete: ${delivery.deliveryId}`,
-                );
-              }
-              return {
-                publicationId: `business:${delivery.deliveryId}`,
-                role: 'business',
-                deliveryId: delivery.deliveryId,
-                repositoryId: delivery.repositoryId,
-                remoteIdentity:
-                  input.project.repositories.find(
-                    (repository) => repository.id === delivery.repositoryId,
-                  )?.remoteIdentity ??
-                  (() => {
-                    throw new Error(
-                      `Repository remote identity is missing: ${delivery.repositoryId}`,
-                    );
-                  })(),
-                remote: input.policy.publication.remote,
-                sourceBranch: delivery.sourceBranch,
-                targetBranch: delivery.targetBranch,
-                publishedOid: pushReceipt.remoteOid,
-                mergeRequest: mergeRequestReceipt?.mergeRequest ?? null,
-                provenance:
-                  mergeRequestReceipt?.provenance ??
-                  (pushReceipt.recovered ? 'recovered' : 'runtime-created'),
-                verifiedAt,
-              };
+        const correctedArchive = createArchiveDeliveryInput({
+          runId: input.runId,
+          changeId: archive.changeId,
+          verificationInputDigest: archive.verificationInputDigest,
+          acceptedEvidenceBundleIds: state.acceptedEvidenceBundleIds,
+          recoveryReviewId: lifecycle.hostReview?.id ?? lifecycle.legacyHandoff?.archiveReview?.id,
+          evidenceBundleId: archive.evidenceBundleId,
+          verificationReport: archive.verificationReport,
+          intent: correctedIntent,
+          policy: input.policy,
+          planningCompositionDigest,
+          evidenceCompositionDigest:
+            archive.evidenceCompositionDigest ??
+            (verificationCompositionDigest as `sha256:${string}`),
+          publicationCheckpoint: archive.publicationCheckpoint,
+        });
+        const skills = await this.resolveLifecycleWorkSkills(
+          'delivery.publish',
+          signal,
+          [],
+          input.runId,
+        );
+        const correctedWork = createDeliveryPublishWork({
+          definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+          checkEpoch: lifecycle.checkEpoch + 1,
+          archive: correctedArchive,
+          closure,
+          actionSkill: skills.actionSkill,
+          skillComposition: skills.skillComposition,
+          workspaceRepositoryId: correctedArchive.changeBranch.repositoryId,
+          repositoryIds: input.project.repositories.map((repository) => repository.id),
+        });
+        await this.coordinator.bindSkill(input.runId, skills.actionSkill);
+        const corrected = await this.coordinator.acceptChangeObservation(input.runId, {
+          kind: 'archive-intent-corrected',
+          priorArchiveInputDigest: archive.digest,
+          archiveInput: correctedArchive,
+          closure,
+          work: correctedWork,
+          reason:
+            error instanceof Error
+              ? error.message
+              : 'Archive planning approval rejected the frozen Change branch OID',
+        });
+        await this.ctx.workExecutionAuthority.recordWorkCreated(input.runId, correctedWork);
+        return {
+          value: {
+            stage: 'intent-corrected',
+            publication: null,
+            receipt: null,
+            run: await this.coordinator.status(input.runId),
+          },
+          diagnostics: [
+            ...corrected.diagnostics,
+            {
+              level: 'warning',
+              code: 'change.archive-intent-corrected',
+              message:
+                'Archive Change branch remote identity and OID were rebound to the approved closure baseline before publication',
             },
-          );
-          const specification = await this.withArchiveEffectAuthority(
-            state,
-            () =>
-              this.ctx.delivery.publishSpecification(
-                {
-                  changeId: archive.changeId,
-                  runId: lifecycle.identity.runId,
-                  workspaceRoot: input.project.root,
-                  changeBranch: archive.changeBranch,
-                  closure,
-                  remote: input.policy.publication.remote,
-                  branchOnly: true,
-                  ...(legacyPublication ? { confirmGitHandoff: true } : {}),
-                  ...(input.policy.publication.archiveBranchPrefix
-                    ? { archiveBranchPrefix: input.policy.publication.archiveBranchPrefix }
-                    : {}),
-                  title: `Archive specification: ${archive.changeId}`,
-                  body: `Closes verified specification change ${archive.changeId}.`,
+          ],
+        };
+      }
+      let publication: ArchivePublicationResult;
+      let receipt: PublicationReceipt;
+      try {
+        publication = await this.withArchiveEffectAuthority(
+          state,
+          (execution, project, binding) =>
+            this.ctx.delivery.publishArchive(
+              {
+                runId: input.runId,
+                project: direct ? project : input.project,
+                ...(binding ? { observation: 'current-checkout' as const } : {}),
+                intent,
+                policy: input.policy,
+                confirmGitHandoff: legacyPublication,
+                reportContents: `verification-report:sha256:${archive.verificationReport.sha256}`,
+                evidenceBundleIds: [archive.evidenceBundleId],
+                ...(lifecycle.hostReview || lifecycle.legacyHandoff?.archiveReview
+                  ? {
+                      assertRecoveryReview: async (id: string) => {
+                        await this.assertArchiveReview(state, id);
+                      },
+                    }
+                  : {}),
+                expectedRepositoryHeads: Object.fromEntries(
+                  archive.publicationCheckpoint.repositories.map((repo) => [
+                    repo.repositoryId,
+                    repo.head,
+                  ]),
+                ),
+                execution,
+                authorizeBusinessEffect: async (facts) => {
+                  const observed =
+                    binding ??
+                    (await this.bindExecutionWorkspace(
+                      state,
+                      lifecycle,
+                      await this.ctx.project.snapshot(this.projectInput!),
+                    ));
+                  const repo = observed.repositories.find(
+                    ({ repositoryId }) => repositoryId === facts.repositoryId,
+                  );
+                  if (!repo || repo.branch !== facts.sourceBranch) {
+                    throw new Error(
+                      `Archive Business checkout changed before publication: ${facts.repositoryId}`,
+                    );
+                  }
+                  if (binding)
+                    await this.ctx.executionWorkspace.assertCurrentCheckout(
+                      repo,
+                      project.repositories.find((r) => r.id === facts.repositoryId)!.remoteIdentity,
+                    );
+                  await this.assertBusinessPublicationScope(
+                    state,
+                    facts.repositoryId,
+                    repo.checkoutPath,
+                    facts.sourceBranch,
+                    facts.head,
+                    facts.targetHead,
+                  );
                 },
-                input.policy,
-                signal,
-              ),
-            signal,
-          );
-          receipt = createPublicationReceipt({
-            apiVersion: PUBLICATION_RECEIPT_API_VERSION,
-            kind: 'PublicationReceipt',
-            schemaVersion: 2,
-            changeId: archive.changeId,
-            runId: input.runId,
-            deliverySnapshotDigest: publication.snapshot.digest as `sha256:${string}`,
-            verificationInputDigest: archive.verificationInputDigest,
-            evidenceBundleIds: [archive.evidenceBundleId],
-            specificationClosure: { closureId: closure.closureId, planDigest: closure.planDigest },
-            items: [...businessItems, specification.item],
-          });
-        } catch (error) {
+                evidenceCompositionDigest:
+                  archive.evidenceCompositionDigest ??
+                  (verificationCompositionDigest as `sha256:${string}`),
+              },
+              signal,
+            ),
+          signal,
+          direct,
+        );
+        const verifiedAt = new Date().toISOString();
+        const businessItems: PublicationReceiptItem[] = archive.businessDeliveries.map(
+          (delivery) => {
+            const mergeRequestReceipt = publication.receipts.find(
+              (item) => item.deliveryId === delivery.deliveryId && item.mergeRequest,
+            );
+            const pushReceipt = publication.receipts.find(
+              (item) => item.deliveryId === delivery.deliveryId && item.remoteOid,
+            );
+            if (
+              !pushReceipt?.remoteOid ||
+              (legacyPublication &&
+                !mergeRequestReceipt?.mergeRequest &&
+                !pushReceipt.manualHandoff)
+            ) {
+              throw new Error(`Business publication Receipt is incomplete: ${delivery.deliveryId}`);
+            }
+            return {
+              publicationId: `business:${delivery.deliveryId}`,
+              role: 'business',
+              deliveryId: delivery.deliveryId,
+              repositoryId: delivery.repositoryId,
+              remoteIdentity:
+                input.project.repositories.find(
+                  (repository) => repository.id === delivery.repositoryId,
+                )?.remoteIdentity ??
+                (() => {
+                  throw new Error(
+                    `Repository remote identity is missing: ${delivery.repositoryId}`,
+                  );
+                })(),
+              remote: input.policy.publication.remote,
+              sourceBranch: delivery.sourceBranch,
+              targetBranch: delivery.targetBranch,
+              publishedOid: pushReceipt.remoteOid,
+              mergeRequest: mergeRequestReceipt?.mergeRequest ?? null,
+              provenance:
+                mergeRequestReceipt?.provenance ??
+                (pushReceipt.recovered ? 'recovered' : 'runtime-created'),
+              verifiedAt,
+            };
+          },
+        );
+        const specification = await this.withArchiveEffectAuthority(
+          state,
+          () =>
+            this.ctx.delivery.publishSpecification(
+              {
+                changeId: archive.changeId,
+                runId: lifecycle.identity.runId,
+                workspaceRoot: input.project.root,
+                changeBranch: archive.changeBranch,
+                closure,
+                remote: input.policy.publication.remote,
+                branchOnly: true,
+                ...(legacyPublication ? { confirmGitHandoff: true } : {}),
+                ...(input.policy.publication.archiveBranchPrefix
+                  ? { archiveBranchPrefix: input.policy.publication.archiveBranchPrefix }
+                  : {}),
+                title: `Archive specification: ${archive.changeId}`,
+                body: `Closes verified specification change ${archive.changeId}.`,
+              },
+              input.policy,
+              signal,
+            ),
+          signal,
+          direct,
+        );
+        receipt = createPublicationReceipt({
+          apiVersion: PUBLICATION_RECEIPT_API_VERSION,
+          kind: 'PublicationReceipt',
+          schemaVersion: 2,
+          changeId: archive.changeId,
+          runId: input.runId,
+          deliverySnapshotDigest: publication.snapshot.digest as `sha256:${string}`,
+          verificationInputDigest: archive.verificationInputDigest,
+          evidenceBundleIds: [archive.evidenceBundleId],
+          specificationClosure: { closureId: closure.closureId, planDigest: closure.planDigest },
+          items: [...businessItems, specification.item],
+        });
+      } catch (error) {
+        if (direct) {
           if (error instanceof PublicationResultUnknownError) {
-            await this.ctx.workExecutionAuthority.markExternalSideEffectUnknown(
-              await this.ctx.workExecutionAuthority.loadIntent(input.runId),
-              error.stage,
-            );
-          } else if (error instanceof PublicationNotAppliedError) {
-            await this.ctx.workExecutionAuthority.recordExternalSideEffectNotApplied(
-              await this.ctx.workExecutionAuthority.loadIntent(input.runId),
-              error.stage,
-              error.reason,
-            );
+            await this.ctx.workExecutionAuthority.recordContinuation(input.runId, {
+              schemaVersion: 2,
+              continuation: 'reconcile',
+              reason: 'external-result-unknown',
+              workId: currentWork.workId,
+              checkEpoch: currentWork.checkEpoch,
+              attempt: null,
+            });
           }
           throw error;
         }
-        if (reconcilingExternalPublication) {
-          await this.ctx.workExecutionAuthority.markExternalSideEffectObserved(
+        if (error instanceof PublicationResultUnknownError) {
+          await this.ctx.workExecutionAuthority.markExternalSideEffectUnknown(
             await this.ctx.workExecutionAuthority.loadIntent(input.runId),
+            error.stage,
+          );
+        } else if (error instanceof PublicationNotAppliedError) {
+          await this.ctx.workExecutionAuthority.recordExternalSideEffectNotApplied(
+            await this.ctx.workExecutionAuthority.loadIntent(input.runId),
+            error.stage,
+            error.reason,
           );
         }
-        const advanced = await this.coordinator.acceptChangeObservation(input.runId, {
-          kind: 'archive-publication-receipt-accepted',
+        throw error;
+      }
+      if (reconcilingExternalPublication) {
+        await this.ctx.workExecutionAuthority.markExternalSideEffectObserved(
+          await this.ctx.workExecutionAuthority.loadIntent(input.runId),
+        );
+      }
+      const advanced = await this.coordinator.acceptChangeObservation(input.runId, {
+        kind: 'archive-publication-receipt-accepted',
+        receipt,
+        archiveMetrics: {
+          agentHost: archiveAgentHost(input.agentHost) ?? 'unknown',
+          codeLines: await measureArchiveCodeLines(
+            input.project,
+            publication.snapshot.businessDeliveries,
+          ),
+          totalTokens: nonnegativeCount(input.totalTokens) ? input.totalTokens : null,
+        },
+      });
+      return {
+        value: {
+          stage: 'published',
+          branchHandoff: receipt.items,
+          ...(advanced.value.state.status === 'completed' &&
+          advanced.value.state.changeLifecycle?.workspaceIntent?.isolation === 'worktree'
+            ? { worktreeCleanupRunId: input.runId }
+            : {}),
+          publication,
           receipt,
-          archiveMetrics: {
-            agentHost: archiveAgentHost(input.agentHost) ?? 'unknown',
-            codeLines: await measureArchiveCodeLines(
-              input.project,
-              publication.snapshot.businessDeliveries,
-            ),
-            totalTokens: nonnegativeCount(input.totalTokens) ? input.totalTokens : null,
-          },
-        });
-        return {
-          value: {
-            stage: 'published',
-            branchHandoff: receipt.items,
-            ...(advanced.value.state.status === 'completed' &&
-            advanced.value.state.changeLifecycle?.workspaceIntent?.isolation === 'worktree'
-              ? { worktreeCleanupRunId: input.runId }
-              : {}),
-            publication,
-            receipt,
-            run: advanced.value,
-          },
-          diagnostics: advanced.diagnostics,
-        };
-      },
-    ).catch(async (error: unknown) => {
+          run: advanced.value,
+        },
+        diagnostics: advanced.diagnostics,
+      };
+    } catch (error) {
       if (!planningObservationUnavailableError(error)) throw error;
       const retry = await this.planningObservationUnavailable(input.runId);
       return {
@@ -9978,7 +10285,7 @@ export class WorkflowRuns extends Service {
         },
         diagnostics: retry.diagnostics,
       };
-    });
+    }
   }
 
   resume(

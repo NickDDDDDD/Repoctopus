@@ -1,4 +1,4 @@
-import { reviewAuthorizedArchive } from '../app/cli/authorized-archive.js';
+import { authorizedArchiveWork } from '../services/authorized-archive.js';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -679,7 +679,44 @@ it('keeps details read-only and corrects invalid fields on the original command 
   }
 });
 
-it('only offers bound publication for reviewed tasks and leaves custom or unresolved work alone', async () => {
+it('routes only the matching unresolved built-in publication to its journal', () => {
+  const preview = view('archive');
+  const actionSkill = { name: 'repoctopus-publish-branches', provider: 'repoctopus-lifecycle' };
+  const work = {
+    kind: 'delivery.publish',
+    workId: 'publish',
+    checkEpoch: 3,
+    actionSkill,
+    augmentationSkills: [],
+    capabilities: ['git.publish'],
+    skillComposition: {
+      workKind: 'delivery.publish',
+      layers: [{ role: 'action', origin: 'builtin', skill: actionSkill }],
+    },
+  };
+  Object.assign(preview.changeLifecycle!, {
+    currentWork: work,
+    verificationInput: { schemaVersion: 'host-review-v1' },
+    hostReview: { id: 'review' },
+    archiveDeliveryInput: { digest: 'bound', evidenceBundleId: 'review' },
+    specificationClosure: { status: 'closed' },
+  });
+  Object.assign(preview.state, { status: 'running', changeLifecycle: preview.changeLifecycle });
+  Object.assign(preview.continuation!, {
+    continuation: 'reconcile',
+    reason: 'external-result-unknown',
+    workId: 'publish',
+    checkEpoch: 3,
+  });
+  expect(hostStep(preview)).toMatchObject({
+    kind: 'archive-publish',
+    reason: 'external-result-unknown',
+  });
+  Object.assign(preview.continuation!, { checkEpoch: 2 });
+  expect(hostStep(preview)?.kind).toBe('reconcile');
+});
+
+it('only offers bound publication for reviewed tasks and leaves custom or unresolved work alone', () => {
   const preview = view('archive');
   Object.assign(preview.changeLifecycle!, { candidate });
   expect(hostStep(preview)).toMatchObject({
@@ -702,30 +739,44 @@ it('only offers bound publication for reviewed tasks and leaves custom or unreso
     augmentationSkills: [],
     capabilities: ['repository.read', 'specification.write'],
   };
-  const router = { execute: vi.fn() };
+  const builtin = {
+    ...work,
+    workId: 'close',
+    inputDigest: 'bound',
+    checkEpoch: 1,
+    skillComposition: {
+      workKind: work.kind,
+      layers: [{ role: 'action', origin: 'builtin', skill: work.actionSkill }],
+    },
+  };
+  const allowed = (change: object, status: object = {}) => {
+    const lifecycle = {
+      ...preview.changeLifecycle!,
+      currentWork: { ...builtin, ...change },
+      archiveDeliveryInput: { digest: 'bound' },
+    };
+    const state = {
+      ...preview.state,
+      status: 'running',
+      changeLifecycle: lifecycle,
+      ...status,
+    } as unknown as typeof preview.state;
+    return authorizedArchiveWork(
+      state,
+      'specification.close',
+      'bound',
+      state.changeLifecycle!.currentWork!,
+    );
+  };
+  expect(allowed({})).toBe(true);
   for (const change of [
     { augmentationSkills: [{}] },
     { capabilities: ['mcp:custom'] },
-    { actionSkill: { provider: 'custom', name: 'repoctopus-archive-change' } },
-    {},
-  ]) {
-    Object.assign(preview.changeLifecycle!, {
-      currentWork: { ...work, ...change },
-      archiveDeliveryInput: { digest: 'bound' },
-    });
-    Object.assign(preview, {
-      continuation: {
-        reason: Object.keys(change).length ? 'work-unclaimed' : 'external-result-unknown',
-      },
-    });
-    expect(
-      await reviewAuthorizedArchive(router, preview, 'specification.close', 'bound', {
-        source: 'cli',
-        authenticated: true,
-        runnerId: 'runtime',
-        actorId: 'operator',
-      }),
-    ).toBe(false);
-  }
-  expect(router.execute).not.toHaveBeenCalled();
+    { actionSkill: { provider: 'custom', name: work.actionSkill.name } },
+    { skillComposition: { ...builtin.skillComposition, mcpCapabilities: ['tool'] } },
+  ])
+    expect(allowed(change)).toBe(false);
+  for (const status of ['unknown', 'invoking', 'submitted', 'validated'])
+    expect(allowed({}, { workExecution: { status } })).toBe(false);
+  expect(allowed({}, { reconciliationRequired: true })).toBe(false);
 });

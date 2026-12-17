@@ -41,7 +41,12 @@ export interface ArchivePublicationCheckpoint {
 }
 
 export function createArchivePublicationCheckpoint(
-  project: ProjectSnapshot,
+  project: {
+    repositories: readonly Pick<
+      ProjectSnapshot['repositories'][number],
+      'id' | 'head' | 'branch' | 'remoteIdentity'
+    >[];
+  },
   intent: DeliveryIntentV3,
 ): ArchivePublicationCheckpoint {
   const routes = [

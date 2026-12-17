@@ -1,3 +1,4 @@
+import { unresolvedArchivePublication } from '../../services/authorized-archive.js';
 import deliverySchema from '../../docs/schemas/delivery-intent.schema.json' with { type: 'json' };
 import { taskInputSchema } from './task-input.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
@@ -60,6 +61,11 @@ export function hostStep(status: RunStatusView, details = false) {
       (execution.status === 'unknown' &&
         execution.unknownKind === 'external-side-effect' &&
         c?.reason === 'external-result-unknown'));
+  if (unresolvedArchivePublication(status))
+    return {
+      ...step('archive-publish', command('archive-publish')),
+      reason: 'external-result-unknown',
+    };
   if (c?.continuation === 'reconcile' && !publishReady) return step('reconcile');
   if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision')
     return step('decision', c?.humanDecision?.readArgv ?? command('decision'));

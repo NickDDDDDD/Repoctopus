@@ -1,2 +1,2 @@
 // Reviewed catalog identities live outside their own source digest to avoid a recursive hash.
-export const DESIGN_TARGET = '70a11faadad48d24ef1504dfbbc99b51a9ad44279131e5580c1a4650e3b8d002';
+export const DESIGN_TARGET = 'a8bee1342c92680065a5e188988448903a744335cc1b2a9a05f78599d61e7a6b';

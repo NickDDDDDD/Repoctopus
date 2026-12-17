@@ -41,6 +41,7 @@ export interface ArchiveExecutionContext {
 }
 
 export interface ArchiveDeliveryPreparation extends DeliveryPreparation {
+  observation?: 'current-checkout';
   assertRecoveryReview?: (reviewId: string) => Promise<void>;
   confirmGitHandoff?: boolean;
   runId: string;

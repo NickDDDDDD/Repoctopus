@@ -23,6 +23,7 @@ import type {
   SpecificationEvidenceProjection,
   PlanningArtifactSnapshot,
   PlanningReviewDocument,
+  PlanningSnapshot,
 } from '../domains/specification/types.js';
 import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { createSpecificationPlanningGuidance } from '../domains/specification/planning-guidance.js';
@@ -261,6 +262,10 @@ export abstract class Specification extends Service implements SpecificationWork
     changeId: string,
     options?: { strict?: boolean; signal?: AbortSignal },
   ): Promise<SpecificationValidation>;
+  closeReviewed?(
+    input: PrepareSpecificationClosureInput,
+    approval: PlanningSnapshot,
+  ): Promise<SpecificationClosureResult>;
   abstract prepareClosure(
     input: PrepareSpecificationClosureInput,
   ): Promise<SpecificationClosurePlan>;

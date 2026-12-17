@@ -11,6 +11,11 @@ import type {
 } from '../domains/delivery/types.js';
 import { createPublicationPlan } from '../domains/delivery/snapshot.js';
 import { parseDeliveryPolicy } from '../platform/delivery/config.js';
+import { remoteBranchOids } from '../platform/git/change-branch.js';
+import {
+  observeExecutionRepository,
+  isExecutionCheckoutClean,
+} from '../platform/git/execution-workspace.js';
 import { GitDeliveryAdapter } from '../platform/git/delivery.js';
 import { probeProject } from '../platform/git/probe.js';
 import {
@@ -63,6 +68,32 @@ async function fixture() {
 }
 
 describe('Git delivery adapter', () => {
+  it('matches combined source and target results by exact ref, including missing and suffix matches', async () => {
+    const { repositoryPath, repository } = await fixture();
+    await execFileAsync(
+      'git',
+      ['push', 'origin', 'HEAD:refs/heads/nested/refs/heads/feat/change'],
+      { cwd: repositoryPath },
+    );
+    expect(
+      await remoteBranchOids(repositoryPath, 'origin', ['feat/change', 'main', 'main']),
+    ).toEqual([null, repository.head, repository.head]);
+    const observed = await observeExecutionRepository(repositoryPath);
+    expect(observed.checkout).toMatchObject({
+      branch: repository.branch,
+      head: repository.head,
+      remoteIdentity: repository.remoteIdentity,
+    });
+    expect(observed.repository.worktree).toEqual(repository.worktree);
+    const tracked = (
+      await execFileAsync('git', ['ls-files', '-z'], { cwd: repositoryPath })
+    ).stdout.split('\0')[0]!;
+    await execFileAsync('git', ['update-index', '--assume-unchanged', '--', tracked], {
+      cwd: repositoryPath,
+    });
+    expect(await isExecutionCheckoutClean(repositoryPath)).toBe(false);
+  });
+
   it('creates and immediately publishes a checkpoint before later delivery publication', async () => {
     const setup = await fixture();
     await writeFile(path.join(setup.repositoryPath, 'feature.txt'), 'content');

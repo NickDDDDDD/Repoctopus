@@ -3,7 +3,6 @@ import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/legacy-
 import { withManagedWorkspace } from './worktree.js';
 import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
 import { recoverArchive } from '../../services/archive-upgrade.js';
-import { reviewAuthorizedArchive } from './authorized-archive.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
@@ -1956,7 +1955,7 @@ async function archiveMetrics(parsed: ParsedArguments, runId: string) {
   const totalTokens = usageFile
     ? parseArchiveTokenTotal(await readJsonFile(usageFile), runId)
     : null;
-  return { agentHost, totalTokens };
+  return { ...(agentHost ? { agentHost } : {}), totalTokens };
 }
 
 async function runArchivePrepare(
@@ -1968,8 +1967,8 @@ async function runArchivePrepare(
       'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
     );
   }
-  let attemptId = publish ? '' : stringFlag(parsed, 'evidence-attempt', { required: true })!;
-  const { workspace, intent, policy, config } = await deliveryInputs(parsed);
+  const attemptId = publish ? '' : stringFlag(parsed, 'evidence-attempt', { required: true })!;
+  const { workspace, intent, policy } = await deliveryInputs(parsed);
   rejectPlaceholders({
     'changeBranch.remoteOid': intent.changeBranch.remoteOid,
     'businessSplitReason.summary': intent.businessSplitReason?.summary,
@@ -1984,74 +1983,27 @@ async function runArchivePrepare(
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const router = app.context.commandRouter;
-    const metrics = publish ? await archiveMetrics(parsed, runId) : undefined;
     if (publish) {
-      const current = await readRun(router, runId);
-      const lifecycle = current.changeLifecycle;
-      if (
-        lifecycle?.protocol !== 'tasks-v1' ||
-        !lifecycle.candidate ||
-        lifecycle.phase !== 'archive' ||
-        lifecycle.currentWork ||
-        current.state.reconciliationRequired ||
-        !lifecycle.evidence.latestAttemptId ||
-        String(lifecycle.revision) !== stringFlag(parsed, 'confirm-publish', { required: true })
-      )
-        throw new Error(
-          'Stale or unavailable publication preview. Resume this Run and review its current delivery intent.',
-        );
-      attemptId = lifecycle.evidence.latestAttemptId;
-    }
-    const result = await router.execute<unknown, RuntimeResult<RunStatusView>>(
-      'run.archive.prepare',
-      {
+      const result = await app.context.workflowRuns.archiveAuthorized({
         runId,
-        attemptId,
         intent,
         policy,
-      },
-    );
-    if (publish) {
-      const executor = {
-        actorId: userInfo().username,
-        runnerId: 'runtime:authorized-archive',
-        source: 'cli' as const,
-        authenticated: true,
-      };
-      let view = result.value;
-      const digest = view.changeLifecycle?.archiveDeliveryInput?.digest;
-      const diagnostics = [...result.diagnostics];
-      let value;
-      for (const kind of ['specification.close', 'delivery.publish'] as const) {
-        if (!digest || !(await reviewAuthorizedArchive(router, view, kind, digest, executor))) {
-          view = await readRun(router, runId);
-          break;
-        }
-        const executed = await router.execute<unknown, RuntimeResult<ExecuteArchiveDeliveryResult>>(
-          'run.archive.publish',
-          {
-            runId,
-            policy,
-            project: await deliveryProject(app, { workspace, config }),
-            executor,
-            attempt: 1,
-            ...metrics,
-          },
-        );
-        diagnostics.push(...executed.diagnostics);
-        view = executed.value.run;
-        const { stage, branchHandoff, worktreeCleanupRunId } = executed.value;
-        value = { stage, branchHandoff, worktreeCleanupRunId };
-        if (stage !== 'specification-closed') break;
-      }
+        revision: stringFlag(parsed, 'confirm-publish', { required: true })!,
+        ...(await archiveMetrics(parsed, runId)),
+      });
+      const { run, ...value } = result.value;
       return successEnvelope({
         command: 'run archive',
         runId,
-        result: { ...taskView(view), value },
-        diagnostics,
-        nextActions: nextActions(view),
+        result: { ...taskView(run), value },
+        diagnostics: result.diagnostics,
+        nextActions: nextActions(run),
       });
     }
+    const result = await router.execute<unknown, RuntimeResult<RunStatusView>>(
+      'run.archive.prepare',
+      { runId, attemptId, intent, policy },
+    );
     return successEnvelope({
       command: 'run archive-prepare',
       runId,

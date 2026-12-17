@@ -26,7 +26,7 @@ function repositoryId(remoteIdentity: string | null, resolvedPath: string): stri
     .slice(0, 20);
 }
 
-function worktreeSummary(status: string): RepositorySnapshot['worktree'] {
+export function worktreeSummary(status: string): RepositorySnapshot['worktree'] {
   let staged = 0;
   let unstaged = 0;
   let untracked = 0;
@@ -116,6 +116,7 @@ export async function snapshotWorkspaceRepositories(options: {
   workspaceRoot: string;
   workspaceRepositoryId: string;
   repositories: ReadonlyArray<{ id: string; path: string }>;
+  inspect?: (root: string) => Promise<RepositorySnapshot | null>;
   now?: () => Date;
 }): Promise<ProjectSnapshot> {
   const workspaceRoot = await realpath(options.workspaceRoot);
@@ -131,7 +132,7 @@ export async function snapshotWorkspaceRepositories(options: {
         { cause: error },
       );
     }
-    const repository = await inspectRepository(resolved);
+    const repository = await (options.inspect ?? inspectRepository)(resolved);
     if (!repository) {
       throw new Error(
         `Configured repository is not a Git repository root: ${configured.id}: ${resolved}`,

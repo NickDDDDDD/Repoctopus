@@ -1997,7 +1997,8 @@ function finishComparison() {
     .map((item) => item.repository)
     .sort();
   assert.deepEqual(teamChecks, fixture.hostReview ? [] : [...business].sort());
-  const transitions = recordsAtTrajectory()
+  const trajectory = recordsAtTrajectory();
+  const transitions = trajectory
     .map((event) => event.data.changeLifecycleTransition?.transitionId)
     .filter(Boolean);
   const count = (id) => transitions.filter((transition) => transition === id).length;
@@ -2025,6 +2026,12 @@ function finishComparison() {
       fixture.hostReview ? 'host-review' : 'required-team-checks',
       ended ? 'archive-blocked-no-publication' : 'remote-oids',
     ].map((id) => ({ id, status: 'passed' })),
+    archiveMetrics: trajectory.find(
+      (event) => event.data.changeLifecycleTransition?.transitionId === 'archive.completed',
+    )?.data.observation.archiveMetrics,
+    archiveHostClaims: trajectory.filter(
+      (event) => event.type === 'work.claimed' && event.data.workId?.startsWith('archive:'),
+    ).length,
     ...(measurement ? { measurement } : {}),
     ...(exists('response-bytes') ? { responseBytes: read('response-bytes') } : {}),
   });

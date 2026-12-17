@@ -277,6 +277,8 @@ export class ResumablePublicationExecutor {
   ) {}
 
   async publish(input: {
+    /** Exact source OIDs from this observation only. Never used for existing journals. */
+    observedSources?: ReadonlyMap<string, string>;
     confirmGitHandoff?: boolean;
     changeId: string;
     runId: string;
@@ -284,6 +286,7 @@ export class ResumablePublicationExecutor {
   }): Promise<PublicationJournal> {
     const expected = createPublicationJournal(input);
     let journal = await this.store.load(input.runId);
+    let initial = journal ? undefined : input.observedSources;
     if (!journal) {
       journal = expected;
       await this.store.create(journal);
@@ -348,7 +351,9 @@ export class ResumablePublicationExecutor {
         }
 
         if (item.status === 'pending') {
-          const observed = await this.adapter.observePush(item.intent);
+          const observed =
+            initial?.get(item.intent.publicationId) ??
+            (await this.adapter.observePush(item.intent));
           if (observed) {
             assertOid(item.intent, observed);
             await persist(operationId, (candidate) => ({
@@ -368,6 +373,7 @@ export class ResumablePublicationExecutor {
             (candidate) => candidate.operationId === operationId,
           )!;
           try {
+            initial = undefined;
             const oid = await this.adapter.push(invoking.intent);
             assertOid(invoking.intent, oid);
           } catch (error) {

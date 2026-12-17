@@ -7,10 +7,28 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return (await execute('git', args, { cwd })).stdout.trim();
 }
 
-async function remoteOid(cwd: string, remote: string, branch: string): Promise<string | null> {
-  const output = await git(cwd, ['ls-remote', '--heads', remote, `refs/heads/${branch}`]);
-  const [oid] = output.split(/\s+/u);
-  return oid || null;
+export async function remoteBranchOids(
+  cwd: string,
+  remote: string,
+  branches: readonly string[],
+): Promise<(string | null)[]> {
+  const refs = branches.map((branch) => 'refs/heads/' + branch);
+  const output = await git(cwd, ['ls-remote', '--heads', '--', remote, ...new Set(refs)]);
+  const results = new Map<string, string>();
+  for (const line of output.split(/\r?\n/u).filter(Boolean)) {
+    const [oid, ref, ...extra] = line.split('\t');
+    if (
+      !oid ||
+      !ref ||
+      extra.length ||
+      !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(oid) ||
+      results.has(ref)
+    )
+      throw new Error('Invalid or ambiguous remote branch observation');
+    // ls-remote also matches suffixes. Only an exact ref can authorize delivery.
+    results.set(ref, oid);
+  }
+  return refs.map((ref) => results.get(ref) ?? null);
 }
 
 export async function ensureObservedTargetCommit(
@@ -59,7 +77,9 @@ export async function inspectRemoteTargetBranch(input: {
   if (!input.repositoryId.trim()) throw new Error('Workspace Repository ID is required');
   await git(input.repositoryPath, ['check-ref-format', '--branch', input.targetBranch]);
   const remoteUrl = await git(input.repositoryPath, ['remote', 'get-url', input.remote]);
-  const targetOid = await remoteOid(input.repositoryPath, input.remote, input.targetBranch);
+  const [targetOid] = await remoteBranchOids(input.repositoryPath, input.remote, [
+    input.targetBranch,
+  ]);
   if (!targetOid) throw new Error(`Change target branch is not published: ${input.targetBranch}`);
   if (input.fetchMissingTarget)
     await ensureObservedTargetCommit(
@@ -145,9 +165,9 @@ export async function inspectRemoteChangeBranch(input: {
     );
   }
   const remoteUrl = await git(input.repositoryPath, ['remote', 'get-url', input.remote]);
-  const [sourceOid, targetOid] = await Promise.all([
-    remoteOid(input.repositoryPath, input.remote, input.sourceBranch),
-    remoteOid(input.repositoryPath, input.remote, input.targetBranch),
+  const [sourceOid, targetOid] = await remoteBranchOids(input.repositoryPath, input.remote, [
+    input.sourceBranch,
+    input.targetBranch,
   ]);
   if (!sourceOid)
     throw new PlanningWorkspaceError(

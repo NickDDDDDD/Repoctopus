@@ -10,7 +10,7 @@ import type {
 import type { RepositorySnapshot } from '../../domains/project/types.js';
 import { isProtectedBranch } from '../../domains/delivery/branch-policy.js';
 import { execute } from '../process/execute.js';
-import { ensureObservedTargetCommit } from './change-branch.js';
+import { remoteBranchOids, ensureObservedTargetCommit } from './change-branch.js';
 
 async function git(cwd: string, args: string[]): Promise<string> {
   return (await execute('git', args, { cwd })).stdout.trim();
@@ -52,44 +52,7 @@ async function deliveryWorktree(repositoryPath: string, sourceBranch: string): P
 }
 
 async function remoteOid(cwd: string, remote: string, branch: string): Promise<string | null> {
-  const output = await git(cwd, ['ls-remote', '--heads', remote, `refs/heads/${branch}`]);
-  const [oid] = output.split(/\s+/u);
-  return oid || null;
-}
-
-function normalizeRepositoryPath(value: string): string {
-  const slashPath = value.replaceAll('\\', '/');
-  const candidate = slashPath.startsWith('./') ? slashPath.slice(2) : slashPath;
-  const normalized = path.posix.normalize(candidate);
-  if (
-    !candidate ||
-    path.isAbsolute(value) ||
-    path.win32.isAbsolute(value) ||
-    normalized !== candidate ||
-    normalized === '.' ||
-    normalized === '..' ||
-    normalized.startsWith('../')
-  ) {
-    throw new Error(`Archive cleanliness scope contains an invalid repository path: ${value}`);
-  }
-  return normalized;
-}
-
-function nulPaths(output: string): string[] {
-  return output.split('\0').filter(Boolean).map(normalizeRepositoryPath);
-}
-
-async function worktreeChangedPaths(cwd: string): Promise<string[]> {
-  const [unstaged, staged, untracked] = await Promise.all([
-    execute('git', ['diff', '--name-only', '-z'], { cwd }).then((result) => result.stdout),
-    execute('git', ['diff', '--cached', '--name-only', '-z'], { cwd }).then(
-      (result) => result.stdout,
-    ),
-    execute('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd }).then(
-      (result) => result.stdout,
-    ),
-  ]);
-  return [...new Set([...nulPaths(unstaged), ...nulPaths(staged), ...nulPaths(untracked)])].sort();
+  return (await remoteBranchOids(cwd, remote, [branch]))[0] ?? null;
 }
 
 async function publishCheckpoint(
@@ -159,23 +122,49 @@ export class GitDeliveryAdapter {
     };
   }
 
+  observeSource(repository: RepositorySnapshot, remote: string, branch: string) {
+    return remoteOid(repository.path, remote, branch);
+  }
+
   async inspect(
     repository: RepositorySnapshot,
     intent: DeliveryRepositoryIntent,
     policy: DeliveryPolicy,
+    observation?: 'current-checkout',
   ): Promise<DeliveryRepositoryFacts> {
-    const cwd = await deliveryWorktree(repository.path, intent.sourceBranch);
-    const branch = await git(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+    // Scoped to the same guarded observation. Push and journal retries never pass this hint.
+    const current = observation === 'current-checkout' && repository.branch === intent.sourceBranch;
+    const cwd = current
+      ? repository.path
+      : await deliveryWorktree(repository.path, intent.sourceBranch);
+    const branch = current
+      ? repository.branch
+      : await git(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
     if (!branch) throw new Error(`Detached HEAD cannot be delivered: ${repository.id}`);
     if (branch !== intent.sourceBranch)
       throw new Error(
         `Source branch mismatch for ${repository.id}: expected ${intent.sourceBranch}, received ${branch}`,
       );
-    const head = await git(cwd, ['rev-parse', 'HEAD']);
-    const tree = await git(cwd, ['rev-parse', 'HEAD^{tree}']);
-    const changedPaths = await worktreeChangedPaths(cwd);
-    const remoteSourceOid = await remoteOid(cwd, policy.publication.remote, intent.sourceBranch);
-    const remoteTargetOid = await remoteOid(cwd, policy.publication.remote, intent.targetBranch);
+    const [revision, status, [remoteSourceOid, remoteTargetOid]] = await Promise.all([
+      git(cwd, ['rev-parse', 'HEAD', 'HEAD^{tree}']),
+      current
+        ? repository.worktree.dirty
+          ? 'dirty'
+          : ''
+        : git(cwd, [
+            'status',
+            '--porcelain=v1',
+            '-z',
+            '--untracked-files=all',
+            '--ignore-submodules=none',
+          ]),
+      remoteBranchOids(cwd, policy.publication.remote, [intent.sourceBranch, intent.targetBranch]),
+    ]);
+    const [head, tree] = revision.split(/\r?\n/u);
+    if (current && head !== repository.head)
+      throw new Error('Archive HEAD changed during publication');
+    if (!head || !tree || remoteSourceOid === undefined)
+      throw new Error('Incomplete Archive Git observation');
     if (!remoteTargetOid)
       throw new Error(
         `Remote target branch is missing for ${repository.id}: ${intent.targetBranch}`,
@@ -196,7 +185,7 @@ export class GitDeliveryAdapter {
       tree,
       remoteSourceOid,
       remoteTargetOid,
-      clean: changedPaths.length === 0,
+      clean: status.length === 0,
     };
   }
 
@@ -215,6 +204,7 @@ export class GitDeliveryAdapter {
     };
     const facts = await this.inspect(repository, intent, policy);
     const cwd = await deliveryWorktree(repository.path, intent.sourceBranch);
+    if (!facts.clean) throw new Error('Business checkout is dirty before push: ' + repository.id);
     if (facts.head !== action.expectedHead)
       throw new Error(`Local HEAD drifted for ${repository.id}`);
     if (facts.remoteTargetOid !== action.expectedRemoteTargetOid)

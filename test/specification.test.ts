@@ -19,6 +19,7 @@ import {
   type SpecificationProcessPort,
 } from '../platform/specification/openspec-process.js';
 import { Specification, type SpecificationRoot } from '../services/specification.js';
+import { createPlanningSnapshot } from '../domains/specification/planning-approval.js';
 import { assertSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { SpecificationChangeMissingError } from '../domains/specification/types.js';
 import {
@@ -183,6 +184,51 @@ The system MUST add behavior.
 }
 
 describe('Specification authority', () => {
+  it('binds reviewed closure to the actual approved files without requesting authoring instructions', async () => {
+    const { workspace, process, specificationRoot } = await openSpecFixture();
+    const context = new Context();
+    await context.plugin(OpenSpecProvider, {
+      workspaceRoot: workspace,
+      process,
+      specificationRoot,
+    });
+    try {
+      const spec = context.specification;
+      const manifest = await spec.planningManifest('sample');
+      const validation = await spec.validate('sample', { strict: true });
+      const approval = createPlanningSnapshot({
+        ...manifest,
+        buildStrategyDigest: `sha256:${'3'.repeat(64)}`,
+        validation,
+        changeBranch: {
+          repositoryId: 'workspace',
+          sourceBranch: 'spec/sample',
+          targetBranch: 'main',
+          remoteIdentity: 'example.org/team/workspace',
+          remoteOid: 'a'.repeat(40),
+        },
+      });
+      const file = path.join(workspace, 'openspec/changes/sample/design.md');
+      await writeFile(file, (await readFile(file, 'utf8')) + '\nChanged after Verify.\n');
+      const calls = vi.spyOn(process, 'execute');
+      await expect(
+        spec.closeReviewed!(
+          {
+            changeId: 'sample',
+            mergeFactsDigest: ('sha256:' + '1'.repeat(64)) as `sha256:${string}`,
+            targetBaselineDigest: ('sha256:' + '2'.repeat(64)) as `sha256:${string}`,
+            expectedSourceOid: 'a'.repeat(40),
+          },
+          approval,
+        ),
+      ).rejects.toThrow(/Reviewed OpenSpec inputs changed/);
+      const commands = calls.mock.calls.map(([args]) => args[0]);
+      expect(commands.sort()).toEqual(['context', 'show', 'status', 'store', 'validate']);
+      expect(await spec.closureExecutionStarted('sample')).toBe(false);
+    } finally {
+      await context.fiber.dispose();
+    }
+  }, 30000);
   it('uses spec-driven for new changes and reads linked local preset guidance and lifecycle instructions only on request', async () => {
     const { workspace, process, specificationRoot } = await openSpecFixture();
     const context = new Context();
