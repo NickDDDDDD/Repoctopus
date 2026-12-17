@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
 
+import { verifyMigration } from '../domains/project-configuration/config.js';
 import { unresolvedCheckoutsMessage } from '../domains/project-configuration/detection.js';
 import type {
   ProjectConfigurationDecisionActor,
@@ -29,7 +30,6 @@ export interface ApplyProjectConfigurationDecisionInput {
 export interface DetectProjectConfigurationInput {
   workspace: string;
   scanRoot: string;
-  mode?: 'minimal' | 'verify';
   layout?: 'single' | 'multi';
   selectedRepositoryIds?: readonly string[];
   checkoutPaths?: readonly string[];
@@ -47,11 +47,11 @@ export class ProjectOnboarding extends Service {
   }
 
   detect(input: DetectProjectConfigurationInput) {
-    return detectProjectConfiguration(input);
+    return detectProjectConfiguration({ ...input, mode: 'minimal' });
   }
 
   async init(input: DetectProjectConfigurationInput) {
-    const detected = await this.detect({ ...input, mode: 'minimal' });
+    const detected = await this.detect(input);
     if (!detected.draft.candidateConfig) {
       throw new Error(
         unresolvedCheckoutsMessage(detected.draft.checkoutConflicts ?? []) ??
@@ -66,7 +66,7 @@ export class ProjectOnboarding extends Service {
   }
 
   prepare(input: { workspace: string; draftFile: string; completedCandidate: unknown }) {
-    return prepareProjectConfigurationDecision(input);
+    return prepareProjectConfigurationDecision({ ...input, preserveLegacyProfiles: true });
   }
 
   installEntrySkills(input: { workspace: string; entryHosts: readonly string[] }) {
@@ -86,7 +86,7 @@ export class ProjectOnboarding extends Service {
     profile: unknown;
     runId?: string;
   }) {
-    if (!runId) return prepareVerifyProfileDecision({ workspace, profile });
+    if (!runId) throw new Error(verifyMigration);
 
     const store = this.ctx.get('runStore');
     if (!store || !this.config.workspaceRoot) {
@@ -97,6 +97,7 @@ export class ProjectOnboarding extends Service {
       throw new Error('Verify Profile setup belongs to another Workspace checkout');
     }
     const state = await store.loadRun(runId);
+    if (state.changeLifecycle?.protocol === 'tasks-v1') throw new Error(verifyMigration);
     const profileId = state.trigger?.facts.verificationProfileId;
     const tasks = state.changeLifecycle?.tasks;
     if (typeof profileId !== 'string' || !tasks?.length) {

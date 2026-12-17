@@ -14,7 +14,7 @@ import type {
   RunStatus,
   ChangePhase,
 } from './transition.js';
-import type { VerificationBinding } from './verification-input.js';
+import { assertVerificationBinding, type HostReviewInput } from './verification-input.js';
 import { runtimeWritePathMatches } from './work-guard.js';
 
 type Digest = `sha256:${string}`;
@@ -124,7 +124,7 @@ export type TaskObservation =
       expectedRevision: number;
       candidate: TaskCandidate;
       work: WorkDescriptor;
-      verificationInput: VerificationBinding;
+      verificationInput: HostReviewInput;
     }
   | {
       kind: 'tasks-reviewed';
@@ -305,6 +305,9 @@ export function reduceTasks(
         verificationInput.checkEpoch !== current.checkEpoch + 1
       )
         throw new Error('Candidate does not match current Build');
+      if (verificationInput.schemaVersion !== 'host-review-v1')
+        throw new Error('Tasks require Verifier review');
+      assertVerificationBinding(verificationInput);
       const tasks = completedTasks(current.tasks, candidate);
       assertCandidateChecks(
         tasks,

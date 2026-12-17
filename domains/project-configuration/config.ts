@@ -582,6 +582,17 @@ function parseDeliveryConfig(value: unknown): NonNullable<SharedProjectConfig['d
   };
 }
 
+export const verifyMigration =
+  'New Changes use Verifier review. Move team checks to a project Skill in .agents/skills, bind lifecycle.skillBindings to evidence.verify (guidance or verify-review), then remove profiles and --profile. Use CI for mandatory gates. Finish existing Runs with their original configuration first.';
+
+export function assertVerifierConfig(config: SharedProjectConfig, explicitProfile = false): void {
+  if (
+    explicitProfile ||
+    config.profiles.some((profile) => profile.nodes.some((node) => node.type !== 'host-review'))
+  )
+    throw new ProjectConfigError(verifyMigration, 'profiles');
+}
+
 export function parseSharedProjectConfig(value: unknown): SharedProjectConfig {
   const root = object(value, 'config');
   if ('platformEvents' in root) {
@@ -658,10 +669,11 @@ export function parseSharedProjectConfig(value: unknown): SharedProjectConfig {
       `repositories.${workspaceRepositoryId}.path`,
     );
   }
-  if (!Array.isArray(root.profiles)) {
+  const legacyProfiles = root.profiles === undefined ? [] : root.profiles;
+  if (!Array.isArray(legacyProfiles)) {
     throw new ProjectConfigError('expected an array', 'profiles');
   }
-  const profiles = root.profiles.map((item, index) => {
+  const profiles = legacyProfiles.map((item, index) => {
     const profile = object(item, `profiles[${index}]`);
     exactKeys(profile, ['id', 'nodes'], `profiles[${index}]`);
     if (!Array.isArray(profile.nodes) || profile.nodes.length === 0) {

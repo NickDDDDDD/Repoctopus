@@ -8,12 +8,12 @@
 
 ### Requirement: 当前任务按复核结果验收
 
-tasks-v1 MUST 对修复和功能使用同一套 proposal、规格增量、design 和 tasks。默认 host-review MUST 将实际判断交给 Verifier，Runtime 核对当前提交、授权、执行者和逐项结论。只有配置了机器检查时才要求对应的计划、指纹和执行证据。
+tasks-v1 MUST 对修复和功能使用同一套 proposal、规格增量、design 和 tasks。Verify MUST 将实际判断交给 Verifier，Runtime 核对当前提交、授权、执行者和逐项结论。新 Change MUST NOT 构建验证 Profile、机器执行计划、指纹、节点依赖图、缓存、派生证明或 Evidence Bundle。Archive MUST 核对当前审查报告和候选，MUST NOT 复算机器证据。
 
 #### Scenario: 候选没有机器检查或记录了失败
 
 - **WHEN** Builder 提交授权范围内的干净提交，未报告检查或报告了失败、未运行、超时或未知
-- **THEN** Runtime 允许进入 Verify，Verifier 根据代码和实际行为逐项给出理由，缺失结论、过期候选或未通过的团队必检不能进入 Archive
+- **THEN** Runtime 允许进入 Verify，Verifier 根据代码和实际行为逐项给出理由，缺失结论、过期候选或尚未通过的验收项不能进入 Archive
 
 #### Scenario: 宿主一次提交授权交付
 
@@ -1328,19 +1328,19 @@ Runtime MUST 拒绝缺项、重复、过期或无依据的通过结论，区分�
 - **WHEN** 仅一条广域检查失败而无法定位到具体包
 - **THEN** 保留原完成事实，先诊断或重新验证后再决定范围
 
-### Requirement: 区分宿主普通验收和团队必检
+### Requirement: 团队通过 Verify Skill 提供审查方法
 
-Runtime MUST 仅在明确允许普通验收且逐项结果有效时接受宿主依据；团队必检的机器证据不能由宿主说明替代。
+新 Run MUST 通过已有的 `evidence.verify` 绑定装配团队方法，由 Verifier 对实际结果负责。旧 Run 的 Profile、Build Check 与机器执行要求仅适用于其原有协议。
 
-#### Scenario: 新接入项目选择普通验收且每项有当前候选的依据
+#### Scenario: 团队追加检查方法
 
-- **WHEN** 新接入项目选择普通验收且每项有当前候选的依据
-- **THEN** 无需额外配置命令即可完成验证
+- **WHEN** 团队使用 guidance 追加检查或使用 verify-review 插槽替换默认审查方法
+- **THEN** Verify 领取包含相应方法，逐条审查通过后可以进入 Archive，无需机器回执
 
-#### Scenario: 团队必检不存在、被移除或未执行
+#### Scenario: 团队仍使用旧机器配置
 
-- **WHEN** 团队必检不存在、被移除或未执行
-- **THEN** 暂停并提示修复，不使用普通验收替代
+- **WHEN** 新 Change 指定 Profile 或共享配置仍声明机器检查
+- **THEN** 启动失败并提示先迁移到团队 Skill，已有 Run 的批准与证据保持原样
 
 ### Requirement: 宿主只读定位与续跑指引
 

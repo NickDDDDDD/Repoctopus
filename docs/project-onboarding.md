@@ -14,7 +14,7 @@ OpenSpec Store 是 Workspace 内规格树的逻辑身份。团队共用同一个
 
 | 位置                                    | 谁维护                 | 放什么                                                                                 |
 | --------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------- |
-| Workspace 根目录的 `repoctopus.yaml`    | 团队维护者，提交到 Git | 仓库 ID、相对路径、验证 Profile、交付策略、OpenSpec Store、团队 Skill 和 Collector URL |
+| Workspace 根目录的 `repoctopus.yaml`    | 团队维护者，提交到 Git | 仓库 ID、相对路径、团队 Skill、交付策略、OpenSpec Store、团队 Skill 和 Collector URL |
 | Workspace 内的 `.repoctopus/local.yaml` | 本机用户               | 绝对仓库路径、端口、浏览器、视觉交换目录及资源上限                                     |
 | 启动 Agent 或 CLI 的进程环境            | 开发者或 CI 的凭据管理 | GitHub API Token、Collector 认证 Header 等凭据                                         |
 | Workspace 内的 `.repoctopus/`           | Runtime                | 探测草稿、审批请求、Run 状态与 Evidence                                                |
@@ -27,7 +27,7 @@ OpenSpec Store 是 Workspace 内规格树的逻辑身份。团队共用同一个
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apiVersion`、`kind`                                               | 使用示例中的版本和类型。                                                                                                                                 |
 | `workspace`、`repositories`                                        | 为 Workspace 和各仓设置稳定 ID。`workspace.repositoryId` 指向路径为 `.` 的登记仓库，其他仓填写相对路径。                                                 |
-| `profiles`、`evidence.retention`                                   | 用 `verify` Profile 指定各仓的构建、测试和验收命令。按真实验证范围填写 `covers`，按团队要求设置本地 Evidence 的保留规则。详见 [Evidence](evidence.md)。  |
+| `profiles`、`evidence.retention` | 仅用于历史 Run。新项目省略这两个字段。 |
 | `specificationProvider.store`                                      | 使用探测和审批确认的 Store ID，`repositoryId` 指向规格所在的 Workspace。                                                                                 |
 | `delivery.checkpoint`、`delivery.publication`                      | 配置受保护分支、检查命令、远端和 GitHub API。凭据位置填环境变量名，例如 `REPOCTOPUS_GITHUB_TOKEN`，由开发环境或 CI 注入值。详见[交付治理](delivery.md)。 |
 | `skillProviders`、`lifecycle.skillBindings`、`composition.plugins` | 按需添加团队 Skill 来源、阶段绑定或经过审核的扩展。详见 [Skills](skills.md)和[插件](plugins.md)。                                                        |
@@ -91,13 +91,9 @@ repoctopus.cmd skill preview --workspace .
 
 ## 按需配置 Verify
 
-在已接入的 Workspace 中调用 `repoctopus-configure-verify`。Agent 读取选定仓实际构建和测试命令，并为 required 节点声明适用的 Acceptance coverage。只在批准后把 Profile 更新写入 `repoctopus.yaml`。
+Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。
 
-新 Workspace 默认使用 `host-review`。宿主在 Verify 对每条验收标准提供当前候选的检查结果和依据。Runtime 核对完整性与来源，不会替宿主运行项目命令。团队通过 `repoctopus-configure-verify` 换成必检命令后，仍需逐项审查，且每条必检都要有真实的机器证据。原配置缺失或损坏时不会自动降级。
-
-已有 Workspace 缺少 Profile 时，Build Check 后会等待配置。将批准的配置提交后恢复原 Run。
-
-用终端准备候选时，将示例 `profiles` 中的一个 Profile 对象另存为本机文件，顶层包含 `id` 和 `nodes`。执行 `repoctopus.cmd project configure-verify --candidate <file> --run <run-id> --json`，再对返回的请求运行 `project review`。与已有 Run 绑定时，候选须沿用当前请求指定的 Profile ID。
+可以调用 `repoctopus-configure-verify` 指导迁移。先收尾使用旧配置的 Run，再把实际命令、执行目录和判断依据写入团队 Skill，预览绑定后删除 `profiles` 并停止传递 `--profile`。遗留机器配置会阻止启动，避免跳过团队原先要求的检查。详见 [迁移步骤](evidence.md#当前验收)。
 
 ## 终端排查与底层命令
 
@@ -128,14 +124,6 @@ Store ID 是团队配置，registration 是每机状态：新成员、CI 节点�
 让 Agent 读取 `$draft`，核对各仓 README、构建文件和团队约定，将完整候选写到本机文件，例如 `.repoctopus/drafts/project-candidate.yaml`。Agent 应处理全部 `unresolved`，并保留探测无法重建的人工字段，例如 Evidence 保留规则与 `delivery` 策略。
 
 候选必须通过 [项目配置 Schema](schemas/project-config.schema.json)。共享仓库路径使用相对于 workspace 的路径；成员机器上的绝对路径写入 `.repoctopus/local.yaml`。
-
-探测到的 required 命令节点会以 `covers: ['*']` 作为安全候选，并产生
-`acceptance-coverage` unresolved finding。这里的 `*` 表示“当前节点必须覆盖该 change
-的全部 Acceptance”，目的是避免新项目以空 coverage 进入 Build；它不是所有团队的
-推荐终态。批准前应按命令的真实证明范围收窄为 `task:<taskId>`、
-`requirement:<ref>` 或精确 `acceptance-<sha256>` selector。准备审批时，默认 `verify`
-Profile 必须至少有一个声明 coverage 的 required 节点；optional 节点或无 coverage 的
-前置节点不能单独满足这个条件。
 
 ### 团队插件可信边界
 
@@ -181,20 +169,9 @@ repoctopus.cmd project review --workspace . --request $request
 
 需要移除本机登记时，先停止引用该 Workspace 的 CLI 和 Desktop，再按[注销本机 Store 登记](specification.md#注销本机-store-登记)操作。
 
-## 验证已配置的 Profile
+## 验证团队 Skill
 
-已经配置团队机器检查 Profile 时，可以先预览，再按需手动运行一次。以下命令实际执行项目检查并生成 Evidence。等待工作流正式 Verify 时，使用该 Run 的当前步骤。
-
-```powershell
-repoctopus.cmd evidence plan --workspace . --profile verify --json
-$run = repoctopus.cmd evidence run --workspace . --profile verify --json | ConvertFrom-Json
-if ($run.runId) {
-    repoctopus.cmd evidence status --workspace . --attempt $run.runId --json
-    repoctopus.cmd evidence inspect --workspace . --attempt $run.runId --json
-}
-```
-
-`plan` 在副作用前完成配置解析、DAG 校验和输入指纹采集。`run` 将 Attempt、Receipt、Artifact 和 Bundle 保存到 `.repoctopus/evidence/`。若进程在运行中中断，使用 `evidence resume --attempt <id>`；恢复不会静默重跑已开始但没有 Receipt 的命令。
+运行 `repoctopus.cmd skill preview --workspace .`，确认 `evidence.verify` 包含预期方法。预览只检查装配结果。首次 Verify 时核对每项结论与实际命令输出或代码观察。
 
 ## 更新已有项目
 

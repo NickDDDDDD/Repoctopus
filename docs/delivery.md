@@ -4,9 +4,9 @@
 
 ## 普通验收与团队检查
 
-普通项目使用默认 `host-review`。Host 针对当前候选一次提交逐项依据，按 `hostStep` 调用 `run next`。缺项、重复、依据为空或候选过期时，在当前 Work 按提示更正提交，无需再领取一次审查。已接受的结果可在重启后继续结算。
+新 Change 统一由 Verifier 验收。Host 针对当前候选一次提交逐项依据，按 `hostStep` 调用 `run next`。缺项、重复、依据为空或候选过期时，在当前 Work 按提示更正提交，无需再领取一次审查。已接受的结果可在重启后继续结算。
 
-团队配置了必检命令时，Runtime 自动执行并按策略复用输入完全一致的有效证据。Host 的结论不能代替机器回执。先恢复在途检查，设施或配置故障先修复原条件。真实实现变化按依赖重验，重复相同失败会暂停。详见 [Evidence](evidence.md)。
+Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。Archive 核对受理的审查记录和提交，跳过机器证据重算。
 
 ## 配置与 checkpoint
 
@@ -65,4 +65,4 @@ repoctopus.cmd run archive-publish --workspace . --run '<run-id>' --work-attempt
 
 ## 设计依据
 
-参考 Comet 的[一次验收与证据补正](https://github.com/rpamis/comet/blob/0c779fb0c283e74ecc1cf995a0152787f70a42c6/assets/skills-zh/comet-native/reference/commands.md#L51-L61)和[推送与后续评审分开记账](https://github.com/rpamis/comet/blob/0c779fb0c283e74ecc1cf995a0152787f70a42c6/domains/comet-native/native-workspace-finish.ts#L1310-L1329)。Repoctopus 保留团队必检和逐仓交付授权，将每个已确认的 Git 提交作为恢复依据。[#146 的现场报告](https://github.com/NickDDDDDD/Repoctopus/issues/146#issuecomment-7754109827)说明，同一 Run 的多个仓可能使用不同域名或已经分别进入评审。统一按 Git 事实交接可避免靠域名推断平台，也能保留已完成的结果。
+参考 Comet 的[一次验收与证据补正](https://github.com/rpamis/comet/blob/0c779fb0c283e74ecc1cf995a0152787f70a42c6/assets/skills-zh/comet-native/reference/commands.md#L51-L61)和[推送与后续评审分开记账](https://github.com/rpamis/comet/blob/0c779fb0c283e74ecc1cf995a0152787f70a42c6/domains/comet-native/native-workspace-finish.ts#L1310-L1329)。Repoctopus 保留独立复核要求和逐仓交付授权，将每个已确认的 Git 提交作为恢复依据。[#146 的现场报告](https://github.com/NickDDDDDD/Repoctopus/issues/146#issuecomment-7754109827)说明，同一 Run 的多个仓可能使用不同域名或已经分别进入评审。统一按 Git 事实交接可避免靠域名推断平台，也能保留已完成的结果。

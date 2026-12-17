@@ -1,13 +1,27 @@
 ---
 name: repoctopus-configure-verify
-description: Configure or repair the automatic Verify Profile in an existing Repoctopus Workspace, including when a Run is waiting for verification setup.
+description: Set up a project Skill for team review during Verify or migrate a legacy verification profile.
 ---
 
-# Configure Repoctopus Verify
+# Configure team review
 
-Work at the configured Workspace root. Use the installed `repoctopus` CLI (`repoctopus.cmd` in Windows PowerShell). If the user is continuing a Change, preserve its Run ID and use the acceptance inputs returned by Runtime.
+Work at the Workspace root. Keep unrelated settings intact. Check for active Runs before editing shared configuration.
 
-1. Read `repoctopus.yaml` and the selected repositories' actual build and test configuration. Use real executables, exact argument lists, repository IDs, dependency order and justified acceptance coverage. Ask when ownership or coverage is unclear. The Workspace guide links to the shared config schema and examples.
-2. Prepare a local file containing the selected Profile object (`id` and `nodes`). Run `repoctopus project configure-verify --candidate <file> --json` to get the candidate and approval request. Include `--run <run-id>` when continuing a Run with approved Acceptance criteria. Show the exact commands, repositories and coverage. Preserve unrelated configuration.
-3. Wait for the real user decision. Submit it to `repoctopus project review --request <request-file> --response-file <response-file> --json`. The response has `kind: HumanDecisionResponse`, the request's `apiVersion`, `requestId`, `snapshotDigest`, and the user's `decision`.
-4. Follow the team's Git policy to record the approved configuration. When a Run was waiting, continue that Run with `repoctopus run resume --run <run-id> --json` and the Runtime's continuation. Only report Verify passed when Runtime accepts the actual verification evidence.
+1. Read the actual project commands, repositories and acceptance criteria. Write the team's review method in `.agents/skills/team-verify/SKILL.md` with YAML front matter containing `name: team-verify` and a description. Include working directories, command order, expected observations and how to report failures and unrun checks.
+2. Merge the following binding into `repoctopus.yaml`. Keep existing bindings. Use guidance to supplement code review. Only use role `augmentation-replacement` and slot `verify-review` when intentionally replacing its method.
+
+```yaml
+lifecycle:
+  skillBindings:
+    schemaVersion: 1
+    bindings:
+      - id: team-verify
+        target: evidence.verify
+        role: guidance
+        skill: team-verify
+        order: 20
+```
+
+3. Finish old Runs with their original configuration before removing `profiles`. Move mandatory merge checks to CI. Preview with `repoctopus skill preview --workspace .` and review the method and binding together. For a new Run the Verifier inspects results and reports per criterion. Runtime never executes a team command graph.
+
+Only when a **legacy Run** explicitly requests a missing profile, use the original Run ID with `repoctopus project configure-verify --candidate <profile-file> --run <run-id> --json`. Review the proposed repair with the owner and use `repoctopus project review` with their actual decision. Resume that same Run.

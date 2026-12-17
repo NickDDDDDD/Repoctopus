@@ -109,7 +109,7 @@ Project Snapshot reconciliation 区分内容变化和身份变化。HEAD/worktre
 
 ## 归档时的仓库读取
 
-默认的 tasks-v1 在 Verify 已通过且用户确认当前 revision 后，由同一条 `run archive` 持有该 Run 的归档锁。Runtime 先核对审批、交付策略和内置动作，再用 Shape 批准的分支、候选提交和仓库身份建立预检。关闭和发布仍分别保存检查点，便于中断后恢复。内置动作不生成 Host 领取、回报或验证记录。团队扩展继续交给宿主，团队机器检查仍执行原策略。
+默认的 tasks-v1 在 Verify 已通过且用户确认当前 revision 后，由同一条 `run archive` 持有该 Run 的归档锁。Runtime 先核对审批、交付策略和内置动作，再用 Shape 批准的分支、候选提交和仓库身份建立预检。关闭和发布仍分别保存检查点，便于中断后恢复。内置动作不生成 Host 领取、回报或验证记录。团队扩展继续交给宿主。
 
 进入每个受保护操作时重新读取工作区，核对当前 Run、审批、复核报告和各仓 HEAD。单次观察按仓库 ID 排序，每批最多三个仓库。Git 的分支状态、提交、公共目录、工作树目录和远端身份同时用于构造快照与检查执行目录。不同的 linked worktree 独立取证。关闭前仍检查隐藏的索引项、未授权路径、受保护分支和目标基线。
 
@@ -119,7 +119,7 @@ OpenSpec 复用批准时的 Schema，在实际文档上重建规划摘要并严�
 
 ## Evidence 与 Gate
 
-tasks-v1 的默认 host-review 使用当前候选和逐项复核记录。下述机器检查协议用于配置了对应检查的项目和旧协议。
+新 Change 的 Verify 仅创建审查任务。Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。团队 Skill 和内置方法使用相同的上下文装配机制。候选、配置或范围变动会使原有审查失效。下述机器执行协议仅用于历史 Run 和独立 Evidence 工具。
 
 Evidence 保持 Attempt、Node Journal、Receipt、Artifact、Bundle 与 Gate Projection 的独立生命周期。Evidence Provider 不能写 Run。WorkflowRuns 在持有 RunStore 转换锁时重新核对 Gate 的 `runId`、`actionId`、`stepId`、`stateVersion`、Profile、多仓输入指纹、freshness 和 trust，然后把接受的 Bundle 与下一状态一同提交。
 

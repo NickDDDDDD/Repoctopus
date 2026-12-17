@@ -3,7 +3,7 @@ title: 让 Agent 按团队规则审查
 description: 把团队约定写成 Skill，指定使用时机，核对加载顺序和审查结果。
 ---
 
-希望 Agent 在审查时遵循团队约定，可以把检查步骤写成项目 Skill。要强制运行测试，请[设置必检](../verify/)。如果工具里找不到 `repoctopus`，直接[补装或更新内置 Skill](../refresh-guides/#更新内置-skill)。
+希望 Agent 在审查时遵循团队约定，可以把检查步骤写成项目 Skill。[绑定到 Verify](../verify/) 后由 Verifier 按项核对结果。如果工具里找不到 `repoctopus`，直接[补装或更新内置 Skill](../refresh-guides/#更新内置-skill)。
 
 <span id="1-添加-skill"></span>
 

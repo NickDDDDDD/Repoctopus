@@ -6,7 +6,7 @@ Repoctopus 使用 DSH Skill Registry 解析 Skill，并通过 Cordis Provider �
 
 ## 在宿主中调用 Repoctopus
 
-第一次接入时，先安装当前宿主的个人级 `repoctopus-init`。在已接入的 Workspace，使用审批过的 `repoctopus` 启动或续跑 Change，使用 `repoctopus-configure-verify` 单独配置验证。
+第一次接入时，先安装当前宿主的个人级 `repoctopus-init`。在已接入的 Workspace，使用审批过的 `repoctopus` 启动或续跑 Change，使用 `repoctopus-configure-verify` 指导团队迁移审查方法。
 
 | 宿主              | `--entry-hosts` | Workspace 目录         | 个人 Init 默认目录          |
 | ----------------- | --------------- | ---------------------- | --------------------------- |
@@ -99,7 +99,7 @@ Change lifecycle definition 为每个 Work kind 固定一个 action Skill、有�
 
 ## 全局、阶段与工作配置
 
-[新 Run](task-flow.md) 使用入口 Skill 指导 Shape 和 Build。下表中的 Open、Design 和 Build Work 仅由旧 Run 派发。新流程的团队审查指导请绑定 `evidence.verify`，强制执行的检查写入 Verify Profile。
+[新 Run](task-flow.md) 使用入口 Skill 指导 Shape 和 Build。下表中的 Open、Design 和 Build Work 仅由旧 Run 派发。新流程的团队审查指导请绑定 `evidence.verify`，需要强制阻断合入的检查交给 CI。
 
 在工作区根目录的 `repoctopus.yaml` 下配置 `lifecycle`。下面的例子让所有工作加载团队规范，让 Build 额外加载编码规范，让执行编码的工作再加载前端规范。每个示例 Skill 都需要有对应的项目文件，例如 `.agents/skills/team-guide/SKILL.md`。
 

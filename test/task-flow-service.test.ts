@@ -16,8 +16,6 @@ import { FileRuntimeStore } from '../platform/runtime/file-runtime-store.js';
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { parseSpecificationTasks } from '../domains/specification/tasks.js';
-import { compileEvidenceProfile } from '../domains/feedback/profile.js';
-import { createEvidenceFingerprint } from '../domains/evidence/fingerprint.js';
 import {
   compositionFixture,
   projectFixture,
@@ -25,7 +23,7 @@ import {
   removeTemporaryDirectory,
   specificationSchemaFixture,
 } from './helpers/fixtures.js';
-import { verificationInputFixture, evidenceNodeInputFixture } from './helpers/evidence-inputs.js';
+import { verificationInputFixture } from './helpers/evidence-inputs.js';
 import { hostStep } from '../app/cli/host-step.js';
 
 it.each([
@@ -63,29 +61,24 @@ it.each([
           kind: 'RepoctopusWorkspace',
           workspace,
           repositories,
-          profiles: [
-            {
-              id: 'verify',
-              nodes: [
-                !independent
-                  ? {
-                      id: 'review',
-                      type: 'host-review',
-                      repository: repositoryId,
-                      covers: ['*'],
-                      required: true,
-                    }
-                  : {
-                      id: 'check',
-                      type: 'command',
-                      repository: repositoryId,
-                      covers: ['*'],
-                      executable: 'node',
-                      args: ['--version'],
-                    },
-              ],
-            },
-          ],
+          ...(scenario.startsWith('recover-')
+            ? {
+                profiles: [
+                  {
+                    id: 'verify',
+                    nodes: [
+                      {
+                        id: 'review',
+                        type: 'host-review',
+                        repository: repositoryId,
+                        covers: ['*'],
+                        required: true,
+                      },
+                    ],
+                  },
+                ],
+              }
+            : {}),
           specificationProvider: {
             id: 'specification-openspec',
             store: { id: workspaceId, repositoryId },
@@ -145,30 +138,8 @@ it.each([
       );
       const skill = verificationInputFixture('fixture').skills[0]!;
       const recordWorkCreated = vi.fn();
-      const plan = compileEvidenceProfile(config, 'verify');
-      const fingerprint = createEvidenceFingerprint({
-        schemaVersion: 3,
-        profileId: 'verify',
-        sharedConfigDigest: config.sharedDigest,
-        localConfigDigest: null,
-        repositories: [
-          {
-            repositoryId,
-            head,
-            tree: 'b'.repeat(40),
-            inputPolicyDigest: digest,
-            dirtyFiles: [],
-            controlPlane: { digest, files: [] },
-          },
-        ],
-        nodeInputs: [evidenceNodeInputFixture()],
-        planningProjection: null,
-        tools: {},
-        adapters: {},
-        inputArtifactDigests: [],
-      });
       const store = new FileRuntimeStore(root);
-      const machinePlan = vi.fn().mockResolvedValue({ plan, fingerprint });
+      const machinePlan = vi.fn();
       const checkClean = vi.fn().mockResolvedValue(true);
       const mocks = {
         runStore: store,
@@ -257,7 +228,7 @@ it.each([
         ...(independent
           ? {
               evidenceCoordinator: {
-                compile: vi.fn().mockResolvedValue(plan),
+                compile: vi.fn(),
                 plan: machinePlan,
               },
             }
@@ -291,13 +262,16 @@ it.each([
         targetBranch: 'main',
         remote: 'origin',
         projectConfigDigest: ('sha256:' + config.effectiveDigest) as `sha256:${string}`,
-        verificationProfileId: 'verify',
         executionCheckouts: [{ repositoryId, checkoutPath: root }],
       };
       await expect(service.startChange({ ...start, mode: 'hotfix' })).rejects.toThrow(
         /spec-driven Shape/,
       );
+      await expect(
+        service.startChange({ ...start, verificationProfileId: 'verify' }),
+      ).rejects.toThrow(/lifecycle.skillBindings/);
       const started = await service.startChange(start);
+      expect(started.value.state.trigger?.facts).not.toHaveProperty('verificationProfileId');
       expect(hostStep(started.value)?.kind).toBe('shape');
       const runId = started.value.state.runId;
       const submission = {
@@ -404,6 +378,7 @@ it.each([
           });
           delete old.scope;
           delete old.protocol;
+          state.trigger!.facts.verificationProfileId = 'verify';
           const stateVersion = state.stateVersion + 1;
           return {
             state: { ...state, stateVersion },
@@ -647,6 +622,7 @@ it.each([
 
       const result = await service.submitCandidate(candidateReport);
       expect(result.value.changeLifecycle?.candidate).toEqual(submission.candidate);
+      expect(result.value.changeLifecycle?.verificationInput).not.toHaveProperty('evidenceProfile');
       expect(result.value.changeLifecycle).toMatchObject({
         phase: 'verify',
         currentWork: { kind: 'evidence.verify' },
@@ -655,7 +631,7 @@ it.each([
       await service.submitCandidate(submission);
       expect(recordWorkCreated).toHaveBeenCalledTimes(1);
       if (!evidence) {
-        expect(machinePlan).toHaveBeenCalledTimes(2);
+        expect(machinePlan).not.toHaveBeenCalled();
         expect(view.presentation?.messageMarkdown).toContain('Independent Verify runner required');
         await expect(
           service.claimWork({

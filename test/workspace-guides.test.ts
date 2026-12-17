@@ -60,7 +60,7 @@ describe('Workspace guide ownership', () => {
       'project refresh-guides',
       '由 Repoctopus v0.1.2 生成',
       '.repoctopus-workflow-skills/',
-      'project configure-verify --candidate',
+      'lifecycle.skillBindings',
       '.agents/skills/team-api-review/SKILL.md',
       'target: evidence.verify',
       'repoctopus.cmd skill preview --workspace .',

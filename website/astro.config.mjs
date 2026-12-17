@@ -61,7 +61,7 @@ export default defineConfig({
           label: '团队维护者',
           items: [
             { label: '升级 CLI、Workspace 与 Skill', slug: 'team/refresh-guides' },
-            { label: '要求测试通过', slug: 'team/verify' },
+            { label: '配置团队审查', slug: 'team/verify' },
             { label: '添加审查规则', slug: 'team/skills' },
             { label: '在 SigNoz 看趋势', slug: 'team/observability' },
           ],

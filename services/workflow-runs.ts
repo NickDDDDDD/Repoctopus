@@ -168,6 +168,7 @@ import {
   approvedAcceptanceSet,
   resolveAcceptanceCoverage,
 } from '../domains/change-lifecycle/acceptance-coverage.js';
+import { assertVerifierConfig } from '../domains/project-configuration/config.js';
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 import { observeVerifyProfilePublication } from '../platform/project-configuration/onboarding.js';
 import {
@@ -276,7 +277,7 @@ export interface StartChangeRunInput {
   remote: string;
   projectSnapshot: ProjectSnapshot;
   projectConfigDigest: `sha256:${string}`;
-  verificationProfileId: string;
+  verificationProfileId?: string;
   verificationProfileExplicit?: boolean;
   executionCheckouts: readonly ExecutionCheckoutRequest[];
   executionMode?: BuildExecutionMode;
@@ -534,7 +535,12 @@ export class WorkflowRuns extends Service {
       if (!/^sha256:[a-f0-9]{64}$/u.test(input.projectConfigDigest)) {
         throw new Error('Change Run project configuration digest is invalid');
       }
-      if (!input.verificationProfileId.trim()) {
+      if (!legacy)
+        assertVerifierConfig(
+          (await loadProjectConfig(this.workspaceRoot)).shared,
+          input.verificationProfileId !== undefined || input.verificationProfileExplicit,
+        );
+      if (legacy && !input.verificationProfileId?.trim()) {
         throw new Error('Change Run verification Evidence Profile is required');
       }
       const executionMode = input.executionMode;
@@ -665,8 +671,12 @@ export class WorkflowRuns extends Service {
         changeStartBinding,
         repositoryIds,
         projectConfigDigest: input.projectConfigDigest,
-        verificationProfileId: input.verificationProfileId,
-        ...(input.verificationProfileExplicit ? { verificationProfileExplicit: true } : {}),
+        ...(legacy
+          ? {
+              verificationProfileId: input.verificationProfileId,
+              ...(input.verificationProfileExplicit ? { verificationProfileExplicit: true } : {}),
+            }
+          : {}),
         buildStrategyPreference: {
           schemaVersion: 2,
           ...(executionMode ? { executionMode } : {}),
@@ -3053,26 +3063,88 @@ export class WorkflowRuns extends Service {
         lifecycle.scope?.requireIndependentReview,
       );
       await this.assertTaskCandidate(state, candidate, observed);
-      return this.prepareChangeVerification(
+      return this.prepareTaskReview(
         { ...state, changeLifecycle: { ...lifecycle, tasks } },
         planning.workspaceRepositoryId,
-        signal,
         candidate,
+        signal,
       );
     });
+  }
+
+  private async prepareTaskReview(
+    state: RunState,
+    workspaceRepositoryId: string,
+    candidate: TaskCandidate,
+    signal?: AbortSignal,
+  ): Promise<RuntimeResult<RunStatusView>> {
+    const { runId } = state;
+    const lifecycle = state.changeLifecycle!;
+    const config = await loadProjectConfig(this.workspaceRoot);
+    assertVerifierConfig(config.shared);
+    const verificationInput = createHostReviewInput({
+      runId,
+      checkEpoch: lifecycle.checkEpoch + 1,
+      tasks: lifecycle.tasks ?? [],
+      candidateDigest: evidenceInputDigest(candidate),
+      projectConfigDigest: `sha256:${config.effectiveDigest}`,
+      compositionDigest: state.composition.compositionDigest,
+    });
+    const skills = await this.resolveLifecycleWorkSkills('evidence.verify', signal, [], runId);
+    const work = createVerifyWork({
+      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
+      checkEpoch: verificationInput.checkEpoch,
+      verification: verificationInput,
+      actionSkill: skills.actionSkill,
+      augmentationSkills: skills.augmentationSkills,
+      skillComposition: skills.skillComposition,
+      workspaceRepositoryId,
+      repositoryIds: candidate.commits.map(({ repositoryId }) => repositoryId),
+    });
+    for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
+      await this.coordinator.bindSkill(runId, skill);
+    }
+    const advanced = await this.coordinator.acceptChangeObservation(
+      runId,
+      {
+        kind: 'tasks-submitted',
+        expectedRevision: lifecycle.revision,
+        candidate,
+        verificationInput,
+        work,
+      },
+      {
+        reobserve: async (latest) => {
+          if (
+            latest.changeLifecycle?.phase !== 'build' ||
+            latest.changeLifecycle.revision !== lifecycle.revision
+          )
+            throw new Error('Build candidate changed before Verify');
+          await this.assertTaskCandidate(latest, candidate);
+          const authority = await this.observeChangePlanning(
+            latest,
+            latest.changeLifecycle,
+            signal,
+          );
+          if (authority.status !== 'authorized') throw new Error(authority.reason);
+          await this.assertReviewPolicy(latest, verificationInput);
+        },
+      },
+    );
+    await this.ctx.workExecutionAuthority.recordWorkCreated(runId, work);
+    return { ...advanced, value: await this.coordinator.status(runId) };
   }
 
   private async prepareChangeVerification(
     state: RunState,
     workspaceRepositoryId: string,
     signal?: AbortSignal,
-    candidate?: TaskCandidate,
   ): Promise<RuntimeResult<RunStatusView>> {
     const { runId } = state;
     const lifecycle = state.changeLifecycle!;
     const check = lifecycle.buildProtocol?.checkEvidence;
     const profileId = state.trigger?.facts.verificationProfileId;
-    if ((!candidate && !check?.accepted) || typeof profileId !== 'string' || !profileId) {
+    if (!check?.accepted || typeof profileId !== 'string' || !profileId) {
       throw new Error('Preparing Verify requires an accepted Build Check and a Profile identity');
     }
     const pending = async (message: string): Promise<RuntimeResult<RunStatusView>> => ({
@@ -3080,17 +3152,6 @@ export class WorkflowRuns extends Service {
       diagnostics: [{ level: 'info', code: 'change.verify-configuration-required', message }],
     });
     const assertBuild = async (latest: RunState) => {
-      if (candidate) {
-        if (
-          latest.changeLifecycle?.phase !== 'build' ||
-          latest.changeLifecycle.revision !== lifecycle.revision
-        )
-          throw new Error('Build candidate changed before Verify');
-        await this.assertTaskCandidate(latest, candidate);
-        const authority = await this.observeChangePlanning(latest, latest.changeLifecycle, signal);
-        if (authority.status !== 'authorized') throw new Error(authority.reason);
-        return null;
-      }
       if (
         !this.projectInput ||
         !check ||
@@ -3126,20 +3187,16 @@ export class WorkflowRuns extends Service {
     if (!profile) {
       return pending(`Configure the Verify Profile '${profileId}' and resume this Run.`);
     }
-    const publication = candidate ? null : await assertBuild(state);
+    const publication = await assertBuild(state);
     const currentConfigDigest = `sha256:${config.effectiveDigest}` as const;
     if (currentConfigDigest !== state.trigger?.facts.projectConfigDigest && !publication) {
       return pending('Commit the approved Verify Profile update before resuming this Run.');
     }
 
-    const hostOnly =
-      !!candidate && profile.nodes.length === 1 && profile.nodes[0]?.type === 'host-review';
-    let evidencePlan: Awaited<ReturnType<EvidenceCoordinator['plan']>> | undefined;
+    let evidencePlan: Awaited<ReturnType<EvidenceCoordinator['plan']>>;
     try {
-      if (!hostOnly) {
-        evidencePlan = await this.ctx.evidenceCoordinator.plan(profileId, runId);
-        resolveAcceptanceCoverage(lifecycle.tasks ?? [], evidencePlan.plan);
-      }
+      evidencePlan = await this.ctx.evidenceCoordinator.plan(profileId, runId);
+      resolveAcceptanceCoverage(lifecycle.tasks ?? [], evidencePlan.plan);
     } catch (error) {
       return pending(
         `Verify inputs are not ready: ${error instanceof Error ? error.message : String(error)}`,
@@ -3156,30 +3213,17 @@ export class WorkflowRuns extends Service {
           (candidate) => candidate.name === skill.name && candidate.provider === skill.provider,
         ) === index,
     );
-    const freeze = (plan: typeof evidencePlan) => {
-      if (!plan && !candidate) throw new Error('Missing candidate or evidence plan');
-      return !plan && candidate
-        ? createHostReviewInput({
-            runId,
-            checkEpoch: lifecycle.checkEpoch + 1,
-            tasks: lifecycle.tasks ?? [],
-            candidateDigest: evidenceInputDigest(candidate),
-            projectConfigDigest: currentConfigDigest,
-            compositionDigest: state.composition.compositionDigest,
-            profileId,
-          })
-        : createVerificationInput({
-            runId,
-            checkEpoch: lifecycle.checkEpoch + 1,
-            tasks: lifecycle.tasks ?? [],
-            ...(candidate ? { candidateDigest: evidenceInputDigest(candidate) } : {}),
-            fingerprint: plan!.fingerprint,
-            plan: plan!.plan,
-            projectConfigDigest: `sha256:${plan!.plan.configDigest}`,
-            compositionDigest: state.composition.compositionDigest,
-            skills: boundSkills,
-          });
-    };
+    const freeze = (plan: typeof evidencePlan) =>
+      createVerificationInput({
+        runId,
+        checkEpoch: lifecycle.checkEpoch + 1,
+        tasks: lifecycle.tasks ?? [],
+        fingerprint: plan.fingerprint,
+        plan: plan.plan,
+        projectConfigDigest: `sha256:${plan.plan.configDigest}`,
+        compositionDigest: state.composition.compositionDigest,
+        skills: boundSkills,
+      });
     const verificationInput = freeze(evidencePlan);
     if (verificationInput.projectConfigDigest !== currentConfigDigest) {
       return pending('Verify configuration changed during preparation. Retry the same Run.');
@@ -3192,7 +3236,7 @@ export class WorkflowRuns extends Service {
       augmentationSkills: skills.augmentationSkills,
       skillComposition: skills.skillComposition,
       workspaceRepositoryId,
-      repositoryIds: (candidate?.commits ?? evidencePlan!.fingerprint.manifest.repositories).map(
+      repositoryIds: evidencePlan.fingerprint.manifest.repositories.map(
         (repository) => repository.repositoryId,
       ),
     });
@@ -3201,27 +3245,15 @@ export class WorkflowRuns extends Service {
     }
     const advanced = await this.coordinator.acceptChangeObservation(
       runId,
-      candidate
-        ? {
-            kind: 'tasks-submitted',
-            expectedRevision: lifecycle.revision,
-            candidate,
-            verificationInput,
-            work,
-          }
-        : {
-            kind: 'build-verification-ready',
-            buildCheckEvidenceId: check!.evidenceId,
-            verificationInput: verificationInput as ReturnType<typeof createVerificationInput>,
-            work,
-          },
+      {
+        kind: 'build-verification-ready',
+        buildCheckEvidenceId: check.evidenceId,
+        verificationInput,
+        work,
+      },
       {
         reobserve: async (latest) => {
           const refreshedPublication = await assertBuild(latest);
-          if (verificationInput.schemaVersion === 'host-review-v1') {
-            await this.assertReviewPolicy(latest, verificationInput);
-            return;
-          }
           const refreshed = freeze(await this.ctx.evidenceCoordinator.plan(profileId, runId));
           if (
             canonicalJson(publication) !== canonicalJson(refreshedPublication) ||
@@ -8320,6 +8352,9 @@ export class WorkflowRuns extends Service {
           diagnostics: accepted.diagnostics,
         };
       }
+      if (current.verificationInput.schemaVersion !== 4)
+        throw new Error('Machine verification requires a legacy binding');
+      const { id: profileId } = current.verificationInput.evidenceProfile;
       const checkEpoch = current.checkEpoch;
       let unresolved;
       try {
@@ -8361,7 +8396,7 @@ export class WorkflowRuns extends Service {
       let result;
       try {
         result = await this.ctx.evidenceCoordinator.runOrResume(
-          current.verificationInput.evidenceProfile.id,
+          profileId,
           attemptId,
           input.runId,
           signal,
@@ -8465,7 +8500,7 @@ export class WorkflowRuns extends Service {
           workflowActionId: current.currentWork.workId,
           workflowStepId: 'verify',
           checkEpoch,
-          profileId: current.verificationInput.evidenceProfile.id,
+          profileId,
           attemptId,
         });
       } catch (error) {
@@ -8675,7 +8710,7 @@ export class WorkflowRuns extends Service {
                 workflowActionId: accepted.workId,
                 workflowStepId: 'verify',
                 checkEpoch,
-                profileId: current.verificationInput!.evidenceProfile.id,
+                profileId,
                 attemptId,
               });
               if (gate.status !== 'satisfied')
@@ -8714,15 +8749,12 @@ export class WorkflowRuns extends Service {
 
   private async assertReviewPolicy(state: RunState, input: HostReviewInput) {
     const config = await loadProjectConfig(this.workspaceRoot);
-    const profile = config.shared.profiles.find((p) => p.id === input.evidenceProfile.id);
+    assertVerifierConfig(config.shared);
     if (
       state.changeLifecycle?.protocol !== 'tasks-v1' ||
       state.runId !== input.runId ||
-      state.trigger?.facts.verificationProfileId !== profile?.id ||
       state.trigger?.facts.projectConfigDigest !== input.projectConfigDigest ||
-      'sha256:' + config.effectiveDigest !== input.projectConfigDigest ||
-      profile?.nodes.length !== 1 ||
-      profile.nodes[0]?.type !== 'host-review'
+      'sha256:' + config.effectiveDigest !== input.projectConfigDigest
     )
       throw new Error('Restore the approved Verify policy before continuing Tasks');
   }

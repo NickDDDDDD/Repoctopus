@@ -1,6 +1,6 @@
 ---
 name: repoctopus-verify-change
-description: Review the completed Change before Repoctopus runs its evidence gates.
+description: Review each approved criterion against the current candidate and project guidance.
 disable-model-invocation: false
 user-invocable: false
 metadata:
@@ -15,6 +15,4 @@ For a legacy Run without a candidate, perform the single final integration revie
 
 When change-inputs contains a candidate, use the claim's result.hostStep.resultTemplate. Check each entry against the original criterion and set status to passed only after review. Explain the actual basis in reason. Inspect code, reproduce behavior or run relevant tests as needed. Checks are optional observations. Investigate failed, missing and unknown checks before passing. Respect requireIndependentReview. A failed review needs concrete findings with affected taskIds. Omit the success result file on failure. Use run next --task-result <file> --runner <id> --auto and follow the next hostStep without reclaiming accepted work.
 
-Review the implementation against the approved specification, tasks, repository state, and the code-review augmentation in the packet. Report concrete findings and whether the Change is ready for automated evidence.
-
-Do not treat command success as review completion, fabricate evidence, or advance Archive. The default host-review uses the validated review. Configured team checks must still pass.
+Read the attached review methods, including team guidance. Run relevant project checks or inspect current, attributable results. Explain limitations and skipped checks. Return unresolved criteria for rework. A project Skill supplies instructions. Runtime will not execute its commands or infer success from an exit code. Never fabricate evidence or advance Archive yourself.

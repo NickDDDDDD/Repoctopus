@@ -26,7 +26,7 @@ description: 找到操作的前置条件、要看的结果和需要时才查阅�
 | 升级后更新 README、AGENTS 和 Workspace 指南 | [更新项目引导](../../team/refresh-guides/#更新项目引导) | [刷新范围与旧版兼容](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md#补齐或更新-workspace-引导) |
 | 选择项目仓库并共享配置 | [首次接入](../../start/quickstart/) | [配置与引导刷新](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md) |
 | 检查 Agent 是否遵守规则 | [绑定并预览](../../team/skills/) | [允许替换的审查方法](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合) |
-| 确认每项必检都已执行 | [设置团队检查](../../team/verify/) | [命令、服务和浏览器验证](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/evidence.md#统一反馈-dag) |
+| 核对团队审查方法 | [设置团队检查](../../team/verify/) | [提供项目 Skill](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#提供项目-skill) |
 | 查找等待原因和进度缺口 | [观察本机进度](../../team/dashboard/) | [桌面数据边界](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/desktop-dashboard.md) |
 | 统计团队返工情况 | [导入团队面板](../../team/observability/) | [遥测字段表](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry-reference.md) |
 

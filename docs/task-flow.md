@@ -72,7 +72,7 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --runn
 repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json
 ```
 
-普通检查只需真实观察。团队配置的必检仍由 Runtime 执行。需要结构化问题、委托凭据或精确控制重试时，保留原有 work-claim 和 work-outcome 接口。结果未知先恢复原 Run，禁止重复执行副作用。
+Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。需要结构化问题、委托凭据或精确控制重试时，保留原有 work-claim 和 work-outcome 接口。结果未知先恢复原 Run，禁止重复执行副作用。
 
 ## 4. Archive 按仓交付
 

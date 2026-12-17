@@ -63,7 +63,6 @@ export type HostReviewInput = Pick<
 > & {
   schemaVersion: 'host-review-v1';
   candidateDigest: VerificationInput['digest'];
-  evidenceProfile: { id: string };
 };
 export type VerificationBinding = VerificationInput | HostReviewInput;
 
@@ -74,13 +73,11 @@ export function createHostReviewInput(input: {
   candidateDigest: VerificationInput['digest'];
   projectConfigDigest: VerificationInput['projectConfigDigest'];
   compositionDigest: string;
-  profileId: string;
 }): HostReviewInput {
-  const { tasks, profileId, ...binding } = input;
+  const { tasks, ...binding } = input;
   const facts = {
     ...binding,
     schemaVersion: 'host-review-v1' as const,
-    evidenceProfile: { id: profileId },
     taskRevisions: tasks.map(({ taskId, taskRevision }) => ({ taskId, taskRevision })),
     ...approvedAcceptanceSet(tasks),
   };
@@ -90,12 +87,7 @@ export function createHostReviewInput(input: {
 export function assertVerificationBinding(input: VerificationBinding) {
   if (input.schemaVersion !== 'host-review-v1') return assertVerificationInput(input);
   const { digest, ...facts } = input;
-  if (
-    !facts.candidateDigest ||
-    !facts.evidenceProfile.id ||
-    !facts.acceptanceCriteria.length ||
-    digest !== sha256(facts)
-  )
+  if (!facts.candidateDigest || !facts.acceptanceCriteria.length || digest !== sha256(facts))
     throw new Error('Invalid host review binding');
 }
 

@@ -9,6 +9,7 @@ import {
   removeTemporaryDirectory,
 } from './helpers/fixtures.js';
 import { verificationInputFixture } from './helpers/evidence-inputs.js';
+import { createHostReviewInput } from '../domains/change-lifecycle/verification-input.js';
 import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
 import {
   assertCandidateHeads,
@@ -212,11 +213,16 @@ it.each(['full', 'hotfix'])(
         const build = (await runtime().status(runId)).changeLifecycle!;
         expect(build).toMatchObject({ phase: 'build', currentWork: null, build: null });
         const checkEpoch = build.checkEpoch + 1;
-        const verificationInput = verificationInputFixture(runId, checkEpoch, {
+        const fixture = verificationInputFixture(runId, checkEpoch);
+        const verificationInput = createHostReviewInput({
+          runId,
+          checkEpoch,
+          projectConfigDigest: fixture.projectConfigDigest,
+          compositionDigest: fixture.compositionDigest,
           candidateDigest: evidenceInputDigest(candidate),
           tasks: completedTasks(tasks, candidate),
         });
-        const skill = verificationInput.skills[0]!;
+        const skill = fixture.skills[0]!;
         const work = createVerifyWork({
           definition,
           checkEpoch,
@@ -233,6 +239,12 @@ it.each(['full', 'hotfix'])(
           verificationInput,
           work,
         };
+        await expect(
+          runtime().acceptChangeObservation(runId, {
+            ...observation,
+            verificationInput: fixture,
+          } as unknown as typeof observation),
+        ).rejects.toThrow();
         await runtime().acceptChangeObservation(runId, observation);
         const replay = await runtime().acceptChangeObservation(runId, observation);
         expect(replay.value.changeLifecycle).toMatchObject({
@@ -266,15 +278,25 @@ it.each(['full', 'hotfix'])(
         reason: 'Test failed',
         reusableChecks: candidate.checks,
       });
-      const { work, verificationInput } = await submit();
+      const { work } = await submit();
+      const sha256 = 'a'.repeat(64);
       await runtime().acceptChangeObservation(runId, {
-        kind: 'verify-gate-satisfied',
+        kind: 'tasks-reviewed',
+        expectedRevision: (await runtime().status(runId)).changeLifecycle!.revision,
         workId: work.workId,
         inputDigest: work.inputDigest,
-        checkEpoch: work.checkEpoch,
-        attemptId: 'attempt',
-        bundleId: 'bundle',
-        evidenceInputFingerprint: verificationInput.evidenceProfile.fingerprintDigest,
+        review: {
+          id: 'review-' + sha256,
+          report: {
+            kind: 'ArtifactRef',
+            apiVersion: 'repoctopus/v1alpha1',
+            sha256,
+            redacted: true,
+            artifactType: 'verification-report',
+            size: 1,
+            mediaType: 'application/json',
+          },
+        },
       });
       const archive = await runtime().status(runId);
       expect(archive.changeLifecycle).toMatchObject({
@@ -284,7 +306,7 @@ it.each(['full', 'hotfix'])(
         scope,
         candidate,
       });
-      expect(archive.state.acceptedEvidenceBundleIds).toEqual(['bundle']);
+      expect(archive.state.acceptedEvidenceBundleIds).toEqual([]);
       expect(archive.changeLifecycle?.publicationReceipt).toBeUndefined();
     } finally {
       await removeTemporaryDirectory(root);

@@ -46,6 +46,10 @@ import type {
 } from '../../domains/runtime/types.js';
 import { parseWorkflowPackage } from '../../domains/workflow-contract/package.js';
 import { loadDeliveryPolicy } from '../../platform/delivery/config.js';
+import {
+  assertVerifierConfig,
+  verifyMigration,
+} from '../../domains/project-configuration/config.js';
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
 import { hostStep } from './host-step.js';
 import { advanceTasks, readRun } from './task-advance.js';
@@ -147,11 +151,11 @@ const USAGE = [
   '       repoctopus --args-file <json-file>',
   '',
   'Commands:',
-  '  project   Set up a workspace, repositories, and Verify profiles.',
+  '  project   Set up a workspace, repositories, and team Skills.',
   '  run       Start or resume a Change, handle decisions, and archive it.',
   '  spec      Create, inspect, validate, and review OpenSpec artifacts.',
   '  skill     Find, preview, and install workflow skills.',
-  '  evidence  Plan and run checks, then inspect their results.',
+  '  evidence  Inspect or run standalone and legacy checks.',
   '  delivery  Prepare, publish, and recover delivery for a Change.',
   '  worktree  Prepare managed checkouts or preview and retry cleanup.',
   '  change    Check for drift in a Change.',
@@ -1200,7 +1204,7 @@ async function projectDetect(parsed: ParsedArguments): Promise<CliEnvelope<unkno
     const result = await app.context.commandRouter.execute('project.detect', {
       workspace,
       scanRoot,
-      ...(layout ? { layout, mode: 'minimal' } : {}),
+      ...(layout ? { layout } : {}),
       ...(selectedRepositoryIds ? { selectedRepositoryIds } : {}),
       ...(parsed.checkoutPaths.length ? { checkoutPaths: parsed.checkoutPaths } : {}),
       ...(entryHosts ? { entryHosts } : {}),
@@ -1244,18 +1248,17 @@ async function projectPrepare(parsed: ParsedArguments): Promise<CliEnvelope<unkn
 }
 
 async function projectConfigureVerify(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  if (!parsed.flags.has('run')) throw new Error(verifyMigration);
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const file = path.resolve(stringFlag(parsed, 'candidate', { required: true })!);
   const profile = parse(await readFile(file, 'utf8')) as unknown;
-  const runId = stringFlag(parsed, 'run', { required: parsed.flags.has('run') });
-  const app = runId
-    ? await bootProjectComposition(PRODUCT_ROOT, workspace)
-    : await bootBootstrapComposition(PRODUCT_ROOT);
+  const runId = stringFlag(parsed, 'run', { required: true })!;
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
     const result = await app.context.commandRouter.execute('project.configure-verify', {
       workspace,
       profile,
-      ...(runId ? { runId } : {}),
+      runId,
     });
     return successEnvelope({
       command: 'project configure-verify',
@@ -1575,6 +1578,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     >('change.reconcile', {});
     if (changeId) {
       const config = await loadProjectConfig(workspace);
+      if (protocol !== 'legacy') assertVerifierConfig(config.shared, parsed.flags.has('profile'));
       const projectSnapshot = await deliveryProject(app, { workspace, config });
       const requested = parsed.flags.has('isolation')
         ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
@@ -1615,7 +1619,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           remote: string;
           projectSnapshot: ProjectSnapshot;
           projectConfigDigest: `sha256:${string}`;
-          verificationProfileId: string;
+          verificationProfileId?: string;
           verificationProfileExplicit?: boolean;
           executionCheckouts: Array<{ repositoryId: string; checkoutPath: string }>;
           executionMode?: 'autonomous' | 'subagent-driven-development';
@@ -1636,11 +1640,15 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         remote: stringFlag(parsed, 'remote', { fallback: 'origin' })!,
         projectSnapshot,
         projectConfigDigest: qualifiedSha256(config.effectiveDigest, 'Project configuration'),
-        verificationProfileId: stringFlag(
-          parsed,
-          'profile',
-          parsed.flags.has('profile') ? { required: true } : { fallback: 'verify' },
-        )!,
+        ...(protocol === 'legacy'
+          ? {
+              verificationProfileId: stringFlag(
+                parsed,
+                'profile',
+                parsed.flags.has('profile') ? { required: true } : { fallback: 'verify' },
+              )!,
+            }
+          : {}),
         ...(mode ? { mode } : {}),
         ...(parsed.flags.has('profile') ? { verificationProfileExplicit: true } : {}),
         executionCheckouts: projectSnapshot.repositories.map((repository) => ({
@@ -1901,7 +1909,7 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
       },
       diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
       nextActions: configure
-        ? ['Configure the required Verify Profile before submitting the candidate again.']
+        ? ["Repair the original legacy Run's Verify Profile before resuming."]
         : ask
           ? [ask.instruction]
           : nextActions(result.value),

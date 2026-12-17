@@ -41,21 +41,6 @@ describe('Change Run Desktop activation production slice', () => {
         kind: 'RepoctopusWorkspace',
         workspace: { id: 'desktop-run', repositoryId: 'workspace' },
         repositories: [{ id: 'workspace', path: '.' }],
-        profiles: [
-          {
-            id: 'verify',
-            nodes: [
-              {
-                id: 'check',
-                type: 'command',
-                repository: 'workspace',
-                covers: ['*'],
-                executable: process.execPath,
-                args: ['-e', 'process.exit(0)'],
-              },
-            ],
-          },
-        ],
         specificationProvider: {
           id: 'specification-openspec',
           store: { id: 'desktop-run', repositoryId: 'workspace' },
@@ -117,7 +102,6 @@ describe('Change Run Desktop activation production slice', () => {
         remote: 'origin',
         projectSnapshot,
         projectConfigDigest: `sha256:${'a'.repeat(64)}`,
-        verificationProfileId: 'verify',
         executionCheckouts: [{ repositoryId: 'workspace', checkoutPath: workspace }],
       };
 

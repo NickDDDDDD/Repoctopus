@@ -290,44 +290,78 @@ function initialize() {
       'package-workflow',
     ]),
   );
-  const profile = {
-    id: 'verify',
-    nodes: business.map((name, index) => ({
-      id: name + '-marker',
-      repository: name,
-      type: 'command',
-      dependsOn: [],
-      required: true,
-      covers: ['task:1.' + (index + 1)],
-      executable: process.execPath,
-      args: ['-e', plannedCheck(name, true)],
-      cwd: '.',
-      timeoutMs: 30_000,
-      cache: true,
-      cacheTtlMs: 3_600_000,
-      inputs: {
-        schemaVersion: 1,
-        repositories: [{ repository: name, files: [markerPath], outputs: [] }],
-        git: 'none',
-        env: [],
-        taskCheckboxes: 'ignore',
-      },
-    })),
-  };
-  if (!fixture.hostReview)
-    projectApprove(
-      'configure-verify',
-      cli('configure-verify', [
-        'project',
-        'configure-verify',
-        '--candidate',
-        write('profile', profile),
-      ]),
-    );
   const configFile = path.join(workspace, 'repoctopus.yaml');
   const config = yaml.parse(fs.readFileSync(configFile, 'utf8'));
   assert.equal(config.repositories.length, names.length);
-  if (fixture.hostReview) assert.equal(config.profiles[0].nodes[0].type, 'host-review');
+  if (fixture.tasks) {
+    assert(!Object.hasOwn(config, 'profiles'));
+    if (!fixture.hostReview) {
+      const skill = 'team-marker-review';
+      const folder = path.join(workspace, '.agents', 'skills', skill);
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(
+        path.join(folder, 'SKILL.md'),
+        [
+          '---',
+          'name: ' + skill,
+          'description: Independently check each repository marker during Verify.',
+          '---',
+          '# Team review',
+          'Read the marker in each selected business repository. Compare the exact approved text including its trailing newline. Record each comparison independently.',
+          '',
+        ].join('\n'),
+      );
+      config.lifecycle = {
+        skillBindings: {
+          schemaVersion: 1,
+          bindings: [{ id: skill, skill, target: 'evidence.verify', role: 'guidance', order: 20 }],
+        },
+      };
+    }
+  } else if (!fixture.hostReview) {
+    // Historical fixture, including released packages that predate Tasks.
+    const profile = {
+      id: 'verify',
+      nodes: business.map((name, index) => ({
+        id: name + '-marker',
+        repository: name,
+        type: 'command',
+        dependsOn: [],
+        required: true,
+        covers: ['task:1.' + (index + 1)],
+        executable: process.execPath,
+        args: ['-e', plannedCheck(name, true)],
+        cwd: '.',
+        timeoutMs: 30_000,
+        cache: true,
+        cacheTtlMs: 3_600_000,
+        inputs: {
+          schemaVersion: 1,
+          repositories: [{ repository: name, files: [markerPath], outputs: [] }],
+          git: 'none',
+          env: [],
+          taskCheckboxes: 'ignore',
+        },
+      })),
+    };
+
+    config.profiles = [profile];
+  } else if (!config.profiles?.length) {
+    config.profiles = [
+      {
+        id: 'verify',
+        nodes: [
+          {
+            id: 'host-review',
+            type: 'host-review',
+            repository: workspaceId,
+            covers: ['*'],
+            required: true,
+          },
+        ],
+      },
+    ];
+  }
   config.delivery = {
     checkpoint: {
       automatic: false,
@@ -1798,6 +1832,14 @@ function verifyTasks(view) {
   const verified = performWork(view, 'evidence.verify', (claim) => {
     const { candidate } = inputFor(claim);
     const structured = claim.hostStep.resultTemplate;
+    if (fixture.tasks && !fixture.hostReview) {
+      const method = claim.context.layers.find(
+        (layer) => layer.kind === 'augmentation-skill' && layer.source === 'team-marker-review',
+      );
+      assert(method?.content.includes('including its trailing newline'));
+      for (const name of business)
+        run(process.execPath, ['-e', plannedCheck(name, true)], repository(name));
+    }
     const inspected = inspectMarkers(records('package-executions.jsonl'));
     assert.equal(structured.entries.length, business.length);
     for (const [i, item] of structured.entries.entries()) {
@@ -1830,14 +1872,15 @@ function verifyTasks(view) {
 
 function resumeTasks() {
   const template = read('cold-before').template;
-  if (!hotfix) assert.deepEqual(pull('resume').result.hostStep.resultTemplate, template);
+  const direct = hotfix || archiveProbe === 'direct' || deferPush;
+  if (!direct) assert.deepEqual(pull('resume').result.hostStep.resultTemplate, template);
   const candidate = fillCandidate(template);
   const submitted = pull(
     'next',
     '--candidate-file',
     write(hotfix ? 'candidate' : '候选 结果', candidate),
     '--auto',
-    ...(hotfix
+    ...(direct
       ? [
           '--runner',
           'package-fixture-host',
@@ -2010,16 +2053,27 @@ function finishComparison() {
   const count = (id) => transitions.filter((transition) => transition === id).length;
   assert.equal(count('archive.completed'), ended ? 0 : 1);
   assert.equal(count('run.manually-ended'), ended ? 1 : 0);
-  assert.equal(count('verify.satisfied'), fixture.hostReview ? 0 : 1);
+  assert.equal(count('verify.satisfied'), fixture.tasks || fixture.hostReview ? 0 : 1);
+  if (fixture.tasks) {
+    assert.equal(count('tasks-reviewed'), 1);
+    const checkpoint = JSON.parse(
+      fs.readFileSync(
+        path.join(workspace, '.repoctopus', 'runs', state.runId, 'checkpoint.json'),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(checkpoint.acceptedEvidenceBundleIds, []);
+    assert.equal(checkpoint.changeLifecycle.verificationInput.schemaVersion, 'host-review-v1');
+    assert(!checkpoint.changeLifecycle.verificationInput.evidenceProfile);
+  }
   for (const to of ['verify', 'archive']) {
     assert.equal(count('recovery.to-' + to), fixture.recover === to ? 1 : 0);
   }
   write('transitions', transitions);
   write('terminal', { runId: state.runId, status: terminal.state.status });
   const measurement = fixture.tasks ? measureWorkflow(records('commands.jsonl')) : null;
-  if (fixture.tasks && hotfix) {
+  if (fixture.tasks && (hotfix || archiveProbe === 'direct' || deferPush)) {
     assert.equal(measurement.cliCalls, 6);
-    assert.equal(count('tasks-reviewed'), 1);
   }
   if (measurement) assert.equal(measurement.failedCliCalls, 0);
   const archiveHostClaims = trajectory.filter(
@@ -2033,7 +2087,11 @@ function finishComparison() {
     checks: [
       scenario,
       'cold-recovery',
-      fixture.hostReview ? 'host-review' : 'required-team-checks',
+      fixture.hostReview
+        ? 'host-review'
+        : fixture.tasks
+          ? 'team-verify-skill'
+          : 'required-team-checks',
       ended ? 'archive-blocked-no-publication' : 'remote-oids',
     ].map((id) => ({ id, status: 'passed' })),
     archiveMetrics: trajectory.find(
