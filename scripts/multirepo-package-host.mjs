@@ -1781,7 +1781,8 @@ function performWork(view, kind, review) {
   }
   assert.equal(view.hostStep.kind, 'claim');
   assert.equal(view.hostStep.work, kind);
-  const claim = claimCurrent(view);
+  // The explicit recovery adapter needs the diagnostic Work binding, not the compact host view.
+  const claim = claimCurrent();
   assert.equal(claim.packet.work.kind, kind);
   inspectPacket(claim);
   assert.equal(claim.hostStep.kind, 'outcome');
@@ -1848,20 +1849,16 @@ function publishTasks(attempt) {
     '--intent',
     write('intent', archiveIntent()),
   ).result;
-  let view = fixture.tasks ? prepared : { ...prepared.value, hostStep: prepared.hostStep };
+  let view = prepared;
   for (const kind of ['specification.close', 'delivery.publish']) {
     const accepted = performWork(view, kind, (claim) => ({
       message: reviewArchive(inputFor(claim), kind),
     }));
     assert.equal(accepted.hostStep.kind, 'archive-publish');
     const published = publishStep();
-    view = fixture.tasks ? published : { ...published.value.run, hostStep: published.hostStep };
+    view = published;
     if (kind === 'specification.close') assert.equal(published.value.stage, 'specification-closed');
-    else
-      write(
-        'published-receipt',
-        published.value.receipt ?? { items: published.hostStep.branchHandoff },
-      );
+    else write('published-receipt', { items: published.hostStep.branchHandoff });
   }
   assert.equal(view.state.status, 'completed');
   const receipt = read('published-receipt');
