@@ -20,6 +20,8 @@ it('resumes the v1.1.0 coordinator only with its original catalog and configurat
   // Reconstruct the actual pre-handoff catalog (80675e2a). Never mix today's
   // Git-only delivery, lifecycle and guide refresh descriptors into a historical source.
   const baseline = structuredClone(target);
+  // Published snapshots predate the implementation-independent contract digest.
+  for (const plugin of baseline.plugins) delete plugin.contractDigest;
   for (const [id, codeDigest, descriptorDigest] of [
     // These plugins also changed after v1.2.0. Pin the original identities from the tagged catalog.
     // The registry includes the DSH adoption manifest, even for a CLI-only Run.
