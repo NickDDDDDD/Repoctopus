@@ -20,7 +20,6 @@
 - **WHEN** 用户委托了提交、推送或 MR
 - **THEN** Agent 按仓核实实际结果。交付失败独立恢复，不回退已完成的归档，也不以 completed 声称交付成功
 
-
 ### Requirement: Change 显式选择交付仓库
 
 Repoctopus MUST 要求每个交付 change 显式列出受影响仓库、源分支、目标分支和期望远端动作，不得把扫描到的其他脏仓库自动加入交付集合。

@@ -2,3 +2,7 @@ dist/
 node_modules/
 coverage/
 third_party/
+
+# Sealed workflow records include hashes of the original files.
+openspec/changes/archive/
+docs/comet/archive/

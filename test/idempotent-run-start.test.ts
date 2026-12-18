@@ -68,8 +68,14 @@ describe('idempotent Run start', () => {
       runId: 'change-team-concurrent',
       trigger: trigger(),
     };
-    const results = await Promise.all([runtime.startOrResume(options), runtime.startOrResume(options)]);
-    expect(results.map((result) => result.value.disposition).sort()).toEqual(['resumed', 'started']);
+    const results = await Promise.all([
+      runtime.startOrResume(options),
+      runtime.startOrResume(options),
+    ]);
+    expect(results.map((result) => result.value.disposition).sort()).toEqual([
+      'resumed',
+      'started',
+    ]);
     expect(results[0].value.status.state.runId).toBe(results[1].value.status.state.runId);
   });
 
@@ -84,9 +90,9 @@ describe('idempotent Run start', () => {
     await runtime.startOrResume(base);
     const before = await store.loadRun(base.runId);
     const trajectoryBefore = await store.loadTrajectory(base.runId);
-    await expect(runtime.startOrResume({ ...base, trigger: trigger('change/two') })).rejects.toMatchObject(
-      { code: 'runtime.workspace-binding-conflict' },
-    );
+    await expect(
+      runtime.startOrResume({ ...base, trigger: trigger('change/two') }),
+    ).rejects.toMatchObject({ code: 'runtime.workspace-binding-conflict' });
     expect(await store.loadRun(base.runId)).toEqual(before);
     expect(await store.loadTrajectory(base.runId)).toEqual(trajectoryBefore);
   });

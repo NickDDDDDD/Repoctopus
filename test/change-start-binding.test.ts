@@ -55,13 +55,48 @@ function create(projectSnapshot = snapshot(), targetBranch = target) {
 
 describe('ChangeStartBinding', () => {
   it.each([
-    ['source-branch-detached', () => create(snapshot({ repositories: snapshot().repositories.map((repo) => repo.id === 'workspace' ? { ...repo, branch: null } : repo) }))],
-    ['source-target-equal', () => create(snapshot({ repositories: snapshot().repositories.map((repo) => repo.id === 'workspace' ? { ...repo, branch: 'main' } : repo) }))],
-    ['remote-identity-mismatch', () => create(snapshot(), { ...target, remoteIdentity: 'https://example.test/other.git' })],
-    ['repository-topology-mismatch', () => create(snapshot({ repositories: snapshot().repositories.map((repo) => repo.id === 'backend' ? { ...repo, remoteIdentity: null } : repo) }))],
+    [
+      'source-branch-detached',
+      () =>
+        create(
+          snapshot({
+            repositories: snapshot().repositories.map((repo) =>
+              repo.id === 'workspace' ? { ...repo, branch: null } : repo,
+            ),
+          }),
+        ),
+    ],
+    [
+      'source-target-equal',
+      () =>
+        create(
+          snapshot({
+            repositories: snapshot().repositories.map((repo) =>
+              repo.id === 'workspace' ? { ...repo, branch: 'main' } : repo,
+            ),
+          }),
+        ),
+    ],
+    [
+      'remote-identity-mismatch',
+      () => create(snapshot(), { ...target, remoteIdentity: 'https://example.test/other.git' }),
+    ],
+    [
+      'repository-topology-mismatch',
+      () =>
+        create(
+          snapshot({
+            repositories: snapshot().repositories.map((repo) =>
+              repo.id === 'backend' ? { ...repo, remoteIdentity: null } : repo,
+            ),
+          }),
+        ),
+    ],
   ] as const)('rejects %s', (reason, operation) => {
     expect(operation).toThrowError(ChangeStartBindingError);
-    expect(operation).toThrowError(expect.objectContaining({ code: `runtime.workspace-binding.${reason}` }));
+    expect(operation).toThrowError(
+      expect.objectContaining({ code: `runtime.workspace-binding.${reason}` }),
+    );
   });
 
   it('is stable across volatile snapshot facts', () => {

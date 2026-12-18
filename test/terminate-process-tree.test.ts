@@ -20,9 +20,7 @@ describe('recovered POSIX process-tree termination', () => {
     vi.useFakeTimers();
     vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
     const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
-    inspectOwnership
-      .mockResolvedValueOnce('matched')
-      .mockResolvedValueOnce('not_running');
+    inspectOwnership.mockResolvedValueOnce('matched').mockResolvedValueOnce('not_running');
 
     const result = terminateRecoveredProcessTree(4_242, 'linux:boot:started');
     await vi.advanceTimersByTimeAsync(1_000);

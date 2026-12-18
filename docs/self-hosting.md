@@ -71,6 +71,7 @@ node bin/repoctopus.js run resume --workspace $workspace --run $runId --json
 `run start` 在创建新 Run 前执行一次有界 consistency reconcile。平台暂时不可用只产生警告，不阻断新任务；命令不会启动 listener 或 Timer。
 
 启动或恢复 Run 后，CLI 默认在本地浏览器打开只读看板。手动查看时执行 `node bin/repoctopus.js dashboard`，详见[本地浏览器看板](desktop-dashboard.md)。
+
 ## 4. 数据边界
 
 | 数据                                         | 权威位置                       | 运维要求                                |

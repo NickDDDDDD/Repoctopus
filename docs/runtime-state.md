@@ -35,8 +35,6 @@ repoctopus.cmd run recover --run $run --to $to --confirm $preview.result.confirm
 npx.cmd --yes --ignore-scripts --legacy-peer-deps --package=https://github.com/NickDDDDDD/Repoctopus/releases/download/v1.3.0/repoctopus-1.3.0.tgz repoctopus run status --run $run --json
 ```
 
-
-
 `doctor` 只读检查 Run、Checkpoint、Trajectory、来源清单和遥测 Cursor 的一致性。发现未完成 Journal 时只报告并提示使用 `run resume`，不会完成转换、删除损坏轨迹或猜测正确状态。
 
 安装包的来源诊断依据随包发布的来源清单、受保护文件摘要和实际安装的 DSH 生产依赖身份；不要求工具开发仓的 `package-lock.json`。在 Workspace 中执行 `repoctopus doctor --workspace . --run <run-id> --json`，可从结构化错误中的依赖或资源位置定位问题；必需资源缺失、内容被修改或生产依赖版本不符仍会返回失败，不会自动修改 Run 或修复安装。

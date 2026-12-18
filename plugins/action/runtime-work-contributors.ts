@@ -3,10 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Context, Plugin } from '@deepseek-ai/cordis';
 
 import { lifecycleContributorIdentity } from '../../domains/change-lifecycle/contributors.js';
-import {
-  outcomeReceiptAdapter,
-  type WorkContributor,
-} from '../../services/work-dispatcher.js';
+import { outcomeReceiptAdapter, type WorkContributor } from '../../services/work-dispatcher.js';
 
 function workContributor(id: string, requiredCapabilities: readonly string[]): WorkContributor {
   const digest = `sha256:${createHash('sha256')
@@ -26,9 +23,7 @@ function workContributor(id: string, requiredCapabilities: readonly string[]): W
 }
 
 const plugin = ((context: Context) => {
-  context.effect(() =>
-    context.workDispatcher.register(workContributor('manual', [])),
-  );
+  context.effect(() => context.workDispatcher.register(workContributor('manual', [])));
   for (const entry of [
     { id: 'process', requiredCapabilities: ['process.execute'] },
     { id: 'git', requiredCapabilities: ['git.publish'] },

@@ -27,9 +27,7 @@ export class FilePublicationJournalStore implements PublicationJournalStore {
 
   async load(runId: string): Promise<PublicationJournal | null> {
     try {
-      const journal = JSON.parse(
-        await readFile(this.file(runId), 'utf8'),
-      ) as PublicationJournal;
+      const journal = JSON.parse(await readFile(this.file(runId), 'utf8')) as PublicationJournal;
       assertPublicationJournal(journal);
       return journal;
     } catch (error) {

@@ -22,14 +22,7 @@ function continuation(
 
 describe('CLI continuation diagnostics', () => {
   it('preserves a spaced runner identity in a displayed correction command', () => {
-    const readArgv = [
-      'repoctopus',
-      'run',
-      'next',
-      '--runner',
-      'Codex Agent 1',
-      '--auto',
-    ];
+    const readArgv = ['repoctopus', 'run', 'next', '--runner', 'Codex Agent 1', '--auto'];
     const correction = {
       submissionId: 'prior',
       reasonCode: 'output-invalid' as const,

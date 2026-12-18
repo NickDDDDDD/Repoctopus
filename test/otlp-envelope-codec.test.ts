@@ -88,9 +88,7 @@ describe('canonical OTLP envelope codec', () => {
       resourceLogs: [
         {
           resource: {
-            attributes: [
-              { key: 'service.version', value: { stringValue: 'deployment-release' } },
-            ],
+            attributes: [{ key: 'service.version', value: { stringValue: 'deployment-release' } }],
           },
           scopeLogs: [{ scope: { version: metadata.version } }],
         },

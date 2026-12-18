@@ -14,13 +14,7 @@ describe('pre-release Runtime checkpoint rejection', () => {
     const workspace = await temporaryDirectory('repoctopus-checkpoint-rejection-');
     cleanup.push(workspace);
     const runId = 'change-team-demo-0123456789abcdef';
-    const checkpointFile = path.join(
-      workspace,
-      '.repoctopus',
-      'runs',
-      runId,
-      'checkpoint.json',
-    );
+    const checkpointFile = path.join(workspace, '.repoctopus', 'runs', runId, 'checkpoint.json');
     const originalBytes = `${JSON.stringify({
       schemaVersion: 1,
       runId,
@@ -39,13 +33,7 @@ describe('pre-release Runtime checkpoint rejection', () => {
     const workspace = await temporaryDirectory('repoctopus-checkpoint-retention-');
     cleanup.push(workspace);
     const runId = 'change-team-demo-fedcba9876543210';
-    const checkpointFile = path.join(
-      workspace,
-      '.repoctopus',
-      'runs',
-      runId,
-      'checkpoint.json',
-    );
+    const checkpointFile = path.join(workspace, '.repoctopus', 'runs', runId, 'checkpoint.json');
     await mkdir(path.dirname(checkpointFile), { recursive: true });
     await writeFile(
       checkpointFile,

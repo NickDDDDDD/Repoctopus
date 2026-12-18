@@ -29,7 +29,10 @@ function tarArchive(
     header[156] = '0'.charCodeAt(0);
     header.write('ustar\0', 257, 6, 'ascii');
     header.write('00', 263, 2, 'ascii');
-    octal([...header].reduce((sum, byte) => sum + byte, 0), 8).copy(header, 148);
+    octal(
+      [...header].reduce((sum, byte) => sum + byte, 0),
+      8,
+    ).copy(header, 148);
     blocks.push(header, contents);
     const padding = (BLOCK_SIZE - (contents.length % BLOCK_SIZE)) % BLOCK_SIZE;
     if (padding > 0) blocks.push(Buffer.alloc(padding));

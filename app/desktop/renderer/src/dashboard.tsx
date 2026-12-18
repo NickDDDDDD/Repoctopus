@@ -703,7 +703,9 @@ export function Dashboard({
   application,
 }: {
   projection: ChangeProjectionSnapshot;
-  application: {activeContext: Pick<ProjectedChange, 'runId'|'workspaceId'|'changeId'> | null};
+  application: {
+    activeContext: Pick<ProjectedChange, 'runId' | 'workspaceId' | 'changeId'> | null;
+  };
 }) {
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);

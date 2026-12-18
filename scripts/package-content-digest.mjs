@@ -126,7 +126,8 @@ export function packageContentDigest(archive) {
 
     const prefix = tarString(header, 345, 155);
     const headerName = tarString(header, 0, 100);
-    const rawName = nextPax.get('path') ?? nextLongName ?? (prefix ? `${prefix}/${headerName}` : headerName);
+    const rawName =
+      nextPax.get('path') ?? nextLongName ?? (prefix ? `${prefix}/${headerName}` : headerName);
     const rawLink = nextPax.get('linkpath') ?? nextLongLink ?? tarString(header, 157, 100);
     nextPax = new Map();
     nextLongName = null;

@@ -1,6 +1,7 @@
 # consistency-reconciliation Specification
 
 ## Purpose
+
 定义已完成 Change 如何在不等待、不监听和不重开原 Run 的前提下，按需发现业务 MR 后续变化、判断规格影响并通过普通后续 Change 达成最终一致。
 
 ## Requirements
