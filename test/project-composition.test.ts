@@ -107,3 +107,43 @@ describe('project composition assembly', () => {
     });
   });
 });
+
+it('binds workspace and verifier permissions independently of local tuning', () => {
+  const shared = {
+    apiVersion: 'repoctopus/v1alpha1',
+    kind: 'RepoctopusWorkspace',
+    workspace: { id: 'team', repositoryId: 'project' },
+    repositories: [
+      { id: 'project', path: '.' },
+      { id: 'worker', path: 'worker' },
+    ],
+    profiles: [],
+  } as const;
+  const base = { ...shared, repositories: [...shared.repositories], profiles: [] };
+  const digest = projectExecutionConfigDigests(base, null).effectiveDigest;
+  const local = {
+    apiVersion: shared.apiVersion,
+    kind: 'RepoctopusLocal',
+    resources: { maxParallel: 8 },
+  } as const;
+  expect(
+    projectExecutionConfigDigests(
+      {
+        ...base,
+        evidence: { retention: { maxAgeDays: 4 } },
+        telemetry: { endpoint: 'http://localhost' },
+      },
+      local,
+    ).effectiveDigest,
+  ).toBe(digest);
+  expect(
+    projectExecutionConfigDigests(base, { ...local, repositoryPaths: { worker: 'other' } })
+      .effectiveDigest,
+  ).not.toBe(digest);
+  expect(
+    projectExecutionConfigDigests(
+      { ...base, lifecycle: { phases: { verify: { mcp: ['extra'] } } } },
+      local,
+    ).effectiveDigest,
+  ).not.toBe(digest);
+});

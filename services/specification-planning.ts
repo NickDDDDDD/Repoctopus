@@ -418,13 +418,18 @@ export class SpecificationPlanning extends Service {
     const approvalPhase = input.approvalPhase ?? 'design';
     // The approved task set is authoritative. Do not recreate a proposal, ask for
     // authoring instructions or re-run strict validation while executing it.
-    let change: SpecificationChange;
+    let change: SpecificationChange | undefined;
     let current: SpecificationApprovalState | null;
     try {
-      [change, current] = await Promise.all([
-        this.ctx.specification.inspect(input.changeId, input.signal),
-        this.store.load(input.changeId, approvalPhase),
-      ]);
+      current = await this.store.load(input.changeId, approvalPhase);
+      const spec = this.ctx.specification;
+      if (
+        !current ||
+        current.snapshot.changeId !== input.changeId ||
+        !(await spec.matchesApprovedPlan?.(current.snapshot, input.signal))
+      ) {
+        change = await spec.inspect(input.changeId, input.signal);
+      }
     } catch (error) {
       input.signal?.throwIfAborted();
       if (error instanceof SpecificationChangeMissingError && error.changeId === input.changeId) {
@@ -453,6 +458,7 @@ export class SpecificationPlanning extends Service {
         snapshot: null,
       };
     }
+    const observedDigest = change?.changeDigest ?? current!.snapshot.changeDigest;
     const invalid = (
       invalidationKind: 'semantic' | 'approval-authority',
       reasonCode: 'planning-incomplete' | 'semantic-drift' | 'approval-missing' | 'approval-stale',
@@ -463,11 +469,11 @@ export class SpecificationPlanning extends Service {
       invalidationKind,
       reasonCode,
       reason,
-      planningDigest: change.changeDigest,
-      evidenceDigests: [change.changeDigest],
+      planningDigest: observedDigest,
+      evidenceDigests: [observedDigest],
       snapshot: null,
     });
-    if (!change.planningComplete)
+    if (change && !change.planningComplete)
       return invalid('semantic', 'planning-incomplete', 'Specification planning is incomplete');
     if (!current)
       return invalid('approval-authority', 'approval-missing', 'Missing Shape approval');
@@ -475,19 +481,23 @@ export class SpecificationPlanning extends Service {
     const root = this.ctx.specification.root();
     if (
       snapshot.changeId !== input.changeId ||
-      change.changeId !== input.changeId ||
-      change.provider.id !== snapshot.provider.id ||
-      change.provider.protocolVersion !== snapshot.provider.protocolVersion ||
-      (change.schemaName && change.schemaName !== snapshot.schema.schemaName) ||
+      (change &&
+        (change.changeId !== input.changeId ||
+          change.provider.id !== snapshot.provider.id ||
+          change.provider.protocolVersion !== snapshot.provider.protocolVersion ||
+          (change.schemaName && change.schemaName !== snapshot.schema.schemaName) ||
+          change.changeDigest !== snapshot.changeDigest ||
+          snapshot.artifacts.some(
+            (approved) =>
+              !change.artifacts.some(
+                (a) =>
+                  a.id === approved.id && a.kind === approved.kind && a.digest === approved.digest,
+              ),
+          ))) ||
       root.repositoryId !== snapshot.specificationRoot.repositoryId ||
       root.storeId !== snapshot.specificationRoot.storeId ||
-      change.changeDigest !== snapshot.changeDigest ||
-      snapshot.artifacts.some(
-        (approved) =>
-          !change.artifacts.some(
-            (a) => a.id === approved.id && a.kind === approved.kind && a.digest === approved.digest,
-          ),
-      )
+      this.ctx.specification.identity().id !== snapshot.provider.id ||
+      this.ctx.specification.identity().protocolVersion !== snapshot.provider.protocolVersion
     )
       return invalid('semantic', 'semantic-drift', 'Approved Shape content changed');
     if (
@@ -519,7 +529,7 @@ export class SpecificationPlanning extends Service {
       planningDigest: input.expectedPlanningDigest,
       reasonCode: 'authorized',
       reason: 'The current tasks match the approved Shape',
-      evidenceDigests: [change.changeDigest, snapshot.digest, current.decision.approvalHash],
+      evidenceDigests: [observedDigest, snapshot.digest, current.decision.approvalHash],
       snapshot,
     };
   }

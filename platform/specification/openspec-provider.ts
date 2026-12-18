@@ -177,6 +177,27 @@ function artifactKind(id: string): SpecificationArtifact['kind'] | undefined {
   return undefined;
 }
 
+// Review prose independently of line endings and redundant blank lines. Preserve
+// indentation, paragraph boundaries, Markdown hard breaks and fenced examples.
+function planningTextDigest(text: string) {
+  const lines: string[] = [];
+  let fence: string | undefined;
+  for (const line of text.replace(/\r\n?/gu, '\n').split('\n')) {
+    if (fence) {
+      lines.push(line);
+      const end = line.trim();
+      if (end.length >= fence.length && [...end].every((c) => c === fence![0])) fence = undefined;
+      continue;
+    }
+    fence = /^ {0,3}([\x60]{3,}|~{3,})/u.exec(line)?.[1];
+    if (!line.trim()) {
+      if (lines.at(-1)) lines.push('');
+    } else lines.push(line);
+  }
+  if (!fence && lines.at(-1) === '') lines.pop();
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
+}
+
 async function artifactDigest(
   workspace: string,
   value: unknown,
@@ -198,9 +219,7 @@ async function artifactDigest(
       }
       return {
         path: relative.split(path.sep).join('/'),
-        digest: createHash('sha256')
-          .update(await readFile(absolute))
-          .digest('hex'),
+        digest: planningTextDigest(await readFile(absolute, 'utf8')),
       };
     }),
   );
@@ -573,7 +592,6 @@ export class OpenSpecProvider extends Specification {
       throw new Error(`OpenSpec change already exists: ${changeId}`);
     }
     const selection = localPreset ? ['--preset', localPreset] : ['--schema', schema];
-    resetTaskReads();
     await this.json(workspace, ['new', 'change', changeId, ...selection], signal);
     resetTaskReads();
     const planning = await this.planningContextAt(workspace, changeId, signal);
@@ -736,7 +754,9 @@ export class OpenSpecProvider extends Specification {
           : undefined;
       const digest =
         tasks?.digest ??
-        sha256(files.map((file) => ({ path: file.relative, digest: file.rawDigest.slice(7) })));
+        sha256(
+          files.map((file) => ({ path: file.relative, digest: planningTextDigest(file.contents) })),
+        );
       if (digest !== artifact.digest)
         throw new Error(
           `Review documents drifted for ${artifact.kind}; refresh the current decision`,
@@ -1140,6 +1160,49 @@ export class OpenSpecProvider extends Specification {
     return { ...stable, digest: sha256(stable) };
   }
 
+  // Reuse the approved interpretation only while its local inputs still match.
+  // Custom layouts and drift fall back to the official status/show path.
+  override async matchesApprovedPlan(snapshot: PlanningSnapshot, signal?: AbortSignal) {
+    const id = snapshot.changeId;
+    if (
+      snapshot.schema.schemaName !== 'spec-driven' ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(id) ||
+      snapshot.artifacts.length !== 4
+    )
+      return false;
+    const workspace = this.workspace;
+    const root = path.join(workspace, 'openspec', 'changes', id);
+    signal?.throwIfAborted();
+    try {
+      const metadataFile = path.join(root, '.openspec.yaml');
+      const metadata: unknown = (await exists(metadataFile))
+        ? parseYaml(await readFile(metadataFile, 'utf8'))
+        : null;
+      const metadataDigest = metadata == null ? null : sha256(metadata);
+      const artifacts = await Promise.all(
+        ['design', 'proposal', 'specs', 'tasks'].map(async (artifactId) => {
+          const files =
+            artifactId === 'specs'
+              ? (await discoverCapabilitySpecs(path.join(root, 'specs'))).map((s) => s.specFile)
+              : [path.join(root, artifactId + '.md')];
+          const digest =
+            artifactId === 'tasks'
+              ? (await this.taskSetFromPaths(workspace, id, files)).digest
+              : await artifactDigest(workspace, files);
+          return { id: artifactId, kind: artifactKind(artifactId), status: 'ready', digest };
+        }),
+      );
+      return (
+        artifacts.every(
+          (a) => a.digest && snapshot.artifacts.some((b) => a.id === b.id && a.digest === b.digest),
+        ) && sha256({ id, artifacts, metadataDigest }) === snapshot.changeDigest
+      );
+    } catch {
+      signal?.throwIfAborted();
+      return false;
+    }
+  }
+
   private async inspectAt(
     workspace: string,
     changeId: string,
@@ -1268,7 +1331,7 @@ export class OpenSpecProvider extends Specification {
       changeId: semantic.id,
       title: semantic.title,
       provider: this.identity(),
-      changeDigest: sha256(semantic),
+      changeDigest: sha256({ id: semantic.id, artifacts, metadataDigest }),
       planningComplete: semantic.planningComplete,
       artifacts,
       affectedCapabilities,

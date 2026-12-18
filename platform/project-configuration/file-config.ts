@@ -50,13 +50,38 @@ export function projectExecutionConfigDigests(
   shared: EffectiveProjectConfig['shared'],
   local: LocalProjectConfig | null,
 ) {
-  // Build freezes branch protection when a Run starts. Archive independently
-  // freezes the exact publication policy at preparation.
-  const executionConfig = { ...shared };
-  delete executionConfig.telemetry;
-  delete executionConfig.delivery;
-  const sharedDigest = hashProjectConfig(executionConfig);
-  const localDigest = local ? hashProjectConfig(local) : null;
+  // Execution depends on repository ownership and the verifier's capabilities.
+  // Scheduling, retention, telemetry and local tool preferences are live settings.
+  const {
+    apiVersion,
+    kind,
+    workspace,
+    repositories,
+    profiles,
+    composition,
+    specificationProvider,
+    skillProviders,
+    lifecycle,
+  } = shared;
+  const sharedDigest = hashProjectConfig({
+    apiVersion,
+    kind,
+    workspace,
+    repositories,
+    profiles,
+    ...(composition && { composition }),
+    ...(specificationProvider && { specificationProvider }),
+    ...(skillProviders && { skillProviders }),
+    ...(lifecycle && { lifecycle }),
+  });
+  const localDigest =
+    local?.repositoryPaths && Object.keys(local.repositoryPaths).length
+      ? hashProjectConfig({
+          apiVersion: local.apiVersion,
+          kind: local.kind,
+          repositoryPaths: local.repositoryPaths,
+        })
+      : null;
   const effectiveDigest = createHash('sha256')
     .update(canonicalJson({ sharedDigest, localDigest }))
     .digest('hex');

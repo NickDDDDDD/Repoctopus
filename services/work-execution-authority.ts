@@ -1,3 +1,4 @@
+import { requestWorkTelemetry } from './task-observation.js';
 import { createHash } from 'node:crypto';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
@@ -2068,7 +2069,11 @@ export class WorkExecutionAuthority extends Service {
     await this.flushTelemetry(runId);
   }
 
-  private async flushTelemetry(runId: string): Promise<void> {
+  private flushTelemetry(runId: string): Promise<void> {
+    return requestWorkTelemetry(runId, () => this.exportTrajectory(runId));
+  }
+
+  private async exportTrajectory(runId: string): Promise<void> {
     try {
       const [run, workflow, projectSnapshot, trajectory, cursor] = await Promise.all([
         this.ctx.runStore.loadRun(runId),

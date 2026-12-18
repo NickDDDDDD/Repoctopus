@@ -60,9 +60,12 @@ export class ObservationDelivery extends Service {
     return this.config.workspaceOtlpEndpoint;
   }
 
-  async append(envelopes: readonly ObservationEnvelope[]): Promise<void> {
-    if (envelopes.length === 0) return;
-    await (await this.store()).append(envelopes);
+  async append(
+    envelopes: readonly ObservationEnvelope[],
+    modes?: Readonly<Record<string, ObservationDestinationMode>>,
+  ): Promise<void> {
+    if (!envelopes.length && !modes) return;
+    await (await this.store()).append(envelopes, modes);
   }
 
   deferRemoteUntilClose(): void {

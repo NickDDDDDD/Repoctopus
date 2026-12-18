@@ -1,5 +1,8 @@
+import { selectExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
 import { expect, it, vi } from 'vitest';
 import {
+  batchWorkTelemetry,
+  requestWorkTelemetry,
   withTaskObservation,
   readOnce,
   resetTaskReads,
@@ -51,4 +54,40 @@ it('only consumes a handoff once, for the matching run, version, work and comman
     issue();
   });
   expect(takeReview('r', 2, 'review')).toBe(false);
+});
+
+it('flushes once per run before a failed command exits without losing the original error', async () => {
+  const publish = vi.fn().mockResolvedValue(undefined);
+  await expect(
+    batchWorkTelemetry(async () => {
+      await requestWorkTelemetry('a', publish);
+      await requestWorkTelemetry('a', publish);
+      await requestWorkTelemetry('b', () => Promise.reject(new Error('offline')));
+      expect(publish).not.toHaveBeenCalled();
+      throw new Error('original');
+    }),
+  ).rejects.toThrow('original');
+  expect(publish).toHaveBeenCalledTimes(1);
+  await requestWorkTelemetry('a', publish);
+  expect(publish).toHaveBeenCalledTimes(2);
+});
+
+it('keeps unrelated drafts on the current branch only when isolation permits it', () => {
+  const options = {
+    dirtyRepositoryIds: ['worker'],
+    linkedCheckout: false,
+    protectedSource: false,
+    parallel: false,
+    isolationRequested: false,
+    otherChanges: [],
+  };
+  expect(selectExecutionIsolation(options).selection).toBe('current');
+  for (const conflict of [
+    { protectedSource: true },
+    { linkedCheckout: true },
+    { isolationRequested: true },
+    { otherChanges: ['active'] },
+  ])
+    expect(selectExecutionIsolation({ ...options, ...conflict }).selection).toBeNull();
+  expect(selectExecutionIsolation({ ...options, parallel: true }).selection).toBe('worktree');
 });

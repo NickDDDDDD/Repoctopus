@@ -290,8 +290,7 @@ function initialize() {
     changeId,
     '--target',
     target,
-    '--isolation',
-    isolation,
+    ...(localOnly ? [] : ['--isolation', isolation]),
     '--auto',
   ]);
   state.runId = started.runId;
@@ -474,6 +473,7 @@ function startTasks() {
   if (hostReview && !subject)
     assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
   assert(decision.presentation.messageMarkdown.trim());
+  if (localOnly) fs.appendFileSync(path.join(directory, 'design.md'), '\n');
   const approved = pull(
     'decide',
     '--response-file',
@@ -487,6 +487,11 @@ function startTasks() {
       },
     }),
   ).result;
+  if (localOnly)
+    fs.appendFileSync(
+      path.join(workspace, 'repoctopus.yaml'),
+      '\n# Unrelated formatting while building\n',
+    );
   assert.equal(approved.hostStep.kind, 'candidate');
   assert(!approved.hostStep.inputSchema);
   assert.deepEqual(approved.hostStep.resultTemplate.checks, []);

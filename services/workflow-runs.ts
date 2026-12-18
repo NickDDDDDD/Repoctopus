@@ -1,6 +1,5 @@
 import { offerReview, takeReview, resetTaskReads } from './task-observation.js';
 import { recoveryPreview, type RecoveryRequest } from '../domains/runtime/task-recovery.js';
-import { FileArtifactStore } from '../platform/evidence/file-artifact-store.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PRODUCT_VERSION } from '../platform/product/version.js';
 import { measureArchiveCodeLines } from '../platform/git/archive-code-lines.js';
@@ -1031,6 +1030,27 @@ export class WorkflowRuns extends Service {
   }
 
   private async taskBinding(state: RunState, intent: ExecutionWorkspaceIntent) {
+    const git = this.ctx.executionWorkspace;
+    if (
+      git.bindShape &&
+      this.projectInput &&
+      !state.reconciliationRequired &&
+      intent.isolation !== 'worktree'
+    ) {
+      const [project, config] = await Promise.all([
+        this.ctx.runStore.loadProjectSnapshot(state.runId),
+        loadProjectConfig(this.workspaceRoot),
+      ]);
+      if ('sha256:' + config.effectiveDigest !== state.trigger?.facts.projectConfigDigest)
+        throw new Error(
+          'Project policies changed. Restore the approved constraints before continuing.',
+        );
+      return git.bindShape(this.projectInput, {
+        intent,
+        project,
+        checkouts: this.executionCheckouts(state),
+      });
+    }
     return (await this.taskWorkspace(state, intent)).binding;
   }
 
@@ -1198,32 +1218,50 @@ export class WorkflowRuns extends Service {
         const base = lifecycle.scope!.binding.repositories.find(
           (r) => r.repositoryId === repo.repositoryId,
         )!;
+        const workspace = root?.repositoryId === repo.repositoryId;
+        const scopes = lifecycle
+          .scope!.writeScopes.filter((s) => s.repositoryId === repo.repositoryId)
+          .flatMap((s) => s.paths);
+        const declared = scopes.filter((p) => p !== '**');
+        const changeDir = 'openspec/changes/' + lifecycle.identity.changeId + '/';
         const dirty = await git.pendingTaskPaths(
           repo.checkoutPath,
           project?.repositories.find((r) => r.path === repo.checkoutPath)?.worktree.dirty,
+          scopes.includes('**')
+            ? undefined
+            : [
+                ...declared,
+                ...(workspace ? ['openspec/config.yaml', changeDir, 'openspec/specs'] : []),
+              ],
         );
         if (!dirty.length) return;
         const candidate =
           base.head === repo.head
             ? []
             : await git.commitPaths(repo.checkoutPath, base.head, repo.head);
-        const workspace = root?.repositoryId === repo.repositoryId;
-        const declared = lifecycle
-          .scope!.writeScopes.filter((s) => s.repositoryId === repo.repositoryId)
-          .flatMap((s) => s.paths)
-          .filter((pattern) => pattern !== '**');
+        const matchingDocuments =
+          workspace &&
+          dirty.some((file) => file.startsWith(changeDir)) &&
+          (await this.ctx.specification.matchesApprovedPlan?.(await this.reviewedPlanning(state)));
         const affectedCapabilities =
           workspace && dirty.some((file) => file.startsWith('openspec/specs/'))
             ? (await this.reviewedPlanning(state)).affectedCapabilities
             : [];
         const affected = dirty.filter((file) => {
+          if (
+            matchingDocuments &&
+            file.startsWith(changeDir) &&
+            /^(?:proposal|design|tasks)\.md$|^specs\/[^/]+\/spec\.md$/u.test(
+              file.slice(changeDir.length),
+            )
+          )
+            return false;
           if (workspace && pending.includes(file)) return false;
           return (
             candidate.includes(file) ||
             declared.some((pattern) => runtimeWritePathMatches(pattern, file)) ||
             (workspace &&
-              (file === 'repoctopus.yaml' ||
-                file === 'openspec/config.yaml' ||
+              (file === 'openspec/config.yaml' ||
                 file.startsWith('openspec/changes/' + lifecycle.identity.changeId + '/') ||
                 affectedCapabilities.some((id) => file.startsWith('openspec/specs/' + id + '/'))))
           );
@@ -1898,18 +1936,9 @@ export class WorkflowRuns extends Service {
           verification.acceptanceCriteria.map((c) => c.acceptanceId),
           current.candidate.checks,
         );
-        // Store only a redacted archive reference. The original outcome owns the reasoning.
-        const report = await new FileArtifactStore(this.workspaceRoot).put(
-          canonicalJson({
-            kind: 'host-review',
-            verification: verification.digest,
-            acceptanceSet: verification.acceptanceSetHash,
-            reviewDigest: evidenceInputDigest(review),
-            receiptId: execution.receiptId,
-          }),
-          { artifactType: 'verification-report', mediaType: 'application/json', redacted: true },
-        );
-        const id = 'review-' + report.sha256;
+        // The accepted transition already persists the receipt and input binding.
+        if (!execution.receiptId) throw new Error('Missing validated Verify receipt');
+        const id = 'review-' + execution.receiptId;
         try {
           const accepted = await this.coordinator.acceptChangeObservation(
             input.runId,
@@ -1918,7 +1947,7 @@ export class WorkflowRuns extends Service {
               expectedRevision: current.revision,
               workId: work.workId,
               inputDigest: verification.digest,
-              review: { id, report },
+              review: { id, inputDigest: verification.digest },
             },
             {
               reobserve: async (latest) => {
@@ -1966,36 +1995,6 @@ export class WorkflowRuns extends Service {
       throw new Error('Restore the approved Verify policy before continuing Tasks');
   }
 
-  private async assertArchiveReview(state: RunState, id: string) {
-    const review = state.changeLifecycle?.hostReview;
-    const verification = state.changeLifecycle?.verificationInput;
-    if (
-      !review ||
-      !verification ||
-      review.id !== id ||
-      review.id !== 'review-' + review.report.sha256
-    )
-      throw new Error('Use the current approved review ID for Archive');
-    const report: unknown = JSON.parse(
-      (await new FileArtifactStore(this.workspaceRoot).read(review.report)).toString('utf8'),
-    );
-    if (
-      !report ||
-      typeof report !== 'object' ||
-      !('kind' in report) ||
-      !('verification' in report) ||
-      !('acceptanceSet' in report) ||
-      report.kind !== 'host-review' ||
-      report.verification !== verification.digest ||
-      report.acceptanceSet !== verification.acceptanceSetHash
-    )
-      throw new Error('Approved review does not match the current input');
-    if (verification.schemaVersion === 'host-review-v1') {
-      await this.assertReviewPolicy(state, verification);
-      return review;
-    }
-    throw new Error('A tasks-v1 review is required');
-  }
   private archiveOperation<T>(
     runId: string,
     signal: AbortSignal | undefined,
@@ -2073,7 +2072,9 @@ export class WorkflowRuns extends Service {
         if (!provider.archiveLocal)
           throw new Error('Specification provider does not support local Archive');
         const reviewId = current.hostReview.id;
-        await this.assertArchiveReview(latest, reviewId);
+        if (current.hostReview.inputDigest !== current.verificationInput.digest)
+          throw new Error('Approved review does not match the current input');
+        await this.assertReviewPolicy(latest, current.verificationInput);
         const approval = await this.reviewedPlanning(latest);
         const { project, binding } = await this.reviewedWorkspace(latest);
         await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, false, project, binding);
@@ -2108,7 +2109,7 @@ export class WorkflowRuns extends Service {
           ...archived,
           archiveMetrics: {
             agentHost: archiveAgentHost(input.agentHost) ?? ('unknown' as const),
-            codeLines: await measureArchiveCodeLines(project, changed),
+            codeLines: await measureArchiveCodeLines(project, changed, 'verified-ancestor'),
             totalTokens: nonnegativeCount(input.totalTokens) ? input.totalTokens : null,
           },
         };

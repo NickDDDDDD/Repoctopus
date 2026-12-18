@@ -129,9 +129,16 @@ export async function observeExecutionCleanupCommit(
   return clean && (await git(checkoutPath, ['rev-parse', 'HEAD'])) === head ? deleted.sort() : null;
 }
 
-async function hiddenPaths(checkoutPath: string) {
+async function hiddenPaths(checkoutPath: string, paths?: readonly string[]) {
   // git status alone hides skip-worktree and assume-unchanged entries.
-  const index = await readGitRecords(checkoutPath, ['ls-files', '-v', '-z']);
+  const specs = paths?.map((p) => ':(literal)' + p.replace(/\/\*\*$/u, '')) ?? [];
+  // Large scopes fall back to the full index rather than exceeding argv limits.
+  const index = await readGitRecords(checkoutPath, [
+    'ls-files',
+    '-v',
+    '-z',
+    ...(specs.length && specs.join(' ').length < 16000 ? ['--', ...specs] : []),
+  ]);
   return index.filter((entry) => /^[Sa-z] /u.test(entry)).map((entry) => entry.slice(2));
 }
 
@@ -139,8 +146,12 @@ export async function hasVisibleIndex(checkoutPath: string) {
   return (await hiddenPaths(checkoutPath)).length === 0;
 }
 
-export async function pendingTaskPaths(checkoutPath: string, dirty = true) {
-  if (!dirty) return hiddenPaths(checkoutPath);
+export async function pendingTaskPaths(
+  checkoutPath: string,
+  dirty = true,
+  paths?: readonly string[],
+) {
+  if (!dirty) return hiddenPaths(checkoutPath, paths);
   const [records, hidden] = await Promise.all([
     readGitRecords(checkoutPath, [
       'status',
@@ -150,7 +161,7 @@ export async function pendingTaskPaths(checkoutPath: string, dirty = true) {
       '--ignore-submodules=none',
       '-z',
     ]),
-    hiddenPaths(checkoutPath),
+    hiddenPaths(checkoutPath, paths),
   ]);
   if (
     records.some(
@@ -268,20 +279,21 @@ export async function inspectExecutionCheckout(
   observedBranch?: string,
 ): Promise<ExecutionCheckoutFacts> {
   const resolved = await realpath(checkoutPath);
-  const [identity, branch, remote] = await Promise.all([
+  const [identity, remote] = await Promise.all([
     git(resolved, [
       'rev-parse',
       '--path-format=absolute',
       '--show-toplevel',
       '--git-dir',
       '--git-common-dir',
-      '--verify',
       'HEAD',
+      ...(observedBranch ? [] : ['--symbolic-full-name', 'HEAD']),
     ]),
-    observedBranch ?? git(resolved, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
     git(resolved, ['remote', 'get-url', 'origin'], true),
   ]);
   const [topLevel, gitDirectory, commonDirectory, head, ...extra] = identity?.split(/\r?\n/u) ?? [];
+  const ref = observedBranch ? undefined : extra.shift();
+  const branch = observedBranch ?? (ref?.startsWith('refs/heads/') ? ref.slice(11) : undefined);
   if (!topLevel || path.resolve(topLevel).toLowerCase() !== resolved.toLowerCase()) {
     throw new Error(`Execution checkout is not a Git repository root: ${checkoutPath}`);
   }

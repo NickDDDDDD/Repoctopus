@@ -65,6 +65,38 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     return facts ? this.bindObserved(input, facts) : super.bind(input);
   }
 
+  // Shape needs ownership, branch and commit, never an invented cleanliness value.
+  override async bindShape(workspace: WorkspaceSnapshotInput, input: BindExecutionWorkspaceInput) {
+    const { project } = input;
+    if (
+      workspace.workspaceId !== project.projectId ||
+      workspace.repositories.length !== project.repositories.length ||
+      (await realpath(workspace.workspaceRoot)) !== project.root
+    )
+      throw new Error('Shape workspace identity changed');
+    const facts = new Map<string, ExecutionCheckoutFacts>();
+    await Promise.all(
+      workspace.repositories.map(async (repo) => {
+        const previous = project.repositories.find((r) => r.id === repo.id);
+        const checkout = await this.inspect(repo.path);
+        if (
+          !previous ||
+          checkout.checkoutPath !== previous.path ||
+          checkout.branch !== previous.branch ||
+          checkout.remoteIdentity !== previous.remoteIdentity ||
+          !input.checkouts.some(
+            (c) => c.repositoryId === repo.id && c.checkoutPath === previous.path,
+          )
+        )
+          throw new Error(
+            'Shape workspace identity changed. Restore the registered repositories, branches and remotes.',
+          );
+        facts.set(checkout.checkoutPath, checkout);
+      }),
+    );
+    return this.bindObserved(input, facts);
+  }
+
   override async observeWorkspace(
     workspace: WorkspaceSnapshotInput,
     input: Omit<BindExecutionWorkspaceInput, 'project'>,
@@ -85,8 +117,8 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     return isExecutionRevisionAncestor(checkoutPath, ancestor, descendant);
   }
 
-  override pendingTaskPaths(checkoutPath: string, dirty?: boolean) {
-    return pendingTaskPaths(checkoutPath, dirty);
+  override pendingTaskPaths(checkoutPath: string, dirty?: boolean, paths?: readonly string[]) {
+    return pendingTaskPaths(checkoutPath, dirty, paths);
   }
 
   async isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean> {

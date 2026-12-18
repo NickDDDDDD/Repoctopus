@@ -317,15 +317,7 @@ it.each(['full', 'hotfix'])(
         inputDigest: work.inputDigest,
         review: {
           id: 'review-' + sha256,
-          report: {
-            kind: 'ArtifactRef',
-            apiVersion: 'repoctopus/v1alpha1',
-            sha256,
-            redacted: true,
-            artifactType: 'verification-report',
-            size: 1,
-            mediaType: 'application/json',
-          },
+          inputDigest: work.inputDigest,
         },
       });
       const archive = await runtime().status(runId);

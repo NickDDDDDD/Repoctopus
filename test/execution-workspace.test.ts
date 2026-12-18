@@ -2,7 +2,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 
-import { executionCommitPaths } from '../platform/git/execution-workspace.js';
+import {
+  executionCommitPaths,
+  pendingTaskPaths,
+  inspectExecutionCheckout,
+} from '../platform/git/execution-workspace.js';
 import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
 
 import { describe, expect, it } from 'vitest';
@@ -52,6 +56,33 @@ function facts(overrides: Partial<ExecutionCheckoutFacts> = {}): ExecutionChecko
     ...overrides,
   };
 }
+
+it('reads only relevant hidden entries and refuses a detached checkout', async () => {
+  const root = await temporaryDirectory('repoctopus-index-');
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
+  try {
+    git('init', '-b', 'feature/test');
+    for (const name of ['draft.txt', 'a[1].ts']) await writeFile(path.join(root, name), 'sample');
+    git('add', '.');
+    git(
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=a@example.org',
+      'commit',
+      '--no-gpg-sign',
+      '-m',
+      'initial',
+    );
+    git('update-index', '--assume-unchanged', 'draft.txt', 'a[1].ts');
+    expect(await pendingTaskPaths(root, false, ['a[1].ts'])).toEqual(['a[1].ts']);
+    expect((await inspectExecutionCheckout(root)).branch).toBe('feature/test');
+    git('switch', '--detach');
+    await expect(inspectExecutionCheckout(root)).rejects.toThrow(/branch/);
+  } finally {
+    await removeTemporaryDirectory(root);
+  }
+});
 
 it('observes source-only commit paths even if a later commit reverts the extra content', async () => {
   const root = await temporaryDirectory('repoctopus-git-scope-');

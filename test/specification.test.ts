@@ -209,8 +209,13 @@ describe('Specification authority', () => {
         },
       });
       const file = path.join(workspace, 'openspec/changes/sample/design.md');
-      await writeFile(file, (await readFile(file, 'utf8')) + '\nChanged after Verify.\n');
+      const original = await readFile(file, 'utf8');
+      await writeFile(file, original.replace(/\r?\n/gu, '\r\n') + '\r\n\r\n');
       const calls = vi.spyOn(process, 'execute');
+      expect(await spec.matchesApprovedPlan!(approval)).toBe(true);
+      await writeFile(file, original + '\nChanged after Verify.\n');
+      expect(await spec.matchesApprovedPlan!(approval)).toBe(false);
+      expect(calls).not.toHaveBeenCalled();
       await expect(
         spec.closeReviewed!(
           {

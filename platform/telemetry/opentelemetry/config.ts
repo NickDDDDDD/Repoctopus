@@ -1,5 +1,4 @@
 import type { Attributes } from '@opentelemetry/api';
-import { resourceFromAttributes, type Resource } from '@opentelemetry/resources';
 import {
   ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
   ATTR_SERVICE_NAME,
@@ -114,20 +113,22 @@ export function createRepoctopusResource(
   defaultServiceName: string,
   version: string,
   environment: NodeJS.ProcessEnv = process.env,
-): Resource {
+): { attributes: Attributes } {
   const deployment = parseResourceAttributes(environment.OTEL_RESOURCE_ATTRIBUTES);
   if (!(ATTR_DEPLOYMENT_ENVIRONMENT_NAME in deployment)) {
     deployment[ATTR_DEPLOYMENT_ENVIRONMENT_NAME] =
       environment.REPOCTOPUS_ENVIRONMENT?.trim() || 'development';
   }
-  return resourceFromAttributes({
-    [ATTR_SERVICE_NAME]: defaultServiceName,
-    [ATTR_SERVICE_VERSION]: version,
-    ...deployment,
-    ...(environment.OTEL_SERVICE_NAME?.trim()
-      ? { [ATTR_SERVICE_NAME]: environment.OTEL_SERVICE_NAME.trim() }
-      : {}),
-    'repoctopus.product.name': 'repoctopus',
-    'repoctopus.telemetry.schema': '1',
-  });
+  return {
+    attributes: {
+      [ATTR_SERVICE_NAME]: defaultServiceName,
+      [ATTR_SERVICE_VERSION]: version,
+      ...deployment,
+      ...(environment.OTEL_SERVICE_NAME?.trim()
+        ? { [ATTR_SERVICE_NAME]: environment.OTEL_SERVICE_NAME.trim() }
+        : {}),
+      'repoctopus.product.name': 'repoctopus',
+      'repoctopus.telemetry.schema': '1',
+    },
+  };
 }

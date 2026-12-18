@@ -14,7 +14,6 @@ import {
   criteriaForReview,
   type TaskCandidate,
 } from '../../domains/change-lifecycle/task-acceptance.js';
-import { assertVerificationReview } from '../../domains/change-lifecycle/verification-review.js';
 import { canonicalJson } from '../../domains/workflow-contract/canonical.js';
 
 const report = z.strictObject({
@@ -26,7 +25,7 @@ const report = z.strictObject({
     .array(
       z.strictObject({
         criterion: z.int().positive(),
-        status: actualText,
+        status: z.literal('passed'),
         reason: actualText.optional(),
         evidenceRef: actualText.optional(),
       }),
@@ -44,7 +43,7 @@ function reviewInput(packet: WorkExecutionPacket) {
   };
   if (!input.tasks?.length || !input.candidate)
     throw new Error('Verify requires the approved tasks and candidate');
-  return { criteria: criteriaForReview(input.tasks), checks: input.candidate.checks };
+  return { criteria: criteriaForReview(input.tasks) };
 }
 
 // Publish only constraints for this action. Cross-entry coverage and authority
@@ -244,28 +243,25 @@ export async function taskOutcome(
     ...(input.mcpCalls ? { mcpCalls: input.mcpCalls } : {}),
   };
   if (review) {
-    const { criteria, checks } = review;
-    const verification: unknown = {
+    // The managed executor owns coverage and check provenance for every host.
+    outcome.result = {
       schemaVersion: 1,
       kind: 'verification-review',
       inputDigest: packet.work.inputDigest,
-      entries: input.entries?.map(({ criterion, status, ...basis }) => ({
-        acceptanceId: criteria[criterion - 1]?.acceptanceId,
-        status,
-        ...basis,
-      })),
+      entries: (input.entries ?? []).map(({ criterion, status, reason, evidenceRef }) => {
+        const acceptanceId = review.criteria[criterion - 1]?.acceptanceId;
+        if (!acceptanceId || !!reason === !!evidenceRef)
+          throw new TaskInputError([
+            {
+              path: 'entries',
+              message: 'Use a listed criterion and exactly one reason or evidenceRef.',
+            },
+          ]);
+        return reason
+          ? { acceptanceId, status, reason }
+          : { acceptanceId, status, evidenceRef: evidenceRef! };
+      }),
     };
-    try {
-      assertVerificationReview(
-        verification,
-        packet.work.inputDigest,
-        criteria.map((c) => c.acceptanceId),
-        checks,
-      );
-      outcome.result = verification;
-    } catch (error) {
-      throw new TaskInputError([{ path: 'entries', message: (error as Error).message }]);
-    }
   } else if (work.kind !== 'evidence.verify' && input.entries)
     throw new TaskInputError([
       { path: 'entries', message: 'Archive results cannot contain Verify entries' },

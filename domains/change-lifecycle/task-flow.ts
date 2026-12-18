@@ -399,9 +399,9 @@ export function reduceTasks(
         work?.kind !== 'evidence.verify' ||
         work.inputDigest !== observation.inputDigest ||
         work.workId !== observation.workId ||
-        observation.review.id !== 'review-' + observation.review.report.sha256 ||
-        !observation.review.report.redacted ||
-        observation.review.report.artifactType !== 'verification-report'
+        !observation.review.id.startsWith('review-') ||
+        observation.review.id.length <= 7 ||
+        observation.review.inputDigest !== observation.inputDigest
       )
         throw new Error('Review does not match active Verify task');
       return { ...next('archive'), hostReview: observation.review };

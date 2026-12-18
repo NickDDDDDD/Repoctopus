@@ -26,7 +26,7 @@ export function selectExecutionIsolation(input: {
   }
   if (input.parallel) return { selection: 'worktree', reason: 'parallel', options } as const;
   if (
-    input.dirtyRepositoryIds.length ||
+    (input.dirtyRepositoryIds.length && input.protectedSource) ||
     input.otherChanges.length ||
     input.isolationRequested ||
     input.linkedCheckout
@@ -35,5 +35,9 @@ export function selectExecutionIsolation(input: {
   }
   return input.protectedSource
     ? ({ selection: 'branch', reason: 'source-needs-branch', options } as const)
-    : ({ selection: 'current', reason: 'clean-default', options } as const);
+    : ({
+        selection: 'current',
+        reason: input.dirtyRepositoryIds.length ? 'current-with-drafts' : 'clean-default',
+        options,
+      } as const);
 }

@@ -125,26 +125,22 @@ abstract class CanonicalObservationTelemetry {
     protected readonly environment: NodeJS.ProcessEnv,
   ) {}
 
-  protected async deliver(): Promise<void> {
+  protected async publish(envelopes: readonly ObservationEnvelope[]): Promise<void> {
     const desktopMode = this.environment.REPOCTOPUS_DESKTOP_OTLP_MODE?.trim();
     const destinations = observationDestinationsFromEnvironment(
       this.environment,
       this.delivery.workspaceOtlpEndpoint,
     );
     const configured = new Set(destinations.map((destination) => destination.id));
-    await Promise.all([
-      this.delivery.setMode('remote', configured.has('remote') ? 'enabled' : 'removed'),
-      this.delivery.setMode(
-        'desktop',
-        desktopMode === 'paused'
-          ? 'paused'
-          : desktopMode === 'removed'
-            ? 'removed'
-            : configured.has('desktop')
-              ? 'enabled'
-              : 'removed',
-      ),
-    ]);
+    await this.delivery.append(envelopes, {
+      remote: configured.has('remote') ? 'enabled' : 'removed',
+      desktop:
+        desktopMode === 'paused' || desktopMode === 'removed'
+          ? desktopMode
+          : configured.has('desktop')
+            ? 'enabled'
+            : 'removed',
+    });
     await this.delivery.deliver(destinations);
   }
 }
@@ -163,10 +159,7 @@ export class WorkflowObservationTelemetry
       workflowName: batch.run.workflowName,
       workflowVersion: batch.run.workflowVersion,
     };
-    await this.delivery.append(
-      createWorkflowObservationEnvelopes(batch.events, batch.trajectory, context),
-    );
-    await this.deliver();
+    await this.publish(createWorkflowObservationEnvelopes(batch.events, batch.trajectory, context));
   }
 
   shutdown(): Promise<void> {
@@ -180,8 +173,7 @@ export class EvidenceObservationTelemetry
   implements EvidenceTelemetryPort
 {
   async export(batch: EvidenceTelemetryBatch): Promise<void> {
-    await this.delivery.append(createEvidenceObservationEnvelopes(batch));
-    await this.deliver();
+    await this.publish(createEvidenceObservationEnvelopes(batch));
   }
 }
 
@@ -191,10 +183,9 @@ export class DeliveryObservationTelemetry
   implements DeliveryTelemetryPort
 {
   async export(state: DeliveryState, event: DeliveryEvent): Promise<void> {
-    await this.delivery.append([
+    await this.publish([
       createDeliveryObservationEnvelope(event, { changeId: state.changeId }, state),
     ]);
-    await this.deliver();
   }
 }
 
@@ -204,7 +195,7 @@ export class LifecycleObservationTelemetry
   implements LifecycleTelemetryPort
 {
   async export(events: readonly LifecycleTelemetryEvent[]): Promise<void> {
-    await this.delivery.append(
+    await this.publish(
       events.map((event) =>
         createApplicationObservationEnvelope({
           eventId: createHash('sha256')
@@ -223,6 +214,5 @@ export class LifecycleObservationTelemetry
         }),
       ),
     );
-    await this.deliver();
   }
 }

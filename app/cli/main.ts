@@ -1,4 +1,4 @@
-import { withTaskObservation } from '../../services/task-observation.js';
+import { batchWorkTelemetry, withTaskObservation } from '../../services/task-observation.js';
 import { localRecoveryStore } from '../../plugins/run/file-run-store-provider.js';
 import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/task-recovery.js';
 import { launchDashboard, serveDashboard, shouldOpenDashboard } from './dashboard.js';
@@ -1378,7 +1378,7 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
         executor(),
         await readJsonFile(taskFile),
       );
-      return await submitWork(router, outcome, auto, 'run next');
+      return await batchWorkTelemetry(() => submitWork(router, outcome, auto, 'run next'));
     }
     let result: RuntimeResult<RunStatusView>;
     if (details) {
@@ -1416,7 +1416,8 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
       step?.kind === 'claim' &&
       'attempt' in step
     ) {
-      return await claimWork(router, parsed, workspace, runId, step.attempt);
+      const { attempt } = step;
+      return await batchWorkTelemetry(() => claimWork(router, parsed, workspace, runId, attempt));
     }
     let decision =
       (auto || details) &&

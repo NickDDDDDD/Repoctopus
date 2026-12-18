@@ -181,7 +181,10 @@ export class ObservationPipeline {
     return pipeline;
   }
 
-  append(envelopes: readonly ObservationEnvelope[]): Promise<void> {
+  append(
+    envelopes: readonly ObservationEnvelope[],
+    modes: Readonly<Record<string, ObservationDestinationMode>> = {},
+  ): Promise<void> {
     return this.mutate((state) => {
       const previousPosition = state.nextPosition;
       const known = new Set(state.envelopes.map((envelope) => envelope.envelopeId));
@@ -194,7 +197,11 @@ export class ObservationPipeline {
         state.nextPosition += 1;
       }
       const overflow = Math.max(0, state.envelopes.length - this.capacity);
-      if (overflow === 0) return state.nextPosition !== previousPosition;
+      let changed = state.nextPosition !== previousPosition;
+      for (const [id, mode] of Object.entries(modes)) {
+        if (this.updateDestination(state, id, mode)) changed = true;
+      }
+      if (overflow === 0) return changed;
       const dropped = state.envelopes.splice(0, overflow);
       state.droppedEnvelopes += dropped.length;
       const firstRetainedSequence = state.envelopes[0]?.identity.sequence ?? null;
@@ -215,26 +222,32 @@ export class ObservationPipeline {
   }
 
   configureDestination(destinationId: string, mode: ObservationDestinationMode): Promise<void> {
-    return this.mutate((state) => {
-      const destination = this.destinationId(destinationId);
-      const current = state.destinations[destination];
-      if (current?.mode === mode) return false;
-      state.destinations[destination] = current
-        ? { ...current, mode }
-        : {
-            mode,
-            cursor: null,
-            cursorPosition: -1,
-            gap:
-              state.droppedEnvelopes > 0
-                ? {
-                    droppedEnvelopes: state.droppedEnvelopes,
-                    firstRetainedSequence: state.envelopes[0]?.identity.sequence ?? null,
-                  }
-                : null,
-            lastAttempt: null,
-          };
-    });
+    return this.mutate((state) => this.updateDestination(state, destinationId, mode));
+  }
+  private updateDestination(
+    state: ObservationStoreState,
+    destinationId: string,
+    mode: ObservationDestinationMode,
+  ) {
+    const destination = this.destinationId(destinationId);
+    const current = state.destinations[destination];
+    if (current?.mode === mode) return false;
+    state.destinations[destination] = current
+      ? { ...current, mode }
+      : {
+          mode,
+          cursor: null,
+          cursorPosition: -1,
+          gap:
+            state.droppedEnvelopes > 0
+              ? {
+                  droppedEnvelopes: state.droppedEnvelopes,
+                  firstRetainedSequence: state.envelopes[0]?.identity.sequence ?? null,
+                }
+              : null,
+          lastAttempt: null,
+        };
+    return true;
   }
 
   async pending(destinationId: string, limit = 256): Promise<readonly ObservationEnvelope[]> {

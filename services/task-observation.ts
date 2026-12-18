@@ -47,3 +47,20 @@ export function takeReview(runId: string, stateVersion: number, workId: string) 
   if (task) delete task.handoff;
   return offer?.runId === runId && offer.stateVersion === stateVersion && offer.workId === workId;
 }
+
+// A high-level claim/submission persists many execution transitions. The
+// trajectory and its durable cursor, not this queue, own event recovery.
+const workExports = new AsyncLocalStorage<Map<string, () => Promise<void>>>();
+export async function batchWorkTelemetry<T>(operation: () => Promise<T>): Promise<T> {
+  const pending = new Map<string, () => Promise<void>>();
+  try {
+    return await workExports.run(pending, operation);
+  } finally {
+    await Promise.allSettled([...pending.values()].map((flush) => flush()));
+  }
+}
+export async function requestWorkTelemetry(runId: string, flush: () => Promise<void>) {
+  const pending = workExports.getStore();
+  if (!pending) return flush();
+  pending.set(runId, flush);
+}

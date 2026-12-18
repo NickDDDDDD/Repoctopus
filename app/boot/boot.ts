@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 
 import { randomUUID } from 'node:crypto';
 
-import { Context, type Fiber } from '@deepseek-ai/cordis';
+import { Context } from '@deepseek-ai/cordis';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
 
 import { compositionIdentity, type CompiledComposition } from './composition.js';
@@ -91,19 +91,12 @@ export async function bootApp(options: BootOptions): Promise<RunningApp> {
     [CORDIS_FIBER_STATE.disposed]: 'disposed',
     [CORDIS_FIBER_STATE.unloading]: 'unloading',
   };
-  const pluginId = (fiber: Fiber): string | undefined =>
-    options.composition.entries.find((entry) => {
-      try {
-        return context.loader.resolve(entry.id).fiber === fiber;
-      } catch {
-        return false;
-      }
-    })?.id;
+  const pluginIds = new Set(options.composition.entries.map(({ id }) => id));
   context.on(
     'internal/status',
     (fiber) => {
-      const id = pluginId(fiber);
-      if (!id) return;
+      const id = fiber.entry?.options.id;
+      if (!id || !pluginIds.has(id) || fiber.entry?.fiber !== fiber) return;
       const state = Number(fiber.state);
       lifecycleDiagnostics.event({
         type: 'plugin.lifecycle',

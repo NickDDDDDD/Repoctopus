@@ -272,7 +272,7 @@ export interface ChangeLifecycleState {
   planningDigest?: `sha256:${string}`;
   adoptedCompletionClaimDigest?: `sha256:${string}`;
   verificationInput?: VerificationBinding;
-  hostReview?: { id: string; report: ArtifactRef };
+  hostReview?: { id: string; inputDigest: string };
   verificationInvalidation?: VerificationInvalidation;
   archiveDeliveryInput?: ArchiveDeliveryInput;
   specificationClosure?: SpecificationClosureResult;
@@ -546,7 +546,9 @@ export function assertChangeLifecycleSnapshot(
     (snapshot.protocol !== 'tasks-v1' ||
       snapshot.phase !== 'archive' ||
       snapshot.verificationInput?.schemaVersion !== 'host-review-v1' ||
-      snapshot.hostReview.id !== 'review-' + snapshot.hostReview.report.sha256)
+      !snapshot.hostReview.id.startsWith('review-') ||
+      snapshot.hostReview.id.length <= 7 ||
+      snapshot.hostReview.inputDigest !== snapshot.verificationInput.digest)
   )
     throw new Error('Invalid accepted host review');
   if (

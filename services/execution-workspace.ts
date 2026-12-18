@@ -155,7 +155,15 @@ export abstract class ExecutionWorkspaceService extends Service {
     descendant: string,
   ): Promise<boolean>;
 
-  pendingTaskPaths?(checkoutPath: string, dirty?: boolean): Promise<string[]>;
+  bindShape?(
+    workspace: WorkspaceSnapshotInput,
+    input: BindExecutionWorkspaceInput,
+  ): Promise<ExecutionWorkspaceBinding>;
+  pendingTaskPaths?(
+    checkoutPath: string,
+    dirty?: boolean,
+    paths?: readonly string[],
+  ): Promise<string[]>;
   abstract isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean>;
   abstract commitPaths(
     checkoutPath: string,
