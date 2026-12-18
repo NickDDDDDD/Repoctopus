@@ -121,6 +121,29 @@ it('binds workspace and verifier permissions independently of local tuning', () 
   } as const;
   const base = { ...shared, repositories: [...shared.repositories], profiles: [] };
   const digest = projectExecutionConfigDigests(base, null).effectiveDigest;
+  expect(
+    projectExecutionConfigDigests(
+      {
+        ...base,
+        profiles: [
+          {
+            id: 'verify',
+            nodes: [
+              {
+                type: 'host-review',
+                id: 'default',
+                repository: 'project',
+                dependsOn: [],
+                required: true,
+                covers: ['*'],
+              },
+            ],
+          },
+        ],
+      },
+      null,
+    ).effectiveDigest,
+  ).toBe(digest);
   const local = {
     apiVersion: shared.apiVersion,
     kind: 'RepoctopusLocal',

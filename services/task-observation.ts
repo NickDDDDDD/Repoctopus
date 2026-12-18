@@ -1,14 +1,28 @@
+import { isDeepStrictEqual } from 'node:util';
+import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
+import {
+  assertTaskReviewer,
+  type TaskCandidate,
+} from '../domains/change-lifecycle/task-acceptance.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 // A single high-level command can dispatch several service calls. Never persist
 // these observations or grant reuse to a separate CLI invocation.
 interface TaskObservation {
+  accepted?: ReviewInput;
   reads: Map<string, Promise<unknown>>;
   handoff?: { runId: string; stateVersion: number; workId: string };
 }
 const local = new AsyncLocalStorage<TaskObservation>();
 export function withTaskObservation<T>(operation: () => Promise<T>): Promise<T> {
   return local.run({ reads: new Map() }, operation);
+}
+export function hasTaskObservation() {
+  return !!local.getStore();
+}
+export function invalidateTaskReads(prefix: string) {
+  const reads = local.getStore()?.reads;
+  if (reads) for (const key of reads.keys()) if (key.startsWith(prefix)) reads.delete(key);
 }
 export function resetTaskReads() {
   const current = local.getStore();
@@ -63,4 +77,22 @@ export async function requestWorkTelemetry(runId: string, flush: () => Promise<v
   const pending = workExports.getStore();
   if (!pending) return flush();
   pending.set(runId, flush);
+}
+
+// The handoff is only a shortcut for the exact report checked during this
+// submission. Recovery or changes to any input always take the normal path.
+interface ReviewInput {
+  digest: string;
+  criteria: readonly string[];
+  result: unknown;
+  candidate: TaskCandidate | undefined;
+  independent: boolean;
+  runner: string | undefined;
+}
+export function checkReview(input: ReviewInput) {
+  const task = local.getStore();
+  if (task?.accepted && isDeepStrictEqual(task.accepted, input)) return;
+  if (input.candidate) assertTaskReviewer(input.independent, input.candidate, input.runner);
+  assertVerificationReview(input.result, input.digest, input.criteria, input.candidate?.checks);
+  if (task) task.accepted = structuredClone(input);
 }

@@ -1,4 +1,4 @@
-import { readOnce, resetTaskReads } from '../../services/task-observation.js';
+import { readOnce, invalidateTaskReads } from '../../services/task-observation.js';
 import { applyLocalArchive } from './local-archive.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
@@ -527,8 +527,10 @@ export class OpenSpecProvider extends Specification {
 
   private async json<T>(workspace: string, args: string[], signal?: AbortSignal): Promise<T> {
     if (workspace === this.workspace && ['status', 'instructions', 'show'].includes(args[0]!)) {
-      return readOnce(JSON.stringify([workspace, this.specificationRoot, ...args]), signal, () =>
-        this.executeJson<T>(workspace, args, signal),
+      return readOnce(
+        'spec-document:' + JSON.stringify([workspace, this.specificationRoot, ...args]),
+        signal,
+        () => this.executeJson<T>(workspace, args, signal),
       );
     }
     return this.executeJson<T>(workspace, args, signal);
@@ -611,7 +613,8 @@ export class OpenSpecProvider extends Specification {
     }
     const selection = localPreset ? ['--preset', localPreset] : ['--schema', schema];
     await this.json(workspace, ['new', 'change', changeId, ...selection], signal);
-    resetTaskReads();
+    // Creation changes documents, not the Store selected for this command.
+    invalidateTaskReads('spec-document:');
     const planning = await this.planningContextAt(workspace, changeId, signal);
     if (planning.schemaName !== schema) throw new Error(`Expected OpenSpec schema ${schema}`);
     return planning;
@@ -995,7 +998,15 @@ export class OpenSpecProvider extends Specification {
         requirements: readRequirements(workspace, specFile, id, source),
       });
     }
-    return analyzeSpecificationClosure(capabilities);
+    const analysis = analyzeSpecificationClosure(capabilities);
+    // Reuse the existing preflight key. Only affected canonical specs can
+    // change a merge preview while the authored proposal stays identical.
+    const existing = capabilities
+      .filter((c) => c.existed)
+      .map((c) => path.join(workspace, 'openspec', 'specs', c.capabilityId, 'spec.md'));
+    if (!existing.length) return analysis;
+    const canonical = await artifactDigest(workspace, existing);
+    return { ...analysis, digest: sha256({ analysis: analysis.digest, canonical }) };
   }
 
   private taskReceiptFile(workspace: string, changeId: string): string {
@@ -1202,23 +1213,16 @@ export class OpenSpecProvider extends Specification {
     }
     const preflight = await this.closurePreflightAt(this.workspace, snapshot.changeId);
     if (!preflight.valid) return false;
-    const findings = await previewCanonicalSpecs(
-      this.workspace,
-      snapshot.changeId,
-      preflight.newCapabilityPurposes,
-      preflight.retiredCapabilities,
-    );
     signal?.throwIfAborted();
     return (
-      !findings.length &&
       snapshot.validationDigest ===
-        sha256({
-          changeId: snapshot.changeId,
-          strict: true,
-          valid: true,
-          diagnostics: [],
-          closurePreflightDigest: preflight.digest,
-        })
+      sha256({
+        changeId: snapshot.changeId,
+        strict: true,
+        valid: true,
+        diagnostics: [],
+        closurePreflightDigest: preflight.digest,
+      })
     );
   }
 

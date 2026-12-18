@@ -1,6 +1,6 @@
 import type { TaskCandidate } from '../domains/change-lifecycle/task-flow.js';
-import { assertTaskReviewer } from '../domains/change-lifecycle/task-acceptance.js';
-import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
+import { checkReview } from './task-observation.js';
+
 import { createHash, randomUUID } from 'node:crypto';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
@@ -358,18 +358,15 @@ export class ManagedWorkExecutor extends Service {
             throw new Error(
               'Verify cannot pass with unresolved findings. Report a failed or unknown outcome.',
             );
-          if (inputs.candidate)
-            assertTaskReviewer(
-              !!inputs.requireIndependentReview,
-              inputs.candidate,
-              invocation.executor?.runnerId ?? invocation.host.id,
-            );
-          assertVerificationReview(
-            hostOutcome.result,
-            packet.work.inputDigest,
-            inputs.tasks?.flatMap((t) => t.acceptanceCriteria.map((c) => c.acceptanceId)) ?? [],
-            inputs.candidate?.checks,
-          );
+          checkReview({
+            candidate: inputs.candidate,
+            independent: !!inputs.requireIndependentReview,
+            runner: invocation.executor?.runnerId ?? invocation.host.id,
+            result: hostOutcome.result,
+            digest: packet.work.inputDigest,
+            criteria:
+              inputs.tasks?.flatMap((t) => t.acceptanceCriteria.map((c) => c.acceptanceId)) ?? [],
+          });
         } else if (hostOutcome.result?.kind === 'verification-review') {
           throw new Error('Verification review requires a successful Verify Work');
         }

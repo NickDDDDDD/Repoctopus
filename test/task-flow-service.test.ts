@@ -25,7 +25,15 @@ import { hostStep } from '../app/cli/host-step.js';
 
 import { endLocalRun } from '../domains/runtime/task-recovery.js';
 
-it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
+it.each([
+  'end',
+  'independent',
+  'repair',
+  'drift',
+  'current-recovery',
+  'approval-advance',
+  'verify-advance',
+] as const)(
   'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (scenario) => {
     const independent = scenario === 'independent';
@@ -37,6 +45,7 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
       const changeId = 'sample';
       const branch = 'change/sample';
       const head = 'a'.repeat(40);
+      let observedHead = head;
       const remoteIdentity = 'github.com/team/workspace';
       const target = {
         repositoryId,
@@ -125,7 +134,7 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
         workDispatcher: contributors,
         lifecycleDefinitions: contributors,
         lifecycleExtensions: contributors,
-        lifecycleValidators: contributors,
+        lifecycleValidators: { ...contributors, optional: () => undefined },
         repositoryInputPolicies: { current: () => ({}) },
         project: {
           snapshot: vi.fn().mockResolvedValue(projectSnapshot),
@@ -140,7 +149,7 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
                 {
                   repositoryId,
                   branch,
-                  head,
+                  head: observedHead,
                   checkoutPath: root,
                   worktreeId: null,
                   workspaceOwned: true,
@@ -306,6 +315,22 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
           },
         },
       };
+      if (scenario === 'approval-advance') {
+        observedHead = 'b'.repeat(40);
+        const fresh = {
+          ...projectSnapshot,
+          repositories: projectSnapshot.repositories.map((repo) => ({
+            ...repo,
+            head: observedHead,
+          })),
+        };
+        mocks.project.snapshot.mockResolvedValue(fresh);
+        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['src/demo.ts']);
+        await expect(service.submitHumanDecision(decision)).rejects.toThrow(/Reconfirm Shape/);
+        mocks.executionWorkspace.isAncestor.mockResolvedValueOnce(false);
+        await expect(service.submitHumanDecision(decision)).rejects.toThrow(/Reconfirm Shape/);
+        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['docs/guide.md']);
+      }
       const reviewReads = vi.spyOn(planning, 'reviewDocuments');
       const proposalChecks = vi.spyOn(planning, 'assertCurrentProposal');
       reviewReads.mockClear();
@@ -314,6 +339,20 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
         currentPhase: 'build',
         runParticipation: 'adopted',
       });
+      if (scenario === 'approval-advance') {
+        expect((await store.loadRun(runId)).changeLifecycle?.implementationBases).toEqual([
+          { repositoryId, head: observedHead },
+        ]);
+        mocks.executionWorkspace.commitPaths.mockClear();
+        const accepted = await service.submitCandidate({
+          ...submission,
+          expectedRevision: 2,
+          candidate: { ...submission.candidate, commits: [{ repositoryId, head: observedHead }] },
+        });
+        expect(accepted.value.changeLifecycle?.phase).toBe('verify');
+        expect(mocks.executionWorkspace.commitPaths).not.toHaveBeenCalled();
+        return;
+      }
       expect(proposalChecks).toHaveBeenCalledTimes(1);
       expect(reviewReads).not.toHaveBeenCalled();
       expect(await service.submitHumanDecision(decision)).toMatchObject({
@@ -356,10 +395,10 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
           ...submission,
           candidate: {
             ...submission.candidate,
-            checks: [...submission.candidate.checks, submission.candidate.checks[0]!],
+            checks: [{ ...submission.candidate.checks[0]!, name: '' }],
           },
         }),
-      ).rejects.toThrow(/unique check/);
+      ).rejects.toThrow(/check name/);
       if (scenario === 'end') {
         const request = { runId, to: 'end' as const, actor: 'operator' };
         const preview = await endLocalRun(store, request);
@@ -554,7 +593,7 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
           ...retry,
           candidate: {
             ...retry.candidate,
-            checks: [{ ...retry.candidate.checks[0]!, name: 'no source' }],
+            checks: [{ ...retry.candidate.checks[0]!, reuseReason: ' ' }],
           },
         }),
       ).rejects.toThrow(/reuseReason/);
@@ -571,6 +610,14 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
       );
       await seedReview('succeeded');
       const observe = vi.spyOn(planning, 'observeAuthority');
+      if (scenario === 'verify-advance') {
+        observedHead = 'b'.repeat(40);
+        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['src/demo.ts']);
+        await expect(service.verifyChange({ runId })).rejects.toThrow(/HEAD/);
+        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['README.md']);
+        expect((await service.verifyChange({ runId })).value.gate).toBe('satisfied');
+        return;
+      }
       if (scenario === 'drift') {
         observe.mockRejectedValueOnce(new Error('offline'));
         const blocked = await service.verifyChange({ runId });

@@ -13,7 +13,6 @@ import { FileActionStoreProvider } from './action/file-action-store-provider.js'
 import manualActionContributor from './action/manual-action-contributor.js';
 import runtimeWorkContributors from './action/runtime-work-contributors.js';
 import builtinLifecycleDefinition from './lifecycle/builtin-definition-contributor.js';
-import builtinLifecycleValidators from './lifecycle/builtin-validator-contributor.js';
 import builtinLifecycleExtensions from './lifecycle/builtin-extension-contributor.js';
 import projectProbeContributor from './command/project-probe-contributor.js';
 import evidenceContributor from './command/evidence-contributor.js';
@@ -812,32 +811,6 @@ const definitions: readonly BuiltinDefinition[] = [
     },
     plugin: LifecycleValidators,
     sourceFiles: ['domains/change-lifecycle/contributors.ts', 'services/lifecycle-contributors.ts'],
-  },
-  {
-    descriptor: {
-      id: 'lifecycle-validator-builtin',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'contributor',
-      source: 'builtin',
-      compositions: ['project'],
-      authorities: ['lifecycle-validator'],
-      permissions: [],
-      stateSchemas: {},
-      compatibleImplementations: [
-        {
-          codeDigest: 'sha256:23443ba7521fd4eb71ee6d7f24cd6c56c14e9d5a9fe45a20321606dcbbae7658',
-          descriptorDigest:
-            'sha256:24b5ca587fd1daca92e7a2c78c66d7b714a977791341c5ec03bbf9bc38643865',
-        },
-      ],
-    },
-    plugin: builtinLifecycleValidators,
-    sourceFiles: [
-      'domains/change-lifecycle/definition.ts',
-      'plugins/lifecycle/builtin-validator-contributor.ts',
-    ],
   },
   {
     descriptor: {

@@ -1,3 +1,4 @@
+import { readOnce } from '../../services/task-observation.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -68,7 +69,9 @@ export function projectExecutionConfigDigests(
     kind,
     workspace,
     repositories,
-    profiles,
+    // The optional standalone host-review profile is a legacy spelling
+    // of the default. A machine profile must still invalidate authorization.
+    profiles: profiles.filter((p) => p.nodes.some((node) => node.type !== 'host-review')),
     ...(composition && { composition }),
     ...(specificationProvider && { specificationProvider }),
     ...(skillProviders && { skillProviders }),
@@ -88,7 +91,11 @@ export function projectExecutionConfigDigests(
   return { sharedDigest, localDigest, effectiveDigest };
 }
 
-export async function loadProjectConfig(workspace: string): Promise<EffectiveProjectConfig> {
+export function loadProjectConfig(workspace: string): Promise<EffectiveProjectConfig> {
+  return readOnce('project-config:' + workspace, undefined, () => readProjectConfig(workspace));
+}
+
+async function readProjectConfig(workspace: string): Promise<EffectiveProjectConfig> {
   const [shared, local] = await Promise.all([
     readConfig(workspace, SHARED_CONFIG, parseSharedProjectConfig),
     readConfig(

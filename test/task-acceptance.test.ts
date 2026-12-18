@@ -32,10 +32,10 @@ it('delegates missing, partial and unsuccessful observations to the reviewer', (
   assertCandidateChecks(tasks, { ...candidate, checks: [] });
   assertCandidateChecks(tasks, { ...candidate, checks: [first] });
 });
-it('legacy handoff requires actual checks covering exactly the approved scope and reports all gaps', () => {
+it('checks require valid structure and actual references, not unique labels', () => {
   expect(() => assertCandidateChecks(tasks, candidate)).not.toThrow();
   for (const invalid of [
-    [...checks, first],
+    [...checks, { ...first, name: '' }],
     [...checks, { ...first, name: 'other', acceptanceIds: ['unknown'] }],
     [{ ...first, note: '' }, ...checks.slice(1)],
     [
@@ -45,7 +45,7 @@ it('legacy handoff requires actual checks covering exactly the approved scope an
     [{ ...first, result: 'skipped' }, ...checks.slice(1)],
   ])
     expect(() =>
-      assertCandidateChecks(tasks, { ...candidate, checks: invalid as typeof checks }, [], false),
+      assertCandidateChecks(tasks, { ...candidate, checks: invalid as typeof checks }, false),
     ).toThrow();
 });
 
@@ -72,20 +72,17 @@ it('binds every review entry to a real covering check and lists all missing crit
   );
 });
 
-it('preserves reuse provenance and lets Verify assess the new explanation and coverage', () => {
-  const retry = { ...candidate, checks: [{ ...first, reuseReason: 'Only B changed' }, checks[1]!] };
-  expect(() => assertCandidateChecks(tasks, retry)).toThrow(/reuse/i);
-  expect(() => assertCandidateChecks(tasks, retry, [first])).not.toThrow();
-  for (const changed of [{ note: 'different' }, { acceptanceIds: checks[1]!.acceptanceIds }])
-    expect(() =>
-      assertCandidateChecks(
-        tasks,
-        { ...retry, checks: [{ ...retry.checks[0]!, ...changed }, checks[1]!] },
-        [first],
-      ),
-    ).not.toThrow();
+it('lets Verify assess repeated labels, changed observations and reuse explanations', () => {
+  const repeat = {
+    ...first,
+    result: 'failed' as const,
+    reuseReason: 'Previously run against a different candidate',
+  };
   expect(() =>
-    assertCandidateChecks(tasks, { ...retry, checks: [{ ...first, reuseReason: ' ' }] }, [first]),
+    assertCandidateChecks(tasks, { ...candidate, checks: [first, repeat] }),
+  ).not.toThrow();
+  expect(() =>
+    assertCandidateChecks(tasks, { ...candidate, checks: [{ ...first, reuseReason: ' ' }] }),
   ).toThrow(/reuseReason/);
 });
 

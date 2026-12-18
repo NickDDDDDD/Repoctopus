@@ -76,7 +76,7 @@ import {
   assertTaskReviewer,
 } from '../domains/change-lifecycle/task-acceptance.js';
 import { evidenceInputDigest } from '../domains/evidence/input-snapshot.js';
-import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
+import { checkReview } from './task-observation.js';
 import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
 import { type ObservedVerifyGate } from '../domains/change-lifecycle/verify-gate.js';
 import type { SpecificationTask } from '../domains/specification/types.js';
@@ -85,6 +85,8 @@ import {
   assertTaskChanges,
   candidateRepositories,
   assertCandidateHeads,
+  type ShapeScope,
+  isIncidentalAdvance,
   type TaskScope,
   type TaskCandidate,
 } from '../domains/change-lifecycle/task-flow.js';
@@ -663,10 +665,10 @@ export class WorkflowRuns extends Service {
     );
     if (!takeReview(input.runId, state.stateVersion, lifecycle.currentWork.workId)) {
       resetTaskReads();
-      assertCandidateHeads(
+      await this.checkReviewedHeads(
         lifecycle.scope,
         lifecycle.candidate,
-        await this.taskBinding(state, lifecycle.scope.intent),
+        await this.taskBinding(state, lifecycle.scope.intent, !lifecycle.localArchive),
         specificationRepository(state),
       );
       const planning = await this.observeChangePlanning(state, lifecycle);
@@ -1092,6 +1094,58 @@ export class WorkflowRuns extends Service {
     return { binding, project };
   }
 
+  private async incidentalAdvances(
+    scope: ShapeScope,
+    binding: ExecutionWorkspaceBinding,
+    workspaceId: string | undefined,
+    heads: TaskCandidate['commits'],
+    message: string,
+  ) {
+    if (binding.localDigest !== scope.binding.localDigest) throw new Error(message);
+    const git = this.ctx.executionWorkspace;
+    const changed = candidateRepositories(scope, binding, workspaceId).filter(
+      (r) => !heads.some((c) => c.repositoryId === r.repositoryId && c.head === r.head),
+    );
+    await Promise.all(
+      changed.map(async (repo) => {
+        const base = heads.find((c) => c.repositoryId === repo.repositoryId);
+        if (
+          !base ||
+          !(await git.isAncestor(repo.checkoutPath, base.head, repo.head)) ||
+          !isIncidentalAdvance(
+            scope,
+            repo.repositoryId,
+            await git.commitPaths(repo.checkoutPath, base.head, repo.head),
+          )
+        )
+          throw new Error(message);
+      }),
+    );
+    return changed.map(({ repositoryId, head }) => ({ repositoryId, head }));
+  }
+
+  private async checkReviewedHeads(
+    scope: ShapeScope,
+    candidate: TaskCandidate,
+    binding: ExecutionWorkspaceBinding,
+    workspaceId?: string,
+  ) {
+    const advances = await this.incidentalAdvances(
+      scope,
+      binding,
+      workspaceId,
+      candidate.commits,
+      'Candidate HEAD changed since review',
+    );
+    assertCandidateHeads(
+      scope,
+      candidate,
+      binding,
+      workspaceId,
+      new Set(advances.map((c) => c.repositoryId)),
+    );
+  }
+
   private async advanceShapeDecision(
     state: RunState,
     signal?: AbortSignal,
@@ -1129,17 +1183,14 @@ export class WorkflowRuns extends Service {
       )
         throw new Error('Shape proposal changed');
       resetTaskReads();
-      const binding = await this.taskBinding(latest, scope.intent);
-      if (
-        binding.localDigest !== scope.binding.localDigest ||
-        candidateRepositories(scope, binding, specificationRepository(latest)).some(
-          (repo) =>
-            !scope.binding.repositories.some(
-              (r) => r.repositoryId === repo.repositoryId && r.head === repo.head,
-            ),
-        )
-      )
-        throw new Error('Reconfirm Shape for changed repository or branch');
+      const binding = await this.taskBinding(latest, scope.intent, !current.localArchive);
+      const implementationBases = await this.incidentalAdvances(
+        scope,
+        binding,
+        specificationRepository(latest),
+        scope.binding.repositories,
+        'Reconfirm Shape for changed repository or branch',
+      );
       const { approval, validation, reused } =
         await this.ctx.specificationPlanning.assertCurrentProposal(
           changeId,
@@ -1187,6 +1238,7 @@ export class WorkflowRuns extends Service {
       return {
         observation: {
           kind: 'shape-approved',
+          ...(implementationBases.length ? { implementationBases } : {}),
           requestId,
           proposalDigest,
           inputDigest,
@@ -1223,9 +1275,9 @@ export class WorkflowRuns extends Service {
           if (await git.isCheckoutClean(repo.checkoutPath, project)) return;
           throw new Error('Restore the clean candidate checkout in ' + repo.repositoryId);
         }
-        const base = lifecycle.scope!.binding.repositories.find(
-          (r) => r.repositoryId === repo.repositoryId,
-        )!;
+        const base =
+          lifecycle.implementationBases?.find((c) => c.repositoryId === repo.repositoryId) ??
+          lifecycle.scope!.binding.repositories.find((r) => r.repositoryId === repo.repositoryId)!;
         const workspace = root?.repositoryId === repo.repositoryId;
         const scopes = lifecycle
           .scope!.writeScopes.filter((s) => s.repositoryId === repo.repositoryId)
@@ -1297,9 +1349,10 @@ export class WorkflowRuns extends Service {
     const git = this.ctx.executionWorkspace;
     await Promise.all(
       candidateRepositories(scope, binding, specificationRepository(state)).map(async (repo) => {
-        const base = scope.binding.repositories.find(
-          (item) => item.repositoryId === repo.repositoryId,
-        )!;
+        const base =
+          state.changeLifecycle?.implementationBases?.find(
+            (c) => c.repositoryId === repo.repositoryId,
+          ) ?? scope.binding.repositories.find((item) => item.repositoryId === repo.repositoryId)!;
         if (base.head === repo.head) return;
         if (
           !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId) ||
@@ -1556,7 +1609,7 @@ export class WorkflowRuns extends Service {
         reconcileProjectSnapshots(previous, current).requiresReconciliation
       )
         throw new Error('Missing or changed Shape workspace');
-      assertCandidateHeads(
+      await this.checkReviewedHeads(
         lifecycle.scope,
         lifecycle.candidate,
         observed,
@@ -1898,17 +1951,11 @@ export class WorkflowRuns extends Service {
       if (!reviewOutcomeIsReusable || !execution?.receiptId) {
         throw new Error('Verify Evidence requires a succeeded managed Host review Outcome');
       }
-      if (current.candidate) {
-        assertTaskReviewer(
-          !!current.scope?.requireIndependentReview,
-          current.candidate,
-          execution.hostInvocation?.executor?.runnerId ?? execution.hostInvocation?.host.id,
-        );
-      }
-      if (execution.status === 'outcome') {
-        const validator = this.ctx.lifecycleValidators.resolve(
-          current.currentWork.validatorProfile.id,
-        );
+      const validator =
+        execution.status === 'outcome'
+          ? this.ctx.lifecycleValidators.optional(current.currentWork.validatorProfile.id)
+          : undefined;
+      if (validator) {
         const validation = await validator.validate({
           profileId: current.currentWork.validatorProfile.id,
           work: current.currentWork,
@@ -1937,14 +1984,14 @@ export class WorkflowRuns extends Service {
           input.attemptId
         )
           throw new Error('Expected a current host review without a machine attempt');
-        assertVerificationReview(
-          review,
-          verification.digest,
-          verification.acceptanceCriteria.map((c) => c.acceptanceId),
-          current.candidate.checks,
-        );
-        // The accepted transition already persists the receipt and input binding.
-        if (!execution.receiptId) throw new Error('Missing validated Verify receipt');
+        checkReview({
+          candidate: current.candidate,
+          independent: !!current.scope?.requireIndependentReview,
+          runner: execution.hostInvocation?.executor?.runnerId ?? execution.hostInvocation?.host.id,
+          result: review,
+          digest: verification.digest,
+          criteria: verification.acceptanceCriteria.map((c) => c.acceptanceId),
+        });
         const id = 'review-' + execution.receiptId;
         try {
           const accepted = await this.coordinator.acceptChangeObservation(
@@ -1959,10 +2006,15 @@ export class WorkflowRuns extends Service {
             {
               reobserve: async (latest) => {
                 if (
-                  latest.workExecution?.receiptId !== execution.receiptId ||
+                  !latest.workExecution ||
+                  latest.workExecution.receiptId !== execution.receiptId ||
                   latest.changeLifecycle?.verificationInput?.digest !== verification.digest ||
-                  latest.workExecution?.status !== 'validated' ||
-                  latest.workExecution.validatorId !== work.validatorProfile.id ||
+                  (validator || execution.status === 'validated'
+                    ? latest.workExecution.status !== 'validated' ||
+                      latest.workExecution.validatorId !== work.validatorProfile.id
+                    : latest.workExecution.status !== 'outcome') ||
+                  latest.workExecution.hostInvocation?.invocationId !==
+                    execution.hostInvocation?.invocationId ||
                   canonicalJson(latest.workExecution.hostOutcome?.result) !== canonicalJson(review)
                 )
                   throw new Error('Verify review changed before acceptance');
@@ -2107,13 +2159,19 @@ export class WorkflowRuns extends Service {
           checkWorkspace: (pending) => this.assertTaskFiles(latest, binding, project, pending),
           ...(signal ? { signal } : {}),
         });
-        const bases = current.scope.binding.repositories;
+        const bases = [
+          ...(current.implementationBases ?? []),
+          ...current.scope.binding.repositories,
+        ];
         const changed = candidateRepositories(current.scope, binding, source.repositoryId).flatMap(
           (r) => {
             const base = bases.find((b) => b.repositoryId === r.repositoryId)!;
-            return r.head === base.head
+            const head = current.candidate!.commits.find(
+              (c) => c.repositoryId === r.repositoryId,
+            )!.head;
+            return head === base.head
               ? []
-              : [{ repositoryId: r.repositoryId, head: r.head, remoteTargetOid: base.head }];
+              : [{ repositoryId: r.repositoryId, head, remoteTargetOid: base.head }];
           },
         );
         return {

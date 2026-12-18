@@ -1,6 +1,12 @@
+import { FileRuntimeStore } from '../platform/runtime/file-runtime-store.js';
+import { atomicWriteJson } from '../platform/filesystem/atomic-write.js';
+import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
+import { isIncidentalAdvance } from '../domains/change-lifecycle/task-flow.js';
 import { selectExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
 import { expect, it, vi } from 'vitest';
 import {
+  checkReview,
+  invalidateTaskReads,
   batchWorkTelemetry,
   requestWorkTelemetry,
   withTaskObservation,
@@ -90,4 +96,74 @@ it('keeps unrelated drafts on the current branch only when isolation permits it'
   ])
     expect(selectExecutionIsolation({ ...options, ...conflict }).selection).toBeNull();
   expect(selectExecutionIsolation({ ...options, parallel: true }).selection).toBe('worktree');
+});
+
+it('keeps the Store selection but expires document projections on creation', async () => {
+  const read = vi.fn(() => Promise.resolve(1));
+  await withTaskObservation(async () => {
+    for (const key of ['store', 'spec-document:show']) await readOnce(key, undefined, read);
+    invalidateTaskReads('spec-document:');
+    for (const key of ['store', 'spec-document:show']) await readOnce(key, undefined, read);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+});
+
+it('re-reads atomic state replacements inside the command, preserving isolated projections', async ({
+  onTestFinished,
+}) => {
+  const root = await temporaryDirectory('rp-read-');
+  onTestFinished(() => removeTemporaryDirectory(root));
+  const store = new FileRuntimeStore(root);
+  const id = 'observe-123';
+  const file = store.paths(id).run;
+  await withTaskObservation(async () => {
+    await atomicWriteJson(file, { runId: id, stateVersion: 1 });
+    const first = await store.loadRun(id);
+    first.stateVersion = 4;
+    expect((await store.loadRun(id)).stateVersion).toBe(1);
+    await atomicWriteJson(file, { runId: id, stateVersion: 2 });
+    expect((await store.loadRun(id)).stateVersion).toBe(2);
+  });
+});
+
+it('rechecks runner, review and criteria if they change in a managed handoff', async () => {
+  const input = {
+    candidate: { implementationRunnerId: 'a', checks: [], commits: [], taskIds: [] },
+    independent: true,
+    runner: 'b',
+    digest: 'd',
+    criteria: ['A'],
+    result: {
+      schemaVersion: 1,
+      kind: 'verification-review',
+      inputDigest: 'd',
+      entries: [{ acceptanceId: 'A', status: 'passed', reason: 'observed' }],
+    },
+  };
+  await withTaskObservation(async () => {
+    checkReview(input);
+    checkReview(structuredClone(input));
+    expect(() => checkReview({ ...input, runner: 'a' })).toThrow(/independent/);
+    expect(() => checkReview({ ...input, criteria: ['B'] })).toThrow();
+    input.result.entries = [];
+    expect(() => checkReview(input)).toThrow();
+    await Promise.resolve();
+  });
+});
+
+it('limits incidental advances to documents outside approved paths', () => {
+  const scope = {
+    writeScopes: [{ repositoryId: 'web', paths: ['docs/api/**', 'README.md'] }],
+    constraints: [],
+  };
+  expect(isIncidentalAdvance(scope, 'web', ['docs/usage.md'])).toBe(true);
+  for (const file of [
+    'README.md',
+    'docs/api/demo.md',
+    'docs/build.ts',
+    'src/index.ts',
+    'openspec/specs/x/spec.md',
+    'docs/../a.md',
+  ])
+    expect(isIncidentalAdvance(scope, 'web', [file])).toBe(false);
 });

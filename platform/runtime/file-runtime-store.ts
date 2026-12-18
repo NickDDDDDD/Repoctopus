@@ -1,3 +1,4 @@
+import { hasTaskObservation, readOnce } from '../../services/task-observation.js';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -60,6 +61,7 @@ export async function readTrajectory(file: string): Promise<TrajectoryEvent[]> {
   if (!source.endsWith('\n')) {
     throw new TrajectoryCorruptionError('Trajectory is truncated: missing final newline');
   }
+  const ids = new Set<string>();
   const events: TrajectoryEvent[] = [];
   for (const [index, line] of source.trimEnd().split('\n').entries()) {
     let event: TrajectoryEvent;
@@ -73,9 +75,10 @@ export async function readTrajectory(file: string): Promise<TrajectoryEvent[]> {
         `Trajectory sequence or schema is invalid at line ${index + 1}`,
       );
     }
-    if (events.some((existing) => existing.eventId === event.eventId)) {
+    if (ids.has(event.eventId)) {
       throw new TrajectoryCorruptionError(`Trajectory contains duplicate event: ${event.eventId}`);
     }
+    ids.add(event.eventId);
     events.push(event);
   }
   return events;
@@ -145,6 +148,22 @@ export class FileRuntimeStore {
     );
   }
 
+  // Atomic replacement changes the file identity. Reuse a parsed projection only
+  // for the same revision within one CLI command. Writers always read under lock.
+  private async projection<T>(file: string, load: (path: string) => Promise<T>): Promise<T> {
+    if (!hasTaskObservation()) return load(file);
+    const info = await stat(file, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (!info) return load(file);
+    return readOnce(
+      ['projection', file, info.ino, info.ctimeNs, info.mtimeNs, info.size].join('|'),
+      undefined,
+      () => load(file),
+    );
+  }
+
   private lastVerified?: string;
   private validateInput(state: RunState) {
     const input = state.changeLifecycle?.verificationInput;
@@ -157,28 +176,28 @@ export class FileRuntimeStore {
 
   async loadRun(runId: string): Promise<RunState> {
     await this.recover(runId);
-    const state = await readJson<RunState>(this.paths(runId).run);
+    const state = await this.projection(this.paths(runId).run, readJson<RunState>);
     if (state.status === 'manually_ended') return state;
     this.validateInput(state);
     return state;
   }
 
   async loadWorkflow(runId: string): Promise<WorkflowPackage> {
-    return readJson<WorkflowPackage>(this.paths(runId).workflow);
+    return this.projection(this.paths(runId).workflow, readJson<WorkflowPackage>);
   }
 
   async loadProjectSnapshot(runId: string): Promise<ProjectSnapshot> {
-    return readJson<ProjectSnapshot>(this.paths(runId).projectSnapshot);
+    return this.projection(this.paths(runId).projectSnapshot, readJson<ProjectSnapshot>);
   }
 
   async loadCheckpoint(runId: string): Promise<Checkpoint> {
     await this.recover(runId);
-    return readJson<Checkpoint>(this.paths(runId).checkpoint);
+    return this.projection(this.paths(runId).checkpoint, readJson<Checkpoint>);
   }
 
   async loadTrajectory(runId: string): Promise<TrajectoryEvent[]> {
     await this.recover(runId);
-    return readTrajectory(this.paths(runId).trajectory);
+    return this.projection(this.paths(runId).trajectory, readTrajectory);
   }
 
   async findEvent(runId: string, eventId: string): Promise<TrajectoryEvent | null> {
@@ -217,7 +236,7 @@ export class FileRuntimeStore {
       async (transition) => {
         const [state, workflow, trajectory] = await Promise.all([
           readJson<RunState>(paths.run),
-          readJson<WorkflowPackage>(paths.workflow),
+          this.loadWorkflow(runId),
           readTrajectory(paths.trajectory),
         ]);
         if (state.status === 'manually_ended') throw new Error('Manually ended Run is immutable');

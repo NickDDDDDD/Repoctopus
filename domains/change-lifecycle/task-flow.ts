@@ -126,7 +126,11 @@ export type TaskObservation =
       scope: ShapeScope;
       tasks: readonly SpecificationTask[];
     })
-  | (Proposal & { kind: 'shape-approved'; evidenceIds: readonly string[] })
+  | (Proposal & {
+      kind: 'shape-approved';
+      evidenceIds: readonly string[];
+      implementationBases?: TaskCandidate['commits'];
+    })
   | { kind: 'shape-revision'; expectedRevision: number; reason: string }
   | {
       kind: 'tasks-submitted';
@@ -210,11 +214,28 @@ export function candidateRepositories(
   );
 }
 
+// Only an additive history advance with no executable or declared change
+// may retain approval. Unknown paths and rewrites always require review.
+export function isIncidentalAdvance(
+  scope: TaskScope,
+  repositoryId: string,
+  files: readonly string[],
+) {
+  const scopes = scope.writeScopes.filter((w) => w.repositoryId === repositoryId);
+  return files.every(
+    (file) =>
+      /^(?:README(?:[.-][a-zA-Z0-9_-]+)?|docs\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+)\.md$/u.test(
+        file,
+      ) && !scopes.some((w) => w.paths.some((pattern) => runtimeWritePathMatches(pattern, file))),
+  );
+}
+
 export function assertCandidateHeads(
   scope: ShapeScope,
   candidate: TaskCandidate,
   binding: ExecutionWorkspaceBinding,
   workspaceId?: string,
+  incidental: ReadonlySet<string> = new Set(),
 ) {
   if (binding.localDigest !== scope.binding.localDigest)
     throw new Error('Candidate changed the approved checkout, branch or isolation');
@@ -226,7 +247,12 @@ export function assertCandidateHeads(
     !Array.isArray(candidate.commits) ||
     new Set(commits.map((c) => c.repositoryId)).size !== commits.length ||
     relevant.some(
-      (repo) => !commits.some((c) => c.repositoryId === repo.repositoryId && c.head === repo.head),
+      (repo) =>
+        !commits.some(
+          (c) =>
+            c.repositoryId === repo.repositoryId &&
+            (c.head === repo.head || incidental.has(repo.repositoryId)),
+        ),
     ) ||
     commits.some(
       (c) =>
@@ -269,6 +295,7 @@ export function reduceTasks(
       const { scope, tasks, requestId, proposalDigest, inputDigest } = observation;
       const pending = next('shape', 'waiting');
       delete pending.rework;
+      delete pending.implementationBases;
       delete pending.workspaceIntent;
       delete pending.planningDigest;
       return {
@@ -301,6 +328,9 @@ export function reduceTasks(
         throw new Error('Shape approval does not match the pending proposal');
       return {
         ...next('build'),
+        ...(observation.implementationBases?.length
+          ? { implementationBases: observation.implementationBases }
+          : {}),
         workspaceIntent: current.scope.intent,
         planningDigest: wait.inputDigest,
       };
@@ -315,6 +345,7 @@ export function reduceTasks(
       const revised = next('shape');
       delete revised.legacyHandoff;
       delete revised.scope;
+      delete revised.implementationBases;
       delete revised.workspaceIntent;
       delete revised.planningDigest;
       delete revised.verificationInput;
@@ -341,12 +372,7 @@ export function reduceTasks(
         throw new Error('Tasks require Verifier review');
       assertVerificationBinding(verificationInput);
       const tasks = completedTasks(current.tasks, candidate);
-      assertCandidateChecks(
-        tasks,
-        candidate,
-        current.rework?.reusableChecks,
-        current.scope.requireIndependentReview,
-      );
+      assertCandidateChecks(tasks, candidate, current.scope.requireIndependentReview);
       const approved = approvedAcceptanceSet(tasks);
       if (
         verificationInput.candidateDigest !== evidenceInputDigest(candidate) ||

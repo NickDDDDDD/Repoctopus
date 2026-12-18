@@ -86,12 +86,10 @@ export function assertTaskReviewer(required: boolean, candidate: TaskCandidate, 
 export function assertCandidateChecks(
   tasks: readonly SpecificationTask[],
   candidate: TaskCandidate,
-  reusable: readonly CandidateCheck[] = [],
   independent = false,
 ) {
   const { acceptanceCriteria } = approvedAcceptanceSet(tasks);
   const approved = new Set<string>(acceptanceCriteria.map((c) => c.acceptanceId));
-  const names = new Set<string>();
   const errors: string[] = [];
   const checks: readonly CandidateCheck[] = Array.isArray(candidate.checks) ? candidate.checks : [];
   if (
@@ -104,11 +102,10 @@ export function assertCandidateChecks(
     errors.push('Provide an actual candidate summary');
   for (const [index, check] of checks.entries()) {
     const path = 'candidate.checks[' + index + ']';
-    if (!text(check?.name) || check.name.length > 512 || names.has(check.name)) {
-      errors.push(path + ' requires a unique check name (max 512 characters)');
+    if (!text(check?.name) || check.name.length > 512) {
+      errors.push(path + ' requires a check name (max 512 characters)');
       continue;
     }
-    names.add(check.name);
     if (
       !['passed', 'failed', 'unknown', 'not-run', 'timeout'].includes(check.result) ||
       (check.note !== undefined && !text(check.note))
@@ -122,12 +119,8 @@ export function assertCandidateChecks(
       errors.push(path + ' requires unique approved acceptanceIds');
       continue;
     }
-    if (check.reuseReason !== undefined) {
-      const prior = reusable.find((item) => item.name === check.name);
-      // The verifier assesses applicability, including any change in coverage or explanation.
-      if (!text(check.reuseReason) || !prior || check.result !== prior.result)
-        errors.push(path + ' requires the original check result and reuseReason');
-    }
+    if (check.reuseReason !== undefined && !text(check.reuseReason))
+      errors.push(path + ' requires a valid reuseReason if supplied');
   }
   if (errors.length) throw new Error(errors.join('. '));
 }

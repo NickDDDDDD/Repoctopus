@@ -49,9 +49,9 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 
 获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
-审批时若标准布局的四份文档、元数据、规格预检和 Store 身份仍匹配，复用 Shape 的严格检查结果。Build 和 Verify 在本地读取已批准的四份文档。换行符和围栏代码块外的多余空行不会撤销审批。内容变化或布局无法识别时调用 OpenSpec 核对。审批和归档仍检查实际文档。仓库映射、插件、技能和验收权限变更需要重新确认。资源并发、日志上限、保留天数和遥测地址可以调整。
+审批时若标准布局的四份文档、元数据、规格预检和 Store 身份仍匹配，复用 Shape 的严格检查结果。Build 和 Verify 在本地读取已批准的四份文档。换行符和围栏代码块外的多余空行不会撤销审批。内容变化或布局无法识别时调用 OpenSpec 核对。审批和归档仍检查实际文档。审批前和提交候选后，若分支只向前增加空提交或写入范围之外的普通说明文档改动（根 README、docs 下的 Markdown），系统保留原审批或验收。修改已授权路径、代码、规格或改写历史仍需重新核对。仓库映射、插件、技能和验收权限变更需要重新确认。资源并发、日志上限、保留天数和遥测地址可以调整。
 
-使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对候选涉及的文件、祖先和路径。当前目录可以保留无关的已暂存、未暂存和未跟踪文件。候选涉及的文件、明确声明的路径或目录、受影响的正式规格和 OpenSpec 配置如有待提交修改，先提交或隔离。当前 Change 中仅有上文所述的排版调整可以保留。全仓 `**` 授权以实际候选改动判定重叠。切换新分支前仍须使用干净目录。独立复核需填真实的 implementationRunnerId。复用检查时从 rework.reusableChecks 选择原始记录，保留名称与真实结果并填写 reuseReason。Verifier 根据当前实现重新判断适用性与覆盖范围，必要时补测。
+使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对候选涉及的文件、祖先和路径。当前目录可以保留无关的已暂存、未暂存和未跟踪文件。候选涉及的文件、明确声明的路径或目录、受影响的正式规格和 OpenSpec 配置如有待提交修改，先提交或隔离。当前 Change 中仅有上文所述的排版调整可以保留。全仓 `**` 授权以实际候选改动判定重叠。切换新分支前仍须使用干净目录。独立复核需填真实的 implementationRunnerId。重做时可参考 rework.reusableChecks，用 reuseReason 说明复用理由。检查可以同名，说明可省略。请报告真实结果。Verifier 根据当前实现重新判断适用性与覆盖范围，必要时补测。
 
 例如，搜索检查确实覆盖前两项时，可以把两行合并为一条。
 

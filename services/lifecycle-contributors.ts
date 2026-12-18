@@ -49,7 +49,9 @@ export class LifecycleDefinitions extends Service {
   current(): LifecycleDefinitionContributor {
     const contributors = this.registry.list();
     if (contributors.length !== 1) {
-      throw new Error(`Exactly one Lifecycle Definition Contributor is required; found ${contributors.length}`);
+      throw new Error(
+        `Exactly one Lifecycle Definition Contributor is required; found ${contributors.length}`,
+      );
     }
     return contributors[0]!;
   }
@@ -71,11 +73,20 @@ export class LifecycleValidators extends Service {
   }
 
   resolve(profileId: string): LifecycleValidatorContributor {
+    const extension = this.optional(profileId);
+    if (!extension)
+      throw new Error(`Validator profile ${profileId} must resolve exactly once; found 0`);
+    return extension;
+  }
+
+  optional(profileId: string): LifecycleValidatorContributor | undefined {
     const matches = this.registry.list().filter((entry) => entry.profiles.includes(profileId));
-    if (matches.length !== 1) {
-      throw new Error(`Validator profile ${profileId} must resolve exactly once; found ${matches.length}`);
+    if (matches.length > 1) {
+      throw new Error(
+        `Validator profile ${profileId} must resolve exactly once; found ${matches.length}`,
+      );
     }
-    return matches[0]!;
+    return matches[0];
   }
 
   snapshot() {

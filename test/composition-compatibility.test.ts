@@ -202,14 +202,6 @@ describe('composition compatibility', () => {
         },
       ],
       [
-        'lifecycle-validator-builtin',
-        {
-          codeDigest: 'sha256:23443ba7521fd4eb71ee6d7f24cd6c56c14e9d5a9fe45a20321606dcbbae7658',
-          descriptorDigest:
-            'sha256:24b5ca587fd1daca92e7a2c78c66d7b714a977791341c5ec03bbf9bc38643865',
-        },
-      ],
-      [
         'lifecycle-extension-builtin',
         {
           codeDigest: 'sha256:c9d53821a48860893e6867fedd26a1c109dd22dabd6a28e687b3b6bca9cfc470',

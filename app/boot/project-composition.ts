@@ -201,7 +201,6 @@ function projectSelections(
     { id: 'lifecycle-definition-service' },
     { id: 'lifecycle-definition-builtin' },
     { id: 'lifecycle-validator-service' },
-    { id: 'lifecycle-validator-builtin' },
     { id: 'lifecycle-extension-service' },
     { id: 'lifecycle-extension-builtin' },
     { id: 'action-manual' },

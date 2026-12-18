@@ -121,7 +121,7 @@
       "sourceSha256": "4be3a8f4142b27e07093cff1757876a80a344dd6f664a38775069244b89f4ec4",
       "disposition": "source-modified",
       "target": "plugins/skill/file-skill-provider.ts",
-      "targetSha256": "6ae5ba40e0c3609ec5fd0a6e51ecfb36db1e70354c7fafcddb00b02dc7cbbcc8"
+      "targetSha256": "bf0808073b918526b0d5d4a7ca03864519202892bbebcf86f8c12e2d0c3093f1"
     },
     {
       "id": "webhook-runtime",

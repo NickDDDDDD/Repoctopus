@@ -2116,7 +2116,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run status') return runStatus(parsed);
   if (command === 'run next') return withTaskObservation(() => runNext(parsed));
   if (command === 'run verify') return runVerify(parsed);
-  if (command === 'run archive') return runArchive(parsed);
+  if (command === 'run archive') return withTaskObservation(() => runArchive(parsed));
   if (command === 'run decide') return withTaskObservation(() => runDecide(parsed));
   if (command === 'run decision') return runDecision(parsed);
   if (command === 'run present') return runDecision(parsed, true);

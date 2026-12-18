@@ -1,3 +1,4 @@
+import { readOnce } from '../../services/task-observation.js';
 import { access, readdir, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -98,7 +99,11 @@ export class FileSkillProvider implements SkillProvider {
 
     const candidates: SkillCandidate[] = [];
     for (const root of this.roots) {
-      for (const candidate of await this.discoverRoot(root, options.signal)) {
+      for (const candidate of await readOnce(
+        JSON.stringify(['skill-root', this.name, root]),
+        options.signal,
+        () => this.discoverRoot(root, options.signal),
+      )) {
         candidates.push(candidate);
       }
     }
@@ -228,10 +233,11 @@ export class FileSkillProvider implements SkillProvider {
   }
 }
 
-async function parseSkillFile(
-  file: string,
-  signal?: AbortSignal,
-): Promise<ParsedSkill | undefined> {
+function parseSkillFile(file: string, signal?: AbortSignal) {
+  return readOnce('skill-file:' + file, signal, () => readSkillFile(file, signal));
+}
+
+async function readSkillFile(file: string, signal?: AbortSignal): Promise<ParsedSkill | undefined> {
   signal?.throwIfAborted();
   let resolved: string;
   let raw: string;

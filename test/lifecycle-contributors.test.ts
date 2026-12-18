@@ -10,7 +10,6 @@ import {
 } from '../domains/change-lifecycle/contributors.js';
 import builtinDefinition from '../plugins/lifecycle/builtin-definition-contributor.js';
 import builtinExtension from '../plugins/lifecycle/builtin-extension-contributor.js';
-import builtinValidators from '../plugins/lifecycle/builtin-validator-contributor.js';
 import {
   LifecycleDefinitions,
   LifecycleExtensions,
@@ -26,11 +25,20 @@ describe('lifecycle Cordis Contributors', () => {
       context.plugin(LifecycleExtensions),
     ];
     await Promise.all(services);
-    const contributors = [
-      context.plugin(builtinDefinition),
-      context.plugin(builtinValidators),
-      context.plugin(builtinExtension),
-    ];
+    expect(context.lifecycleValidators.optional('verify.evidence-gate')).toBeUndefined();
+    const disposeValidator = context.lifecycleValidators.register({
+      identity: lifecycleContributorIdentity({
+        kind: 'validator',
+        id: 'team.fixture',
+        version: '1.0.0',
+        codeDigest: `sha256:${'0'.repeat(64)}`,
+        configDigest: `sha256:${'1'.repeat(64)}`,
+        compatibleWith: ['5.0.0'],
+      }),
+      profiles: ['verify.evidence-gate'],
+      validate: () => Promise.resolve({ accepted: true, diagnostic: 'fixture' }),
+    });
+    const contributors = [context.plugin(builtinDefinition), context.plugin(builtinExtension)];
     await Promise.all(contributors);
 
     expect(context.lifecycleDefinitions.current().definition.id).toBe(
@@ -56,6 +64,7 @@ describe('lifecycle Cordis Contributors', () => {
       expect(snapshot.contributors).toHaveLength(1);
     }
 
+    disposeValidator();
     await Promise.all(contributors.map((fiber) => fiber.dispose()));
     expect(() => context.lifecycleDefinitions.current()).toThrow(/found 0/u);
     expect(() => context.lifecycleValidators.resolve('verify.evidence-gate')).toThrow(/found 0/u);

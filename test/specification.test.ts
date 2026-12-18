@@ -213,6 +213,14 @@ describe('Specification authority', () => {
       await writeFile(file, original.replace(/\r?\n/gu, '\r\n') + '\r\n\r\n');
       const calls = vi.spyOn(process, 'execute');
       expect(await spec.matchesApprovedPlan!(approval)).toBe(true);
+      const canonical = path.join(workspace, 'openspec/specs/demo/spec.md');
+      const before = await readFile(canonical, 'utf8');
+      await writeFile(
+        canonical,
+        before.replace('preserve existing behavior', 'change existing behavior'),
+      );
+      expect(await spec.canReuseProposal!(approval)).toBe(false);
+      await writeFile(canonical, before);
       expect(await spec.canReuseProposal!(approval)).toBe(true);
       expect(
         await spec.canReuseProposal!({ ...approval, validationDigest: `sha256:${'0'.repeat(64)}` }),

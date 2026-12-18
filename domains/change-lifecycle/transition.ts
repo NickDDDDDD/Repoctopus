@@ -248,6 +248,8 @@ export interface ChangeLifecycleState {
     strategyDigest: `sha256:${string}`;
     archiveReview?: { id: string; report: ArtifactRef };
   };
+  /** Commits already present at approval, outside the proposal's write scope. */
+  implementationBases?: TaskCandidate['commits'];
   scope?: ShapeScope;
   candidate?: TaskCandidate;
   rework?: TaskRework;
