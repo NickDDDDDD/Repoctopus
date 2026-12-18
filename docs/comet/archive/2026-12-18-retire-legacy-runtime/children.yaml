@@ -1,0 +1,8 @@
+schema: comet.native.children.v2
+children:
+  - name: current-eval
+    depends_on: []
+    covers: [A6]
+  - name: single-runtime
+    depends_on: [current-eval]
+    covers: [A1, A2, A3, A4, A5]
