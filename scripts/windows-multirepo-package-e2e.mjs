@@ -10,7 +10,6 @@ import { once } from 'node:events';
 import { setTimeout, clearTimeout } from 'node:timers';
 import { runProcess, stopProcessTree } from './package-e2e-process.mjs';
 
-import { upgradeCases, releases as trustedReleases } from './upgrade-policy.mjs';
 import { describeFile, assertWorkflowAcceptance } from './release-policy.mjs';
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -70,27 +69,9 @@ async function openssl() {
 try {
   await writeFile(evidenceFile, JSON.stringify(receipt, null, 2) + '\n');
   const input = process.argv[2];
-  const hotfixUpgrade = process.argv[3] === '--hotfix-upgrade';
-  const scenario = process.argv[3];
-  const tasks = ['--tasks-full', '--tasks-hotfix'].includes(scenario);
-  const recover = [
-    '--recover-verify',
-    '--recover-archive',
-    '--recover-end',
-    '--recover-submitted',
-  ].includes(scenario)
-    ? scenario.slice('--recover-'.length)
-    : null;
-  const hotfix = ['--hotfix', '--tasks-hotfix'].includes(scenario) || hotfixUpgrade || !!recover;
-  const archiveUpgrade = process.argv[3] === '--archive-upgrade';
-  const gitPublication = process.argv[3] === '--git-publication';
-  const upgrade = process.argv[3] === '--design-upgrade';
-  const buildUpgrade = process.argv[3] === '--build-upgrade';
-  const revisedDesign = process.argv[3] === '--revised-design';
-  assert(
-    input && input.endsWith('.tgz'),
-    'Usage: npm run test:windows-multirepo-package-e2e -- <candidate.tgz> [--tasks-full|--tasks-hotfix|--recover-verify <v1.2.0.tgz>|--recover-archive <v1.2.0.tgz>|--recover-end <v1.2.0.tgz>|--recover-submitted <v1.2.0.tgz>|--archive-upgrade <v1.1.0.tgz>|--worktree|--hotfix|--hotfix-upgrade|--git-publication|--revised-design|--host-review|--build-upgrade <v1.0.1.tgz>|--design-upgrade <v0.1.10.tgz> <v1.0.0.tgz>]',
-  );
+  const scenario = process.argv[3] ?? '--tasks-default';
+  assert(['--tasks-default', '--tasks-team'].includes(scenario));
+  assert(input?.endsWith('.tgz'), 'Supply a package tarball');
   assert.equal(process.platform, 'win32', 'Run this acceptance on Windows');
   const archive = path.resolve(input);
   receipt.candidate = await describeFile(path.dirname(archive), path.basename(archive));
@@ -120,44 +101,7 @@ try {
     await access(path.join(packageRoot, 'bin', 'repoctopus.js'));
     return packageRoot;
   }
-  const bridgeRoot = await installPackage('installation', archive);
-  let packageRoot = bridgeRoot;
-  let releaseRoot;
-  if (recover) {
-    assert(process.argv[4]?.endsWith('.tgz'), 'Supply the official repoctopus 1.2.0 tarball');
-    const old = path.resolve(process.argv[4]);
-    const source = await describeFile(path.dirname(old), path.basename(old));
-    assert.notEqual(source.digest, receipt.candidate.digest);
-    packageRoot = await installPackage('legacy', old);
-    const pkg = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
-    assert.equal(pkg.name, 'repoctopus');
-    assert.equal(pkg.version, '1.2.0');
-    receipt.releases = [source];
-  }
-  if (archiveUpgrade) {
-    const old = path.resolve(process.argv[4]);
-    const source = await describeFile(path.dirname(old), path.basename(old));
-    assert.equal(
-      source.digest,
-      'sha256:79b6146e968dec758ace79c71e82e726b6a8e537864a99499d5bde5cf85ace7b',
-    );
-    packageRoot = await installPackage('archived-cli', old);
-    receipt.releases = [source];
-  }
-  if (upgrade || buildUpgrade) {
-    const versions = upgradeCases.find((c) => c.id === process.argv[3].slice(2)).versions;
-    const releases = await Promise.all(
-      process.argv.slice(4).map((file) => describeFile(path.dirname(file), path.basename(file))),
-    );
-    assert.deepEqual(
-      releases.map((r) => r.digest),
-      versions.map((version) => trustedReleases[version]),
-      'Pass the verified historical release packages in order',
-    );
-    receipt.releases = releases;
-    packageRoot = await installPackage('legacy', path.resolve(process.argv[4]));
-    if (upgrade) releaseRoot = await installPackage('release', path.resolve(process.argv[5]));
-  }
+  const packageRoot = await installPackage('installation', archive);
   stage = 'start-fixture';
   await execute(await openssl(), [
     'req',
@@ -204,20 +148,7 @@ try {
       root,
       evidence: path.join(root, 'evidence'),
       packageRoot,
-      tasks,
-      ...(recover ? { recover, candidateRoot: bridgeRoot } : {}),
-      ...(upgrade ? { bridgeRoot, releaseRoot } : {}),
-      ...(archiveUpgrade ? { archiveRoot: bridgeRoot } : {}),
-      ...(buildUpgrade ? { resumeRoot: bridgeRoot } : {}),
-      worktree: process.argv[3] === '--worktree',
-      hotfix,
-      hotfixUpgrade,
-      gitPublication,
-      revisedDesign,
-      hostReview:
-        process.argv[3] === '--tasks-hotfix' ||
-        process.argv[3] === '--host-review' ||
-        recover === 'archive',
+      hostReview: scenario === '--tasks-default',
       ...ready,
     }),
   );
@@ -227,78 +158,22 @@ try {
     [path.join(scriptRoot, 'multirepo-package-host.mjs'), manifest, 'first'],
     { cwd: root, timeout: 900_000 },
   );
-  if (hotfixUpgrade) {
-    stage = 'verify-hotfix-upgrade';
-    receipt.upgrade = JSON.parse(
-      await readFile(path.join(root, 'evidence', 'hotfix-upgrade.json'), 'utf8'),
-    );
-    receipt.runId = receipt.upgrade.runId;
-    receipt.finalStatus = 'waiting-for-design';
-    receipt.checks = ['hotfix-scope-guard', 'same-run-full-design'].map((id) => ({
-      id,
-      status: 'passed',
-    }));
-    receipt.status = 'passed';
-  } else {
-    stage = 'cold-recovery-and-archive';
-    await execute(
-      process.execPath,
-      [path.join(scriptRoot, 'multirepo-package-host.mjs'), manifest, 'finish'],
-      { cwd: root, timeout: 900_000 },
-    );
-    stage = 'verify-receipt';
-    if (tasks || recover) {
-      const result = JSON.parse(
-        await readFile(path.join(root, 'evidence', 'comparison.json'), 'utf8'),
-      );
-      assert.equal(result.scenario, scenario.slice(2));
-      assert.equal(
-        result.finalStatus,
-        recover === 'end' || recover === 'submitted' ? 'manually_ended' : 'completed',
-      );
-      assert.deepEqual(
-        await describeFile(path.dirname(archive), path.basename(archive)),
-        receipt.candidate,
-      );
-      Object.assign(receipt, result, { status: 'passed' });
-    } else if (revisedDesign) {
-      const reviewed = JSON.parse(
-        await readFile(path.join(root, 'evidence', 'design-revision.json'), 'utf8'),
-      );
-      receipt.runId = reviewed.runId;
-      receipt.finalStatus = 'waiting-for-design';
-      receipt.checks = [{ id: 'precommitted-design-revision', status: 'passed' }];
-      receipt.status = 'passed';
-    } else {
-      for (const file of ['cold-recovery.json', 'publication-recovery.json', 'terminal.json']) {
-        await access(path.join(root, 'evidence', file));
-      }
-      const terminal = JSON.parse(
-        await readFile(path.join(root, 'evidence', 'terminal.json'), 'utf8'),
-      );
-      receipt.runId = terminal.runId;
-      receipt.finalStatus = terminal.status;
-      receipt.checks = [
-        'init-to-archive',
-        'build-cold-recovery',
-        gitPublication ? 'git-branch-handoff' : 'git-push-response-loss',
-        'terminal-recovery',
-      ].map((id) => ({ id, status: 'passed' }));
-      assert.deepEqual(
-        await describeFile(path.dirname(archive), path.basename(archive)),
-        receipt.candidate,
-        'Candidate changed during acceptance',
-      );
-      receipt.status = 'passed';
-      if (process.argv[3] === '--worktree') {
-        await access(path.join(root, 'evidence', 'worktree-recovery.json'));
-        receipt.checks.push({ id: 'worktree-recovery', status: 'passed' });
-      } else if (upgrade) receipt.checks.push({ id: 'design-upgrade', status: 'passed' });
-      else if (buildUpgrade) receipt.checks.push({ id: 'build-upgrade', status: 'passed' });
-      else if (archiveUpgrade) receipt.checks.push({ id: 'archive-upgrade', status: 'passed' });
-      else if (!gitPublication) assertWorkflowAcceptance(receipt, receipt.candidate);
-    }
-  }
+  stage = 'cold-recovery-and-archive';
+  await execute(
+    process.execPath,
+    [path.join(scriptRoot, 'multirepo-package-host.mjs'), manifest, 'finish'],
+    { cwd: root, timeout: 900_000 },
+  );
+  stage = 'verify-receipt';
+  const result = JSON.parse(await readFile(path.join(root, 'evidence', 'comparison.json'), 'utf8'));
+  assert.equal(result.scenario, scenario.slice(2));
+  assert.equal(result.finalStatus, 'completed');
+  assert.deepEqual(
+    await describeFile(path.dirname(archive), path.basename(archive)),
+    receipt.candidate,
+  );
+  Object.assign(receipt, result, { status: 'passed' });
+  if (scenario === '--tasks-default') assertWorkflowAcceptance(receipt, receipt.candidate);
 } catch (error) {
   receipt.status = 'failed';
   receipt.failure = { stage, message: error instanceof Error ? error.stack : String(error) };

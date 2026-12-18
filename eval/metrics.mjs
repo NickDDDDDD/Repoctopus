@@ -24,8 +24,6 @@ export function harness() {
     'controls.mjs',
     'collector.mjs',
     '../scripts/multirepo-package-server.mjs',
-    '../scripts/interrupt-design-submission.mjs',
-    '../scripts/upgrade-policy.mjs',
     ...[
       'windows-multirepo-package-e2e',
       'multirepo-package-host',
@@ -70,8 +68,7 @@ export function median(xs) {
   return (a[Math.floor(a.length / 2)] + a[Math.floor((a.length - 1) / 2)]) / 2;
 }
 export function sample(plan, id, dir) {
-  const [scenario, , , , agent] = cases[id],
-    recovery = scenario.startsWith('recover-');
+  const [scenario, , , , agent] = cases[id];
   const file = (name) => path.join(dir, name);
   const raw = {};
   for (const name of fs.readdirSync(dir).sort()) {
@@ -80,29 +77,22 @@ export function sample(plan, id, dir) {
   }
   const { exit } = read(file('execution.json'));
   const r = raw['receipt.json'] ? read(file('receipt.json')) : {};
-  const legacy = id === 'legacy';
   const m = r.measurement;
   const ok = exit === 0 && r.status === 'passed';
-  const end = ['end', 'submitted'].includes(id);
   const grade = {
     package: r.candidate?.digest === plan.candidate.digest,
-    scenario: legacy
-      ? r.checks?.some((x) => x.id === 'terminal-recovery') === true
-      : r.scenario === scenario,
-    workflow: r.finalStatus === (end ? 'manually_ended' : 'completed') && !!r.runId,
+    scenario: r.scenario === scenario,
+    workflow: r.finalStatus === 'completed' && !!r.runId,
     checks:
       Array.isArray(r.checks) &&
       r.checks.length > 0 &&
       r.checks.every((x) => x.status === 'passed'),
-    target: legacy
-      ? r.checks?.some((x) => x.id === 'git-push-response-loss') === true
-      : recovery
-        ? r.releases?.[0]?.digest === plan.legacy
-        : m?.throughLocalArchive === true &&
-          m.cliCalls === 6 &&
-          m.failedCliCalls === 0 &&
-          r.archiveHostClaims === 0 &&
-          r.checks?.some((x) => x.id === 'local-archive'),
+    target:
+      m?.throughLocalArchive === true &&
+      m.cliCalls === 6 &&
+      m.failedCliCalls === 0 &&
+      r.archiveHostClaims === 0 &&
+      r.checks?.some((x) => x.id === 'local-archive'),
   };
   const t = r.archiveMetrics;
   let tokens = null,
@@ -145,7 +135,7 @@ export function sample(plan, id, dir) {
     metrics: {
       ...control,
       estimatedCost,
-      wallMs: legacy || recovery ? r.durationMs : (m?.wallMs ?? null),
+      wallMs: m?.wallMs ?? null,
       cli: m?.cliCalls ?? (trace.length || null),
       diagnostics: m?.diagnosticCalls ?? null,
       git: m ? sum('git') : control.allGit,
@@ -183,14 +173,7 @@ export function summarize(plan, samples) {
     );
     return {
       id,
-      kind:
-        id === 'legacy'
-          ? 'legacy'
-          : cases[id][4]
-            ? 'codex'
-            : cases[id][0].startsWith('recover-')
-              ? 'recovery'
-              : 'fixture',
+      kind: cases[id][4] ? 'codex' : 'fixture',
       passed: successes.length,
       n: group.length,
       ...score(group.length, successes.length),
@@ -206,7 +189,7 @@ export function summarize(plan, samples) {
   };
 }
 export function compare(base, candidate) {
-  for (const k of ['harness', 'environment', 'count', 'legacy', 'model', 'ids', 'prices'])
+  for (const k of ['harness', 'environment', 'count', 'model', 'ids', 'prices'])
     assert.deepEqual(base.plan[k], candidate.plan[k], '不可比 ' + k);
   return candidate.rows.map((row, i) => {
     const old = base.rows[i];

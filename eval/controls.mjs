@@ -50,14 +50,6 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
           : !rows('verify-commands.jsonl').length;
       grade.archive =
         json('transitions.json')?.filter((x) => x === 'archive.completed').length === 1;
-    } else if (id !== 'legacy') {
-      const expected = {
-        submitted: 'submitted-settled-once',
-        verify: 'recover-verify',
-        archive: 'recover-archive',
-        end: 'archive-blocked-no-publication',
-      };
-      grade.recovery = r.checks.some((x) => x.id === expected[id]);
     }
   }
   const modelCalls = ['builder', 'reviewer']

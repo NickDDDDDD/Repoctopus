@@ -121,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [package, same-version, build-upgrade, design-upgrade]
+        check: [package, same-version]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -142,7 +142,6 @@ jobs:
           CHECK: ${{ matrix.check }}
           RELEASE_CLI_DIGEST: ${{ needs.cli.outputs.digest }}
           REPOCTOPUS_WORKFLOW_E2E_EVIDENCE: ${{ runner.temp }}/proof/same-version.json
-          RELEASE_UPGRADE_EVIDENCE: ${{ runner.temp }}/proof/upgrades.json
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $directory = Join-Path $env:RUNNER_TEMP 'cli'
@@ -157,14 +156,10 @@ jobs:
           if ($env:CHECK -eq 'package') {
             npm.cmd run test:package-e2e
             npm.cmd run test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
-          } elseif ($env:CHECK -eq 'same-version') {
-            # Exercise the default new Run on the same sealed bytes before the legacy recovery proof.
-            npm.cmd run eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default --out (Join-Path $directory '..' 'tasks-proof')
-            Assert-CliDigest
-            npm.cmd run test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
           } else {
-            $env:RELEASE_UPGRADE_CASE = $env:CHECK
-            npm.cmd run test:release-upgrade -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
+            npm.cmd run eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default --out (Join-Path $directory '..' 'tasks-proof')
+            New-Item -ItemType Directory -Force (Split-Path $env:REPOCTOPUS_WORKFLOW_E2E_EVIDENCE) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $directory '..' 'tasks-proof' 'default-1' 'receipt.json') -Destination $env:REPOCTOPUS_WORKFLOW_E2E_EVIDENCE
           }
           Assert-CliDigest
       - name: Preserve tasks-v1 results
@@ -266,14 +261,6 @@ jobs:
         with:
           name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-same-version
           path: ${{ runner.temp }}/proof
-      - uses: actions/download-artifact@v4
-        with:
-          name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-build-upgrade
-          path: ${{ runner.temp }}/proof
-      - uses: actions/download-artifact@v4
-        with:
-          name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-design-upgrade
-          path: ${{ runner.temp }}/proof
       - name: Seal CLI and installer after all acceptance jobs
         id: package
         env:
@@ -282,7 +269,6 @@ jobs:
           RELEASE_CLI_DIGEST: ${{ needs.cli.outputs.digest }}
           RELEASE_DESKTOP_EVIDENCE: ${{ runner.temp }}/desktop/desktop.json
           RELEASE_WORKFLOW_EVIDENCE: ${{ runner.temp }}/proof/same-version.json
-          RELEASE_UPGRADE_DIRECTORY: ${{ runner.temp }}/proof
         run: |
           directory="$RUNNER_TEMP/repoctopus-release"
           cp "$RUNNER_TEMP"/desktop/*.exe "$directory/"

@@ -19,12 +19,7 @@ export function releaseIsPrerelease(version) {
 }
 
 export function assertWorkflowAcceptance(evidence, candidate) {
-  const required = [
-    'init-to-archive',
-    'build-cold-recovery',
-    'git-push-response-loss',
-    'terminal-recovery',
-  ];
+  const required = ['tasks-default', 'cold-recovery', 'host-review', 'local-archive'];
   if (
     evidence?.kind !== 'WindowsMultirepoPackageE2E' ||
     evidence.status !== 'passed' ||

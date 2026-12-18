@@ -57,7 +57,7 @@ test('quality first, conflicting costs and unavailable dimensions', () => {
 });
 test('different models, harnesses, matrixes and missing runs rejected', () => {
   const a = experiment(3, 200);
-  for (const key of ['model', 'harness', 'environment', 'ids', 'count', 'legacy'])
+  for (const key of ['model', 'harness', 'environment', 'ids', 'count'])
     assert.throws(() => compare(a, { ...a, plan: { ...a.plan, [key]: 'other' } }));
   assert.throws(() => summarize(plan, a.samples.slice(1)));
 });
@@ -82,7 +82,7 @@ test('verify reloads input files, rejects forged results, stale packages and mis
   save(path.join(d, 'execution.json'), { exit: 0 });
   const r = {
     status: 'passed',
-    scenario: 'tasks-hotfix',
+    scenario: 'tasks-default',
     candidate: p.candidate,
     finalStatus: 'completed',
     runId: 'id',

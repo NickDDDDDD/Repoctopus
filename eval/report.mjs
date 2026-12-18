@@ -156,7 +156,7 @@ export function report(dir, r) {
  <b>REPOCTOPUS / 工作流质量</b><h1>${title} · ${r.samples.filter((s) => s.passed).length} / ${r.samples.length} 通过</h1>
  <p>${r.baseline ? '基线 ' + esc(r.baseline.name) + ' · ' + esc(r.baseline.digest) : '单版本观察'} · k = ${r.plan.count} · ${esc(r.plan.model ?? '脚本')} · ${esc(r.plan.environment.node)}</p>
  ${comparisons}<article><table><thead><tr>${header.map((x) => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></article>
- <aside>${fails.join('<br>')}</aside><p>每项取成功样本中位数。破折号表示未测。新流程统计启动至首次本地归档的 CLI 及直接子进程。历史场景按驱动全程计时，包含安装。失败调用包括预期的拒绝。恢复用例按各自目标判定，手动结束不计为归档。模型受控交互和脚本分开，夹具 Token 不计入用量。</p>
+ <aside>${fails.join('<br>')}</aside><p>每项取成功样本中位数。破折号表示未测。新流程统计启动至首次本地归档的 CLI 及直接子进程。失败调用包括预期的拒绝。模型受控交互和脚本分开，夹具 Token 不计入用量。</p>
  <p>Pass@k 表示至少成功一次，Pass^k 表示全部成功。耗时和 Token 使用 10% 变化阈值。少量样本仅供定位问题，不能证明因果。</p>
  <h2>逐样本核对</h2>${detailed}<small>${esc(r.plan.candidate.digest)} · 评估程序 ${esc(r.plan.harness)}</small></html>`,
   );

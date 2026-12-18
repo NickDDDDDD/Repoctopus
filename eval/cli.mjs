@@ -24,7 +24,7 @@ const {
 } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(
-    'package out cases count legacy model baseline run issue prices'
+    'package out cases count model baseline run issue prices'
       .split(' ')
       .map((k) => [k, { type: 'string' }]),
   ),
@@ -71,9 +71,6 @@ function verify(dir) {
 async function execute() {
   const ids = o.cases?.split(',') ?? ['default', 'team', 'unpublished', 'offline'];
   const file = path.resolve(o.package);
-  const legacy = ids.some((id) => cases[id]?.[0]?.startsWith('recover-'))
-    ? path.resolve(o.legacy)
-    : null;
   const model = ids.some((id) => cases[id]?.[4]) ? o.model : null;
   if (model !== null)
     assert(model && /^[a-zA-Z0-9._-]+$/.test(model), 'Model cases require explicit --model');
@@ -99,7 +96,6 @@ async function execute() {
     ids,
     count: Number(o.count ?? 1),
     candidate,
-    legacy: legacy ? digest(legacy) : null,
     model,
     environment,
     harness: harness(),
@@ -135,12 +131,7 @@ async function execute() {
     console.log(new Date().toISOString(), leaf);
     const r = await launch(
       process.execPath,
-      [
-        'scripts/windows-multirepo-package-e2e.mjs',
-        file,
-        ...(scenario === 'legacy' ? [] : ['--' + scenario]),
-        ...(scenario.startsWith('recover-') ? [legacy] : []),
-      ],
+      ['scripts/windows-multirepo-package-e2e.mjs', file, '--' + scenario],
       { env, cwd: root, encoding: 'utf8', windowsHide: true },
     );
     fs.writeFileSync(
@@ -152,7 +143,6 @@ async function execute() {
   }
   assert.equal(plan.harness, harness(), 'harness changed during experiment');
   assert.equal(candidate.digest, digest(file));
-  if (legacy) assert.equal(plan.legacy, digest(legacy));
   const r = collect(plan, out);
   report(out, r);
   save(path.join(out, 'receipt.json'), {
@@ -169,7 +159,6 @@ switch (command) {
     const r = verify(o.run);
     assert.equal(r.plan.harness, harness(), 'different harness');
     assert.equal(r.plan.candidate.digest, digest(o.package), 'different package');
-    if (r.plan.legacy) assert.equal(r.plan.legacy, digest(o.legacy), 'different legacy package');
     console.log('Matched', r.samples.length, 'samples', r.passed ? 'PASS' : 'FAIL');
     if (!r.passed) process.exitCode = 1;
     break;

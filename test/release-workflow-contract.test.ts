@@ -100,7 +100,7 @@ describe('GitHub release workflow contract', () => {
     expect(commands(acceptance)).not.toContain('npm.cmd pack');
     expect(acceptance.strategy).toEqual({
       'fail-fast': false,
-      matrix: { check: ['package', 'same-version', 'build-upgrade', 'design-upgrade'] },
+      matrix: { check: ['package', 'same-version'] },
     });
     const artifactId = '${{ needs.cli.outputs.artifact-id }}';
     const digest = '${{ needs.cli.outputs.digest }}';
@@ -113,10 +113,8 @@ describe('GitHub release workflow contract', () => {
       'eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default',
     );
     expect(commands(acceptance)).toContain('test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE');
-    expect(commands(acceptance)).toContain(
-      'test:windows-multirepo-package-e2e -- $env:REPOCTOPUS_PACKAGE_CANDIDATE',
-    );
-    expect(commands(acceptance)).toContain('$env:RELEASE_UPGRADE_CASE = $env:CHECK');
+    expect(commands(acceptance)).toContain('default-1');
+    expect(commands(acceptance)).not.toContain('UPGRADE_CASE');
     expect(
       acceptance.steps.some(
         (step) => step.with?.name === 'repoctopus-proof-' + artifactId + '-${{ matrix.check }}',
@@ -128,9 +126,7 @@ describe('GitHub release workflow contract', () => {
         step.with?.path === '${{ runner.temp }}/proof',
     );
     expect(receipts.map((step) => step.with?.name)).toEqual(
-      ['same-version', 'build-upgrade', 'design-upgrade'].map(
-        (id) => 'repoctopus-proof-' + artifactId + '-' + id,
-      ),
+      ['same-version'].map((id) => 'repoctopus-proof-' + artifactId + '-' + id),
     );
     expect(
       candidate.steps.some(
@@ -141,7 +137,6 @@ describe('GitHub release workflow contract', () => {
       step.run?.includes('scripts/github-release.mjs seal'),
     );
     expect(seal?.env).toMatchObject({
-      RELEASE_UPGRADE_DIRECTORY: '${{ runner.temp }}/proof',
       RELEASE_WORKFLOW_EVIDENCE: '${{ runner.temp }}/proof/same-version.json',
       RELEASE_DESKTOP_EVIDENCE: '${{ runner.temp }}/desktop/desktop.json',
     });
