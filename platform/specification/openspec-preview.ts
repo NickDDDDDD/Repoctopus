@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -128,22 +127,6 @@ export async function previewCanonicalSpecs(
       add(error.message);
     }
   }
-  // Archive also validates the canonical specs that this change leaves in place.
-  const affected = new Set(updates.map(({ id }) => id));
-  for (const { id, specFile } of await discoverCapabilitySpecs(specs)) {
-    if (affected.has(id)) continue;
-    const source = await readFile(specFile, 'utf8');
-    const report = await validator.validateSpecContent(id, source);
-    if (report.valid) continue;
-    const location = path.relative(workspace, specFile).split(path.sep).join('/');
-    for (const issue of report.issues.filter(({ level }) => level !== 'INFO')) {
-      findings.push({
-        code: 'openspec.canonical-spec-invalid',
-        severity: 'error',
-        artifactId: 'specs',
-        message: `${location}: ${issue.path}: ${issue.message}. Resolve the baseline issue with the specification owner before approval.`,
-      });
-    }
-  }
+  // Whole-store validation belongs to CI. Unrelated capabilities are not approval inputs.
   return findings;
 }

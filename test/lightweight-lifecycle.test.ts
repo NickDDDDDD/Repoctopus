@@ -111,6 +111,45 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
     }),
   ).toMatchObject({ phase: 'shape', status: 'running' });
 });
+it('allows a read-only peer to advance but binds the actual candidate and rejects undeclared submissions', () => {
+  const scope = createShapeScope(
+    { intent, binding, writeScopes: [{ repositoryId: 'app', paths: ['src/**'] }], constraints: [] },
+    ['main'],
+  );
+  const current = structuredClone(binding);
+  const moved = {
+    ...current,
+    repositories: current.repositories.map((repo) =>
+      repo.repositoryId === 'lib' ? { ...repo, head: 'd'.repeat(40) } : repo,
+    ),
+  };
+  const candidate = {
+    commits: [{ repositoryId: 'app', head: 'a'.repeat(40) }],
+    checks: [],
+    taskIds: ['1.1'],
+  };
+  expect(() => assertCandidateHeads(scope, candidate, moved, 'app')).not.toThrow();
+  expect(() =>
+    assertCandidateHeads(
+      scope,
+      {
+        ...candidate,
+        commits: [...candidate.commits, { repositoryId: 'lib', head: 'd'.repeat(40) }],
+      },
+      moved,
+      'app',
+    ),
+  ).toThrow();
+  expect(() =>
+    assertCandidateHeads(
+      scope,
+      { ...candidate, commits: [{ repositoryId: 'app', head: 'c'.repeat(40) }] },
+      moved,
+      'app',
+    ),
+  ).toThrow();
+});
+
 it('restricts writes to the approved repository, branch and nonempty paths', () => {
   const scope = (repositoryId: string, paths: string[]) =>
     createShapeScope({ intent, binding, writeScopes: [{ repositoryId, paths }], constraints: [] }, [

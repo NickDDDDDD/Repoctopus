@@ -196,24 +196,47 @@ export function assertTaskProjection(
   }
 }
 
+/** Read-only peers remain bound to the registered checkout, not to a particular revision. */
+export function candidateRepositories(
+  scope: ShapeScope,
+  binding: ExecutionWorkspaceBinding,
+  workspaceId?: string,
+) {
+  return binding.repositories.filter(
+    (repo) =>
+      !workspaceId ||
+      repo.repositoryId === workspaceId ||
+      scope.writeScopes.some((w) => w.repositoryId === repo.repositoryId),
+  );
+}
+
 export function assertCandidateHeads(
   scope: ShapeScope,
   candidate: TaskCandidate,
   binding: ExecutionWorkspaceBinding,
+  workspaceId?: string,
 ) {
   if (binding.localDigest !== scope.binding.localDigest)
     throw new Error('Candidate changed the approved checkout, branch or isolation');
+  const relevant = candidateRepositories(scope, binding, workspaceId);
+  const commits: TaskCandidate['commits'] = Array.isArray(candidate.commits)
+    ? candidate.commits
+    : [];
   if (
     !Array.isArray(candidate.commits) ||
-    candidate.commits.length !== binding.repositories.length ||
-    binding.repositories.some(
-      (repo) =>
-        !candidate.commits.some(
-          (commit) => commit.repositoryId === repo.repositoryId && commit.head === repo.head,
+    new Set(commits.map((c) => c.repositoryId)).size !== commits.length ||
+    relevant.some(
+      (repo) => !commits.some((c) => c.repositoryId === repo.repositoryId && c.head === repo.head),
+    ) ||
+    commits.some(
+      (c) =>
+        !relevant.some((r) => r.repositoryId === c.repositoryId) &&
+        !scope.binding.repositories.some(
+          (r) => r.repositoryId === c.repositoryId && r.head === c.head,
         ),
     )
   )
-    throw new Error('Candidate must identify every current repository HEAD exactly once');
+    throw new Error('Candidate must identify each approved repository HEAD exactly once');
 }
 export function reduceTasks(
   current: ChangeLifecycleSnapshot,
@@ -392,22 +415,16 @@ export function reduceTasks(
       )
         throw new Error('Only Verify can return a candidate for rework');
       const build = next('build');
-      const affected = new Set<string>();
       build.tasks = (current.tasks ?? []).map((task) => {
         if (!observation.affectedTaskIds?.includes(task.taskId)) return task;
-        task.acceptanceCriteria.forEach((c) => affected.add(c.acceptanceId));
         return { ...task, status: 'pending', completion: null };
       });
       build.rework = {
         ...(observation.attemptId ? { attemptId: observation.attemptId } : {}),
         reason: observation.reason,
         commits: current.candidate.commits,
-        reusableChecks: current.candidate.checks.filter(
-          (check) =>
-            check.result === 'passed' &&
-            check.acceptanceIds.length > 0 &&
-            !check.acceptanceIds.some((id) => affected.has(id)),
-        ),
+        // Provide prior observations as context. Their applicability belongs to Verify.
+        reusableChecks: current.candidate.checks,
       };
       delete build.verificationInput;
       delete build.candidate;

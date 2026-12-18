@@ -199,7 +199,7 @@ describe('SpecificationPlanning service', () => {
         prepared.decisionRequest.requestId,
         prepared.decisionRequest.proposalHash,
       );
-      running.specification.provider.version = '2.0.0';
+      running.specification.provider.id = 'other-provider';
       await expect(
         running.planning.assertCurrentProposal(
           prepared.changeId,

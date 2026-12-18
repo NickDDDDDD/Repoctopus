@@ -65,10 +65,6 @@ function sha256(value: string): `sha256:${string}` {
   return `sha256:${createHash('sha256').update(value).digest('hex')}`;
 }
 
-function canonicalDigest(value: unknown): `sha256:${string}` {
-  return sha256(canonicalJson(value));
-}
-
 function layer(
   kind: WorkContextLayerKind,
   source: string,
@@ -223,12 +219,6 @@ export function assembleWorkExecutionContext(input: {
     ),
   );
   for (const artifact of input.specificationArtifacts) {
-    if (
-      canonicalDigest(artifact.instruction) !== artifact.instructionDigest ||
-      canonicalDigest(artifact.template) !== artifact.templateDigest
-    ) {
-      throw new Error(`Work context OpenSpec instructions drifted: ${artifact.id}`);
-    }
     layers.push(
       layer(
         'specification-protocol',

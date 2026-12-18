@@ -39,6 +39,13 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
               review?.inspected?.some((x) => x.name === name && x.head === w.after),
           ),
         );
+      if (id === 'local') {
+        const probes = rows('offline.jsonl');
+        grade.local =
+          probes.length === 2 &&
+          probes.every((p) => p.blocked) &&
+          new Set(probes.map((p) => p.mode)).size === 2;
+      }
       if (id === 'upstream') {
         const moved = rows('upstream.jsonl');
         grade.upstream = ['workspace', 'web-front', 'backend'].every((name) =>

@@ -110,7 +110,10 @@ export class LifecycleHumanDecisions {
     },
   ) {}
 
-  async read(input: ReadLifecycleDecisionInput): Promise<LifecycleHumanDecisionView> {
+  async read(
+    input: ReadLifecycleDecisionInput,
+    purpose: 'present' | 'submit' = 'present',
+  ): Promise<LifecycleHumanDecisionView> {
     if (Boolean(input.requestId) !== Boolean(input.proposalHash))
       throw new Error('request-id and proposal-hash must be provided together');
     await this.ports.store.recover(input.runId);
@@ -207,7 +210,9 @@ export class LifecycleHumanDecisions {
     if (!same && !historical) return { ...view, status: 'not-found' };
     const decision = same ? approval.decision : (historical?.decision ?? null);
     let planningReview;
-    if (same && currentRequest && !decision) {
+    // Ordinary replies already carry the displayed proposal. The guarded transition
+    // validates it once. CodeArts also needs its live materialization receipt.
+    if (same && currentRequest && !decision && (purpose === 'present' || codearts)) {
       try {
         planningReview = presentPlanningReview(
           phase,
@@ -491,11 +496,14 @@ export class LifecycleHumanDecisions {
   ): Promise<LifecycleHumanDecisionView> {
     if (!input.actor.authenticated || !input.actor.actorId.trim())
       throw new Error('Human Decision requires a trusted local actor');
-    const view = await this.read({
-      runId: input.runId,
-      requestId: input.response.requestId,
-      proposalHash: input.response.proposalHash,
-    });
+    const view = await this.read(
+      {
+        runId: input.runId,
+        requestId: input.response.requestId,
+        proposalHash: input.response.proposalHash,
+      },
+      'submit',
+    );
     if (
       assertions &&
       (assertions.phase !== view.phase || assertions.decisionKind !== view.decisionKind)

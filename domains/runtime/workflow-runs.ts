@@ -220,6 +220,19 @@ function event(options: {
   };
 }
 
+interface SpecificationAcceptance {
+  expectedRevision: number;
+  expectedCheckEpoch: number;
+  expectedWorkId: string | null;
+  expectedWaitId: string | null;
+  snapshot: SpecificationUsageSnapshot;
+}
+
+type ObserveUnderLock = (state: RunState) => Promise<{
+  observation: ChangeLifecycleObservation;
+  acceptance?: SpecificationAcceptance;
+}>;
+
 export class WorkflowRunCoordinator {
   /** Keep lifecycle authorization stable while its owner performs an external effect. */
   withArchiveEffectAuthority<T>(
@@ -542,16 +555,10 @@ export class WorkflowRunCoordinator {
   }
   async acceptChangeObservation(
     runId: string,
-    observation: ChangeLifecycleObservation,
+    source: ChangeLifecycleObservation | ObserveUnderLock,
     options?: {
       reobserve?: (state: RunState) => Promise<void>;
-      specificationAcceptance?: {
-        expectedRevision: number;
-        expectedCheckEpoch: number;
-        expectedWorkId: string | null;
-        expectedWaitId: string | null;
-        snapshot: SpecificationUsageSnapshot;
-      };
+      specificationAcceptance?: SpecificationAcceptance;
     },
   ): Promise<RuntimeResult<RunStatusView>> {
     await this.recoverChangeLifecycleDefinition(runId);
@@ -563,7 +570,11 @@ export class WorkflowRunCoordinator {
       ) {
         throw new Error('Build workspace requires reconciliation before advancing the Run');
       }
-      const acceptance = options?.specificationAcceptance;
+      // A producer observes external state once, after acquiring the run lock.
+      const { observation, acceptance } =
+        typeof source === 'function'
+          ? await source(state)
+          : { observation: source, acceptance: options?.specificationAcceptance };
       const observationDigest = createHash('sha256')
         .update(canonicalJson(acceptance ? { observation, acceptance } : observation))
         .digest('hex');
@@ -603,10 +614,14 @@ export class WorkflowRunCoordinator {
           acceptance.snapshot.changeId !== lifecycle.identity.changeId ||
           !observation.evidenceIds.includes(acceptance.snapshot.validationDigest) ||
           (expectedProvider &&
-            canonicalJson(expectedProvider) !== canonicalJson(acceptance.snapshot.provider))
+            (typeof expectedProvider !== 'object' ||
+              !('id' in expectedProvider) ||
+              !('protocolVersion' in expectedProvider) ||
+              expectedProvider.id !== acceptance.snapshot.provider.id ||
+              expectedProvider.protocolVersion !== acceptance.snapshot.provider.protocolVersion))
         )
           throw new Error('Specification evidence does not match the current planning authority');
-        if (!options?.reobserve)
+        if (typeof source !== 'function' && !options?.reobserve)
           throw new Error(
             'Specification acceptance requires fresh Provider and approval observation',
           );

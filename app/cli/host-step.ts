@@ -42,21 +42,25 @@ export function hostStep(status: RunStatusView, details = false) {
             protectedBranches: status.state.trigger?.facts.protectedBranches,
             instruction:
               'Archived locally. Preserve unrelated edits. Only with separate authorization, review and stage this change, commit, push or open a PR. Check actual results per repository before reporting delivery. Never push a protected branch.',
-            repositories: lifecycle.scope!.binding.repositories.map((repo) => ({
-              repositoryId: repo.repositoryId,
-              branch: repo.branch,
-              base: repo.head,
-              candidate: lifecycle.candidate!.commits.find(
-                (c) => c.repositoryId === repo.repositoryId,
-              )!.head,
-              workspace:
-                repo.repositoryId ===
-                (
-                  status.state.trigger?.facts.specificationRoot as
-                    | { repositoryId?: string }
-                    | undefined
-                )?.repositoryId,
-            })),
+            repositories: lifecycle
+              .scope!.binding.repositories.filter((repo) =>
+                lifecycle.candidate!.commits.some((c) => c.repositoryId === repo.repositoryId),
+              )
+              .map((repo) => ({
+                repositoryId: repo.repositoryId,
+                branch: repo.branch,
+                base: repo.head,
+                candidate: lifecycle.candidate!.commits.find(
+                  (c) => c.repositoryId === repo.repositoryId,
+                )!.head,
+                workspace:
+                  repo.repositoryId ===
+                  (
+                    status.state.trigger?.facts.specificationRoot as
+                      | { repositoryId?: string }
+                      | undefined
+                  )?.repositoryId,
+              })),
           },
         }
       : step('done');

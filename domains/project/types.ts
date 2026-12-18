@@ -35,7 +35,7 @@ export interface TargetBranchSnapshot {
   remote: string;
   remoteIdentity: string;
   targetBranch: string;
-  remoteOid: string;
+  remoteOid?: string;
 }
 
 export interface RepositoryDifference {

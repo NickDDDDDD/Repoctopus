@@ -164,6 +164,8 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
           ),
           identity: () => provider,
           verifyRoot: vi.fn().mockResolvedValue(specificationRoot),
+          inspect: vi.fn().mockResolvedValue(manifest.change),
+          root: () => specificationRoot,
           planningManifest: vi.fn().mockResolvedValue(manifest),
           tasks: vi.fn().mockResolvedValue(taskSet),
           validate: vi.fn().mockResolvedValue({
@@ -304,11 +306,16 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
           },
         },
       };
+      const reviewReads = vi.spyOn(planning, 'reviewDocuments');
+      const proposalChecks = vi.spyOn(planning, 'assertCurrentProposal');
+      reviewReads.mockClear();
       expect(await service.submitHumanDecision(decision)).toMatchObject({
         status: 'accepted',
         currentPhase: 'build',
         runParticipation: 'adopted',
       });
+      expect(proposalChecks).toHaveBeenCalledTimes(1);
+      expect(reviewReads).not.toHaveBeenCalled();
       expect(await service.submitHumanDecision(decision)).toMatchObject({
         status: 'accepted',
         currentPhase: 'build',
@@ -527,7 +534,7 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
             phase: 'build',
             evidence: { gateStatus: 'failed' },
             taskProgress: { completed: 1, total: 2 },
-            rework: { reason: 'failed', reusableChecks: [submission.candidate.checks[0]] },
+            rework: { reason: 'failed', reusableChecks: submission.candidate.checks },
           },
         },
       });
@@ -542,7 +549,15 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
           })),
         },
       };
-      await expect(service.submitCandidate(retry)).rejects.toThrow(/reuseReason/);
+      await expect(
+        service.submitCandidate({
+          ...retry,
+          candidate: {
+            ...retry.candidate,
+            checks: [{ ...retry.candidate.checks[0]!, name: 'no source' }],
+          },
+        }),
+      ).rejects.toThrow(/reuseReason/);
       const corrected = await service.submitCandidate({
         ...retry,
         candidate: {

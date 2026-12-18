@@ -180,8 +180,8 @@ describe('specification planning approval', () => {
     [
       'provider',
       (input: ReturnType<typeof planningInput>) => {
-        input.change.provider.version = '1.15.0';
-        input.validation.provider.version = '1.15.0';
+        input.change.provider.id = 'other-provider';
+        input.validation.provider.id = 'other-provider';
         input.schema = specificationSchemaFixture(input.change.provider);
       },
     ],
@@ -196,6 +196,21 @@ describe('specification planning approval', () => {
     const changed = planningInput();
     mutate(changed);
     expect(createPlanningSnapshot(changed).digest).not.toBe(baseline.digest);
+  });
+
+  it('binds local planning to the contract, independent of the package version', () => {
+    const input = planningInput();
+    const baseline = createPlanningSnapshot(input);
+    input.change.provider.version = '2.4.1';
+    input.validation.provider.version = '2.4.1';
+    input.schema = specificationSchemaFixture(input.change.provider);
+    const { remoteOid, ...coordinates } = input.changeBranch;
+    const local = createPlanningSnapshot({
+      ...input,
+      changeBranch: { ...coordinates, localHead: remoteOid },
+    });
+    expect(local.digest).toBe(baseline.digest);
+    expect(local.changeBranch).not.toHaveProperty('remoteOid');
   });
 
   it('tracks a new published OID without invalidating the approved Design', () => {
@@ -269,7 +284,7 @@ describe('specification planning approval', () => {
     expect(observed.publicationProvenanceDigest).not.toBe(baseline.publicationProvenanceDigest);
   });
 
-  it('rejects incomplete, unvalidated, or unpublished planning facts', () => {
+  it('rejects incomplete, unvalidated, or malformed planning facts', () => {
     const missing = planningInput();
     missing.change.artifacts = missing.change.artifacts.filter(
       (artifact) => artifact.kind !== 'tasks',
@@ -395,15 +410,15 @@ describe('specification planning approval', () => {
       [
         'Provider',
         (input) => {
-          input.change.provider.version = '1.15.0';
-          input.validation.provider.version = '1.15.0';
+          input.change.provider.id = 'other-provider';
+          input.validation.provider.id = 'other-provider';
           input.schema = specificationSchemaFixture(input.change.provider);
         },
       ],
       [
         'schema',
         (input) => {
-          input.schema.artifacts[0]!.templateDigest = digest('f');
+          input.schema.schemaName = 'different-schema';
           const stable = Object.fromEntries(
             Object.entries(input.schema).filter(([key]) => key !== 'digest'),
           );

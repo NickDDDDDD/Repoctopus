@@ -129,14 +129,19 @@ export async function observeExecutionCleanupCommit(
   return clean && (await git(checkoutPath, ['rev-parse', 'HEAD'])) === head ? deleted.sort() : null;
 }
 
-export async function hasVisibleIndex(checkoutPath: string) {
+async function hiddenPaths(checkoutPath: string) {
   // git status alone hides skip-worktree and assume-unchanged entries.
   const index = await readGitRecords(checkoutPath, ['ls-files', '-v', '-z']);
-  return !index.some((entry) => /^[Sa-z]/u.test(entry));
+  return index.filter((entry) => /^[Sa-z] /u.test(entry)).map((entry) => entry.slice(2));
 }
 
-export async function pendingTaskPaths(checkoutPath: string) {
-  const [records, visible] = await Promise.all([
+export async function hasVisibleIndex(checkoutPath: string) {
+  return (await hiddenPaths(checkoutPath)).length === 0;
+}
+
+export async function pendingTaskPaths(checkoutPath: string, dirty = true) {
+  if (!dirty) return hiddenPaths(checkoutPath);
+  const [records, hidden] = await Promise.all([
     readGitRecords(checkoutPath, [
       'status',
       '--porcelain=v1',
@@ -145,10 +150,9 @@ export async function pendingTaskPaths(checkoutPath: string) {
       '--ignore-submodules=none',
       '-z',
     ]),
-    hasVisibleIndex(checkoutPath),
+    hiddenPaths(checkoutPath),
   ]);
   if (
-    !visible ||
     records.some(
       (row) =>
         row.length < 4 ||
@@ -158,8 +162,8 @@ export async function pendingTaskPaths(checkoutPath: string) {
         /^(?:DD|AU|UD|UA|DU|AA|UU)/u.test(row),
     )
   )
-    throw new Error('Resolve conflicts or hidden index entries before continuing');
-  return records.map((row) => row.slice(3));
+    throw new Error('Resolve conflicts or invalid index entries before continuing');
+  return [...hidden, ...records.map((row) => row.slice(3))];
 }
 
 export async function isExecutionCheckoutClean(
@@ -206,13 +210,6 @@ async function git(
   const result = await execute('git', [...args], { cwd: checkoutPath, allowFailure: optional });
   const value = result.stdout.trim();
   return value || null;
-}
-
-export async function candidateHead(checkoutPath: string): Promise<string> {
-  const head = await git(checkoutPath, ['rev-parse', '--verify', 'HEAD']);
-  if (!head) throw new Error('Missing candidate HEAD');
-  assertObjectId(head);
-  return head;
 }
 
 export async function observeExecutionRepository(root: string) {

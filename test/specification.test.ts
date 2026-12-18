@@ -372,7 +372,7 @@ describe('Specification authority', () => {
         const projection = await context.specification.evidenceProjection('sample');
         const commands = calls.mock.calls.map(([args]) => args[0]);
         expect(commands.filter((cmd) => cmd === 'status')).toHaveLength(1);
-        expect(commands.filter((cmd) => cmd === 'instructions')).toHaveLength(4);
+        expect(commands.filter((cmd) => cmd === 'instructions')).toHaveLength(0);
         const files = await collectEvidenceInputFiles({
           root: fixture.workspace,
           files: [tasksPath, 'ordinary-notes.md'],

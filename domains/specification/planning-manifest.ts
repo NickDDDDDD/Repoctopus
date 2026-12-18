@@ -41,7 +41,15 @@ export function createSpecificationPlanningManifest(input: {
     specificationRoot: structuredClone(input.specificationRoot),
     schema: structuredClone(input.schema),
   };
-  return { ...stable, semanticDigest: sha256(stable) };
+  // Package versions and authoring text are not part of the approved change.
+  const { id, protocolVersion } = change.provider;
+  const semanticDigest = sha256({
+    change: { ...change, provider: { id, protocolVersion } },
+    specificationRoot: stable.specificationRoot,
+    schemaName: stable.schema.schemaName,
+    artifacts: stable.schema.artifacts.map(({ id, kind }) => ({ id, kind })),
+  });
+  return { ...stable, semanticDigest };
 }
 
 export function assertSpecificationPlanningManifest(manifest: SpecificationPlanningManifest): void {

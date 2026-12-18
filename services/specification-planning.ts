@@ -13,17 +13,17 @@ import {
   type SpecificationApprovalStorePort,
 } from '../domains/specification/planning-approval.js';
 import type {
-  ChangeBranchReference,
+  PlanningBranch,
   SpecificationApprovalActor,
   SpecificationApprovalDecisionResponse,
   SpecificationApprovalState,
   SpecificationValidation,
   SpecificationArtifact,
+  SpecificationChange,
   PlanningSnapshot,
   SpecificationApprovalMigrationPlan,
   SpecificationPlanningManifest,
 } from '../domains/specification/types.js';
-import { createSpecificationPlanningManifest } from '../domains/specification/planning-manifest.js';
 import { SpecificationChangeMissingError } from '../domains/specification/types.js';
 import { FilePlanningApprovalStore } from '../platform/specification/file-planning-approval-store.js';
 
@@ -35,7 +35,7 @@ export interface PrepareSpecificationApprovalInput {
   changeId: string;
   decisionRunId?: string;
   approvalPhase?: 'open' | 'design';
-  changeBranch: ChangeBranchReference;
+  changeBranch: PlanningBranch;
   requestId?: string;
   forceNewApproval?: boolean;
   approvalScope?: string;
@@ -411,14 +411,20 @@ export class SpecificationPlanning extends Service {
 
   async observeAuthority(
     input: Omit<PrepareSpecificationApprovalInput, 'changeBranch'> & {
-      changeBranch?: ChangeBranchReference;
+      changeBranch?: PlanningBranch;
       expectedPlanningDigest: `sha256:${string}`;
     },
   ): Promise<PlanningAuthorityObservation> {
     const approvalPhase = input.approvalPhase ?? 'design';
-    let collected: Awaited<ReturnType<SpecificationPlanning['collect']>>;
+    // The approved task set is authoritative. Do not recreate a proposal, ask for
+    // authoring instructions or re-run strict validation while executing it.
+    let change: SpecificationChange;
+    let current: SpecificationApprovalState | null;
     try {
-      collected = await this.collect({ ...input, approvalPhase });
+      [change, current] = await Promise.all([
+        this.ctx.specification.inspect(input.changeId, input.signal),
+        this.store.load(input.changeId, approvalPhase),
+      ]);
     } catch (error) {
       input.signal?.throwIfAborted();
       if (error instanceof SpecificationChangeMissingError && error.changeId === input.changeId) {
@@ -447,152 +453,73 @@ export class SpecificationPlanning extends Service {
         snapshot: null,
       };
     }
-    const { manifest, validation, current } = collected;
-    const evidenceDigests = [
-      manifest.semanticDigest,
-      manifest.change.changeDigest,
-      validation.validationDigest,
-    ];
     const invalid = (
       invalidationKind: 'semantic' | 'approval-authority',
-      reasonCode: Exclude<PlanningAuthorityObservation['reasonCode'], 'authorized'>,
+      reasonCode: 'planning-incomplete' | 'semantic-drift' | 'approval-missing' | 'approval-stale',
       reason: string,
-      snapshot: PlanningSnapshot | null = null,
     ): PlanningAuthorityObservation => ({
       status: 'invalid',
       observationKind: invalidationKind,
       invalidationKind,
-      planningDigest: manifest.semanticDigest,
       reasonCode,
       reason,
-      evidenceDigests,
-      snapshot,
+      planningDigest: change.changeDigest,
+      evidenceDigests: [change.changeDigest],
+      snapshot: null,
     });
-    if (!manifest.change.planningComplete) {
+    if (!change.planningComplete)
       return invalid('semantic', 'planning-incomplete', 'Specification planning is incomplete');
-    }
-    if (!validation.strict || !validation.valid) {
-      return invalid(
-        'semantic',
-        'strict-validation-failed',
-        'Specification planning requires successful strict validation',
-      );
-    }
-    // Reconstruct only the exact approved 1.14.3 identity. The new provider
-    // still owns validation. Never rewrite the source approval or accept new content.
-    const prior = current?.snapshot;
+    if (!current)
+      return invalid('approval-authority', 'approval-missing', 'Missing Shape approval');
+    const snapshot = current.snapshot;
+    const root = this.ctx.specification.root();
     if (
-      manifest.semanticDigest !== input.expectedPlanningDigest &&
-      prior?.provider.id === 'openspec' &&
-      prior.provider.version === '1.14.3' &&
-      manifest.change.provider.id === 'openspec' &&
-      validation.changeId === input.changeId &&
-      validation.provider.id === manifest.change.provider.id &&
-      validation.provider.version === manifest.change.provider.version &&
-      validation.provider.protocolVersion === manifest.change.provider.protocolVersion &&
-      prior.approvalPhase === approvalPhase &&
-      manifest.change.provider.version === '2.4.1' &&
-      manifest.change.provider.protocolVersion === prior.provider.protocolVersion &&
-      prior.schema.schemaName === 'spec-driven' &&
-      manifest.schema.schemaName === prior.schema.schemaName &&
-      prior.changeDigest === manifest.change.changeDigest &&
-      prior.planningManifestDigest === input.expectedPlanningDigest &&
-      prior.buildStrategyDigest === input.buildStrategyDigest &&
-      !input.changeBranch &&
-      current?.status === 'approved' &&
-      current.decision?.decision === 'approve' &&
-      current.decision.approvalHash &&
-      current.decision.snapshotDigest === prior.digest
-    ) {
-      const change = { ...manifest.change, provider: prior.provider };
-      delete change.schemaName;
-      const original = createSpecificationPlanningManifest({
-        change,
-        schema: prior.schema,
-        specificationRoot: manifest.specificationRoot,
-      });
-      if (original.semanticDigest === prior.planningManifestDigest) {
-        assertSpecificationApprovalState(current);
-        return {
-          status: 'authorized',
-          observationKind: 'same',
-          invalidationKind: null,
-          planningDigest: original.semanticDigest,
-          reasonCode: 'authorized',
-          reason: 'Original OpenSpec approval matches current planning content',
-          evidenceDigests: [...evidenceDigests, prior.digest, current.decision.approvalHash],
-          snapshot: prior,
-        };
-      }
-    }
-    if (manifest.semanticDigest !== input.expectedPlanningDigest) {
-      return invalid(
-        'semantic',
-        'semantic-drift',
-        `Specification planning semantics changed after ${approvalPhase} approval`,
-      );
-    }
-    const changeBranch = input.changeBranch ?? current?.snapshot.changeBranch;
-    if (!changeBranch) {
-      return invalid(
-        'approval-authority',
-        'approval-missing',
-        `${approvalPhase} planning approval is missing`,
-      );
-    }
-    const snapshot = createPlanningSnapshot({
-      change: manifest.change,
-      validation,
-      schema: manifest.schema,
-      specificationRoot: manifest.specificationRoot,
-      changeBranch,
-      planningManifest: manifest,
-      approvalPhase,
-      ...(input.buildStrategyDigest ? { buildStrategyDigest: input.buildStrategyDigest } : {}),
-    });
-    if (!current) {
-      return invalid(
-        'approval-authority',
-        'approval-missing',
-        `${approvalPhase} planning approval is missing`,
-        snapshot,
-      );
-    }
-    try {
-      assertSpecificationApprovalState(current);
-    } catch {
-      return invalid(
-        'approval-authority',
-        'approval-stale',
-        `${approvalPhase} planning approval is invalid`,
-        snapshot,
-      );
-    }
+      snapshot.changeId !== input.changeId ||
+      change.changeId !== input.changeId ||
+      change.provider.id !== snapshot.provider.id ||
+      change.provider.protocolVersion !== snapshot.provider.protocolVersion ||
+      (change.schemaName && change.schemaName !== snapshot.schema.schemaName) ||
+      root.repositoryId !== snapshot.specificationRoot.repositoryId ||
+      root.storeId !== snapshot.specificationRoot.storeId ||
+      change.changeDigest !== snapshot.changeDigest ||
+      snapshot.artifacts.some(
+        (approved) =>
+          !change.artifacts.some(
+            (a) => a.id === approved.id && a.kind === approved.kind && a.digest === approved.digest,
+          ),
+      )
+    )
+      return invalid('semantic', 'semantic-drift', 'Approved Shape content changed');
     if (
       current.status !== 'approved' ||
       current.decision?.decision !== 'approve' ||
       !current.decision.approvalHash ||
-      current.snapshot.digest !== snapshot.digest ||
-      current.decision.snapshotDigest !== snapshot.digest
-    ) {
+      snapshot.approvalPhase !== approvalPhase ||
+      snapshot.planningManifestDigest !== input.expectedPlanningDigest ||
+      snapshot.buildStrategyDigest !== (input.buildStrategyDigest ?? null) ||
+      (input.changeBranch && input.changeBranch.targetBranch !== snapshot.changeBranch.targetBranch)
+    )
       return invalid(
         'approval-authority',
         'approval-stale',
-        `${approvalPhase} planning approval no longer authorizes the current planning snapshot`,
-        snapshot,
+        'Shape approval no longer matches the current tasks',
       );
+    try {
+      assertSpecificationApprovalState(current);
+    } catch {
+      return invalid('approval-authority', 'approval-stale', 'Invalid Shape approval');
     }
     return {
       status: 'authorized',
       observationKind:
-        current.snapshot.publicationProvenanceDigest === snapshot.publicationProvenanceDigest
-          ? 'same'
-          : 'publication',
+        input.changeBranch && input.changeBranch.remoteOid !== snapshot.changeBranch.remoteOid
+          ? 'publication'
+          : 'same',
       invalidationKind: null,
-      planningDigest: manifest.semanticDigest,
+      planningDigest: input.expectedPlanningDigest,
       reasonCode: 'authorized',
-      reason: 'Specification planning remains strictly valid and approved',
-      evidenceDigests: [...evidenceDigests, snapshot.digest, current.decision.approvalHash],
+      reason: 'The current tasks match the approved Shape',
+      evidenceDigests: [change.changeDigest, snapshot.digest, current.decision.approvalHash],
       snapshot,
     };
   }
@@ -620,7 +547,7 @@ export class SpecificationPlanning extends Service {
     approvalPhase: 'open' | 'design',
     requestId: string,
     proposalHash: string,
-    changeBranch?: ChangeBranchReference,
+    changeBranch?: PlanningBranch,
   ): Promise<{ approval: SpecificationApprovalState; validation: SpecificationValidation }> {
     const { manifest, validation, current } = await this.collect({ changeId, approvalPhase }).catch(
       (error: unknown) => {

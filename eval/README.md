@@ -54,7 +54,7 @@ npm.cmd run eval -- run --package $new --out "$lab/current"
 npm.cmd run eval -- verify --package $new --run "$lab/current"
 ```
 
-- default、team、offline、unpublished 使用同一 tasks-v1 协议。tasks-default 和 tasks-team 只是驱动的两组输入。正常路径校验 6 次 CLI、真实红绿测试、进程重启、逐项验收、归档文件、Git HEAD、个人改动和幂等重试。offline 只在归档时切断 Git 传输。
+- default、team、offline、unpublished 使用同一 tasks-v1 协议。tasks-default 和 tasks-team 只是驱动的两组输入。正常路径校验 6 次 CLI、真实红绿测试、进程重启、逐项验收、归档文件、Git HEAD、个人改动和幂等重试。offline 只在归档时切断 Git 传输。1.4.0 新增的 local 从 Start 前禁用 Git 传输，冷启动后再次确认禁令生效，同时检查未推送方案分支和无关的隐藏索引文件。对照 1.3.0 时只选两版共用的场景。
 - Release 对封存包运行 default 场景并保留相同包的验收结果。CI 通过 npm run verify 运行离线 Eval 和常规回归。仅在显式指定时调用模型。
 
 ### 两种真实模型试验

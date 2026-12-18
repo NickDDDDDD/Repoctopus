@@ -36,11 +36,7 @@ export function specificationSchemaFixture(
       { id: 'specs', kind: 'delta-specs' as const },
       { id: 'design', kind: 'design' as const },
       { id: 'tasks', kind: 'tasks' as const },
-    ].map((artifact, index) => ({
-      ...artifact,
-      instructionDigest: `sha256:${String(index + 1).repeat(64)}` as const,
-      templateDigest: `sha256:${String(index + 5).repeat(64)}` as const,
-    })),
+    ],
   };
   return {
     ...stable,

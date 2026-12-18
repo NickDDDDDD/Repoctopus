@@ -140,6 +140,10 @@ export abstract class ExecutionWorkspaceService extends Service {
     super(context, 'executionWorkspace');
   }
 
+  startSnapshot?(
+    workspace: WorkspaceSnapshotInput,
+  ): Promise<{ project: ProjectSnapshot; linked: boolean }>;
+
   observeWorkspace?(
     workspace: WorkspaceSnapshotInput,
     input: Omit<BindExecutionWorkspaceInput, 'project'>,
@@ -151,8 +155,7 @@ export abstract class ExecutionWorkspaceService extends Service {
     descendant: string,
   ): Promise<boolean>;
 
-  candidateHead?(checkoutPath: string): Promise<string>;
-  pendingTaskPaths?(checkoutPath: string): Promise<string[]>;
+  pendingTaskPaths?(checkoutPath: string, dirty?: boolean): Promise<string[]>;
   abstract isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean>;
   abstract commitPaths(
     checkoutPath: string,

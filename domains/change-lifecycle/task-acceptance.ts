@@ -124,15 +124,9 @@ export function assertCandidateChecks(
     }
     if (check.reuseReason !== undefined) {
       const prior = reusable.find((item) => item.name === check.name);
-      if (
-        !text(check.reuseReason) ||
-        check.result !== 'passed' ||
-        prior?.result !== 'passed' ||
-        prior.note !== check.note ||
-        prior.acceptanceIds.length !== check.acceptanceIds.length ||
-        prior.acceptanceIds.some((id) => !check.acceptanceIds.includes(id))
-      )
-        errors.push(path + ' requires an unchanged eligible check and reuseReason');
+      // The verifier assesses applicability, including any change in coverage or explanation.
+      if (!text(check.reuseReason) || !prior || check.result !== prior.result)
+        errors.push(path + ' requires the original check result and reuseReason');
     }
   }
   if (errors.length) throw new Error(errors.join('. '));

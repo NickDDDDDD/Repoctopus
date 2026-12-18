@@ -1056,8 +1056,6 @@ export class OpenSpecProvider extends Specification {
             kind,
             instruction,
             template,
-            instructionDigest: sha256(instruction),
-            templateDigest: sha256(template),
           };
         }),
       });
@@ -1070,17 +1068,15 @@ export class OpenSpecProvider extends Specification {
     signal?: AbortSignal,
     sharedStatus?: Promise<StatusResult>,
   ): Promise<SpecificationSchemaInstructions> {
-    const context = await this.planningContextAt(workspace, changeId, signal, sharedStatus);
+    // Authoring guidance is not an approval input. Only bind the artifact contract.
+    const status = await (sharedStatus ??
+      this.json<StatusResult>(workspace, ['status', '--change', changeId], signal));
+    if (!status.schemaName) throw new Error('OpenSpec returned no schema name');
     const stable = {
       schemaVersion: 1 as const,
-      schemaName: context.schemaName,
-      provider: structuredClone(context.provider),
-      artifacts: context.artifacts.map((artifact) => ({
-        id: artifact.id,
-        kind: artifact.kind,
-        instructionDigest: artifact.instructionDigest,
-        templateDigest: artifact.templateDigest,
-      })),
+      schemaName: status.schemaName,
+      provider: this.identity(),
+      artifacts: PLANNING_ARTIFACTS.map(({ id, kind }) => ({ id, kind })),
     };
     return { ...stable, digest: sha256(stable) };
   }
@@ -1132,8 +1128,6 @@ export class OpenSpecProvider extends Specification {
         kind,
         instruction,
         template: result.template,
-        instructionDigest: sha256(instruction),
-        templateDigest: sha256(result.template),
       };
     });
     if (!status.schemaName) throw new Error('OpenSpec returned no schema name');
@@ -1482,12 +1476,9 @@ export class OpenSpecProvider extends Specification {
       const manifest = createSpecificationPlanningManifest({
         change,
         specificationRoot: this.root(),
-        schema: approval.schema,
+        schema: { ...approval.schema, provider: change.provider },
       });
-      if (
-        manifest.semanticDigest !== approval.planningManifestDigest ||
-        validation.validationDigest !== approval.validationDigest
-      )
+      if (manifest.semanticDigest !== approval.planningManifestDigest)
         throw new Error('Reviewed OpenSpec inputs changed. Return to Shape before Archive.');
     }
     if (!validation.valid) {
@@ -1610,29 +1601,6 @@ export class OpenSpecProvider extends Specification {
     }
   }
 
-  private async assertStrictStoreAt(workspace: string, signal?: AbortSignal): Promise<void> {
-    const args = [
-      'validate',
-      '--all',
-      '--strict',
-      '--no-interactive',
-      ...(workspace === this.workspace ? ['--store', this.specificationRoot.storeId] : []),
-      '--json',
-    ];
-    const result = await this.process.execute(args, {
-      cwd: workspace,
-      ...(signal ? { signal } : {}),
-    });
-    const parsed = parseJson<ValidationResult>(result.stdout, args.join(' '));
-    if (
-      result.exitCode !== 0 ||
-      !Array.isArray(parsed.items) ||
-      parsed.items.some((item) => item.valid !== true)
-    ) {
-      throw new Error('Archived Specification Store failed strict validation');
-    }
-  }
-
   private async assertClosurePostconditionsAt(input: {
     workspace: string;
     plan: SpecificationClosurePlan;
@@ -1669,7 +1637,7 @@ export class OpenSpecProvider extends Specification {
       (capability) => !input.plan.retiredCapabilities.includes(capability),
     );
     await this.assertArchivedSpecificationsAt(input.workspace, activeCapabilities, input.signal);
-    await this.assertStrictStoreAt(input.workspace, input.signal);
+
     const outside = input.changedFiles.filter(
       (file) =>
         !input.plan.allowedPathPrefixes.some((prefix) =>

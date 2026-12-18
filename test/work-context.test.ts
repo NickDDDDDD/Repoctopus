@@ -109,8 +109,6 @@ function artifact(
     kind,
     instruction,
     template,
-    instructionDigest: digest(canonicalJson(instruction)),
-    templateDigest: digest(canonicalJson(template)),
   };
 }
 

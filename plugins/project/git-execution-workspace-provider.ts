@@ -13,7 +13,6 @@ import {
   hasVisibleIndex,
   isExecutionRevisionAncestor,
   observeExecutionCleanupCommit,
-  candidateHead,
 } from '../../platform/git/execution-workspace.js';
 import {
   bindExecutionWorkspace,
@@ -28,11 +27,9 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     super(context);
   }
 
-  override async observeWorkspace(
-    workspace: WorkspaceSnapshotInput,
-    input: Omit<BindExecutionWorkspaceInput, 'project'>,
-  ) {
-    // Scoped to this single observation. A distinct linked checkout needs its own facts.
+  private readonly startFacts = new WeakMap<ProjectSnapshot, Map<string, ExecutionCheckoutFacts>>();
+
+  private async observe(workspace: WorkspaceSnapshotInput) {
     const facts = new Map<string, ExecutionCheckoutFacts>();
     const project = await snapshotWorkspaceRepositories({
       ...workspace,
@@ -42,11 +39,38 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
         return repository;
       },
     });
-    const binding = await bindExecutionWorkspace(
-      { ...input, project },
+    return { project, facts };
+  }
+
+  override async startSnapshot(workspace: WorkspaceSnapshotInput) {
+    const { project, facts } = await this.observe(workspace);
+    this.startFacts.set(project, facts);
+    return { project, linked: [...facts.values()].some((f) => !!f.worktreeId) };
+  }
+
+  private bindObserved(
+    input: BindExecutionWorkspaceInput,
+    facts: Map<string, ExecutionCheckoutFacts>,
+  ) {
+    return bindExecutionWorkspace(
+      input,
       async (checkout) => facts.get(await realpath(checkout)) ?? this.inspect(checkout),
     );
-    return { project, binding };
+  }
+
+  override async bind(input: BindExecutionWorkspaceInput) {
+    // Only the exact start snapshot may consume these facts, and only once.
+    const facts = this.startFacts.get(input.project);
+    this.startFacts.delete(input.project);
+    return facts ? this.bindObserved(input, facts) : super.bind(input);
+  }
+
+  override async observeWorkspace(
+    workspace: WorkspaceSnapshotInput,
+    input: Omit<BindExecutionWorkspaceInput, 'project'>,
+  ) {
+    const { project, facts } = await this.observe(workspace);
+    return { project, binding: await this.bindObserved({ ...input, project }, facts) };
   }
 
   protected inspect(checkoutPath: string): Promise<ExecutionCheckoutFacts> {
@@ -61,12 +85,8 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     return isExecutionRevisionAncestor(checkoutPath, ancestor, descendant);
   }
 
-  override candidateHead(checkoutPath: string) {
-    return candidateHead(checkoutPath);
-  }
-
-  override pendingTaskPaths(checkoutPath: string) {
-    return pendingTaskPaths(checkoutPath);
+  override pendingTaskPaths(checkoutPath: string, dirty?: boolean) {
+    return pendingTaskPaths(checkoutPath, dirty);
   }
 
   async isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean> {

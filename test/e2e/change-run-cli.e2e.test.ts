@@ -165,6 +165,7 @@ describe('Change Run CLI', () => {
       repositoryIds: ['service', 'workspace'],
     });
 
+    expect(status.result?.state.trigger?.facts.targetBranch).not.toHaveProperty('remoteOid');
     const runDirectories = await readdir(path.join(workspace, '.repoctopus', 'runs'));
     expect(runDirectories).toEqual([first.runId]);
 
@@ -232,7 +233,7 @@ describe('Change Run CLI', () => {
         ],
         environment,
       }),
-    ).rejects.toThrow(/target branch is not published/u);
+    ).resolves.toMatchObject({ ok: true });
     expect(service).toBe(path.join(root, 'service'));
   }, 60_000);
 });

@@ -10,8 +10,9 @@ const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const { root, evidence, gitPort, packageRoot, hostReview } = fixture;
 const archiveProbe = process.env.REPOCTOPUS_WORKFLOW_E2E_ARCHIVE;
+const localOnly = archiveProbe === 'local';
 const deferPush = archiveProbe === 'unpublished';
-const unrelated = archiveProbe === 'offline';
+const unrelated = archiveProbe === 'offline' || localOnly;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
 const isolation = unrelated ? 'current' : 'branch';
 const entry = path.join(packageRoot, 'bin', 'repoctopus.js');
@@ -121,7 +122,8 @@ const pull = (action, ...argv) =>
 function commit(name, title, files) {
   git(name, 'add', '--', ...files);
   git(name, 'commit', '--no-gpg-sign', '-m', title);
-  if (!deferPush || name === workspaceId || !files.includes(markerPath)) git(name, 'push');
+  if (!localOnly && (!deferPush || name === workspaceId || !files.includes(markerPath)))
+    git(name, 'push');
   return git(name, 'rev-parse', 'HEAD');
 }
 function projectApprove(label, prepared) {
@@ -161,6 +163,16 @@ function plannedCheck(name, record) {
     JSON.stringify(markers[name] + '\n') +
     ');'
   );
+}
+
+function disableTransport() {
+  env.GIT_CONFIG_COUNT = '1';
+  env.GIT_CONFIG_KEY_0 = 'protocol.allow';
+  env.GIT_CONFIG_VALUE_0 = 'never';
+  // Exercise the actual child environment in both processes.
+  const denied = run('git', ['ls-remote', 'origin'], workspace, [128]);
+  assert.match(denied.stderr, /transport .*not allowed/);
+  log('offline.jsonl', { mode, blocked: true });
 }
 
 function initialize() {
@@ -244,6 +256,12 @@ function initialize() {
     },
     publication: { remote: 'origin' },
   };
+  if (localOnly) {
+    // An unrelated malformed spec belongs to the repository-wide CI check.
+    const oldSpec = path.join(workspace, 'openspec', 'specs', 'unrelated-history');
+    fs.mkdirSync(oldSpec, { recursive: true });
+    fs.writeFileSync(path.join(oldSpec, 'spec.md'), '# Unrelated incomplete spec\n');
+  }
   fs.writeFileSync(configFile, yaml.stringify(config));
   for (const name of names) {
     if (git(name, 'status', '--porcelain'))
@@ -251,11 +269,19 @@ function initialize() {
   }
   for (const name of names) {
     git(name, 'switch', '-c', branch);
-    if (!deferPush || name === workspaceId) git(name, 'push', '-u', 'origin', branch);
+    if (!localOnly && (!deferPush || name === workspaceId))
+      git(name, 'push', '-u', 'origin', branch);
   }
   if (unrelated) {
     for (const name of names)
       fs.writeFileSync(path.join(repository(name), 'local-notes.txt'), 'keep this draft');
+  }
+  if (localOnly) {
+    for (const name of names) {
+      git(name, 'update-index', '--assume-unchanged', 'README.md');
+      fs.appendFileSync(path.join(repository(name), 'README.md'), 'unrelated hidden draft\n');
+    }
+    disableTransport();
   }
   const started = cli('run-start', [
     'run',
@@ -642,14 +668,11 @@ function resumeTasks() {
 function archiveLocally(argv) {
   assert.deepEqual(argv.slice(1), ['run', 'archive', '--run', state.runId, '--json']);
   const before = names.map((name) => git(name, 'rev-parse', 'HEAD'));
+  if (archiveProbe === 'offline') disableTransport();
   if (deferPush)
     for (const name of business)
       assert.equal(git(name, 'ls-remote', '--heads', 'origin', 'refs/heads/' + branch), '');
-  if (archiveProbe === 'offline') {
-    env.GIT_CONFIG_COUNT = '1';
-    env.GIT_CONFIG_KEY_0 = 'protocol.allow';
-    env.GIT_CONFIG_VALUE_0 = 'never';
-  }
+
   const view = pull(
     'archive',
     '--agent-host',
@@ -693,6 +716,20 @@ function archiveLocally(argv) {
         fs.readFileSync(path.join(repository(name), 'local-notes.txt'), 'utf8'),
         'keep this draft',
       );
+  if (localOnly)
+    assert.equal(
+      fs.readFileSync(path.join(workspace, 'openspec/specs/unrelated-history/spec.md'), 'utf8'),
+      '# Unrelated incomplete spec\n',
+    );
+  if (localOnly) {
+    for (const name of names) {
+      assert.match(
+        fs.readFileSync(path.join(repository(name), 'README.md'), 'utf8'),
+        /unrelated hidden draft/,
+      );
+      assert.match(git(name, 'ls-files', '-v', 'README.md'), /^h /);
+    }
+  }
   if (unrelated)
     assert.equal(git(workspaceId, 'diff', '--cached', '--name-only'), 'local-notes.txt');
   assert.deepEqual(pull('archive').result.hostStep, view.hostStep);
@@ -750,6 +787,7 @@ function finishComparison() {
     ...(exists('response-bytes') ? { responseBytes: read('response-bytes') } : {}),
   });
 }
+if (localOnly && mode !== 'first') disableTransport();
 if (mode === 'first') {
   initialize();
   write('first-driver', { pid: process.pid, runId: state.runId });

@@ -5,13 +5,8 @@ import { promisify } from 'node:util';
 
 import { expect, it } from 'vitest';
 
-import { PlanningWorkspaceError } from '../domains/project/types.js';
+import { localTargetBranch, ensureObservedTargetCommit } from '../platform/git/change-branch.js';
 import {
-  inspectCurrentPublishedChangeBranch,
-  inspectRemoteTargetBranch,
-} from '../platform/git/change-branch.js';
-import {
-  commitGitRepository,
   createGitRepository,
   removeTemporaryDirectory,
   temporaryDirectory,
@@ -19,33 +14,21 @@ import {
 
 const exec = promisify(execFile);
 
-it('distinguishes actionable workspace repairs from a failed remote observation', async () => {
+it('prepares a local branch without requiring a published target or a reachable remote', async () => {
   const root = await temporaryDirectory('planning-workspace-');
   try {
-    const remote = path.join(root, 'remote.git');
-    await exec('git', ['init', '--bare', '--initial-branch=main', remote]);
-    const cwd = await createGitRepository(root, 'workspace', remote);
-    const git = (...args: string[]) => exec('git', args, { cwd });
-    const observe = () =>
-      inspectCurrentPublishedChangeBranch({
-        repositoryPath: cwd,
-        repositoryId: 'workspace',
-        remote: 'origin',
-        targetBranch: 'main',
-      });
-    await git('push', '-u', 'origin', 'main');
-    await expect(observe()).rejects.toMatchObject({ reasonCode: 'workspace-branch-mismatch' });
-    await git('switch', '-c', 'change/planning');
-    await expect(observe()).rejects.toMatchObject({ reasonCode: 'workspace-unpublished' });
-    await git('push', '-u', 'origin', 'HEAD');
-    await writeFile(path.join(cwd, 'proposal.md'), 'proposed change');
-    await expect(observe()).rejects.toMatchObject({ reasonCode: 'workspace-dirty' });
-    await commitGitRepository(cwd, 'record reviewed proposal');
-    await expect(observe()).rejects.toMatchObject({ reasonCode: 'workspace-unpublished' });
-    await git('push');
-    await expect(observe()).resolves.toMatchObject({ sourceBranch: 'change/planning' });
-    await git('remote', 'set-url', 'origin', path.join(root, 'unavailable.git'));
-    await expect(observe()).rejects.not.toBeInstanceOf(PlanningWorkspaceError);
+    const cwd = await createGitRepository(root, 'workspace', path.join(root, 'absent.git'));
+    const input = {
+      repositoryPath: cwd,
+      repositoryId: 'workspace',
+      remote: 'origin',
+      targetBranch: 'main',
+    };
+    await expect(localTargetBranch(input)).resolves.toMatchObject({
+      targetBranch: 'main',
+      remote: 'origin',
+    });
+    await expect(localTargetBranch({ ...input, targetBranch: 'bad..branch' })).rejects.toThrow();
   } finally {
     await removeTemporaryDirectory(root);
   }
@@ -84,16 +67,7 @@ it('retrieves an advanced target commit without moving the Change checkout or tr
     const head = (await exec('git', ['rev-parse', 'HEAD'], { cwd: peer })).stdout.trim();
     await expect(git('cat-file', '-e', head)).rejects.toThrow();
 
-    expect(
-      await inspectRemoteTargetBranch({
-        repositoryPath: cwd,
-        repositoryId: 'workspace',
-        remote: 'origin',
-        targetBranch: 'main',
-        fetchMissingTarget: true,
-      }),
-    ).toMatchObject({ remoteOid: head });
-
+    await ensureObservedTargetCommit(cwd, 'origin', 'main', head);
     await expect(git('cat-file', '-e', head)).resolves.toBe('');
     expect(await git('branch', '--show-current')).toBe('TempBranch_scope');
     expect(await git('rev-parse', 'HEAD')).toBe(checkoutHead);

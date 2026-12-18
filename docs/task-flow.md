@@ -22,7 +22,7 @@ $run = Read-Host '上一步返回的 runId'
 
 启动时自动选择可用隔离方式，选择不明确时先返回选项。已授权且准备好的默认路径共调用六次 CLI。启动返回 result.specification，已有 OpenSpec Change 保留原文。尚需准备 Git 时先用 run isolation 检查选项。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。
 
-按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权提交规划文件并推送 Workspace Change 分支，保持规划输入与提交一致。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
+按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权在 Workspace 的本地 Change 分支提交规划文件，无需推送。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
 
 ```json
 {
@@ -47,12 +47,21 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 
 获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
-使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对候选涉及的文件、祖先和路径。当前目录可以保留无关的已暂存、未暂存和未跟踪文件。候选涉及的文件、明确声明的路径或目录、当前 Change、正式规格和配置如有待提交修改，先提交或隔离。全仓 `**` 授权以实际候选改动判定重叠。切换新分支前仍须使用干净目录。独立复核需填真实的 implementationRunnerId。复用以前的检查仍要核对 rework.reusableChecks 并说明 reuseReason。
+使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对候选涉及的文件、祖先和路径。当前目录可以保留无关的已暂存、未暂存和未跟踪文件。候选涉及的文件、明确声明的路径或目录、当前 Change、正式规格和配置如有待提交修改，先提交或隔离。全仓 `**` 授权以实际候选改动判定重叠。切换新分支前仍须使用干净目录。独立复核需填真实的 implementationRunnerId。复用检查时从 rework.reusableChecks 选择原始记录，保留名称与真实结果并填写 reuseReason。Verifier 根据当前实现重新判断适用性与覆盖范围，必要时补测。
 
 例如，搜索检查确实覆盖前两项时，可以把两行合并为一条。
 
 ```json
-{"checks":[{"name":"npm test -- search","result":"passed","note":"中文与带空格查询均返回预期记录","covers":[1,2]}]}
+{
+  "checks": [
+    {
+      "name": "npm test -- search",
+      "result": "passed",
+      "note": "中文与带空格查询均返回预期记录",
+      "covers": [1, 2]
+    }
+  ]
+}
 ```
 
 保留模板其余字段后再提交。
@@ -84,12 +93,15 @@ repoctopus.cmd run archive --run $run --agent-host codex --json
 
 Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认保留工作区。仅按另行授权执行 Git 交付，核对结果后按仓报告。发布失败时单独恢复 Git 操作。详见[交付与恢复](delivery.md)。
 
-
 ## 团队开发中的远端更新
 
-审批后，其他人向目标分支合入提交，或者本机执行 `git fetch` 更新 `origin/main`，可以继续当前 Run。启动时需要目标分支存在，提交 Shape 时要发布当前方案分支。Build、Verify 和本地 Archive 不要求远端主干仍指向启动时的提交。
+审批后，其他人向目标分支合入提交，或者本机执行 `git fetch` 更新 `origin/main`，可以继续当前 Run。启动只检查本地分支、仓库配置和目标名称。准备好依赖和已登记的仓库后，可以离线完成从启动到本地归档的整个流程。无需预先发布方案或业务分支。显式交付时再确认远端目标、同步和推送权限。
 
 Runtime 依据本地候选提交和批准的范围验收。若执行 pull、merge、rebase 或切换分支导致本地候选 HEAD 或绑定变化，先核对实际差异，再按当前步骤更新候选或恢复原工作区。无关的草稿可以保留。与候选路径、明确声明的写入范围、受控规范或配置冲突的改动仍需处理。提交历史中新增后又撤销的越界文件也会被识别。
+
+四份文档的编写指导在创建或按需查询时读取。审批在写入前核对一次当前提案。模板措辞和同协议的工具版本变化不会单独撤销审批。修改已批准的方案、任务或写入范围需要重新确认。归档只严格检查当前变更及受影响的规格。工作流没有 CI 阶段，不要求团队配置 CI，也不会等待流水线结果。需要单独检查整个规格库时，维护者可在项目根目录运行 `openspec validate --all --strict`。
+
+只读仓库的 HEAD 可以前进，实际候选仓库仍需保持已验收的提交。无关文件的隐藏索引标志不阻塞验收，候选文件、明确写入路径和受控配置上的隐藏标志仍需处理。
 
 Build 在接收候选前检查本轮提交涉及的路径，包括 Runtime 产物。不会为此枚举所有历史跟踪文件。自动领取 Verify 时复用同一次命令已确认的工作项。另一次命令领取、更新 Run 或提交验收结论时仍检查当前绑定及规划。
 

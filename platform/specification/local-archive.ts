@@ -15,8 +15,14 @@ const hash = (data: Uint8Array | string) => createHash('sha256').update(data).di
 const absent = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
 
 // Older archives and other active Changes are not inputs to the reviewed Change.
-function includePath(file: string, changeId: string, archiveId?: string) {
+function includePath(
+  file: string,
+  changeId: string,
+  capabilities: ReadonlySet<string>,
+  archiveId?: string,
+) {
   const [, folder, change, archived] = file.split('/');
+  if (folder === 'specs' && change) return capabilities.has(change);
   if (folder !== 'changes' || !change) return true;
   if (change === 'archive') return !archived || archived === archiveId;
   return change === changeId;
@@ -25,6 +31,7 @@ function includePath(file: string, changeId: string, archiveId?: string) {
 async function scan(
   root: string,
   changeId: string,
+  capabilities: ReadonlySet<string>,
   archiveId?: string,
   prefix = 'openspec',
   files = new Map<string, string>(),
@@ -34,8 +41,8 @@ async function scan(
     throw new Error('Expected a local specification directory');
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const file = prefix + '/' + entry.name;
-    if (!includePath(file, changeId, archiveId)) continue;
-    if (entry.isDirectory()) await scan(root, changeId, archiveId, file, files);
+    if (!includePath(file, changeId, capabilities, archiveId)) continue;
+    if (entry.isDirectory()) await scan(root, changeId, capabilities, archiveId, file, files);
     else if (entry.isFile()) files.set(file, hash(await readFile(path.join(root, file))));
     else throw new Error('Unsupported link or special file in specification tree: ' + file);
   }
@@ -54,6 +61,7 @@ export async function applyLocalArchive(input: {
   stage: (directory: string) => Promise<LocalResult>;
 }): Promise<LocalResult & { clearCheckpoint: () => Promise<void> }> {
   const { workspace, changeId } = input;
+  const capabilities = new Set(input.capabilities);
   const key = hash(JSON.stringify([input.runId, input.reviewId, input.sourceOid, changeId]));
   const file = path.join(workspace, '.repoctopus', 'local-archives', key + '.json');
   const stored = await readFile(file, 'utf8').catch((e: unknown) => {
@@ -65,20 +73,24 @@ export async function applyLocalArchive(input: {
     await input.checkWorkspace([]);
     const stage = await mkdtemp(path.join(tmpdir(), 'rp-local-spec-'));
     try {
-      const before = await scan(workspace, changeId);
+      const before = await scan(workspace, changeId, capabilities);
       await cp(path.join(workspace, 'openspec'), path.join(stage, 'openspec'), {
         recursive: true,
         filter: (src) =>
-          includePath(path.relative(workspace, src).split(path.sep).join('/'), changeId),
+          includePath(
+            path.relative(workspace, src).split(path.sep).join('/'),
+            changeId,
+            capabilities,
+          ),
       });
-      const original = await scan(stage, changeId);
+      const original = await scan(stage, changeId, capabilities);
       if (
         before.size !== original.size ||
         [...before].some(([name, d]) => original.get(name) !== d)
       )
         throw new Error('OpenSpec changed while preparing Archive');
       const result = await input.stage(stage);
-      const after = await scan(stage, changeId, result.archiveId);
+      const after = await scan(stage, changeId, capabilities, result.archiveId);
       const updates: FileUpdate[] = [];
       for (const name of result.changedFiles) {
         const content = after.has(name)
@@ -117,7 +129,7 @@ export async function applyLocalArchive(input: {
     throw new Error('Invalid local Archive path or checkpoint');
   const changedFiles = updates.map((u) => u.file);
   if (stored !== null) await input.checkWorkspace(changedFiles);
-  const current = await scan(workspace, changeId, archiveId);
+  const current = await scan(workspace, changeId, capabilities, archiveId);
   if (stored === null && [...current.keys()].some((p) => p.startsWith(archived)))
     throw new Error('Local Archive destination already exists: ' + archiveId);
   const desired = (u: FileUpdate) =>
@@ -170,7 +182,7 @@ export async function applyLocalArchive(input: {
     await rmdir(dir).catch((e: unknown) => {
       if (!absent(e)) throw e;
     });
-  const final = await scan(workspace, changeId, archiveId);
+  const final = await scan(workspace, changeId, capabilities, archiveId);
   if (
     updates.some((u) => (final.get(u.file) ?? null) !== desired(u)) ||
     [...final.keys()].some((p) => p.startsWith(active))

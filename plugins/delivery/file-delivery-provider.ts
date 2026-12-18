@@ -151,7 +151,7 @@ export class FileDeliveryProvider extends Delivery {
       intent.changeId,
       hotfixStrategyDigest ? 'open' : 'design',
     );
-    const branchCoordinates = (branch: DeliveryIntentV3['changeBranch']) => ({
+    const branchCoordinates = (branch: Omit<DeliveryIntentV3['changeBranch'], 'remoteOid'>) => ({
       repositoryId: branch.repositoryId,
       remoteIdentity: branch.remoteIdentity,
       sourceBranch: branch.sourceBranch,

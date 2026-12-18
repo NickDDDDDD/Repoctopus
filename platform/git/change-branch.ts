@@ -67,109 +67,21 @@ export async function ensureObservedTargetCommit(
   }
 }
 
-export async function inspectRemoteTargetBranch(input: {
+/** Check the destination name and local remote configuration only. */
+export async function localTargetBranch(input: {
   repositoryPath: string;
   repositoryId: string;
-  remote: string;
   targetBranch: string;
-  fetchMissingTarget?: boolean;
+  remote: string;
+  localOrigin?: string | null;
 }): Promise<TargetBranchSnapshot> {
-  if (!input.repositoryId.trim()) throw new Error('Workspace Repository ID is required');
-  await git(input.repositoryPath, ['check-ref-format', '--branch', input.targetBranch]);
-  const remoteUrl = await git(input.repositoryPath, ['remote', 'get-url', input.remote]);
-  const [targetOid] = await remoteBranchOids(input.repositoryPath, input.remote, [
-    input.targetBranch,
-  ]);
-  if (!targetOid) throw new Error(`Change target branch is not published: ${input.targetBranch}`);
-  if (input.fetchMissingTarget)
-    await ensureObservedTargetCommit(
-      input.repositoryPath,
-      input.remote,
-      input.targetBranch,
-      targetOid,
-    );
-  return {
-    repositoryId: input.repositoryId,
-    remote: input.remote,
-    remoteIdentity: normalizeRemoteIdentity(remoteUrl),
-    targetBranch: input.targetBranch,
-    remoteOid: targetOid,
-  };
-}
-
-export async function inspectPublishedChangeBranch(input: {
-  planningChangeId?: string;
-  repositoryPath: string;
-  repositoryId: string;
-  remote: string;
-  sourceBranch: string;
-  targetBranch: string;
-}): Promise<ChangeBranchReference> {
-  const published = await inspectRemoteChangeBranch(input);
-  // Read the branch, commit and scoped changes from one status. Ignore
-  // upstream ahead/behind counts, which may change after a background fetch.
-  const { stdout } = await execute(
-    'git',
-    [
-      'status',
-      '--porcelain=v2',
-      '--branch',
-      '--no-ahead-behind',
-      '-z',
-      '--untracked-files=all',
-      ...(input.planningChangeId
-        ? [
-            '--',
-            'repoctopus.yaml',
-            'openspec/config.yaml',
-            'openspec/specs',
-            'openspec/changes/' + input.planningChangeId,
-          ]
-        : []),
-    ],
-    { cwd: input.repositoryPath },
-  );
-  const header = /^# branch\.oid ([^\0]+)\0# branch\.head ([^\0]+)\0(?:# branch\.[^\0]+\0)*/u.exec(
-    stdout,
-  );
-  const currentBranch = header?.[2],
-    localOid = header?.[1];
-  const worktreeStatus = stdout.slice(header?.[0].length ?? 0);
-  if (currentBranch !== input.sourceBranch) {
-    throw new PlanningWorkspaceError(
-      'workspace-branch-mismatch',
-      `Specification workspace must be checked out at Change branch: ${input.sourceBranch}`,
-    );
-  }
-  if (localOid !== published.remoteOid) {
-    throw new PlanningWorkspaceError(
-      'workspace-unpublished',
-      `Change branch is not synchronized with ${input.remote}: ${input.sourceBranch}. Inspect the local and remote commits, then publish the reviewed workspace HEAD before approval.`,
-    );
-  }
-  if (worktreeStatus) {
-    throw new PlanningWorkspaceError(
-      'workspace-dirty',
-      `Specification workspace must be clean before planning approval. Inspect git status in ${input.repositoryId}, commit the intended planning files on ${input.sourceBranch}, and publish that commit to ${input.remote}.`,
-    );
-  }
-  return published;
-}
-
-export async function inspectCurrentPublishedChangeBranch(input: {
-  planningChangeId?: string;
-  repositoryPath: string;
-  repositoryId: string;
-  remote: string;
-  targetBranch: string;
-}): Promise<ChangeBranchReference> {
-  const sourceBranch = await git(input.repositoryPath, ['branch', '--show-current']);
-  if (!sourceBranch)
-    throw new PlanningWorkspaceError(
-      'workspace-branch-mismatch',
-      'Specification workspace must be on a named Change branch. Restore its published working branch before approval.',
-    );
-  return inspectPublishedChangeBranch({ ...input, sourceBranch });
+  const { repositoryPath, repositoryId, targetBranch, remote } = input;
+  await git(repositoryPath, ['check-ref-format', '--branch', targetBranch]);
+  const remoteIdentity =
+    remote === 'origin' && input.localOrigin
+      ? input.localOrigin
+      : normalizeRemoteIdentity(await git(repositoryPath, ['remote', 'get-url', '--', remote]));
+  return { repositoryId, targetBranch, remote, remoteIdentity };
 }
 
 export async function inspectRemoteChangeBranch(input: {

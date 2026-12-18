@@ -5,7 +5,7 @@ import type { ExecutionIsolation } from '../change-lifecycle/build-protocol.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import { createRuntimeIdentity } from '../runtime/identity.js';
 import type {
-  ChangeBranchReference,
+  PlanningBranch,
   PlanningSpecificationRoot,
   PlanningSnapshot,
   SpecificationApprovalProposal,
@@ -55,7 +55,7 @@ function assertDigest(value: string, label: string): asserts value is `sha256:${
   if (!SHA256_DIGEST.test(value)) throw new Error(`${label} must be a SHA-256 digest`);
 }
 
-function normalizeBranch(branch: ChangeBranchReference): ChangeBranchReference {
+function normalizeBranch(branch: PlanningBranch): PlanningBranch {
   for (const [field, value] of Object.entries(branch)) {
     if (typeof value !== 'string' || value.trim().length === 0) {
       throw new Error(`Change branch ${field} is required`);
@@ -64,8 +64,8 @@ function normalizeBranch(branch: ChangeBranchReference): ChangeBranchReference {
   if (branch.sourceBranch === branch.targetBranch) {
     throw new ChangeStartBindingError('source-target-equal');
   }
-  if (!GIT_OID.test(branch.remoteOid)) {
-    throw new Error('Change branch remote OID must be a published Git commit');
+  if ('localHead' in branch ? !GIT_OID.test(branch.localHead) : !GIT_OID.test(branch.remoteOid)) {
+    throw new Error('Change branch requires a valid Git commit');
   }
   return structuredClone(branch);
 }
@@ -74,8 +74,8 @@ function planningSnapshotDigest(snapshot: Omit<PlanningSnapshot, 'digest'>): `sh
   return createRuntimeIdentity('planning-semantic', {
     changeId: snapshot.changeId,
     approvalPhase: snapshot.approvalPhase,
-    provider: snapshot.provider,
-    schemaDigest: snapshot.schema?.digest,
+    provider: { id: snapshot.provider.id, protocolVersion: snapshot.provider.protocolVersion },
+    schemaName: snapshot.schema?.schemaName,
     specificationRoot: snapshot.specificationRoot,
     changeDigest: snapshot.changeDigest,
     artifacts: snapshot.artifacts,
@@ -95,10 +95,6 @@ function assertSchemaInstructions(schema: SpecificationSchemaInstructions): void
   }
   if (!schema.schemaName.trim()) throw new Error('Specification schema name is required');
   assertPlanningArtifacts(schema.schemaName, schema.artifacts);
-  for (const artifact of schema.artifacts) {
-    assertDigest(artifact.instructionDigest, `Specification ${artifact.kind} instructions`);
-    assertDigest(artifact.templateDigest, `Specification ${artifact.kind} template`);
-  }
 }
 
 export function createPlanningSnapshot(input: {
@@ -106,7 +102,7 @@ export function createPlanningSnapshot(input: {
   validation: SpecificationValidation;
   schema: SpecificationSchemaInstructions;
   specificationRoot: PlanningSpecificationRoot;
-  changeBranch: ChangeBranchReference;
+  changeBranch: PlanningBranch;
   approvalPhase?: 'open' | 'design';
   planningManifest?: SpecificationPlanningManifest;
   planningPolicyDigest?: `sha256:${string}`;
@@ -164,8 +160,11 @@ export function createPlanningSnapshot(input: {
   const planningSemantic = createRuntimeIdentity('planning-semantic', {
     changeId: input.change.changeId,
     approvalPhase,
-    provider: input.change.provider,
-    schemaDigest: input.schema.digest,
+    provider: {
+      id: input.change.provider.id,
+      protocolVersion: input.change.provider.protocolVersion,
+    },
+    schemaName: input.schema.schemaName,
     specificationRoot: input.specificationRoot,
     changeDigest: input.change.changeDigest,
     artifacts,

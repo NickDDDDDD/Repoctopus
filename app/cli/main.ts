@@ -495,7 +495,11 @@ async function deliveryProject(
   app: Awaited<ReturnType<typeof bootProjectComposition>>,
   input: { workspace: string; config: EffectiveProjectConfig },
 ): Promise<ProjectSnapshot> {
-  return app.context.commandRouter.execute('workspace.snapshot', {
+  return app.context.commandRouter.execute('workspace.snapshot', snapshotInput(input));
+}
+
+function snapshotInput(input: { workspace: string; config: EffectiveProjectConfig }) {
+  return {
     workspaceId: input.config.shared.workspace.id,
     workspaceRoot: input.workspace,
     workspaceRepositoryId: input.config.shared.workspace.repositoryId,
@@ -503,7 +507,7 @@ async function deliveryProject(
       id: repository.id,
       path: repository.resolvedPath,
     })),
-  });
+  };
 }
 
 async function currentWorkspaceSnapshot(
@@ -1077,12 +1081,15 @@ async function isolationSelection(
   changeId: string,
   target?: string,
   explicit?: ReturnType<typeof parseExecutionIsolation>,
+  linked?: boolean,
 ) {
   if (snapshot.diagnostics.length)
     throw new Error('Resolve repository diagnostics before selecting isolation');
-  const checkouts = await Promise.all(
-    snapshot.repositories.map(({ path }) => isLinkedCheckout(path)),
-  );
+  const linkedCheckout =
+    linked ??
+    (await Promise.all(snapshot.repositories.map(({ path }) => isLinkedCheckout(path)))).some(
+      Boolean,
+    );
   const dirtyRepositoryIds = snapshot.repositories
     .filter((repo) => repo.worktree.dirty)
     .map((repo) => repo.id);
@@ -1105,7 +1112,7 @@ async function isolationSelection(
     isolationRequested: booleanFlag(parsed, 'isolation-requested'),
     dirtyRepositoryIds,
     otherChanges,
-    linkedCheckout: checkouts.some(Boolean),
+    linkedCheckout,
     protectedSource,
   });
   return { result, dirtyRepositoryIds, otherChanges };
@@ -1159,7 +1166,10 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     if (changeId) {
       const config = await loadProjectConfig(workspace);
       assertVerifierConfig(config.shared, parsed.flags.has('profile'));
-      const projectSnapshot = await deliveryProject(app, { workspace, config });
+      const start = await app.context.executionWorkspace.startSnapshot?.(
+        snapshotInput({ workspace, config }),
+      );
+      const projectSnapshot = start?.project ?? (await deliveryProject(app, { workspace, config }));
       const requested = parsed.flags.has('isolation')
         ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
         : undefined;
@@ -1173,6 +1183,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
             changeId,
             targetBranch!,
             requested,
+            start?.linked,
           )
         : undefined;
       if (isolation && !isolation.result.selection)

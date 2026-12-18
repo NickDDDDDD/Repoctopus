@@ -2,7 +2,6 @@ import { Service } from '@deepseek-ai/cordis';
 import type { Context } from '@deepseek-ai/cordis';
 
 import type { ProjectSnapshot, TargetBranchSnapshot } from '../domains/project/types.js';
-import type { ChangeBranchReference } from '../domains/specification/types.js';
 
 export interface ProjectProbeInput {
   root: string;
@@ -23,8 +22,7 @@ export interface TargetBranchInput {
   repositoryPath: string;
   remote: string;
   targetBranch: string;
-  fetchMissingTarget?: boolean;
-  planningChangeId?: string;
+  localOrigin?: string | null;
 }
 
 export abstract class ProjectService extends Service {
@@ -35,7 +33,6 @@ export abstract class ProjectService extends Service {
   abstract probe(input: ProjectProbeInput): Promise<ProjectSnapshot>;
   abstract snapshot(input: WorkspaceSnapshotInput): Promise<ProjectSnapshot>;
   abstract targetBranch(input: TargetBranchInput): Promise<TargetBranchSnapshot>;
-  abstract changeBranch(input: TargetBranchInput): Promise<ChangeBranchReference>;
 }
 
 declare module '@deepseek-ai/cordis' {

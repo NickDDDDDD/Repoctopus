@@ -12,12 +12,12 @@ OpenSpec Store 是 Workspace 内规格树的逻辑身份。团队共用同一个
 
 ## 配置放在哪里
 
-| 位置                                    | 谁维护                 | 放什么                                                                                 |
-| --------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------- |
+| 位置                                    | 谁维护                 | 放什么                                                                               |
+| --------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
 | Workspace 根目录的 `repoctopus.yaml`    | 团队维护者，提交到 Git | 仓库 ID、相对路径、团队 Skill、交付策略、OpenSpec Store、团队 Skill 和 Collector URL |
-| Workspace 内的 `.repoctopus/local.yaml` | 本机用户               | 绝对仓库路径、端口、浏览器、视觉交换目录及资源上限                                     |
-| 启动 Agent 或 CLI 的进程环境            | 开发者或 CI 的凭据管理 | GitHub API Token、Collector 认证 Header 等凭据                                         |
-| Workspace 内的 `.repoctopus/`           | Runtime                | 探测草稿、审批请求、Run 状态与 Evidence                                                |
+| Workspace 内的 `.repoctopus/local.yaml` | 本机用户               | 绝对仓库路径、端口、浏览器、视觉交换目录及资源上限                                   |
+| 启动 Agent 或 CLI 的进程环境            | 开发者或 CI 的凭据管理 | GitHub API Token、Collector 认证 Header 等凭据                                       |
+| Workspace 内的 `.repoctopus/`           | Runtime                | 探测草稿、审批请求、Run 状态与 Evidence                                              |
 
 批准接入时，Repoctopus 将 `.repoctopus/` 加入 Workspace 的 `.gitignore`。本机覆盖、状态和草稿随该目录留在本机。[示例忽略规则](examples/repoctopus.gitignore)
 
@@ -27,7 +27,7 @@ OpenSpec Store 是 Workspace 内规格树的逻辑身份。团队共用同一个
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apiVersion`、`kind`                                               | 使用示例中的版本和类型。                                                                                                                                 |
 | `workspace`、`repositories`                                        | 为 Workspace 和各仓设置稳定 ID。`workspace.repositoryId` 指向路径为 `.` 的登记仓库，其他仓填写相对路径。                                                 |
-| `profiles`、`evidence.retention` | 仅用于历史 Run。新项目省略这两个字段。 |
+| `profiles`、`evidence.retention`                                   | 仅用于历史 Run。新项目省略这两个字段。                                                                                                                   |
 | `specificationProvider.store`                                      | 使用探测和审批确认的 Store ID，`repositoryId` 指向规格所在的 Workspace。                                                                                 |
 | `delivery.checkpoint`、`delivery.publication`                      | 配置受保护分支、检查命令、远端和 GitHub API。凭据位置填环境变量名，例如 `REPOCTOPUS_GITHUB_TOKEN`，由开发环境或 CI 注入值。详见[交付治理](delivery.md)。 |
 | `skillProviders`、`lifecycle.skillBindings`、`composition.plugins` | 按需添加团队 Skill 来源、阶段绑定或经过审核的扩展。详见 [Skills](skills.md)和[插件](plugins.md)。                                                        |
@@ -252,23 +252,19 @@ repoctopus.cmd project review --workspace . --request $prepared.result.file
 
 找不到原 Run ID 时，在原 Workspace 执行 `repoctopus.cmd run locate --json`。已知变更名可加 `--change 变更名`。先确认目标，再按返回的 `argv` 继续；多个候选需要选定变更。查找不会领取任务或提交审批。
 
-手头有要实施的需求时，在 Workspace 根同步已包含接入文件的团队目标分支，再为这项需求创建并推送 Change 分支。Change ID 使用英文短横线分隔，例如由实际需求命名的 `add-invoice-export`。
+手头有要实施的需求时，在 Workspace 根确认本地目标分支已包含接入文件，再创建本地 Change 分支。需要同步时先单独同步，开发和归档无需推送。Change ID 使用英文短横线分隔，例如由实际需求命名的 `add-invoice-export`。
 
 ```powershell
 $target = Read-Host '本次 Change 的目标分支'
 $changeId = Read-Host '本次真实需求的 Change ID'
 $branch = Read-Host '团队允许的 Change 分支名（例如 change/your-change 或 TempBranch_your-change）'
-git fetch origin
-if ($LASTEXITCODE) { throw '目标远端同步失败' }
 git check-ref-format --branch $branch
 if ($LASTEXITCODE) { throw 'Change 分支名无效' }
-git switch -c $branch "origin/$target"
+git switch -c $branch $target
 if ($LASTEXITCODE) { throw 'Change 分支创建失败' }
-git push -u origin HEAD
-if ($LASTEXITCODE) { throw 'Change 分支推送失败' }
 ```
 
-推送成功后，在新的 Workspace 会话直接描述开发需求。加载根目录 `AGENTS.md` 的宿主会按该规则进入 `repoctopus` Skill。提供已知的 Change ID 和目标分支，或提供原 Run ID 续跑。用户可以明确指定其他工作方式。需要从终端启动时，在同一终端使用刚才的变量。
+切换成功后，在新的 Workspace 会话直接描述开发需求。加载根目录 `AGENTS.md` 的宿主会按该规则进入 `repoctopus` Skill。提供已知的 Change ID 和目标分支，或提供原 Run ID 续跑。用户可以明确指定其他工作方式。需要从终端启动时，在同一终端使用刚才的变量。
 
 已有 Workspace 可沿用当前布局和仓库选择重新发起 `project init`，审查并应用接入请求，以更新已有受管指南。CodeBuddy 项目若使用优先加载的 `CODEBUDDY.md`，让该文件引用根目录工作流规则；TRAE 需要启用读取项目 `AGENTS.md`。
 

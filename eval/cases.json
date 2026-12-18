@@ -9,6 +9,12 @@
     169
   ],
   "unpublished": ["tasks-default", "unpublished", "No business push", 146],
+  "local": [
+    "tasks-default",
+    "local",
+    "Disable Git transport in both processes and preserve unrelated hidden files",
+    169
+  ],
   "alias": ["tasks-default", "direct", "Search aliases", null, "alias"],
   "pagination": ["tasks-default", "direct", "Pagination contract", null, "pagination"],
   "contract": ["tasks-default", "direct", "Field migration", null, "contract"]

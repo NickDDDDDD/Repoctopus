@@ -72,22 +72,21 @@ it('binds every review entry to a real covering check and lists all missing crit
   );
 });
 
-it('requires unchanged previously valid facts and an impact explanation for reuse', () => {
+it('preserves reuse provenance and lets Verify assess the new explanation and coverage', () => {
   const retry = { ...candidate, checks: [{ ...first, reuseReason: 'Only B changed' }, checks[1]!] };
   expect(() => assertCandidateChecks(tasks, retry)).toThrow(/reuse/i);
   expect(() => assertCandidateChecks(tasks, retry, [first])).not.toThrow();
-  for (const changed of [
-    { note: 'different' },
-    { reuseReason: ' ' },
-    { acceptanceIds: checks[1]!.acceptanceIds },
-  ])
+  for (const changed of [{ note: 'different' }, { acceptanceIds: checks[1]!.acceptanceIds }])
     expect(() =>
       assertCandidateChecks(
         tasks,
         { ...retry, checks: [{ ...retry.checks[0]!, ...changed }, checks[1]!] },
         [first],
       ),
-    ).toThrow();
+    ).not.toThrow();
+  expect(() =>
+    assertCandidateChecks(tasks, { ...retry, checks: [{ ...first, reuseReason: ' ' }] }, [first]),
+  ).toThrow(/reuseReason/);
 });
 
 it('allows the same runner by default and refuses an absent or identical independent runner', () => {

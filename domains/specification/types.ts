@@ -123,8 +123,6 @@ export interface SpecificationValidation {
 export interface SpecificationArtifactInstructions {
   id: string;
   kind: Exclude<SpecificationArtifactKind, 'verification'>;
-  instructionDigest: `sha256:${string}`;
-  templateDigest: `sha256:${string}`;
 }
 
 export interface SpecificationArtifactContext extends SpecificationArtifactInstructions {
@@ -223,6 +221,11 @@ export interface ChangeBranchReference {
   remoteOid: string;
 }
 
+/** Local Shape never asserts that a commit has been published. */
+export type PlanningBranch =
+  | ChangeBranchReference
+  | (Omit<ChangeBranchReference, 'remoteOid'> & { localHead: string; remoteOid?: never });
+
 export interface PlanningArtifactSnapshot {
   id: string;
   kind: Exclude<SpecificationArtifactKind, 'verification'>;
@@ -256,7 +259,7 @@ export interface PlanningSnapshot {
   validationDigest: `sha256:${string}`;
   artifacts: PlanningArtifactSnapshot[];
   affectedCapabilities: string[];
-  changeBranch: ChangeBranchReference;
+  changeBranch: PlanningBranch;
   publicationProvenanceDigest: `sha256:${string}`;
   planningManifestDigest: `sha256:${string}`;
   planningPolicyDigest: `sha256:${string}`;
@@ -295,7 +298,7 @@ export interface SpecificationApprovalDecisionRequest {
   schema: SpecificationSchemaInstructions;
   artifacts: PlanningArtifactSnapshot[];
   affectedCapabilities: string[];
-  changeBranch: ChangeBranchReference;
+  changeBranch: PlanningBranch;
   options: SpecificationApprovalDecision[];
 }
 
