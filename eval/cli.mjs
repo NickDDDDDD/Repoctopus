@@ -25,7 +25,7 @@ const {
 } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(
-    'package out cases count model baseline run issue prices'
+    'package out cases count model baseline previous run issue prices'
       .split(' ')
       .map((k) => [k, { type: 'string' }]),
   ),
@@ -163,10 +163,16 @@ function finish({ plan, file, out }) {
   if (!checked.passed) process.exitCode = 1;
   return checked;
 }
-function compareReports(b, r, out) {
+function compareReports(b, r, out, previous) {
   const comparison = compare(b, r);
   report(out, {
     ...r,
+    ...(previous
+      ? {
+          previous: { ...previous.plan.candidate, reportHash: hash(previous), rows: previous.rows },
+          previousComparison: compare(previous, r),
+        }
+      : {}),
     baseline: { ...b.plan.candidate, reportHash: hash(b), rows: b.rows },
     comparison,
   });
@@ -175,7 +181,7 @@ function compareReports(b, r, out) {
 }
 switch (command) {
   case 'run': {
-    assert(!o.baseline, 'use bench for paired runs');
+    assert(!o.baseline && !o.previous, 'use bench for paired runs');
     const run = { ...prepare(o.package, false), out: output() };
     save(path.join(run.out, 'plan.json'), run.plan);
     for (const job of run.jobs) await runSample(run, job);
@@ -185,6 +191,7 @@ switch (command) {
   case 'bench': {
     const experiments = {
       baseline: prepare(o.baseline, true),
+      ...(o.previous ? { previous: prepare(o.previous, true) } : {}),
       candidate: prepare(o.package, true),
     };
     const out = output();
@@ -194,7 +201,7 @@ switch (command) {
       save(path.join(run.out, 'plan.json'), run.plan);
     }
     const { jobs, plan } = experiments.baseline;
-    const schedule = pairedJobs(jobs, plan.ids.length);
+    const schedule = pairedJobs(jobs, plan.ids.length, !!experiments.previous);
     save(path.join(out, 'schedule.json'), schedule);
     for (const job of schedule) {
       console.log(job.side);
@@ -202,8 +209,9 @@ switch (command) {
     }
     const baseline = finish(experiments.baseline),
       candidate = finish(experiments.candidate);
-    compareReports(baseline, candidate, out);
-    for (const r of [baseline, candidate])
+    const previous = experiments.previous && finish(experiments.previous);
+    compareReports(baseline, candidate, out, previous);
+    for (const r of [baseline, previous, candidate].filter(Boolean))
       for (const sample of r.samples)
         if (sample.passed)
           assert(sample.metrics.timing, 'Incomplete phase timing for ' + sample.leaf);
@@ -221,7 +229,7 @@ switch (command) {
     const b = verify(o.baseline),
       r = verify(o.run);
     assert.equal(r.plan.harness, harness(), 'different harness');
-    compareReports(b, r, output());
+    compareReports(b, r, output(), o.previous && verify(o.previous));
     break;
   }
   case 'list':
@@ -239,6 +247,6 @@ switch (command) {
     break;
   default:
     throw Error(
-      'npm run eval -- list | bench --baseline tgz --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
+      'npm run eval -- list | bench --baseline tgz [--previous tgz] --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
     );
 }

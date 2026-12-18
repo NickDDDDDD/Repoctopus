@@ -45,12 +45,16 @@ export async function bootBootstrapComposition(productRoot: string): Promise<Run
 export async function bootProjectComposition(
   productRoot: string,
   workspaceRoot: string,
-): Promise<RunningApp> {
-  const config = await loadProjectConfig(workspaceRoot);
-  const builtinCatalog = await createRepoctopusBuiltinCatalog(productRoot);
+  mode: 'project' | 'task' = 'project',
+) {
+  const [config, builtinCatalog, owner] = await Promise.all([
+    loadProjectConfig(workspaceRoot),
+    createRepoctopusBuiltinCatalog(productRoot),
+    managedOwner(workspaceRoot),
+  ]);
   const admitted = await admitTeamPlugins(workspaceRoot, config.shared.composition?.plugins ?? []);
   const catalog = mergePluginCatalogs(builtinCatalog, await importTeamPlugins(admitted));
-  const owner = await managedOwner(workspaceRoot);
+
   const composition = compileProjectComposition(
     productRoot,
     workspaceRoot,
@@ -58,5 +62,7 @@ export async function bootProjectComposition(
     catalog,
     owner ? specData(owner) : undefined,
   );
-  return bootApp({ composition, catalog });
+  const taskOnly = mode === 'task' && !config.shared.composition?.plugins.length;
+  const app = await bootApp({ composition, catalog, taskOnly });
+  return Object.assign(app, { config });
 }

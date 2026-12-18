@@ -396,6 +396,24 @@ async function closureTreeDigest(workspace: string, changeId: string) {
   );
 }
 
+type ArchiveScope = Pick<
+  SpecificationClosurePlan,
+  'changeId' | 'affectedCapabilities' | 'retiredCapabilities' | 'allowedPathPrefixes'
+>;
+
+function archiveScope(change: SpecificationChange): ArchiveScope {
+  return {
+    changeId: change.changeId,
+    affectedCapabilities: change.affectedCapabilities,
+    retiredCapabilities: change.retiredCapabilities,
+    allowedPathPrefixes: [
+      ...change.affectedCapabilities.map((id) => 'openspec/specs/' + id + '/'),
+      'openspec/changes/' + change.changeId + '/',
+      'openspec/changes/archive/',
+    ].sort(),
+  };
+}
+
 export class OpenSpecProvider extends Specification {
   private readonly workspace: string;
   private readonly specificationRoot: SpecificationRoot;
@@ -1160,6 +1178,50 @@ export class OpenSpecProvider extends Specification {
     return { ...stable, digest: sha256(stable) };
   }
 
+  // A reply authorizes the Shape already shown. Recheck the Store and inputs,
+  // but do not ask the CLI to render the same plan again.
+  override async canReuseProposal(snapshot: PlanningSnapshot, signal?: AbortSignal) {
+    const root = this.root();
+    if (
+      snapshot.specificationRoot.storeId !== root.storeId ||
+      snapshot.specificationRoot.repositoryId !== root.repositoryId ||
+      canonicalJson(snapshot.provider) !== canonicalJson(this.identity())
+    )
+      return false;
+    await this.assertRoot(this.workspace, signal);
+    if (!(await this.matchesApprovedPlan(snapshot, signal))) return false;
+    if (await exists(path.join(this.workspace, 'openspec', 'schemas', 'spec-driven'))) return false;
+    const config = path.join(this.workspace, 'openspec', 'config.yaml');
+    if (await exists(config)) {
+      const settings = parseYaml(await readFile(config, 'utf8')) as {
+        schema?: string;
+        presets?: unknown;
+      } | null;
+      if (settings?.presets || (settings?.schema && settings.schema !== 'spec-driven'))
+        return false;
+    }
+    const preflight = await this.closurePreflightAt(this.workspace, snapshot.changeId);
+    if (!preflight.valid) return false;
+    const findings = await previewCanonicalSpecs(
+      this.workspace,
+      snapshot.changeId,
+      preflight.newCapabilityPurposes,
+      preflight.retiredCapabilities,
+    );
+    signal?.throwIfAborted();
+    return (
+      !findings.length &&
+      snapshot.validationDigest ===
+        sha256({
+          changeId: snapshot.changeId,
+          strict: true,
+          valid: true,
+          diagnostics: [],
+          closurePreflightDigest: preflight.digest,
+        })
+    );
+  }
+
   // Reuse the approved interpretation only while its local inputs still match.
   // Custom layouts and drift fall back to the official status/show path.
   override async matchesApprovedPlan(snapshot: PlanningSnapshot, signal?: AbortSignal) {
@@ -1460,7 +1522,7 @@ export class OpenSpecProvider extends Specification {
   }
 
   override async archiveLocal(input: Parameters<NonNullable<Specification['archiveLocal']>>[0]) {
-    const { approval, changeId, sourceOid, signal } = input;
+    const { approval, changeId, signal } = input;
     if (
       changeId !== approval.changeId ||
       approval.specificationRoot.repositoryId !== this.root().repositoryId
@@ -1471,18 +1533,11 @@ export class OpenSpecProvider extends Specification {
       workspace: this.workspace,
       capabilities: approval.affectedCapabilities,
       stage: async (directory) => {
-        const plan = await this.prepareClosureAt(
-          this.workspace,
-          {
-            changeId,
-            expectedSourceOid: sourceOid,
-            mergeFactsDigest: approval.planningManifestDigest,
-            targetBaselineDigest: approval.digest,
-            ...(signal ? { signal } : {}),
-          },
-          approval,
-        );
-        return this.executeOfficialClosureAt(directory, plan, signal, approval);
+        // Validate the exact staged copy that will be archived. Local recovery is
+        // owned by applyLocalArchive and never depends on a publication journal.
+        await this.assertRoot(this.workspace, signal);
+        const change = await this.inspectForArchive(directory, changeId, signal, approval);
+        return this.applyOfficialArchive(directory, archiveScope(change), signal);
       },
     });
   }
@@ -1499,6 +1554,37 @@ export class OpenSpecProvider extends Specification {
       throw new Error('Reviewed closure requires a new, bound execution');
     const plan = await this.prepareClosureAt(this.workspace, input, approval);
     return this.closeAt(this.workspace, plan, input.signal, approval);
+  }
+
+  private async inspectForArchive(
+    workspace: string,
+    changeId: string,
+    signal?: AbortSignal,
+    approval?: PlanningSnapshot,
+  ) {
+    const status = this.json<StatusResult>(workspace, ['status', '--change', changeId], signal);
+    const [change, validation] = await Promise.all([
+      this.inspectAt(workspace, changeId, signal, status),
+      this.validateAt(
+        workspace,
+        changeId,
+        { strict: true, ...(signal ? { signal: signal } : {}) },
+        status,
+      ),
+    ]);
+    if (approval) {
+      const manifest = createSpecificationPlanningManifest({
+        change,
+        specificationRoot: this.root(),
+        schema: { ...approval.schema, provider: change.provider },
+      });
+      if (manifest.semanticDigest !== approval.planningManifestDigest)
+        throw new Error('Reviewed OpenSpec inputs changed. Return to Shape before Archive.');
+    }
+    if (!validation.valid) {
+      throw new Error(`Specification change is not valid: ${changeId}`);
+    }
+    return change;
   }
 
   private async prepareClosureAt(
@@ -1521,32 +1607,7 @@ export class OpenSpecProvider extends Specification {
         );
       return frozen;
     }
-    const status = this.json<StatusResult>(
-      workspace,
-      ['status', '--change', input.changeId],
-      input.signal,
-    );
-    const [change, validation] = await Promise.all([
-      this.inspectAt(workspace, input.changeId, input.signal, status),
-      this.validateAt(
-        workspace,
-        input.changeId,
-        { strict: true, ...(input.signal ? { signal: input.signal } : {}) },
-        status,
-      ),
-    ]);
-    if (approval) {
-      const manifest = createSpecificationPlanningManifest({
-        change,
-        specificationRoot: this.root(),
-        schema: { ...approval.schema, provider: change.provider },
-      });
-      if (manifest.semanticDigest !== approval.planningManifestDigest)
-        throw new Error('Reviewed OpenSpec inputs changed. Return to Shape before Archive.');
-    }
-    if (!validation.valid) {
-      throw new Error(`Specification change is not valid: ${input.changeId}`);
-    }
+    const change = await this.inspectForArchive(workspace, input.changeId, input.signal, approval);
     await this.newCapabilityPurposesAt(workspace, change.changeId, change.affectedCapabilities);
     const closureChangeDigest = await closureTreeDigest(workspace, change.changeId);
     const base = {
@@ -1555,18 +1616,11 @@ export class OpenSpecProvider extends Specification {
         (await execute('git', ['rev-parse', 'HEAD'], { cwd: workspace })).stdout.trim(),
       apiVersion: SPECIFICATION_API_VERSION,
       kind: 'SpecificationClosurePlan' as const,
-      changeId: change.changeId,
       provider: this.identity(),
       changeDigest: closureChangeDigest,
       mergeFactsDigest: input.mergeFactsDigest,
       targetBaselineDigest: input.targetBaselineDigest,
-      affectedCapabilities: change.affectedCapabilities,
-      retiredCapabilities: change.retiredCapabilities,
-      allowedPathPrefixes: [
-        ...change.affectedCapabilities.map((capability) => `openspec/specs/${capability}/`),
-        `openspec/changes/${change.changeId}/`,
-        'openspec/changes/archive/',
-      ].sort(),
+      ...archiveScope(change),
     };
     return { ...base, planDigest: sha256(base) };
   }
@@ -1666,7 +1720,7 @@ export class OpenSpecProvider extends Specification {
 
   private async assertClosurePostconditionsAt(input: {
     workspace: string;
-    plan: SpecificationClosurePlan;
+    plan: ArchiveScope;
     archiveId: string;
     changedFiles: readonly string[];
     purposes: ReadonlyMap<string, string>;
@@ -1885,6 +1939,22 @@ ${references}
         );
       }
     }
+    const { archiveId, changedFiles } = await this.applyOfficialArchive(workspace, plan, signal);
+    const result: Omit<SpecificationClosureResult, 'candidate'> = {
+      apiVersion: SPECIFICATION_API_VERSION,
+      kind: 'SpecificationClosureResult',
+      changeId: plan.changeId,
+      provider: this.identity(),
+      planDigest: plan.planDigest,
+      closureId: sha256({ planDigest: plan.planDigest, archiveId }),
+      status: 'closed',
+      archiveId,
+      changedFiles,
+    };
+    return result;
+  }
+
+  private async applyOfficialArchive(workspace: string, plan: ArchiveScope, signal?: AbortSignal) {
     const newCapabilityPurposes = await this.newCapabilityPurposesAt(
       workspace,
       plan.changeId,
@@ -1908,7 +1978,7 @@ ${references}
         ? archived.archive.archivedAs
         : typeof archived.archive?.path === 'string'
           ? path.basename(archived.archive.path)
-          : `${plan.changeId}:${plan.planDigest.slice(7, 19)}`;
+          : '';
     await this.assertClosurePostconditionsAt({
       workspace,
       plan,
@@ -1917,18 +1987,7 @@ ${references}
       purposes: newCapabilityPurposes,
       ...(signal ? { signal } : {}),
     });
-    const result: Omit<SpecificationClosureResult, 'candidate'> = {
-      apiVersion: SPECIFICATION_API_VERSION,
-      kind: 'SpecificationClosureResult',
-      changeId: plan.changeId,
-      provider: this.identity(),
-      planDigest: plan.planDigest,
-      closureId: sha256({ planDigest: plan.planDigest, archiveId }),
-      status: 'closed',
-      archiveId,
-      changedFiles,
-    };
-    return result;
+    return { archiveId, changedFiles };
   }
 
   private async recoverOfficialClosureAt(

@@ -45,31 +45,36 @@ export async function measureArchiveCodeLines(
   let added = 0;
   let deleted = 0;
   try {
-    for (const { repositoryId, head, remoteTargetOid } of deliveries) {
-      const repository = project.repositories.find(({ id }) => id === repositoryId);
-      if (!repository || !COMMIT.test(head) || !COMMIT.test(remoteTargetOid)) return null;
-      const base =
-        comparison === 'verified-ancestor'
-          ? remoteTargetOid
-          : (
-              await executeArchiveGit(repository.path, ['merge-base', remoteTargetOid, head])
-            ).stdout.trim();
-      if (!COMMIT.test(base)) return null;
-      const range = `${repositoryId}\0${base}\0${head}`;
-      if (seen.has(range)) continue;
-      seen.add(range);
-      const diff = await executeArchiveGit(repository.path, [
-        'diff',
-        '--numstat',
-        '-z',
-        '--find-renames',
-        '--no-ext-diff',
-        '--no-textconv',
-        base,
-        head,
-        '--',
-      ]);
-      const counts = parseArchiveNumstat(diff.stdout);
+    const results = await Promise.all(
+      deliveries.map(async ({ repositoryId, head, remoteTargetOid }) => {
+        const repository = project.repositories.find(({ id }) => id === repositoryId);
+        if (!repository || !COMMIT.test(head) || !COMMIT.test(remoteTargetOid)) return null;
+        const base =
+          comparison === 'verified-ancestor'
+            ? remoteTargetOid
+            : (
+                await executeArchiveGit(repository.path, ['merge-base', remoteTargetOid, head])
+              ).stdout.trim();
+        if (!COMMIT.test(base)) return null;
+        const range = `${repositoryId}\0${base}\0${head}`;
+        if (seen.has(range)) return { added: 0, deleted: 0 };
+        seen.add(range);
+        const diff = await executeArchiveGit(repository.path, [
+          'diff',
+          '--numstat',
+          '-z',
+          '--find-renames',
+          '--no-ext-diff',
+          '--no-textconv',
+          base,
+          head,
+          '--',
+        ]);
+        return parseArchiveNumstat(diff.stdout);
+      }),
+    );
+    for (const counts of results) {
+      if (!counts) return null;
       added += counts.added;
       deleted += counts.deleted;
     }

@@ -29,12 +29,18 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
 
   private readonly startFacts = new WeakMap<ProjectSnapshot, Map<string, ExecutionCheckoutFacts>>();
 
-  private async observe(workspace: WorkspaceSnapshotInput) {
+  private async observe(workspace: WorkspaceSnapshotInput, localRegistration?: ProjectSnapshot) {
     const facts = new Map<string, ExecutionCheckoutFacts>();
     const project = await snapshotWorkspaceRepositories({
       ...workspace,
       inspect: async (root) => {
-        const { checkout, repository } = await observeExecutionRepository(root);
+        // Local operations use the registered origin as metadata. Branch,
+        // repository root, ownership and HEAD are always read from Git.
+        const registration = localRegistration?.repositories.find((r) => r.path === root);
+        const { checkout, repository } = await observeExecutionRepository(
+          root,
+          registration?.remoteIdentity,
+        );
         facts.set(root, checkout);
         return repository;
       },
@@ -66,7 +72,11 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
   }
 
   // Shape needs ownership, branch and commit, never an invented cleanliness value.
-  override async bindShape(workspace: WorkspaceSnapshotInput, input: BindExecutionWorkspaceInput) {
+  override async bindShape(
+    workspace: WorkspaceSnapshotInput,
+    input: BindExecutionWorkspaceInput,
+    refreshOrigin = true,
+  ) {
     const { project } = input;
     if (
       workspace.workspaceId !== project.projectId ||
@@ -78,7 +88,9 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     await Promise.all(
       workspace.repositories.map(async (repo) => {
         const previous = project.repositories.find((r) => r.id === repo.id);
-        const checkout = await this.inspect(repo.path);
+        const checkout = refreshOrigin
+          ? await this.inspect(repo.path)
+          : await inspectExecutionCheckout(repo.path, undefined, previous?.remoteIdentity);
         if (
           !previous ||
           checkout.checkoutPath !== previous.path ||
@@ -100,8 +112,9 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
   override async observeWorkspace(
     workspace: WorkspaceSnapshotInput,
     input: Omit<BindExecutionWorkspaceInput, 'project'>,
+    localRegistration?: ProjectSnapshot,
   ) {
-    const { project, facts } = await this.observe(workspace);
+    const { project, facts } = await this.observe(workspace, localRegistration);
     return { project, binding: await this.bindObserved({ ...input, project }, facts) };
   }
 

@@ -45,6 +45,7 @@ export interface RunningApp {
 export interface BootOptions {
   composition: CompiledComposition;
   catalog: ReadonlyMap<string, BuiltinPluginRegistration>;
+  taskOnly?: boolean;
   baseUrl?: string;
   lifecycleTelemetry?: LifecycleTelemetryPort;
 }
@@ -91,7 +92,20 @@ export async function bootApp(options: BootOptions): Promise<RunningApp> {
     [CORDIS_FIBER_STATE.disposed]: 'disposed',
     [CORDIS_FIBER_STATE.unloading]: 'unloading',
   };
-  const pluginIds = new Set(options.composition.entries.map(({ id }) => id));
+  // Activation is per command. Stored identity always covers the full project.
+  const deferred = new Set([
+    'project-onboarding',
+    'project-onboarding-command',
+    'browser-maintenance',
+    'maintenance-command',
+    'project-probe-command',
+    'skill-command',
+    'evidence-command',
+  ]);
+  const entries = options.taskOnly
+    ? options.composition.entries.filter((e) => !deferred.has(e.id))
+    : options.composition.entries;
+  const pluginIds = new Set(entries.map(({ id }) => id));
   context.on(
     'internal/status',
     (fiber) => {
@@ -109,7 +123,7 @@ export async function bootApp(options: BootOptions): Promise<RunningApp> {
   );
 
   const diagnostics: BootDiagnostic[] = [];
-  for (const entry of options.composition.entries) {
+  for (const entry of entries) {
     const registration = options.catalog.get(entry.id);
     if (!registration) {
       diagnostics.push({
@@ -125,7 +139,7 @@ export async function bootApp(options: BootOptions): Promise<RunningApp> {
   if (diagnostics.length === 0) {
     try {
       await context.loader.root.update(
-        options.composition.entries.map((entry) => ({
+        entries.map((entry) => ({
           id: entry.id,
           name: entry.name,
           ...(entry.config === undefined ? {} : { config: entry.config }),
@@ -141,7 +155,7 @@ export async function bootApp(options: BootOptions): Promise<RunningApp> {
     }
   }
 
-  for (const entry of options.composition.entries) {
+  for (const entry of entries) {
     try {
       const loaded = context.loader.resolve(entry.id);
       if (!loaded.fiber?.uid || Number(loaded.fiber.state) !== CORDIS_FIBER_STATE.active) {
@@ -162,6 +176,7 @@ export async function bootApp(options: BootOptions): Promise<RunningApp> {
   }
 
   for (const service of options.composition.requiredServices) {
+    if (options.taskOnly && ['projectOnboarding', 'browserMaintenance'].includes(service)) continue;
     if (context.get(service) === undefined) {
       diagnostics.push({
         code: 'REQUIRED_SERVICE_MISSING',

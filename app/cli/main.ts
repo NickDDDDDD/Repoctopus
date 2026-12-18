@@ -1157,14 +1157,14 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   const auto = booleanFlag(parsed, 'auto');
   if (auto && !changeId) throw new Error('Use --auto with a new tasks-v1 Change');
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace, changeId ? 'task' : 'project');
   try {
     const reconciliation = await app.context.commandRouter.execute<
       Record<string, never>,
       ConsistencyReconciliationResult
     >('change.reconcile', {});
     if (changeId) {
-      const config = await loadProjectConfig(workspace);
+      const config = app.config;
       assertVerifierConfig(config.shared, parsed.flags.has('profile'));
       const start = await app.context.executionWorkspace.startSnapshot?.(
         snapshotInput({ workspace, config }),
@@ -1356,124 +1356,134 @@ async function runStatus(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
 async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace, 'task');
   try {
-    const shape = stringFlag(parsed, 'shape-file');
-    const candidate = stringFlag(parsed, 'candidate-file');
-    const file = shape ?? candidate;
-    const router = app.context.commandRouter;
-    const auto = booleanFlag(parsed, 'auto');
-    const taskFile = stringFlag(parsed, 'task-result');
-    const details = booleanFlag(parsed, 'details');
-    const executor = () => ({
-      actorId: userInfo().username,
-      runnerId: stringFlag(parsed, 'runner', { required: true })!,
-      source: 'cli' as const,
-      authenticated: true,
-    });
-    if (taskFile) {
-      const outcome = await taskOutcome(
-        router,
-        await readRun(router, runId),
-        executor(),
-        await readJsonFile(taskFile),
-      );
-      return await batchWorkTelemetry(() => submitWork(router, outcome, auto, 'run next'));
-    }
-    let result: RuntimeResult<RunStatusView>;
-    if (details) {
-      const view = await readRun(router, runId);
-      if (view.changeLifecycle?.protocol !== 'tasks-v1')
-        throw new Error('Use run status for legacy Runs');
-      if (view.state.workExecution?.status === 'invoking' && !view.state.reconciliationRequired) {
-        const actor = executor();
-        const { packet, identity } = await activeTask(router, view, actor);
-        return successEnvelope({
-          command: 'run next',
-          runId,
-          result: {
-            executionAcquired: false,
-            packet,
-            hostStep: resultStep(packet, identity.invocationId, actor.runnerId, true),
-          },
-        });
-      }
-      result = { value: view, diagnostics: [] };
-    } else if (file) {
-      const view = await readRun(router, runId);
-      const input = taskInput(view, shape ? 'shape' : 'candidate', await readJsonFile(file));
-      result = await router.execute(shape ? 'run.shape.prepare' : 'run.candidate.submit', input);
-    } else if (auto) {
-      result = { value: await readRun(router, runId), diagnostics: [] };
-    } else {
-      result = await router.execute('run.next', { runId });
-    }
-    if (auto) result = await advanceTasks(router, result);
-    let step = hostStep(result.value, details);
-    if (
-      parsed.flags.has('host-capabilities') &&
-      result.value.changeLifecycle?.protocol === 'tasks-v1' &&
-      step?.kind === 'claim' &&
-      'attempt' in step
-    ) {
-      const { attempt } = step;
-      return await batchWorkTelemetry(() => claimWork(router, parsed, workspace, runId, attempt));
-    }
-    let decision =
-      (auto || details) &&
-      step?.kind === 'decision' &&
-      result.value.changeLifecycle?.phase === 'shape'
-        ? await router.execute<unknown, LifecycleHumanDecisionView>('run.decision', {
-            runId,
-            ...(skillReferenceHost(parsed) === 'codearts' ? { presentationHost: 'codearts' } : {}),
-            ...(stringFlag(parsed, 'language')?.startsWith('zh') ? { language: 'zh' } : {}),
-          })
-        : undefined;
-    // The decision store can be ahead of the Run if an approval call timed out.
-    if (
-      !details &&
-      decision?.status === 'accepted' &&
-      decision.currentRequest &&
-      !decision.requiresSubmission
-    ) {
-      const adopted = await router.execute<unknown, RuntimeResult<RunStatusView>>('run.next', {
-        runId,
-      });
-      result = {
-        value: adopted.value,
-        diagnostics: [...result.diagnostics, ...adopted.diagnostics],
-      };
-      step = hostStep(result.value);
-      if (step?.kind !== 'decision') decision = undefined;
-    }
-    const ask =
-      step?.kind === 'decision' &&
-      decision?.currentRequest &&
-      decision.requiresSubmission &&
-      decision.presentation &&
-      decision.responseTemplate
-        ? {
-            ...step,
-            argv: null,
-            requiredInputs: ['human-decision'],
-            ...(details ? { inputSchema: decisionSchema } : {}),
-            instruction:
-              'Show decision.presentation and wait for the real reply. Fill decision.responseTemplate in response.json. Only then submit with decision.commands.submit. Keep free text in the file.',
-          }
-        : undefined;
-    return successEnvelope({
-      command: 'run next',
-      runId,
-      result: {
-        ...taskView(result.value, ask ?? step),
-        ...(decision ? { decision: ask && !details ? decisionView(decision) : decision } : {}),
-      },
-      diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
-      nextActions: ask ? [ask.instruction] : nextActions(result.value),
-    });
+    return await batchWorkTelemetry(() =>
+      advanceTaskCommand(app.context.commandRouter, parsed, workspace, runId),
+    );
   } finally {
     await app.close();
   }
+}
+
+async function advanceTaskCommand(
+  router: CommandRouter,
+  parsed: ParsedArguments,
+  workspace: string,
+  runId: string,
+): Promise<CliEnvelope<unknown>> {
+  const shape = stringFlag(parsed, 'shape-file');
+  const candidate = stringFlag(parsed, 'candidate-file');
+  const file = shape ?? candidate;
+  const auto = booleanFlag(parsed, 'auto');
+  const taskFile = stringFlag(parsed, 'task-result');
+  const details = booleanFlag(parsed, 'details');
+  const executor = () => ({
+    actorId: userInfo().username,
+    runnerId: stringFlag(parsed, 'runner', { required: true })!,
+    source: 'cli' as const,
+    authenticated: true,
+  });
+  if (taskFile) {
+    const outcome = await taskOutcome(
+      router,
+      await readRun(router, runId),
+      executor(),
+      await readJsonFile(taskFile),
+    );
+    return submitWork(router, outcome, auto, 'run next');
+  }
+  let result: RuntimeResult<RunStatusView>;
+  if (details) {
+    const view = await readRun(router, runId);
+    if (view.changeLifecycle?.protocol !== 'tasks-v1')
+      throw new Error('Use run status for legacy Runs');
+    if (view.state.workExecution?.status === 'invoking' && !view.state.reconciliationRequired) {
+      const actor = executor();
+      const { packet, identity } = await activeTask(router, view, actor);
+      return successEnvelope({
+        command: 'run next',
+        runId,
+        result: {
+          executionAcquired: false,
+          packet,
+          hostStep: resultStep(packet, identity.invocationId, actor.runnerId, true),
+        },
+      });
+    }
+    result = { value: view, diagnostics: [] };
+  } else if (file) {
+    const view = await readRun(router, runId);
+    const input = taskInput(view, shape ? 'shape' : 'candidate', await readJsonFile(file));
+    result = await router.execute(shape ? 'run.shape.prepare' : 'run.candidate.submit', input);
+  } else if (auto) {
+    result = { value: await readRun(router, runId), diagnostics: [] };
+  } else {
+    result = await router.execute('run.next', { runId });
+  }
+  if (auto) result = await advanceTasks(router, result);
+  let step = hostStep(result.value, details);
+  if (
+    parsed.flags.has('host-capabilities') &&
+    result.value.changeLifecycle?.protocol === 'tasks-v1' &&
+    step?.kind === 'claim' &&
+    'attempt' in step
+  ) {
+    const { attempt } = step;
+    return claimWork(router, parsed, workspace, runId, attempt);
+  }
+  let decision =
+    (auto || details) &&
+    step?.kind === 'decision' &&
+    result.value.changeLifecycle?.phase === 'shape'
+      ? await router.execute<unknown, LifecycleHumanDecisionView>('run.decision', {
+          runId,
+          ...(skillReferenceHost(parsed) === 'codearts' ? { presentationHost: 'codearts' } : {}),
+          ...(stringFlag(parsed, 'language')?.startsWith('zh') ? { language: 'zh' } : {}),
+        })
+      : undefined;
+  // The decision store can be ahead of the Run if an approval call timed out.
+  if (
+    !details &&
+    decision?.status === 'accepted' &&
+    decision.currentRequest &&
+    !decision.requiresSubmission
+  ) {
+    const adopted = await router.execute<unknown, RuntimeResult<RunStatusView>>('run.next', {
+      runId,
+    });
+    result = {
+      value: adopted.value,
+      diagnostics: [...result.diagnostics, ...adopted.diagnostics],
+    };
+    step = hostStep(result.value);
+    if (step?.kind !== 'decision') decision = undefined;
+  }
+  const ask =
+    step?.kind === 'decision' &&
+    decision?.currentRequest &&
+    decision.requiresSubmission &&
+    decision.presentation &&
+    decision.responseTemplate
+      ? {
+          ...step,
+          argv: null,
+          requiredInputs: ['human-decision'],
+          ...(details ? { inputSchema: decisionSchema } : {}),
+          instruction:
+            'Show decision.presentation and wait for the real reply. Fill decision.responseTemplate in response.json. Only then submit with decision.commands.submit. Keep free text in the file.',
+        }
+      : undefined;
+  return successEnvelope({
+    command: 'run next',
+    runId,
+    result: {
+      ...taskView(result.value, ask ?? step),
+      ...(decision ? { decision: ask && !details ? decisionView(decision) : decision } : {}),
+    },
+    diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
+    nextActions: ask ? [ask.instruction] : nextActions(result.value),
+  });
 }
 
 async function runVerify(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
@@ -1516,7 +1526,7 @@ async function runArchive(parsed: ParsedArguments): Promise<CliEnvelope<unknown>
     throw new Error('Archive operates locally. Omit delivery flags.');
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+  const app = await bootProjectComposition(PRODUCT_ROOT, workspace, 'task');
   try {
     const result = await app.context.workflowRuns.archiveLocal({
       runId,
@@ -1694,7 +1704,7 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       : readInlineDecisionResponse(parsed);
     if (response.phase === 'shape')
       rejectPlaceholders({ 'interaction.reference': response.interaction.reference });
-    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
+    const app = await bootProjectComposition(PRODUCT_ROOT, workspace, 'task');
     try {
       const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
         'run.decision.submit',

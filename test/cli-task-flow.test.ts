@@ -245,7 +245,7 @@ it('lists missing fields together and uses one Shape and never implies passing c
     inputSchema: {
       properties: {
         expectedRevision: { const: 2 },
-        checks: { items: { required: ['name', 'result', 'note'] } },
+        checks: { items: { required: ['name', 'result'] } },
       },
     },
   });
@@ -326,6 +326,8 @@ it('derives identities only from an explicit, complete coverage decision', () =>
     checks: [{ name: '路径 测试', result: 'passed' as const, note: '路径完整', covers: [1, 2] }],
   };
   const compact = { ...report, runId: 'r', expectedRevision: 2 };
+  const withoutNotes = { ...compact, checks: [{ name: 'lint', result: 'failed' }] };
+  expect(taskInput(view('build'), 'candidate', withoutNotes)).toEqual(withoutNotes);
   expect(taskInput(view('build'), 'candidate', compact)).toEqual(compact);
   expect(() => taskInput(view('build'), 'candidate', { ...compact, candidate })).toThrow();
   expect(() =>
@@ -341,7 +343,7 @@ it('derives identities only from an explicit, complete coverage decision', () =>
   for (const result of ['passed', 'failed', 'unknown'] as const) {
     const resolved = candidateFromReport(
       single,
-      { checks: [{ name: 'check', note: 'observed', result }] },
+      { checks: [{ name: 'check', result }] },
       candidate.commits,
     );
     assertCandidateChecks(single, resolved);
@@ -378,7 +380,7 @@ it('binds compact reports to the actual runner, active task, skills and review e
   } as unknown as ExternalWorkClaimResult;
   const step = taskResultStep(claim, 'reviewer')!;
   expect(step.argv).not.toContain('--packet-digest');
-  expect(step.resultTemplate.skillsRead).toBe(false);
+  expect(step.resultTemplate).not.toHaveProperty('skillsRead');
   expect(step).not.toHaveProperty('inputSchema');
   expect(taskResultStep(claim, 'reviewer', true)!.inputSchema).toMatchObject({
     properties: { action: { const: 'invocation' } },
@@ -386,7 +388,6 @@ it('binds compact reports to the actual runner, active task, skills and review e
   });
   const result = {
     ...step.resultTemplate,
-    skillsRead: true,
     status: 'succeeded',
     summary: 'reviewed both',
     entries: step.resultTemplate.entries!.map((entry) => ({
@@ -402,7 +403,7 @@ it('binds compact reports to the actual runner, active task, skills and review e
     taskOutcome(router, status, executor, { ...result, ...overrides });
   await expect(submit({ action: 'stale' })).rejects.toThrow(/Stale/);
   expect(router.execute).not.toHaveBeenCalled();
-  await expect(submit({ skillsRead: false })).rejects.toThrow(/skillsRead/);
+  expect(step.requiredInputs).not.toContain('skillsRead');
   await expect(submit({ entries: result.entries.slice(0, 1) })).rejects.toThrow();
   await expect(
     submit({ entries: result.entries.map((e) => ({ ...e, reason: '' })) }),
@@ -416,7 +417,7 @@ it('binds compact reports to the actual runner, active task, skills and review e
     expect.objectContaining({ executor, invocationId: 'invocation' }),
   );
   expect(first).toMatchObject({
-    consumedLayerDigests: [inputDigest],
+    consumedLayerDigests: [],
     result: { inputDigest, entries: acceptanceIds.map((acceptanceId) => ({ acceptanceId })) },
   });
   expect(await submit()).toEqual(first);
@@ -558,7 +559,6 @@ it('keeps details read-only and corrects invalid fields on the original command 
         action: 'active-action',
         status: 'ok',
         summary: '<actual-summary>',
-        skillsRead: false,
       }),
     );
     expect(await main([...next, '--runner', 'test', '--task-result', input, '--auto'])).toBe(1);

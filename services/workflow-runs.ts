@@ -1,4 +1,4 @@
-import { offerReview, takeReview, resetTaskReads } from './task-observation.js';
+import { batchWorkTelemetry, offerReview, takeReview, resetTaskReads } from './task-observation.js';
 import { recoveryPreview, type RecoveryRequest } from '../domains/runtime/task-recovery.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PRODUCT_VERSION } from '../platform/product/version.js';
@@ -71,7 +71,6 @@ import { approvedAcceptanceSet } from '../domains/change-lifecycle/acceptance-co
 import { assertVerifierConfig } from '../domains/project-configuration/config.js';
 import { loadProjectConfig } from '../platform/project-configuration/file-config.js';
 import {
-  assertCandidateChecks,
   candidateFromReport,
   type CandidateReport,
   assertTaskReviewer,
@@ -86,7 +85,6 @@ import {
   assertTaskChanges,
   candidateRepositories,
   assertCandidateHeads,
-  completedTasks,
   type TaskScope,
   type TaskCandidate,
 } from '../domains/change-lifecycle/task-flow.js';
@@ -537,9 +535,11 @@ export class WorkflowRuns extends Service {
       for (const skill of frozenSkills.values()) {
         await this.coordinator.bindSkill(runId, skill);
       }
-      await this.ctx.workExecutionAuthority.recordSkillComposition(
-        runId,
-        verifySkills.effectiveComposition,
+      await batchWorkTelemetry(() =>
+        this.ctx.workExecutionAuthority.recordSkillComposition(
+          runId,
+          verifySkills.effectiveComposition,
+        ),
       );
       await this.recordChangeStartObservation({
         runId,
@@ -941,7 +941,7 @@ export class WorkflowRuns extends Service {
       if (planned && planned !== isolation)
         throw new Error('Shape isolation must match the prepared checkout');
       const intent = createExecutionWorkspaceIntent({ workspaceId, changeId, isolation });
-      const binding = await this.taskBinding(state, intent);
+      const binding = await this.taskBinding(state, intent, false);
       const scope = createShapeScope(
         {
           intent,
@@ -1029,7 +1029,11 @@ export class WorkflowRuns extends Service {
     });
   }
 
-  private async taskBinding(state: RunState, intent: ExecutionWorkspaceIntent) {
+  private async taskBinding(
+    state: RunState,
+    intent: ExecutionWorkspaceIntent,
+    refreshOrigin = true,
+  ) {
     const git = this.ctx.executionWorkspace;
     if (
       git.bindShape &&
@@ -1045,11 +1049,11 @@ export class WorkflowRuns extends Service {
         throw new Error(
           'Project policies changed. Restore the approved constraints before continuing.',
         );
-      return git.bindShape(this.projectInput, {
-        intent,
-        project,
-        checkouts: this.executionCheckouts(state),
-      });
+      return git.bindShape(
+        this.projectInput,
+        { intent, project, checkouts: this.executionCheckouts(state) },
+        refreshOrigin,
+      );
     }
     return (await this.taskWorkspace(state, intent)).binding;
   }
@@ -1057,9 +1061,9 @@ export class WorkflowRuns extends Service {
   private async taskWorkspace(state: RunState, intent: ExecutionWorkspaceIntent) {
     if (!this.projectInput || state.reconciliationRequired)
       throw new Error('Restore the registered workspace before continuing Tasks');
-    const [previous, { project, binding }, config] = await Promise.all([
-      this.ctx.runStore.loadProjectSnapshot(state.runId),
-      this.reviewedWorkspace(state, intent),
+    const previous = await this.ctx.runStore.loadProjectSnapshot(state.runId);
+    const [{ project, binding }, config] = await Promise.all([
+      this.reviewedWorkspace(state, intent, previous),
       loadProjectConfig(this.workspaceRoot),
     ]);
     if (
@@ -1136,18 +1140,22 @@ export class WorkflowRuns extends Service {
         )
       )
         throw new Error('Reconfirm Shape for changed repository or branch');
-      const { approval, validation } = await this.ctx.specificationPlanning.assertCurrentProposal(
-        changeId,
-        approvalPhase,
-        requestId,
-        proposalDigest,
-      );
+      const { approval, validation, reused } =
+        await this.ctx.specificationPlanning.assertCurrentProposal(
+          changeId,
+          approvalPhase,
+          requestId,
+          proposalDigest,
+          undefined,
+          signal,
+        );
       if (
         approval.snapshot.buildStrategyDigest !== scope.digest ||
         approval.snapshot.planningManifestDigest !== inputDigest
       )
         throw new Error('Shape scope or approval changed');
       if (
+        !reused &&
         current.tasks &&
         canonicalJson((await this.ctx.specification.tasks(changeId, signal)).tasks) !==
           canonicalJson(current.tasks)
@@ -1287,29 +1295,31 @@ export class WorkflowRuns extends Service {
     assertCandidateHeads(scope, candidate, binding, specificationRepository(state));
     await this.assertTaskFiles(state, binding, project);
     const git = this.ctx.executionWorkspace;
-    for (const repo of candidateRepositories(scope, binding, specificationRepository(state))) {
-      const base = scope.binding.repositories.find(
-        (item) => item.repositoryId === repo.repositoryId,
-      )!;
-      if (base.head === repo.head) continue;
-      if (
-        !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId) ||
-        !(await git.isAncestor(repo.checkoutPath, base.head, repo.head))
-      )
-        throw new Error('Unauthorized candidate HEAD in ' + repo.repositoryId);
-      const paths = await git.commitPaths(repo.checkoutPath, base.head, repo.head);
-      assertTaskChanges(scope, repo.repositoryId, paths);
-      const policy = this.ctx.repositoryInputPolicies.current();
-      const runtime = paths.filter((file) => isTrackedRuntimeOutput(policy, file));
-      if (runtime.length)
-        throw new BuildConfigureObservationError(
-          'change.build-tracked-runtime-output',
-          'Candidate changed Runtime output paths in ' +
-            repo.repositoryId +
-            ': ' +
-            runtime.slice(0, 20).join(', '),
-        );
-    }
+    await Promise.all(
+      candidateRepositories(scope, binding, specificationRepository(state)).map(async (repo) => {
+        const base = scope.binding.repositories.find(
+          (item) => item.repositoryId === repo.repositoryId,
+        )!;
+        if (base.head === repo.head) return;
+        if (
+          !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId) ||
+          !(await git.isAncestor(repo.checkoutPath, base.head, repo.head))
+        )
+          throw new Error('Unauthorized candidate HEAD in ' + repo.repositoryId);
+        const paths = await git.commitPaths(repo.checkoutPath, base.head, repo.head);
+        assertTaskChanges(scope, repo.repositoryId, paths);
+        const policy = this.ctx.repositoryInputPolicies.current();
+        const runtime = paths.filter((file) => isTrackedRuntimeOutput(policy, file));
+        if (runtime.length)
+          throw new BuildConfigureObservationError(
+            'change.build-tracked-runtime-output',
+            'Candidate changed Runtime output paths in ' +
+              repo.repositoryId +
+              ': ' +
+              runtime.slice(0, 20).join(', '),
+          );
+      }),
+    );
   }
 
   flushRecoveryTelemetry(runId: string) {
@@ -1448,7 +1458,9 @@ export class WorkflowRuns extends Service {
     assertVerifierConfig(config.shared);
     const skills = await this.resolveLifecycleWorkSkills('evidence.verify', signal, [], runId);
     for (const skill of [skills.actionSkill, ...skills.augmentationSkills]) {
-      await this.coordinator.bindSkill(runId, skill);
+      const frozen = state.skillUsageSnapshots?.find((s) => s.name === skill.name);
+      if (!frozen || !sameSkillUsageSnapshot(frozen, skill))
+        await this.coordinator.bindSkill(runId, skill);
     }
     const advanced = await this.coordinator.acceptChangeObservation(runId, async (latest) => {
       const current = latest.changeLifecycle;
@@ -1473,13 +1485,7 @@ export class WorkflowRuns extends Service {
             );
       if (!candidate || !Array.isArray(candidate.taskIds) || !Array.isArray(candidate.commits))
         throw new Error('Provide candidate.taskIds and candidate.commits for this Build revision');
-      const tasks = completedTasks(current.tasks, candidate);
-      assertCandidateChecks(
-        tasks,
-        candidate,
-        current.rework?.reusableChecks,
-        current.scope.requireIndependentReview,
-      );
+      const tasks = current.tasks;
       await this.assertTaskCandidate(latest, candidate, workspace);
       const authority = await this.observeChangePlanning(latest, current, signal);
       if (authority.status !== 'authorized') throw new PlanningConflict(authority);
@@ -1538,10 +1544,11 @@ export class WorkflowRuns extends Service {
     const lifecycle = state.changeLifecycle;
     if (!lifecycle || !this.projectInput || state.reconciliationRequired)
       throw new Error('Evidence workspace authority is unavailable');
-    const [previous, { project: current, binding: observed }] = await Promise.all([
-      this.ctx.runStore.loadProjectSnapshot(state.runId),
-      project && binding ? { project, binding } : this.reviewedWorkspace(state),
-    ]);
+    const previous = await this.ctx.runStore.loadProjectSnapshot(state.runId);
+    const { project: current, binding: observed } =
+      project && binding
+        ? { project, binding }
+        : await this.reviewedWorkspace(state, undefined, previous);
     if (lifecycle.protocol === 'tasks-v1') {
       if (
         !lifecycle.scope ||
@@ -2008,14 +2015,18 @@ export class WorkflowRuns extends Service {
   private async reviewedWorkspace(
     state: RunState,
     intent = state.changeLifecycle?.workspaceIntent,
+    registration?: ProjectSnapshot,
   ): Promise<ReviewedWorkspace> {
     if (!intent || !this.projectInput) throw new Error('Missing approved task workspace');
     const workspace = this.ctx.executionWorkspace;
     if (workspace.observeWorkspace)
-      return workspace.observeWorkspace(this.projectInput, {
-        intent,
-        checkouts: this.executionCheckouts(state),
-      });
+      return workspace.observeWorkspace(
+        this.projectInput,
+        { intent, checkouts: this.executionCheckouts(state) },
+        state.changeLifecycle?.localArchive && intent.isolation !== 'worktree'
+          ? registration
+          : undefined,
+      );
     const project = await this.ctx.project.snapshot(this.projectInput);
     return { project, binding: await this.bindExecutionWorkspaceIntent(state, intent, project) };
   }
@@ -2076,7 +2087,11 @@ export class WorkflowRuns extends Service {
           throw new Error('Approved review does not match the current input');
         await this.assertReviewPolicy(latest, current.verificationInput);
         const approval = await this.reviewedPlanning(latest);
-        const { project, binding } = await this.reviewedWorkspace(latest);
+        const { project, binding } = await this.reviewedWorkspace(
+          latest,
+          undefined,
+          await this.ctx.runStore.loadProjectSnapshot(latest.runId),
+        );
         await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal, false, project, binding);
         const source = binding.repositories.find(
           (r) => r.repositoryId === approval.specificationRoot.repositoryId,

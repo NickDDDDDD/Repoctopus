@@ -766,7 +766,7 @@ export class WorkExecutionAuthority extends Service {
     const layers = packet.context.layers.filter(
       (layer) =>
         (layer.kind === 'action-skill' || layer.kind === 'augmentation-skill') &&
-        consumed.has(layer.digest),
+        (packet.work.kind === 'evidence.verify' || consumed.has(layer.digest)),
     );
     for (const layer of layers) {
       const skillRole =

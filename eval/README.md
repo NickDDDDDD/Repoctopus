@@ -93,6 +93,25 @@ Start-Process "$lab/paired/report.html"
 
 默认跑四轮，`--count` 可选 2 至 20，建议使用偶数。不指定 `--cases` 时包含 default、team、unpublished 和 offline。每个场景依次运行两版，奇数轮先跑基线，偶数轮先跑候选。顺序见 `schedule.json`。两版各有完整的原始记录和报告，根目录的 `report.html` 和 `report.json` 给出对比。
 
+### 发布版、改造前和本次开发包
+
+先保存改造前打出的 tgz。即使两个包同名，也要放在不同目录，按 SHA-256 区分。下例选择已有文件，三轮共 18 个样本。
+
+```powershell
+$previous = (Resolve-Path (Read-Host '改造前 tgz 路径')).Path
+npm.cmd run eval -- bench --baseline $baseline --previous $previous --package $new --cases team,default --count 3 --out "$lab/three"
+npm.cmd run eval -- verify --package $baseline --run "$lab/three/baseline"
+npm.cmd run eval -- verify --package $previous --run "$lab/three/previous"
+npm.cmd run eval -- verify --package $new --run "$lab/three/candidate"
+Start-Process "$lab/three/report.html"
+```
+
+三方对照按 ABC、BCA、CAB 轮换，建议轮数为 3 的倍数。JSON 中 comparison 和 previousComparison 分别给出候选相对发布版、改造前的差值。所有维度均按相同任务对比，先看通过数与失败阶段，再看成功样本中位数。
+
+- **执行效率**。进程内余量按每次 CLI 从 Node 启动至退出的时间减去直接 Git 和 OpenSpec 活跃时间并集计算。进程外余量为驱动计时与 Node 计时之差，两者都包含等待，不能当作 CPU 用时。
+- **工作流摩擦**。计入决策、诊断、失败调用、错误响应、阻塞响应和显式阅读声明。错误响应可能来自业务拒绝。失败样本单列在每行的 failures 中。脚本无法测量实际人员的等待或模型重试成本。
+- **维护成本代理**。统计模板字段出现次数（含预填项与重复项）、OpenSpec 严格验证次数、Run 状态、日志、轨迹及检查点的原子替换总次数和遥测游标替换次数。写入只计直接 CLI 进程，未覆盖其他进程或其他文件。指标反映协议规模与写入负担，不代表真实维护工时。
+
 报告中按以下方式读数。
 
 - 每个阶段从上一条 CLI 返回算到当前 CLI 返回。Start 从启动命令开始。排除创建测试仓库、项目接入与重复归档。

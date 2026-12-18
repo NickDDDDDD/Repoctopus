@@ -14,13 +14,23 @@ async function buildInto(target) {
     entryPoints: [path.join(root, 'app', 'cli', 'main.ts')],
     outfile: target,
     bundle: true,
-    packages: 'external',
+    // Bundle the many small parser modules so Node can compile them once per package.
+    external: [
+      '@deepseek-ai/*',
+      '@fission-ai/*',
+      '@opentelemetry/*',
+      '@standard-schema/*',
+      'chokidar',
+      'playwright-core',
+    ],
     platform: 'node',
     target: 'node22',
     format: 'esm',
     sourcemap: false,
     legalComments: 'eof',
-    banner: { js: '#!/usr/bin/env node' },
+    banner: {
+      js: '#!/usr/bin/env node\nimport {createRequire as makeRequire} from "node:module";const require=makeRequire(import.meta.url);',
+    },
   });
 }
 

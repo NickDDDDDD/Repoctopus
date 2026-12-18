@@ -36,7 +36,7 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
           z.strictObject({
             name: text.max(512),
             result: z.enum(['passed', 'failed', 'unknown', 'not-run', 'timeout']),
-            note: text,
+            note: text.optional(),
             covers: covers.optional(),
             reuseReason: text.optional(),
           }),
@@ -59,7 +59,7 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
             z.strictObject({
               name: text,
               result: z.enum(['passed', 'failed', 'unknown', 'not-run', 'timeout']),
-              note: text,
+              note: text.optional(),
               acceptanceIds: z.array(text).default([]),
               reuseReason: text.optional(),
             }),

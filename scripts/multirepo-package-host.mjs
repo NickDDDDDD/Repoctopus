@@ -602,7 +602,7 @@ function performWork(view, kind, review) {
     ...claim.hostStep.resultTemplate,
     ...structured,
     status: 'succeeded',
-    skillsRead: true,
+    ...(Object.hasOwn(claim.hostStep.resultTemplate, 'skillsRead') ? { skillsRead: true } : {}),
     summary: message,
   };
   assert(!Object.hasOwn(report, 'inputDigest'));

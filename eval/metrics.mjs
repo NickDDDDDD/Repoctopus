@@ -70,6 +70,41 @@ export function median(xs) {
   const a = xs.toSorted((x, y) => x - y);
   return (a[Math.floor(a.length / 2)] + a[Math.floor((a.length - 1) / 2)]) / 2;
 }
+export const groups = [
+  [
+    '执行效率',
+    {
+      wallMs: '全程 ms',
+      cliMs: 'CLI ms',
+      childMs: '子进程并集 ms',
+      runtimeMs: '进程内余量 ms',
+      launchMs: '进程外余量 ms',
+      git: 'Git',
+      openspec: 'OpenSpec',
+    },
+  ],
+  [
+    '工作流摩擦',
+    {
+      decisions: '决策',
+      diagnostics: '诊断调用',
+      failedCalls: '失败调用',
+      protocolErrors: '错误响应',
+      blocks: '阻塞响应',
+      skillDeclarations: '阅读声明',
+    },
+  ],
+  [
+    '维护成本代理',
+    {
+      templateFields: '模板字段',
+      strictValidations: '严格校验',
+      stateWrites: '状态文件写入',
+      cursorWrites: '游标写入',
+    },
+  ],
+];
+const keys = groups.flatMap(([, columns]) => Object.keys(columns));
 export function sample(plan, id, dir) {
   const [scenario, , , , agent] = cases[id];
   const file = (name) => path.join(dir, name);
@@ -124,8 +159,14 @@ export function sample(plan, id, dir) {
   const start = trace.findIndex((x) => x.command === 'start'),
     stop = trace.findIndex((x) => x.command === 'archive');
   const span = start >= 0 && stop > start ? trace.slice(start, stop + 1) : [];
-  const sum = (key) => (span.length === m?.cliCalls ? span.reduce((n, x) => n + x[key], 0) : null);
+  const sum = (key) =>
+    span.length && span.length === m?.cliCalls && span.every((x) => Number.isFinite(x[key]))
+      ? span.reduce((n, x) => n + x[key], 0)
+      : null;
   const control = controls({ id, ok, raw, file, m, trace, grade, plan, r });
+  const cliMs = control.timing?.reduce((n, t) => n + t.cliMs, 0) ?? null;
+  const processMs = sum('processMs'),
+    childMs = sum('childMs');
   const passed = ok && Object.values(grade).every(Boolean);
   const estimatedCost = cost(plan.prices, control.usage);
   return {
@@ -137,6 +178,13 @@ export function sample(plan, id, dir) {
     status: r.finalStatus ?? null,
     metrics: {
       ...control,
+      cliMs,
+      childMs,
+      runtimeMs: processMs != null && childMs != null ? processMs - childMs : null,
+      launchMs: cliMs != null && processMs != null ? cliMs - processMs : null,
+      stateWrites: sum('stateWrites'),
+      cursorWrites: sum('cursorWrites'),
+      strictValidations: sum('strictValidations'),
       estimatedCost,
       wallMs: m?.wallMs ?? null,
       cli: m?.cliCalls ?? (trace.length || null),
@@ -159,13 +207,8 @@ export function summarize(plan, samples) {
     const successes = group.filter((s) => s.passed);
     const metrics = Object.fromEntries(
       [
-        'wallMs',
+        ...keys,
         'cli',
-        'decisions',
-        'retries',
-        'diagnostics',
-        'git',
-        'openspec',
         'archiveGit',
         'archiveOpenSpec',
         'estimatedCost',
@@ -196,6 +239,13 @@ export function summarize(plan, samples) {
       id,
       timing,
       kind: cases[id][4] ? 'codex' : 'fixture',
+      failures: group
+        .filter((s) => !s.passed)
+        .map((s) => ({
+          stage: s.stage,
+          failedCalls: s.metrics?.failedCalls ?? null,
+          errors: s.metrics?.protocolErrors ?? null,
+        })),
       passed: successes.length,
       n: group.length,
       ...score(group.length, successes.length),
@@ -218,21 +268,13 @@ export function compare(base, candidate) {
     assert.equal(old.id, row.id);
     const deltas = {},
       changes = [];
-    for (const k of [
-      'wallMs',
-      'tokens',
-      'estimatedCost',
-      'cli',
-      'decisions',
-      'diagnostics',
-      'retries',
-      'git',
-      'openspec',
-    ]) {
+    for (const k of [...keys, 'tokens', 'estimatedCost', 'cli']) {
       const a = old.metrics[k],
         b = row.metrics[k];
       if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
       deltas[k] = Number((b - a).toFixed(6));
+      // Component timings explain total time, they do not cast independent votes.
+      if (k.endsWith('Ms') && k !== 'wallMs') continue;
       if (Math.abs(b - a) > (['wallMs', 'tokens', 'estimatedCost'].includes(k) ? a * 0.1 : 0))
         changes.push(Math.sign(b - a));
     }

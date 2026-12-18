@@ -812,7 +812,7 @@ describe('Managed Verify contract', () => {
 
   it.each([
     ['an old or unknown layer', [digest('1'), digest('2'), digest('9')]],
-    ['a missing team layer', [digest('1')]],
+    ['only an unknown layer', [digest('9')]],
   ] as const)('rejects successful completion that claims %s', async (_label, consumed) => {
     const { service, authority } = executor(
       undefined,
@@ -831,16 +831,33 @@ describe('Managed Verify contract', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
-      { diagnostic: expect.stringMatching(/must prove consumption/u) as unknown },
+      { diagnostic: expect.stringMatching(/Unknown Skill references/u) as unknown },
     );
     expect(authority.rejectHostSubmission).not.toHaveBeenCalled();
     expect(authority.recordSkillConsumptionRejected).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        reasonCode: consumed.length === 1 ? 'missing-layer' : 'unknown-layer',
+        reasonCode: 'unknown-layer',
       }),
     );
   });
+
+  it.each([[], [digest('1')]].map((consumed) => ({ consumed })))(
+    'allows omitted or partial Skill usage without claiming the rest',
+    async ({ consumed }) => {
+      const { service, authority } = executor(
+        undefined,
+        undefined,
+        undefined,
+        'evidence.verify',
+        consumed,
+      );
+      await service.execute({} as never);
+      expect(authority.markHostCompleted).toHaveBeenCalledOnce();
+      expect(authority.markHostCompleted.mock.calls[0]?.[3]).toBeUndefined();
+      expect(authority.recordSkillConsumptionRejected).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects a Host-selected next Action as an unsupported result field', async () => {
     const { service, authority } = executor({

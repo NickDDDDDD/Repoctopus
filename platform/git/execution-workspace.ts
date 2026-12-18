@@ -223,7 +223,7 @@ async function git(
   return value || null;
 }
 
-export async function observeExecutionRepository(root: string) {
+export async function observeExecutionRepository(root: string, registeredOrigin?: string | null) {
   const status = await execute(
     'git',
     [
@@ -242,7 +242,7 @@ export async function observeExecutionRepository(root: string) {
   );
   if (!header?.[2] || header[2] === '(detached)')
     throw new Error('Archive requires a checked-out branch');
-  const checkout = await inspectExecutionCheckout(root, header[2]);
+  const checkout = await inspectExecutionCheckout(root, header[2], registeredOrigin);
   if (checkout.head !== header[1])
     throw new Error('Archive checkout HEAD changed during observation');
   return {
@@ -277,6 +277,7 @@ export async function isLinkedCheckout(checkoutPath: string): Promise<boolean> {
 export async function inspectExecutionCheckout(
   checkoutPath: string,
   observedBranch?: string,
+  registeredOrigin?: string | null,
 ): Promise<ExecutionCheckoutFacts> {
   const resolved = await realpath(checkoutPath);
   const [identity, remote] = await Promise.all([
@@ -289,7 +290,7 @@ export async function inspectExecutionCheckout(
       'HEAD',
       ...(observedBranch ? [] : ['--symbolic-full-name', 'HEAD']),
     ]),
-    git(resolved, ['remote', 'get-url', 'origin'], true),
+    registeredOrigin === undefined ? git(resolved, ['remote', 'get-url', 'origin'], true) : null,
   ]);
   const [topLevel, gitDirectory, commonDirectory, head, ...extra] = identity?.split(/\r?\n/u) ?? [];
   const ref = observedBranch ? undefined : extra.shift();
@@ -316,7 +317,12 @@ export async function inspectExecutionCheckout(
     checkoutPath: resolved,
     branch,
     head,
-    remoteIdentity: remote ? normalizeRemoteIdentity(remote) : null,
+    remoteIdentity:
+      registeredOrigin !== undefined
+        ? registeredOrigin
+        : remote
+          ? normalizeRemoteIdentity(remote)
+          : null,
     gitDirectory: normalizedGitDirectory,
     commonDirectory: normalizedCommonDirectory,
     worktreeId: linked ? path.basename(normalizedGitDirectory) : null,

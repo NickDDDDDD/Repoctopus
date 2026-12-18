@@ -20,7 +20,6 @@ const report = z.strictObject({
   action: z.string().min(1),
   status: z.enum(['succeeded', 'failed', 'unknown']),
   summary: actualText.trim(),
-  skillsRead: z.boolean(),
   entries: z
     .array(
       z.strictObject({
@@ -52,7 +51,6 @@ function reportSchema(
   action: string,
   review: ReturnType<typeof reviewInput> | undefined,
   mcp: boolean,
-  requiresSkills: boolean,
 ) {
   const schema = z.toJSONSchema(report, { io: 'input' });
   return {
@@ -66,7 +64,6 @@ function reportSchema(
     if: { properties: { status: { const: 'succeeded' } } },
     then: {
       properties: {
-        ...(requiresSkills ? { skillsRead: { const: true } } : {}),
         ...(review
           ? {
               entries: {
@@ -106,18 +103,11 @@ export function resultStep(
     kind: 'outcome',
     ...(details
       ? {
-          inputSchema: reportSchema(
-            action,
-            review,
-            mcp,
-            packet.context.layers.some(
-              (l) => l.kind === 'action-skill' || l.kind === 'augmentation-skill',
-            ),
-          ),
+          inputSchema: reportSchema(action, review, mcp),
         }
       : {}),
     instruction:
-      'Keep action unchanged. Read all required Skills before setting skillsRead to true. Report actual status and summary in result.json.' +
+      'Keep action unchanged. Apply the supplied Skill guidance. Report actual status and summary in result.json.' +
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
         ? ' Judge each criterion against code, observations and relevant checks. Explain why it passes in reason. Address any failed or missing checks. For failed or unknown outcomes omit entries and explain the blocker.'
@@ -138,7 +128,6 @@ export function resultStep(
     requiredInputs: [
       'status',
       'summary',
-      'skillsRead',
       ...(review ? ['entries'] : []),
       ...(mcp ? ['mcpCalls'] : []),
     ],
@@ -151,7 +140,6 @@ export function resultStep(
       action,
       status: '<succeeded|failed|unknown>',
       summary: '<actual-summary>',
-      skillsRead: false,
       ...(mcp ? { mcpCalls: ['<actual-call-or-remove-entry>'] } : {}),
       ...(review
         ? {
@@ -214,16 +202,12 @@ export async function taskOutcome(
   if (typeof action !== 'string' || !action)
     throw new Error('Missing action. Inspect the original task before submitting.');
   const { packet, identity, work } = await activeTask(router, view, executor, action);
-  const layers = packet.context.layers.filter(
-    (layer) => layer.kind === 'action-skill' || layer.kind === 'augmentation-skill',
-  );
   const succeeded =
     !!raw && typeof raw === 'object' && 'status' in raw && raw.status === 'succeeded';
   const review = work.kind === 'evidence.verify' && succeeded ? reviewInput(packet) : undefined;
   const input = parseTaskInput(
     report.extend({
       action: z.literal(identity.invocationId),
-      skillsRead: succeeded && layers.length ? z.literal(true) : report.shape.skillsRead,
       mcpCalls: packet.hostRequirement.capabilities.some((c) => c.startsWith('mcp:'))
         ? report.shape.mcpCalls.unwrap()
         : report.shape.mcpCalls,
@@ -239,7 +223,7 @@ export async function taskOutcome(
     submissionId: 'task-' + createHash('sha256').update(canonicalJson(input)).digest('hex'),
     status: input.status,
     summary: input.summary,
-    consumedLayerDigests: input.skillsRead ? [...new Set(layers.map((layer) => layer.digest))] : [],
+    consumedLayerDigests: [],
     ...(input.mcpCalls ? { mcpCalls: input.mcpCalls } : {}),
   };
   if (review) {

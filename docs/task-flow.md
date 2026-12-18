@@ -49,7 +49,7 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 
 获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
-标准布局的 Build 和 Verify 在本地读取已批准的四份文档。换行符和围栏代码块外的多余空行不会撤销审批。内容变化或布局无法识别时调用 OpenSpec 核对。审批和归档仍检查实际文档。仓库映射、插件、技能和验收权限变更需要重新确认。资源并发、日志上限、保留天数和遥测地址可以调整。
+审批时若标准布局的四份文档、元数据、规格预检和 Store 身份仍匹配，复用 Shape 的严格检查结果。Build 和 Verify 在本地读取已批准的四份文档。换行符和围栏代码块外的多余空行不会撤销审批。内容变化或布局无法识别时调用 OpenSpec 核对。审批和归档仍检查实际文档。仓库映射、插件、技能和验收权限变更需要重新确认。资源并发、日志上限、保留天数和遥测地址可以调整。
 
 使用返回的 resultTemplate。保留 runId 和 expectedRevision，写明 summary。checks 和 covers 都可省略。没有执行检查时可提交空数组，执行失败或超时也要保留真实观察。需要关联时按 hostStep.criteria 的序号填写 covers。Runtime 依据批准版本关联任务、验收 ID 和当前各仓 HEAD，再核对候选涉及的文件、祖先和路径。当前目录可以保留无关的已暂存、未暂存和未跟踪文件。候选涉及的文件、明确声明的路径或目录、受影响的正式规格和 OpenSpec 配置如有待提交修改，先提交或隔离。当前 Change 中仅有上文所述的排版调整可以保留。全仓 `**` 授权以实际候选改动判定重叠。切换新分支前仍须使用干净目录。独立复核需填真实的 implementationRunnerId。复用检查时从 rework.reusableChecks 选择原始记录，保留名称与真实结果并填写 reuseReason。Verifier 根据当前实现重新判断适用性与覆盖范围，必要时补测。
 
@@ -68,7 +68,7 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 }
 ```
 
-保留模板其余字段后再提交。
+检查结果的 note 可省略。复核者根据实际行为判断证据是否充分。保留模板其余字段后再提交。
 
 ```powershell
 $runner = Read-Host '实际复核者 ID'
@@ -79,7 +79,7 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --runn
 
 上一步同时领取 Verify。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
 
-阅读 result.context 里的当前任务和所有必读 Skill 后，将 skillsRead 设为 true。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。这两种情况省略 entries 并说明阻塞原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
+阅读 result.context 里的当前任务和所有必读 Skill，直接提交复核结论，无需另填阅读声明。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。这两种情况省略 entries 并说明阻塞原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
 
 ```powershell
 repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json

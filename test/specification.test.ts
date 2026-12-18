@@ -213,9 +213,17 @@ describe('Specification authority', () => {
       await writeFile(file, original.replace(/\r?\n/gu, '\r\n') + '\r\n\r\n');
       const calls = vi.spyOn(process, 'execute');
       expect(await spec.matchesApprovedPlan!(approval)).toBe(true);
+      expect(await spec.canReuseProposal!(approval)).toBe(true);
+      expect(
+        await spec.canReuseProposal!({ ...approval, validationDigest: `sha256:${'0'.repeat(64)}` }),
+      ).toBe(false);
+      calls.mockClear();
       await writeFile(file, original + '\nChanged after Verify.\n');
       expect(await spec.matchesApprovedPlan!(approval)).toBe(false);
       expect(calls).not.toHaveBeenCalled();
+      expect(await spec.canReuseProposal!(approval)).toBe(false);
+      expect(calls.mock.calls.map(([args]) => args[0]).sort()).toEqual(['context', 'store']);
+      calls.mockClear();
       await expect(
         spec.closeReviewed!(
           {

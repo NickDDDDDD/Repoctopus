@@ -57,11 +57,10 @@ export function phaseTimes(commands, trace) {
   return null;
 }
 
-// Reverse each pair every round so neither package always runs first.
-export function pairedJobs(jobs, width) {
+// Rotate the first package by round within each scenario (AB/BA or ABC/BCA/CAB).
+export function pairedJobs(jobs, width, three = false) {
+  const order = three ? ['baseline', 'previous', 'candidate'] : ['baseline', 'candidate'];
   return jobs.flatMap((job, i) =>
-    (Math.floor(i / width) % 2 ? ['candidate', 'baseline'] : ['baseline', 'candidate']).map(
-      (side) => ({ ...job, side }),
-    ),
+    order.map((_, j) => ({ ...job, side: order[(Math.floor(i / width) + j) % order.length] })),
   );
 }

@@ -242,7 +242,8 @@ export class WorkDispatcher extends Service {
             )
           : [];
       if (existing.status === 'claimed') {
-        await this.ctx.workExecutionAuthority.recordSkillFacts(resumed.packet, 'resolved');
+        if (resumed.packet.work.kind !== 'evidence.verify')
+          await this.ctx.workExecutionAuthority.recordSkillFacts(resumed.packet, 'resolved');
         await this.ctx.workExecutionAuthority.markContextDelivered(resumed.packet);
         await this.ctx.workExecutionAuthority.recordSkillFacts(resumed.packet, 'delivered');
       }
@@ -286,7 +287,8 @@ export class WorkDispatcher extends Service {
     });
     const packet = createWorkExecutionPacket({ intent, work, context: executionContext });
     await this.ctx.workExecutionAuthority.bindClaim(packet);
-    await this.ctx.workExecutionAuthority.recordSkillFacts(packet, 'resolved');
+    if (packet.work.kind !== 'evidence.verify')
+      await this.ctx.workExecutionAuthority.recordSkillFacts(packet, 'resolved');
     await this.ctx.workExecutionAuthority.markContextDelivered(packet);
     await this.ctx.workExecutionAuthority.recordSkillFacts(packet, 'delivered');
     return { intent, packet };

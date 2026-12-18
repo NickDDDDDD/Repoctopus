@@ -558,7 +558,33 @@ export class SpecificationPlanning extends Service {
     requestId: string,
     proposalHash: string,
     changeBranch?: PlanningBranch,
-  ): Promise<{ approval: SpecificationApprovalState; validation: SpecificationValidation }> {
+    signal?: AbortSignal,
+  ): Promise<{
+    approval: SpecificationApprovalState;
+    validation: Pick<SpecificationValidation, 'provider' | 'validationDigest'>;
+    reused?: boolean;
+  }> {
+    const spec = this.ctx.specification;
+    if (!changeBranch && approvalPhase === 'design' && spec.canReuseProposal) {
+      const saved = await this.store.load(changeId, approvalPhase);
+      if (
+        saved &&
+        saved.snapshot.changeId === changeId &&
+        saved.decisionRequest.requestId === requestId &&
+        saved.decisionRequest.proposalHash === proposalHash &&
+        (await spec.canReuseProposal(saved.snapshot, signal))
+      ) {
+        assertSpecificationApprovalState(saved);
+        return {
+          approval: saved,
+          validation: {
+            provider: saved.snapshot.provider,
+            validationDigest: saved.snapshot.validationDigest,
+          },
+          reused: true,
+        };
+      }
+    }
     const { manifest, validation, current } = await this.collect({ changeId, approvalPhase }).catch(
       (error: unknown) => {
         throw Object.assign(

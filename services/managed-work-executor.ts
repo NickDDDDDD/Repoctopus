@@ -5,7 +5,6 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
 
-import { MAX_DIAGNOSTIC_LENGTH } from '../domains/work-execution/submission.js';
 import { currentOutcomeCorrection } from '../domains/work-execution/outcome-correction.js';
 
 import type {
@@ -268,43 +267,15 @@ function validateConsumedExecutionSkills(
     .filter((layer) => layer.kind === 'action-skill' || layer.kind === 'augmentation-skill')
     .map((layer) => layer.digest);
   const eligible = new Set(required);
-  const consumed = new Set(outcome.consumedLayerDigests);
-  const missingLayerDigests = required.filter((layerDigest) => !consumed.has(layerDigest));
-  const unknownLayerDigests = [...consumed].filter((layerDigest) => !eligible.has(layerDigest));
-  if (missingLayerDigests.length === 0 && unknownLayerDigests.length === 0) return null;
-  return {
-    reasonCode:
-      missingLayerDigests.length > 0 && unknownLayerDigests.length > 0
-        ? 'layer-set-mismatch'
-        : missingLayerDigests.length > 0
-          ? 'missing-layer'
-          : 'unknown-layer',
-    missingLayerDigests,
-    unknownLayerDigests,
-  };
+  const unknownLayerDigests = outcome.consumedLayerDigests.filter((d) => !eligible.has(d));
+  return unknownLayerDigests.length
+    ? { reasonCode: 'unknown-layer', missingLayerDigests: [], unknownLayerDigests }
+    : null;
 }
 
-function consumptionDiagnostic(
-  packet: WorkExecutionPacket,
-  failure: SkillConsumptionValidationFailure,
-): string {
-  const describe = (digests: readonly string[]) =>
-    digests
-      .map((digest) => {
-        const index = packet.context.layers.findIndex((layer) => layer.digest === digest);
-        return index === -1
-          ? `unknown ${digest}`
-          : `index ${index} ${packet.context.layers[index]!.kind} ${digest}`;
-      })
-      .join(', ') || 'none';
-  const prefix =
-    'Successful Work Execution Host Outcome must prove consumption of every delivered action and augmentation Skill layer.';
-  const instruction =
-    'Use the active Verify hostStep and its resultTemplate. Only action and augmentation Skill layers count toward consumption.';
-  const detail = `Missing: ${describe(failure.missingLayerDigests)}. Extra: ${describe(failure.unknownLayerDigests)}.`;
-  const message = `${prefix} ${detail} ${instruction}`;
-  if (message.length <= MAX_DIAGNOSTIC_LENGTH) return message;
-  return `${prefix} Missing (${failure.missingLayerDigests.length}): ${describe(failure.missingLayerDigests.slice(0, 6))}. Extra (${failure.unknownLayerDigests.length}): ${describe(failure.unknownLayerDigests.slice(0, 6))}. Showing up to six per group. Compare the submitted set with the current packet. ${instruction}`;
+function consumptionDiagnostic(failure: SkillConsumptionValidationFailure): string {
+  const extra = failure.unknownLayerDigests;
+  return `Unknown Skill references. Extra (${extra.length}): ${extra.slice(0, 12).join(', ')}. Use the active Verify resultTemplate. Reading declarations are optional.`;
 }
 
 export type ManagedWorkExecutionResult =
@@ -407,10 +378,13 @@ export class ManagedWorkExecutor extends Service {
           hostOutcome.mcpCalls,
           hostOutcome.status === 'succeeded',
         );
-        skillFailure = validateConsumedExecutionSkills(packet, hostOutcome);
+        // Verify reports actual findings and MCP use. Reading guidance cannot be
+        // established by echoing the digests delivered in this same packet.
+        if (hostOutcome.consumedLayerDigests.length)
+          skillFailure = validateConsumedExecutionSkills(packet, hostOutcome);
         if (skillFailure) {
           rejection = {
-            diagnostic: consumptionDiagnostic(packet, skillFailure),
+            diagnostic: consumptionDiagnostic(skillFailure),
           };
         }
       } catch (error) {

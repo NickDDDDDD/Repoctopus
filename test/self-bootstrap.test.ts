@@ -8,6 +8,27 @@ import { bootProjectComposition } from '../app/boot/bootstrap.js';
 const productRoot = path.resolve(import.meta.dirname, '..');
 
 describe('Repoctopus self bootstrap', () => {
+  it('retains project identity while deferring unrelated command services for tasks', async () => {
+    const full = await bootProjectComposition(productRoot, productRoot);
+    const identity = full.context.compositionIdentity.current();
+    try {
+      expect(full.context.get('browserMaintenance')).toBeDefined();
+      expect(full.context.get('projectOnboarding')).toBeDefined();
+    } finally {
+      await full.close();
+    }
+    const task = await bootProjectComposition(productRoot, productRoot, 'task');
+    try {
+      expect(task.context.compositionIdentity.current()).toEqual(identity);
+      expect(task.context.get('browserMaintenance')).toBeUndefined();
+      expect(task.context.get('projectOnboarding')).toBeUndefined();
+      expect(task.context.get('specificationPlanning')).toBeDefined();
+      expect(task.context.get('workflowRuns')).toBeDefined();
+    } finally {
+      await task.close();
+    }
+  });
+
   it('boots the checked-in project composition and reloads an Evidence Contributor', async () => {
     const app = await bootProjectComposition(productRoot, productRoot);
     try {

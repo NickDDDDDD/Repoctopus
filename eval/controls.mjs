@@ -1,5 +1,46 @@
 import { phaseTimes } from './timing.mjs';
 import fs from 'node:fs';
+// Count the submitted shape, never persist field names or values in traces.
+export function friction(run) {
+  const end = run.findIndex((c) => c.argv[2] === 'archive');
+  const calls = end < 0 ? run : run.slice(0, end + 1);
+  if (!calls.length) return {};
+  let templateFields = 0,
+    skillDeclarations = 0,
+    blocks = 0,
+    protocolErrors = 0;
+  const countFields = (x) =>
+    Array.isArray(x)
+      ? x.reduce((n, v) => n + countFields(v), 0)
+      : x && typeof x === 'object'
+        ? Object.keys(x).length + Object.values(x).reduce((n, v) => n + countFields(v), 0)
+        : 0;
+  let templates = 0;
+  for (const call of calls) {
+    let data;
+    try {
+      data = JSON.parse(call.stdout);
+    } catch {
+      return { failedCalls: calls.filter((c) => c.exit !== 0).length };
+    }
+    if (!data || typeof data.ok !== 'boolean') return {};
+    if (!data.ok && data.diagnostics?.some((d) => d.level === 'error')) protocolErrors++;
+    const step = data.result?.hostStep;
+    if (data.result?.state?.status === 'blocked' || step?.kind === 'blocked') blocks++;
+    if (step?.resultTemplate) {
+      templates++;
+      templateFields += countFields(step.resultTemplate);
+      if (Object.hasOwn(step.resultTemplate, 'skillsRead')) skillDeclarations++;
+    }
+  }
+  return {
+    failedCalls: calls.filter((c) => c.exit !== 0).length,
+    blocks,
+    protocolErrors,
+    templateFields: templates ? templateFields : null,
+    skillDeclarations: templates ? skillDeclarations : null,
+  };
+}
 // Re-read driver observations. A green top-level receipt alone is insufficient.
 export function controls({ id, ok, raw, file, m, trace, grade, r }) {
   const json = (name) => (raw[name] ? JSON.parse(fs.readFileSync(file(name), 'utf8')) : null);
@@ -71,6 +112,7 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
     .map((x) => json('subject-' + x + '.json'))
     .filter(Boolean);
   return {
+    ...friction(run),
     timing: m ? phaseTimes(commands, trace) : null,
     usage: modelCalls.length
       ? {

@@ -261,6 +261,7 @@ export abstract class Specification extends Service implements SpecificationWork
   ): Promise<SpecificationPlanningGuidance> {
     return createSpecificationPlanningGuidance(await this.planningInstructions(changeId, signal));
   }
+  canReuseProposal?(snapshot: PlanningSnapshot, signal?: AbortSignal): Promise<boolean>;
   matchesApprovedPlan?(snapshot: PlanningSnapshot, signal?: AbortSignal): Promise<boolean>;
   abstract inspect(changeId: string, signal?: AbortSignal): Promise<SpecificationChange>;
   abstract validate(

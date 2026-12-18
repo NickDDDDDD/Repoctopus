@@ -1,7 +1,7 @@
 import { dimensions } from './timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { save } from './metrics.mjs';
+import { save, groups } from './metrics.mjs';
 const esc = (x) =>
   String(x ?? '—')
     .replaceAll('&', '&amp;')
@@ -38,6 +38,46 @@ function timingTable(rows, baseline) {
         headers.map((h) => '<th>' + h + '</th>').join('') +
         '</tr></thead><tbody>' +
         body.join('') +
+        '</tbody></table></article>'
+      );
+    })
+    .join('');
+}
+function groupTables(r) {
+  const versions = [
+    ['基线', r.baseline],
+    ['改造前', r.previous],
+    ['本次', r],
+  ].filter(([, v]) => v);
+  return groups
+    .map(([title, keys]) => {
+      const headers = ['任务', '版本', '通过', ...Object.values(keys)];
+      const body = r.rows
+        .flatMap((_, i) =>
+          versions.map(([label, v]) => {
+            const row = v.rows[i];
+            return (
+              '<tr>' +
+              [
+                row.id,
+                label,
+                row.passed + '/' + row.n,
+                ...Object.keys(keys).map((k) => row.metrics[k]),
+              ]
+                .map((x) => '<td>' + esc(x) + '</td>')
+                .join('') +
+              '</tr>'
+            );
+          }),
+        )
+        .join('');
+      return (
+        '<h2>' +
+        title +
+        '</h2><article><table><thead><tr>' +
+        headers.map((x) => '<th>' + x + '</th>').join('') +
+        '</tr></thead><tbody>' +
+        body +
         '</tbody></table></article>'
       );
     })
@@ -198,6 +238,9 @@ export function report(dir, r) {
  ${comparisons}<article><table><thead><tr>${header.map((x) => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></article>
  <aside>${fails.join('<br>')}</aside><p>每项取成功样本中位数。破折号表示未测。新流程统计启动至首次本地归档的 CLI 及直接子进程。失败调用包括预期的拒绝。模型受控交互和脚本分开，夹具 Token 不计入用量。</p>
  <p>Pass@k 表示至少成功一次，Pass^k 表示全部成功。耗时和 Token 使用 10% 变化阈值。少量样本仅供定位问题，不能证明因果。</p>
+ ${r.previous ? '<p>改造前 ' + esc(r.previous.name) + ' · ' + esc(r.previous.digest) + '</p>' : ''}
+ ${groupTables(r)}
+ <p>进程内余量包含模块加载、I/O 及其他开销。进程外余量包括启动和退出。模板字段含预填和重复项。写入仅计四种核心状态文件及遥测游标的原子替换。代理值不能直接折算人时。</p>
  ${timingTable(r.rows, r.baseline)}
  <p>阶段从上一条 CLI 结束计至当前 CLI 返回。内部 Git 和 OpenSpec 已包含在 CLI 耗时内，并集按重叠时段去重。各列独立取中位数，不能直接相加还原全程中位数。外部 Git 和 Node 检查由测试脚本执行。</p>
  <h2>逐样本核对</h2>${detailed}<small>${esc(r.plan.candidate.digest)} · 评估程序 ${esc(r.plan.harness)}</small></html>`,

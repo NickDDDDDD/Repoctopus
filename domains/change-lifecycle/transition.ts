@@ -536,11 +536,16 @@ export function assertChangeLifecycleSnapshot(
   ) {
     throw new Error('Verify phase requires a Work bound to the immutable verification input');
   }
-  if (
-    snapshot.verificationInput?.schemaVersion === 4 ||
-    snapshot.verificationInput?.schemaVersion === 'host-review-v1'
-  )
+  // Validate the full payload on acceptance and at a transition, never on
+  // every read-only projection of an already accepted review.
+  if (snapshot.verificationInput?.schemaVersion === 4)
     assertVerificationBinding(snapshot.verificationInput);
+  if (
+    snapshot.verificationInput?.schemaVersion === 'host-review-v1' &&
+    snapshot.currentWork?.kind === 'evidence.verify' &&
+    snapshot.currentWork.inputDigest !== snapshot.verificationInput.digest
+  )
+    throw new Error('Stale Verify input');
   if (
     snapshot.hostReview &&
     (snapshot.protocol !== 'tasks-v1' ||

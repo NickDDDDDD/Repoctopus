@@ -1,3 +1,4 @@
+import { friction } from './controls.mjs';
 import { clock } from './timing.cjs';
 import { pairedJobs, phaseTimes } from './timing.mjs';
 import test from 'node:test';
@@ -271,4 +272,43 @@ test('phase medians exclude failures, setup and replay and keep external work di
   );
   assert.equal(group.rows[0].timing[4].cliMs, 20);
   assert.equal(group.rows[0].timing.at(-1).cliMs, 120);
+});
+
+test('three packages take each position in each scenario over three rounds', () => {
+  const jobs = Array.from({ length: 3 }, () => [{ id: 'a' }, { id: 'b' }]).flat();
+  const schedule = pairedJobs(jobs, 2, true);
+  for (const id of ['a', 'b'])
+    assert.equal(
+      schedule
+        .filter((x) => x.id === id)
+        .map((x) => x.side[0])
+        .join(''),
+      'bpcpcbcbp',
+    );
+});
+test('friction includes rejected submissions, excludes replay and distinguishes missing data', () => {
+  const call = (step, data, exit = 0) => ({
+    argv: ['cli', 'run', step],
+    stdout: JSON.stringify(data),
+    exit,
+  });
+  const rejected = call('next', { ok: false, diagnostics: [{ level: 'error' }] }, 1);
+  const run = [
+    call('start', {
+      ok: true,
+      result: { hostStep: { resultTemplate: { skillsRead: false, entries: [{ criterion: 1 }] } } },
+    }),
+    rejected,
+    call('archive', { ok: true }),
+    rejected,
+  ];
+  assert.deepEqual(friction(run), {
+    failedCalls: 1,
+    blocks: 0,
+    protocolErrors: 1,
+    templateFields: 3,
+    skillDeclarations: 1,
+  });
+  assert.equal(friction([rejected]).templateFields, null);
+  assert.deepEqual(friction([]), {});
 });

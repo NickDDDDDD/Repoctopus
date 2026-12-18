@@ -12,7 +12,7 @@ export interface TaskCandidate {
 export interface CandidateCheck {
   name: string;
   result: 'passed' | 'failed' | 'unknown' | 'not-run' | 'timeout';
-  note: string;
+  note?: string;
   acceptanceIds: readonly string[];
   reuseReason?: string;
 }
@@ -111,9 +111,9 @@ export function assertCandidateChecks(
     names.add(check.name);
     if (
       !['passed', 'failed', 'unknown', 'not-run', 'timeout'].includes(check.result) ||
-      !text(check.note)
+      (check.note !== undefined && !text(check.note))
     )
-      errors.push(path + ' requires a known result and an observation in note');
+      errors.push(path + ' requires a known result and a valid note if supplied');
     if (
       !Array.isArray(check.acceptanceIds) ||
       new Set(check.acceptanceIds).size !== check.acceptanceIds.length ||

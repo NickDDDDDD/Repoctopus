@@ -1250,14 +1250,14 @@ const definitions: readonly BuiltinDefinition[] = [
 ];
 
 async function codeDigest(
-  root: string,
+  source: (relative: string) => Promise<Buffer>,
   sourceFiles: readonly string[],
 ): Promise<`sha256:${string}`> {
   const hash = createHash('sha256');
   for (const relative of [...sourceFiles].sort((left, right) => left.localeCompare(right))) {
     hash.update(relative);
     hash.update('\0');
-    hash.update(await readFile(path.join(root, relative)));
+    hash.update(await source(relative));
     hash.update('\0');
   }
   return `sha256:${hash.digest('hex')}`;
@@ -1266,11 +1266,18 @@ async function codeDigest(
 export async function createRepoctopusBuiltinCatalog(
   productRoot: string,
 ): Promise<ReadonlyMap<string, BuiltinPluginRegistration>> {
+  // One snapshot per boot, including shared implementation files.
+  const reads = new Map<string, Promise<Buffer>>();
+  function source(relative: string) {
+    const read = reads.get(relative) ?? readFile(path.join(productRoot, relative));
+    reads.set(relative, read);
+    return read;
+  }
   const registrations = await Promise.all(
     definitions.map(async (definition) => ({
       descriptor: {
         ...definition.descriptor,
-        codeDigest: await codeDigest(productRoot, definition.sourceFiles),
+        codeDigest: await codeDigest(source, definition.sourceFiles),
       },
       plugin: definition.plugin,
     })),

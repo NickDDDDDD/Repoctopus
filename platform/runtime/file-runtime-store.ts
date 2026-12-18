@@ -145,12 +145,21 @@ export class FileRuntimeStore {
     );
   }
 
+  private lastVerified?: string;
+  private validateInput(state: RunState) {
+    const input = state.changeLifecycle?.verificationInput;
+    if (!input) return;
+    const encoded = JSON.stringify(input);
+    if (this.lastVerified === encoded) return;
+    assertVerificationBinding(input);
+    this.lastVerified = encoded;
+  }
+
   async loadRun(runId: string): Promise<RunState> {
     await this.recover(runId);
     const state = await readJson<RunState>(this.paths(runId).run);
     if (state.status === 'manually_ended') return state;
-    if (state.changeLifecycle?.verificationInput)
-      assertVerificationBinding(state.changeLifecycle.verificationInput);
+    this.validateInput(state);
     return state;
   }
 
@@ -213,19 +222,24 @@ export class FileRuntimeStore {
         ]);
         if (state.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
         assertWritableRun(state);
-        if (state.changeLifecycle?.verificationInput) {
-          assertVerificationBinding(state.changeLifecycle.verificationInput);
-        }
-        const result = await operation({ state, workflow, trajectory });
+        this.validateInput(state);
+        const version = state.stateVersion;
+        // The callback may mutate its view. Preserve the locked history for the journal.
+        const result = await operation({
+          state,
+          workflow,
+          trajectory: structuredClone(trajectory),
+        });
         if (result.state && result.event) {
           await this.commitUnlocked(
             paths,
             {
               state: result.state,
               event: result.event,
-              previousStateVersion: state.stateVersion,
+              previousStateVersion: version,
             },
             transition,
+            { version, trajectory },
           );
         }
         return result.value;
@@ -241,6 +255,7 @@ export class FileRuntimeStore {
       previousStateVersion: number | null;
     },
     transition: FileTransitionContext<TransitionJournal>,
+    locked?: { version: number; trajectory: TrajectoryEvent[] },
   ): Promise<void> {
     if (options.event.runId !== options.state.runId) {
       throw new Error(
@@ -251,7 +266,7 @@ export class FileRuntimeStore {
       throw new Error('Event stateVersion does not match next Run state');
     }
     assertWritableRun(options.state);
-    const runExists = await exists(paths.run);
+    const runExists = locked !== undefined || (await exists(paths.run));
     if (options.previousStateVersion === null) {
       if (runExists) throw new Error(`Run already exists: ${options.state.runId}`);
       if (options.state.stateVersion !== 0) {
@@ -259,14 +274,17 @@ export class FileRuntimeStore {
       }
     } else {
       if (!runExists) throw new Error(`Run does not exist: ${options.state.runId}`);
-      const current = await readJson<RunState>(paths.run);
-      assertWritableRun(current);
-      if (current.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
-      if (current.stateVersion !== options.previousStateVersion) {
-        throw new Error(
-          `Stale stateVersion: expected ${current.stateVersion}, received ${options.previousStateVersion}`,
-        );
+      let version = locked?.version;
+      if (version === undefined) {
+        const current = await readJson<RunState>(paths.run);
+        assertWritableRun(current);
+        if (current.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
+        version = current.stateVersion;
       }
+      if (version !== options.previousStateVersion)
+        throw new Error(
+          `Stale stateVersion: expected ${version}, received ${options.previousStateVersion}`,
+        );
       if (options.state.stateVersion !== options.previousStateVersion + 1) {
         throw new Error('Run stateVersion must advance by exactly one');
       }
@@ -283,13 +301,17 @@ export class FileRuntimeStore {
     };
     await transition.commit(
       journal,
-      (pending) => this.complete(paths, pending),
+      (pending) => this.complete(paths, pending, locked?.trajectory),
       (pending) => this.hooks.afterJournalWritten?.(pending),
     );
   }
 
-  private async complete(paths: RunPaths, journal: TransitionJournal): Promise<void> {
-    const trajectory = await readTrajectory(paths.trajectory);
+  private async complete(
+    paths: RunPaths,
+    journal: TransitionJournal,
+    lockedTrajectory?: TrajectoryEvent[],
+  ): Promise<void> {
+    const trajectory = lockedTrajectory ?? (await readTrajectory(paths.trajectory));
     const existing = trajectory.find((event) => event.eventId === journal.event.eventId);
     if (!existing) {
       if (journal.event.sequence !== trajectory.length + 1) {

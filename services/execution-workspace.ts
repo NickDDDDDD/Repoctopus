@@ -147,6 +147,7 @@ export abstract class ExecutionWorkspaceService extends Service {
   observeWorkspace?(
     workspace: WorkspaceSnapshotInput,
     input: Omit<BindExecutionWorkspaceInput, 'project'>,
+    localRegistration?: ProjectSnapshot,
   ): Promise<{ project: ProjectSnapshot; binding: ExecutionWorkspaceBinding }>;
   protected abstract inspect(checkoutPath: string): Promise<ExecutionCheckoutFacts>;
   protected abstract revisionIsAncestor(
@@ -158,6 +159,7 @@ export abstract class ExecutionWorkspaceService extends Service {
   bindShape?(
     workspace: WorkspaceSnapshotInput,
     input: BindExecutionWorkspaceInput,
+    refreshOrigin?: boolean,
   ): Promise<ExecutionWorkspaceBinding>;
   pendingTaskPaths?(
     checkoutPath: string,
