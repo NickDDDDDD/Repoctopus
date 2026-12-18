@@ -105,12 +105,6 @@ interface DshAdoptionManifest {
   upstream?: { commit?: string; license?: string };
   npmPackages?: Array<{ name: string; version: string }>;
   desktopDependencies?: Array<{ name: string; version: string }>;
-  desktopBinaryPreparation?: {
-    package?: string;
-    version?: string;
-    acquisition?: string;
-    command?: string;
-  };
   desktopReferenceSurface?: Array<{ source?: string; sourceSha256?: string; role?: string }>;
   desktopInstallScripts?: Array<{ name?: string; version?: string; allowed?: boolean }>;
   forbiddenRuntimePackages?: string[];
@@ -494,7 +488,6 @@ export async function checkProvenance(
     dsh.upstream?.license !== 'MIT' ||
     !Array.isArray(dsh.npmPackages) ||
     !Array.isArray(dsh.desktopDependencies) ||
-    typeof dsh.desktopBinaryPreparation !== 'object' ||
     !Array.isArray(dsh.desktopReferenceSurface) ||
     !Array.isArray(dsh.desktopInstallScripts) ||
     !Array.isArray(dsh.forbiddenRuntimePackages) ||
@@ -556,23 +549,6 @@ export async function checkProvenance(
     ) {
       findings.push(`Forbidden DSH runtime package declared: ${packageName}`);
     }
-  }
-  const electronDependency = dsh.desktopDependencies?.find((entry) => entry.name === 'electron');
-  const desktopBinary = dsh.desktopBinaryPreparation;
-  if (
-    desktopBinary?.package !== 'electron' ||
-    desktopBinary.version !== electronDependency?.version ||
-    desktopBinary.acquisition !== 'lazy-package-resolution' ||
-    desktopBinary.command !== 'npm run desktop:prepare' ||
-    packageJson.scripts?.['desktop:prepare'] !== 'node scripts/prepare-desktop.mjs'
-  ) {
-    findings.push('Invalid Electron binary preparation policy');
-  }
-  const electronScriptKey = `electron@${electronDependency?.version ?? '(missing version)'}`;
-  if (Object.hasOwn(packageJson.allowScripts ?? {}, electronScriptKey)) {
-    findings.push(
-      `Electron binary acquisition must not be modeled as an install script: ${electronScriptKey}`,
-    );
   }
   for (const reference of dsh.desktopReferenceSurface ?? []) {
     if (

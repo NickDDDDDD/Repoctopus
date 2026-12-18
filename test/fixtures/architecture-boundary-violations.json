@@ -41,10 +41,6 @@
     {
       "path": "app/desktop/renderer/src/rogue.tsx",
       "contents": "import { ipcRenderer } from 'electron'; export const value = ipcRenderer;"
-    },
-    {
-      "path": "app/desktop/main/rogue.ts",
-      "contents": "import { Context } from '@deepseek-ai/cordis'; export const value = Context;"
     }
   ],
   "lifecyclePhaseOwner": [

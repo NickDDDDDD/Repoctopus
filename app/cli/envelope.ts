@@ -29,6 +29,8 @@ export function successEnvelope<T>(options: {
 }
 
 export function failureEnvelope(command: string, error: unknown): CliEnvelope<never> {
+  const message = error instanceof Error ? error.message : String(error);
+  const denied = /^spawn (?:EPERM|EACCES)$/u.test(message);
   const publicCode =
     error &&
     typeof error === 'object' &&
@@ -46,8 +48,10 @@ export function failureEnvelope(command: string, error: unknown): CliEnvelope<ne
     diagnostics: [
       {
         level: 'error',
-        code: publicCode,
-        message: error instanceof Error ? error.message : String(error),
+        code: denied ? 'cli.spawn-denied' : publicCode,
+        message: denied
+          ? `Cannot start a subprocess (${message}). Check sandbox and process execution permissions.`
+          : message,
       },
     ],
     nextActions: [],

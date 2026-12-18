@@ -3,12 +3,7 @@ import { createHash } from 'node:crypto';
 import { Service, type Context } from '@deepseek-ai/cordis';
 import type { ObservedVerifyGate } from '../domains/change-lifecycle/verify-gate.js';
 
-import type {
-  ActionIntent,
-  ActionReceipt,
-  ClaimedActionOutcome,
-  WorkExecutorIdentity,
-} from '../domains/action/types.js';
+import type { ActionIntent, ActionReceipt, ClaimedActionOutcome } from '../domains/action/types.js';
 import type { RunState } from '../domains/engine/types.js';
 import type { WorkDescriptor } from '../domains/change-lifecycle/transition.js';
 import { classifyWorkContinuation } from '../domains/change-lifecycle/continuation.js';
@@ -23,10 +18,7 @@ import type { TrajectoryEvent, TrajectoryEventType } from '../domains/trajectory
 import { createRuleEvaluationReceipt } from '../domains/telemetry/rule-evaluation.js';
 import {
   DELEGATION_ACTIVITY_EVENT,
-  DELEGATION_STAGES,
   isDelegationIdentifier,
-  isDelegationStage,
-  parseDelegationActivity,
 } from '../domains/work-execution/delegation-activity.js';
 import type {
   AgentCoordinationCheckpoint,
@@ -40,7 +32,6 @@ import type {
   WorkExecutionPacket,
   WorkExecutionRecovery,
   WorkExecutionSubmission,
-  WorkOutcomeValidationRecord,
 } from '../domains/work-execution/types.js';
 import {
   appendRejectedWorkExecutionSubmission,
@@ -53,12 +44,6 @@ import {
   workExecutionChainIdentity,
   workExecutionRetryPolicy,
 } from '../domains/work-execution/retry-policy.js';
-import {
-  buildWorkCandidateDigest,
-  buildValidatedOutcomeId,
-  buildWorkValidationDigest,
-  StaleWorkOutcomeValidationError,
-} from '../domains/work-execution/acceptance.js';
 
 export type SkillHumanCorrectionKind =
   | 'changes-requested'
@@ -883,129 +868,6 @@ export class WorkExecutionAuthority extends Service {
     }
   }
 
-  async recordExternalDelegationActivity(input: {
-    runId: string;
-    invocationId: string;
-    hostId: string;
-    packetDigest: string;
-    executor: WorkExecutorIdentity;
-    activity: unknown;
-  }): Promise<{ status: 'recorded' | 'duplicate' }> {
-    const activity = parseDelegationActivity(input.activity);
-    const { intent, packet } = await this.loadAuthoritativePacket(input.runId);
-    const { work } = packet;
-    const status = await this.ctx.runStore.commitGuarded(input.runId, ({ state, trajectory }) => {
-      assertActivePacket(state, packet);
-      const checkpoint = state.workExecution;
-      const invocation = checkpoint?.hostInvocation;
-      const owner = invocation?.executor ?? intent.executor;
-      const { executor } = input;
-      if (
-        !checkpoint ||
-        checkpoint.status !== 'invoking' ||
-        state.reconciliationRequired ||
-        !invocation ||
-        invocation.invocationId !== input.invocationId ||
-        invocation.host.id !== input.hostId ||
-        invocation.host.id !== `external:${executor.source}:${executor.runnerId}` ||
-        invocation.packet.packetDigest !== input.packetDigest ||
-        checkpoint.packet.packetDigest !== input.packetDigest ||
-        packet.identity.packetDigest !== input.packetDigest ||
-        !executor.authenticated ||
-        !owner?.authenticated ||
-        owner.actorId !== executor.actorId ||
-        owner.runnerId !== executor.runnerId ||
-        owner.source !== executor.source
-      ) {
-        throw new Error('Child Agent activity must match the active invocation and its owner');
-      }
-      assertSameClaim(checkpoint, intent);
-      const protocol = state.changeLifecycle?.buildProtocol;
-      if (
-        work.kind !== 'build.execute' ||
-        protocol?.strategy?.executionMode !== 'subagent-driven-development' ||
-        !invocation.host.capabilities.includes('subagent.dispatch.attested') ||
-        activity.executionId === invocation.invocationId
-      ) {
-        throw new Error('Child Agent activity requires managed delegated Build Execute');
-      }
-      const scope = protocol.plan?.packages.find(
-        (candidate) => candidate.packageId === work.packageId,
-      );
-      if (
-        !scope ||
-        (activity.taskId && !scope.taskIds.includes(activity.taskId)) ||
-        (activity.repositoryId && !scope.repositoryIds.includes(activity.repositoryId))
-      ) {
-        throw new Error('Child Agent activity escaped the current Work Package');
-      }
-      const previous = trajectory.findLast(
-        (event) =>
-          event.type === DELEGATION_ACTIVITY_EVENT &&
-          event.data.invocationId === invocation.invocationId &&
-          event.data.childExecutionId === activity.executionId,
-      );
-      if (previous) {
-        if (
-          previous.data.delegationRole !== activity.role ||
-          previous.data.taskId !== activity.taskId ||
-          previous.data.repositoryId !== activity.repositoryId
-        ) {
-          throw new Error('Child Agent activity conflicts with the original assignment');
-        }
-      } else if (activity.stage !== 'started') {
-        throw new Error('Child Agent activity requires an observed start');
-      }
-      const identity = [
-        work.workId,
-        String(checkpoint.attempt),
-        invocation.invocationId,
-        activity.executionId,
-        activity.stage,
-      ];
-      const eventId = digest(input.runId, DELEGATION_ACTIVITY_EVENT, ...identity);
-      if (trajectory.some((event) => event.eventId === eventId)) {
-        return { value: 'duplicate' as const };
-      }
-      const priorStage = previous?.data.delegationStage;
-      if (
-        isDelegationStage(priorStage) &&
-        DELEGATION_STAGES.indexOf(priorStage) >= DELEGATION_STAGES.indexOf(activity.stage)
-      ) {
-        throw new Error('Child Agent activity has already advanced past that milestone');
-      }
-      const timestamp = new Date().toISOString();
-      const nextState = { ...state, stateVersion: state.stateVersion + 1, updatedAt: timestamp };
-      return {
-        state: nextState,
-        event: executionEvent({
-          state: nextState,
-          sequence: trajectory.length + 1,
-          timestamp,
-          type: DELEGATION_ACTIVITY_EVENT,
-          identity,
-          data: {
-            phase: work.phase,
-            workId: work.workId,
-            workKind: work.kind,
-            buildAction: work.buildAction,
-            attempt: checkpoint.attempt,
-            packageId: scope.packageId,
-            invocationId: invocation.invocationId,
-            childExecutionId: activity.executionId,
-            delegationRole: activity.role,
-            delegationStage: activity.stage,
-            ...(activity.taskId ? { taskId: activity.taskId } : {}),
-            ...(activity.repositoryId ? { repositoryId: activity.repositoryId } : {}),
-          },
-        }),
-        value: 'recorded' as const,
-      };
-    });
-    await this.flushTelemetry(input.runId);
-    return { status };
-  }
-
   async recordDelegationFacts(
     packet: WorkExecutionPacket,
     outcome: WorkExecutionHostOutcome,
@@ -1663,196 +1525,6 @@ export class WorkExecutionAuthority extends Service {
         result: input.outcome.status,
       },
       [input.outcome.outcomeId],
-    );
-    const packet = await this.loadAuthoritativePacket(input.intent.runId);
-    if (result.hostOutcome) {
-      await this.recordSkillOutcomeFacts(
-        packet.packet,
-        result.hostOutcome,
-        input.outcome.status === 'succeeded' ? 'completed' : 'error',
-        input.outcome.outcomeId,
-      );
-    }
-    await this.flushTelemetry(input.intent.runId);
-    return result;
-  }
-
-  async bindValidatedOutcome(input: {
-    intent: ActionIntent;
-    outcome: ClaimedActionOutcome;
-    receipt: ActionReceipt;
-    validation: WorkOutcomeValidationRecord;
-    reobserve?: () => Promise<void>;
-  }): Promise<WorkExecutionCheckpoint> {
-    const result = await this.ctx.runStore.commitGuarded(
-      input.intent.runId,
-      async ({ state, trajectory }) => {
-        const current = state.workExecution;
-        const work = state.changeLifecycle?.currentWork;
-        const { validationDigest, outcomeId, ...validationIdentity } = input.validation;
-        if (buildWorkValidationDigest(validationIdentity) !== validationDigest) {
-          throw new Error('Validated Work acceptance validation record is corrupt');
-        }
-        if (!current || current.intentId !== input.intent.intentId) {
-          throw new Error('Validated Work acceptance does not match the authoritative Run claim');
-        }
-        assertSameClaim(current, input.intent);
-        if (
-          current.status === 'validated' &&
-          current.actionOutcome?.outcomeId === input.outcome.outcomeId &&
-          current.validationRecord?.validationDigest === input.validation.validationDigest
-        ) {
-          return { value: structuredClone(current) };
-        }
-        if (current.status !== 'submitted' || !current.pendingSubmission) {
-          throw new Error('Validated Work acceptance requires a pending Host submission');
-        }
-        if (
-          state.stateVersion !== input.validation.expectedStateVersion ||
-          digest(canonicalJson(state.changeLifecycle ?? null)) !==
-            input.validation.lifecycleDigest ||
-          state.projectSnapshotDigest !== input.validation.projectSnapshotDigest
-        ) {
-          throw new StaleWorkOutcomeValidationError();
-        }
-        if (
-          !work ||
-          work.workId !== current.workId ||
-          work.checkEpoch !== current.checkEpoch ||
-          work.inputDigest !== current.inputDigest ||
-          work.kind !== input.validation.workKind ||
-          work.inputDigest !== input.validation.stableInputDigest ||
-          work.validatorProfile.id !== input.validation.validatorId
-        ) {
-          throw new StaleWorkOutcomeValidationError();
-        }
-        const acceptedSubmission = current.pendingSubmission;
-        if (
-          !work ||
-          buildValidatedOutcomeId({
-            work,
-            submission: acceptedSubmission,
-            candidateDigest: input.validation.candidateDigest,
-          }) !== outcomeId
-        ) {
-          throw new Error('Validated Work acceptance Outcome identity is corrupt');
-        }
-        if (
-          acceptedSubmission.submissionId !== input.validation.submissionId ||
-          acceptedSubmission.payloadDigest !== input.validation.submissionDigest ||
-          buildWorkCandidateDigest(acceptedSubmission.outcome.result) !==
-            input.validation.candidateDigest ||
-          current.hostInvocation?.invocationId !== acceptedSubmission.outcome.invocationId ||
-          current.hostInvocation.host.id !== acceptedSubmission.outcome.hostId ||
-          current.packet.packetDigest !== acceptedSubmission.outcome.packetDigest
-        ) {
-          throw new StaleWorkOutcomeValidationError(
-            'Validated Work acceptance candidate identity changed before terminal commit',
-          );
-        }
-        if (
-          input.outcome.outcomeId !== input.validation.outcomeId ||
-          input.outcome.runId !== input.intent.runId ||
-          input.outcome.workId !== input.intent.workId ||
-          input.outcome.attempt !== input.intent.attempt ||
-          input.outcome.checkEpoch !== input.intent.checkEpoch ||
-          input.outcome.claimToken !== input.intent.claimToken ||
-          input.outcome.inputDigest !== input.intent.inputDigest ||
-          input.outcome.status !== 'succeeded' ||
-          input.receipt.receiptId !==
-            rawDigest('receipt', input.intent.intentId, input.outcome.outcomeId) ||
-          input.receipt.intentId !== input.intent.intentId ||
-          input.receipt.idempotencyKey !== input.intent.idempotencyKey ||
-          input.receipt.runId !== input.outcome.runId ||
-          input.receipt.workId !== input.outcome.workId ||
-          input.receipt.attempt !== input.outcome.attempt ||
-          input.receipt.checkEpoch !== input.outcome.checkEpoch ||
-          input.receipt.claimToken !== input.outcome.claimToken ||
-          input.receipt.inputDigest !== input.outcome.inputDigest ||
-          input.receipt.outcomeId !== input.outcome.outcomeId ||
-          input.receipt.actionId !== input.intent.action.id ||
-          input.receipt.adapter !== input.intent.adapter ||
-          input.receipt.outcome !== input.outcome.status ||
-          input.receipt.summary !== input.outcome.summary
-        ) {
-          throw new Error('Validated Work Outcome or Receipt identity changed before commit');
-        }
-        await input.reobserve?.();
-        const timestamp = new Date().toISOString();
-        const checkpoint: WorkExecutionCheckpoint = {
-          ...current,
-          status: 'validated',
-          continuation: 'execute',
-          pendingSubmission: null,
-          acceptedSubmission,
-          hostOutcome: structuredClone(acceptedSubmission.outcome),
-          actionOutcome: structuredClone(input.outcome),
-          receiptId: input.receipt.receiptId,
-          validatorId: input.validation.validatorId,
-          validationRecord: structuredClone(input.validation),
-          updatedAt: timestamp,
-        };
-        const nextState: RunState = {
-          ...state,
-          workExecution: checkpoint,
-          stateVersion: state.stateVersion + 1,
-          updatedAt: timestamp,
-        };
-        return {
-          state: nextState,
-          event: executionEvent({
-            state: nextState,
-            sequence: trajectory.length + 1,
-            timestamp,
-            type: 'work.completed',
-            identity: [current.workId, String(current.attempt), input.outcome.outcomeId],
-            data: {
-              workId: input.intent.workId,
-              workKind: input.validation.workKind,
-              attempt: input.intent.attempt,
-              checkEpoch: input.intent.checkEpoch,
-              outcomeId: input.outcome.outcomeId,
-              receiptId: input.receipt.receiptId,
-              submissionId: acceptedSubmission.submissionId,
-              validationDigest: input.validation.validationDigest,
-              validatorId: input.validation.validatorId,
-              result: input.outcome.status,
-            },
-          }),
-          value: structuredClone(checkpoint),
-        };
-      },
-    );
-    await this.recordEvent(
-      input.intent.runId,
-      input.intent.intentId,
-      'work.outcome-accepted',
-      {
-        workId: input.intent.workId,
-        workKind: input.validation.workKind,
-        attempt: input.intent.attempt,
-        checkEpoch: input.intent.checkEpoch,
-        submissionId: result.acceptedSubmission?.submissionId,
-        validatorId: input.validation.validatorId,
-        validationDigest: input.validation.validationDigest,
-        result: input.outcome.status,
-      },
-      [input.outcome.outcomeId, input.validation.validationDigest],
-    );
-    await this.recordEvent(
-      input.intent.runId,
-      input.intent.intentId,
-      'validator.completed',
-      {
-        workId: input.intent.workId,
-        workKind: input.validation.workKind,
-        attempt: input.intent.attempt,
-        checkEpoch: input.intent.checkEpoch,
-        validatorId: input.validation.validatorId,
-        result: 'accepted',
-        continuation: 'execute',
-      },
-      [input.validation.validatorId, input.validation.validationDigest],
     );
     const packet = await this.loadAuthoritativePacket(input.intent.runId);
     if (result.hostOutcome) {

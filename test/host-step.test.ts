@@ -37,30 +37,20 @@ function observed(status: string, unknownKind?: string) {
   } as unknown as RunStatusView;
 }
 describe('host next command', () => {
-  it.each(['outcome', 'validated', 'unknown'])(
-    'binds %s publication to its exact attempt',
+  it.each(['outcome', 'validated', 'unknown', 'submitted'])(
+    'never resumes a historical %s publication',
     (status) => {
-      const view = observed(status, 'external-side-effect');
-      expect(hostStep(view)?.argv).toEqual([
-        'repoctopus',
-        'run',
-        'archive-publish',
-        '--run',
-        'run-1',
-        '--work-attempt',
-        '2',
-        '--json',
-      ]);
+      expect(hostStep(observed(status, 'external-side-effect'))).toMatchObject({
+        kind: 'read-only',
+        argv: null,
+      });
     },
   );
-  it('does not retry an unknown Host or publish a pending result', () => {
-    expect(hostStep(observed('unknown', 'host-result'))?.kind).toBe('reconcile');
-    expect(hostStep(observed('submitted'))?.kind).toBe('advance');
-  });
   it('continues an accepted Verify review through normal advancement', () => {
     const view = observed('validated');
     const changeLifecycle = {
       ...view.changeLifecycle!,
+      protocol: 'tasks-v1',
       phase: 'verify',
       currentWork: { ...view.changeLifecycle!.currentWork!, kind: 'evidence.verify' },
     } as NonNullable<typeof view.changeLifecycle>;
@@ -70,6 +60,7 @@ describe('host next command', () => {
       'next',
       '--run',
       'run-1',
+      '--auto',
       '--json',
     ]);
   });
@@ -78,6 +69,7 @@ describe('host next command', () => {
     expect(
       hostStep({
         ...view,
+        changeLifecycle: { ...view.changeLifecycle!, protocol: 'tasks-v1' },
         continuation: {
           ...view.continuation!,
           continuation: 'reobserve',

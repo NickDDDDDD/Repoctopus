@@ -66,7 +66,7 @@ export const talk = [
     ],
     notes: [
       '在安装指南选择全局安装或临时试用，提示词已包含发布包地址。Agent 会先检查 Git 和 Node.js。',
-      '还有未完成的工作时先核对升级兼容性。Windows 桌面看板按需安装。',
+      '还有未完成的工作时先核对升级兼容性。本地看板随 CLI 更新。',
     ],
   },
   {
@@ -220,7 +220,7 @@ export const talk = [
     doc: 'team/dashboard',
     kind: 'pair',
     minutes: 1,
-    title: '在桌面看板找到当前任务',
+    title: '在浏览器看板找到当前任务',
     lead: '每个格子对应一次 Run，先核对任务名和编号。',
     rows: [
       ['正在执行', '展开查看子 Agent 的分工和已完成的工作包。'],

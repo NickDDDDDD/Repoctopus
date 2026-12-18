@@ -7,7 +7,6 @@ import { Context } from '@deepseek-ai/cordis';
 import { describe, expect, it } from 'vitest';
 
 import { decodeObservationOtlpJson } from '../../app/desktop/host/otlp-envelope-codec.js';
-import { DesktopOtlpHttpReceiver } from '../../app/desktop/host/otlp-http-receiver.js';
 import { WorkflowRunCoordinator } from '../../domains/runtime/workflow-runs.js';
 import type { ObservationEnvelope } from '../../domains/trajectory/observation.js';
 import { FileRuntimeStore } from '../../platform/runtime/file-runtime-store.js';
@@ -49,15 +48,8 @@ describe('real Run dual-destination OTLP delivery', () => {
     const desktopEnvelopes = new Map<string, ObservationEnvelope>();
     const remote = await remoteReceiver(remoteEnvelopes);
     const token = 'desktop-e2e-session-token-that-is-long-enough';
-    const desktop = new DesktopOtlpHttpReceiver({
-      sessionToken: token,
-      onExport(exported) {
-        for (const envelope of decodeObservationOtlpJson(exported.body)) {
-          desktopEnvelopes.set(envelope.envelopeId, envelope);
-        }
-      },
-    });
-    const desktopEndpoint = await desktop.start();
+    const desktop = await remoteReceiver(desktopEnvelopes);
+    const desktopEndpoint = desktop.endpoint;
     const environment = {
       REPOCTOPUS_OTLP_DIAGNOSTICS: 'full',
       OTEL_EXPORTER_OTLP_ENDPOINT: remote.endpoint,
@@ -90,7 +82,7 @@ describe('real Run dual-destination OTLP delivery', () => {
       const desktopAfterRemoteFailure = desktopEnvelopes.size;
 
       remote.fail(false);
-      await desktop.stop();
+      desktop.fail(true);
       await runtime.record({
         runId: 'run-dual-destination-e2e',
         actionId: proposed.value.state.pendingActionId!,
@@ -107,7 +99,7 @@ describe('real Run dual-destination OTLP delivery', () => {
       expect(commonIds.length).toBeGreaterThan(0);
       for (const id of commonIds) expect(remoteEnvelopes.get(id)).toEqual(desktopEnvelopes.get(id));
     } finally {
-      await desktop.stop();
+      await desktop.close();
       await remote.close();
       await context.fiber.dispose();
       await rm(directory, { recursive: true, force: true });

@@ -139,18 +139,17 @@ describe('architecture source boundaries', () => {
     );
   });
 
-  it('keeps the Desktop Renderer and Electron Shell outside the Cordis process boundary', () => {
+  it('keeps Node and Cordis dependencies out of the browser renderer', () => {
     expect(
       evaluateSourceBoundaries(
         fixtures.desktopIsolation,
-        rules('desktop-renderer-process-isolation', 'desktop-shell-cordis-isolation'),
+        rules('desktop-renderer-process-isolation'),
       ),
     ).toEqual(
       expect.arrayContaining([
         expect.stringContaining(
           'app/desktop/renderer/src/rogue.tsx: desktop-renderer-process-isolation',
         ),
-        expect.stringContaining('app/desktop/main/rogue.ts: desktop-shell-cordis-isolation'),
       ]),
     );
   });

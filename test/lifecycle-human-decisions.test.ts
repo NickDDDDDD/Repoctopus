@@ -26,10 +26,7 @@ import {
 const hash = (s: string): `sha256:${string}` => `sha256:${s.repeat(64)}`;
 const actor = { actorId: 'operator', source: 'cli', authenticated: true } as const;
 
-function fixture(
-  phase: 'open' | 'design' | 'build' = 'open',
-  kind = phase === 'build' ? 'build-plan' : `${phase}-approval`,
-) {
+function fixture(phase: 'shape' = 'shape', kind = 'shape-approval') {
   const provider = {
     id: 'test',
     version: '1',
@@ -78,7 +75,7 @@ function fixture(
     validation,
     schema: specificationSchemaFixture(provider),
     specificationRoot: root,
-    approvalPhase: phase === 'design' ? 'design' : 'open',
+    approvalPhase: 'design',
     changeBranch: {
       repositoryId: 'workspace',
       remoteIdentity: 'github.com/team/workspace',
@@ -86,7 +83,7 @@ function fixture(
       targetBranch: 'main',
       remoteOid: '1'.repeat(40),
     },
-    ...(phase === 'design' ? { buildStrategyDigest: hash('c') } : {}),
+    buildStrategyDigest: hash('c'),
   });
   let approval: SpecificationApprovalState = requestSpecificationApproval({
     current: null,
@@ -183,16 +180,10 @@ function fixture(
     kind: 'LifecycleHumanDecisionResponse',
     runId: 'run-b',
     phase,
-    decisionKind:
-      kind === 'workspace-intent'
-        ? 'workspace-intent-revision'
-        : phase === 'build'
-          ? 'build-plan-risk'
-          : `specification-${phase}`,
+    decisionKind: 'specification-shape',
     requestId: 'request',
     proposalHash: approval.decisionRequest.proposalHash,
     decision: 'approve',
-    ...(phase === 'open' ? { isolation: 'branch' } : {}),
     interaction: {
       channel: 'native',
       authorization: 'user-response',
@@ -282,7 +273,7 @@ describe('Lifecycle Human Decision authority facade', () => {
       expect(f.apply).not.toHaveBeenCalled();
     },
   );
-  it.each(['open', 'design'] as const)(
+  it.each(['shape'] as const)(
     'opens all original files before the first %s ask and holds concurrent next',
     async (phase) => {
       const f = fixture(phase);
@@ -331,7 +322,7 @@ describe('Lifecycle Human Decision authority facade', () => {
       expect(f.apply).not.toHaveBeenCalled();
     },
   );
-  it.each(['open', 'design'] as const)(
+  it.each(['shape'] as const)(
     'binds CodeArts editor launch to the pending %s request, and never to a Host attestation',
     async (phase) => {
       const f = fixture(phase);
@@ -347,7 +338,7 @@ describe('Lifecycle Human Decision authority facade', () => {
         compositionDigest: f.state.composition.compositionDigest,
         data: {
           observation: {
-            kind: phase + '-gate',
+            kind: phase + '-proposed',
             requestId: response.requestId,
             proposalDigest: response.proposalHash,
             presentationHost: 'codearts',
@@ -414,189 +405,10 @@ describe('Lifecycle Human Decision authority facade', () => {
         'must open the current planning documents',
       );
       await f.service.present(input);
-      if (phase === 'open') f.approveShared();
       await f.service.submit({ runId: 'run-b', response, actor });
       expect(f.apply).toHaveBeenCalledOnce();
     },
   );
-  it('explains the current approval choices and the resulting isolation without changing their IDs', async () => {
-    const f = fixture();
-    const current = await f.service.read({ runId: f.state.runId });
-    expect(current).toMatchObject({
-      requiresSubmission: true,
-      presentation: {
-        options: [{ id: 'approve' }, { id: 'revise' }, { id: 'reject' }],
-        isolationOptions: [{ id: 'current' }, { id: 'branch' }, { id: 'worktree' }],
-      },
-    });
-    expect(current.presentation?.question).toContain('Open');
-    await f.service.submit({ runId: f.state.runId, response: f.response(), actor });
-    expect((await f.service.read({ runId: f.state.runId })).presentation?.options).toMatchObject([
-      { id: 'approve', label: 'Choose checkout' },
-    ]);
-    f.state.changeLifecycle!.waitCondition = null;
-    expect((await f.service.read({ runId: f.state.runId })).presentation).toBeNull();
-  });
-  it('keeps a Verify repair answer scoped to the original Run and exposes its committed replay', async () => {
-    const f = fixture('build', 'verify-repair');
-    const response = { ...f.response(), phase: 'verify', decisionKind: 'verify-repair-stagnation' };
-    const lifecycle = f.state.changeLifecycle!;
-    lifecycle.phase = 'verify';
-    const wait = lifecycle.waitCondition!;
-    if (wait.kind !== 'human-decision') throw new Error('Expected fixture Human Decision');
-    wait.verifyRepair = {
-      attemptId: 'failed-attempt',
-      bundleId: 'failed-bundle',
-      failureSignature: hash('f'),
-      failedNodeIds: ['check-a'],
-      failedAcceptanceIds: ['acceptance-a'],
-      affectedPackageIds: ['package-a'],
-    };
-    const record = (observation: Record<string, unknown>) =>
-      f.events.push({
-        schemaVersion: 1,
-        sequence: f.events.length + 1,
-        eventId: `event-${f.events.length}`,
-        timestamp: '2026-11-11T00:00:00.000Z',
-        type: 'change.lifecycle.transitioned',
-        runId: f.state.runId,
-        stateVersion: 1,
-        compositionDigest: f.state.composition.compositionDigest,
-        data: { observation },
-      });
-    record({ kind: 'verify-repair-decision-required', wait });
-    const pending = await f.service.read({ runId: f.state.runId });
-    expect(pending.presentation?.options[0]?.consequence).toContain('one');
-    expect(pending.presentation?.pauseWithoutSubmission).toContain('paused');
-    expect(await f.service.read({ runId: f.state.runId })).toMatchObject({
-      phase: 'verify',
-      status: 'pending',
-      choices: ['approve'],
-      presentation: {
-        options: [{ id: 'approve' }],
-      },
-      materials: { wait },
-    });
-    f.apply.mockImplementationOnce(({ response: submitted }) => {
-      record({
-        kind: 'verify-repair-decision',
-        requestId: submitted.requestId,
-        proposalDigest: submitted.proposalHash,
-        humanDecision: {
-          decision: submitted.decision,
-          actorId: actor.actorId,
-          source: actor.source,
-        },
-      });
-      lifecycle.waitCondition = null;
-      lifecycle.phase = 'build';
-      f.state.status = 'running';
-      return Promise.resolve();
-    });
-    for (let i = 0; i < 2; i++)
-      expect(await f.service.submit({ runId: f.state.runId, response, actor })).toMatchObject({
-        phase: 'verify',
-        status: 'accepted',
-        authorityScope: 'run',
-      });
-    expect(f.apply).toHaveBeenCalledOnce();
-    expect(f.status).not.toHaveBeenCalled();
-    await expect(
-      f.service.submit({
-        runId: f.state.runId,
-        response: { ...response, decision: 'reject' },
-        actor,
-      }),
-    ).rejects.toThrow(/leave it pending/);
-  });
-
-  it.each(['approve', 'revise', 'reject'] as const)(
-    'preserves the original Build Plan %s choice across recovery and rejects conflicting replay',
-    async (choice) => {
-      const f = fixture('build');
-      const request = f.response();
-      const event = (observation: Record<string, unknown>): TrajectoryEvent => ({
-        schemaVersion: 1,
-        sequence: f.events.length + 1,
-        eventId: `event-${f.events.length}`,
-        timestamp: '2026-11-11T00:00:00.000Z',
-        type: 'change.lifecycle.transitioned',
-        runId: 'run-b',
-        stateVersion: 1,
-        compositionDigest: f.state.composition.compositionDigest,
-        data: { observation },
-      });
-      f.events.push(
-        event({
-          kind: 'build-plan-approval-required',
-          requestId: request.requestId,
-          evidence: { validationDigest: request.proposalHash },
-        }),
-      );
-      f.apply.mockImplementationOnce((input) => {
-        f.events.push(
-          event({
-            kind: 'build-plan-decision',
-            requestId: input.response.requestId,
-            proposalDigest: input.response.proposalHash,
-            decision: choice === 'approve' ? 'approve' : 'reject',
-            humanDecision: {
-              decision: input.response.decision,
-              actorId: input.actor.actorId,
-              source: input.actor.source,
-              interaction: input.interaction,
-            },
-          }),
-        );
-        f.state.changeLifecycle!.waitCondition = null;
-        return Promise.resolve();
-      });
-      const response = { ...request, decision: choice };
-      expect((await f.service.submit({ runId: 'run-b', response, actor })).decision?.decision).toBe(
-        choice,
-      );
-      expect((await f.service.submit({ runId: 'run-b', response, actor })).decision?.decision).toBe(
-        choice,
-      );
-      expect(f.apply).toHaveBeenCalledOnce();
-      await expect(
-        f.service.submit({
-          runId: 'run-b',
-          response: { ...response, decision: choice === 'approve' ? 'reject' : 'approve' },
-          actor,
-        }),
-      ).rejects.toThrow(/conflicts/);
-    },
-  );
-
-  it('recovers an Open intent selected before the approval write without asking for a new isolation', async () => {
-    const f = fixture();
-    const { createExecutionWorkspaceIntent } =
-      await import('../domains/change-lifecycle/build-protocol.js');
-    f.state.changeLifecycle!.workspaceIntent = createExecutionWorkspaceIntent({
-      workspaceId: 'team',
-      changeId: 'sample',
-      isolation: 'branch',
-    });
-    const view = await f.service.read({ runId: 'run-b' });
-    expect(view).toMatchObject({
-      status: 'pending',
-      selectedIsolation: 'branch',
-      requiresSubmission: true,
-    });
-    await expect(
-      f.service.submit({
-        runId: 'run-b',
-        response: { ...f.response(), isolation: 'worktree' },
-        actor,
-      }),
-    ).rejects.toThrow(/already selected/);
-    expect(f.apply).not.toHaveBeenCalled();
-    expect((await f.service.submit({ runId: 'run-b', response: f.response(), actor })).status).toBe(
-      'accepted',
-    );
-    expect(f.apply).toHaveBeenCalledOnce();
-  });
   it('rejects another CLI Run before consulting shared approval or writing anything', async () => {
     const f = fixture();
     await expect(
@@ -620,70 +432,6 @@ describe('Lifecycle Human Decision authority facade', () => {
       f.service.submit({ runId: 'run-b', response: f.response(), actor }),
     ).rejects.toThrow(/not attributable|original phase/);
     expect(f.apply).not.toHaveBeenCalled();
-  });
-  it('reuses shared approval provenance while still validating this Run isolation', async () => {
-    const f = fixture();
-    f.approveShared();
-    f.apply.mockImplementationOnce(async () => {});
-    const view = await f.service.submit({ runId: 'run-b', response: f.response(), actor });
-    expect(f.apply).toHaveBeenCalledOnce();
-    expect(view).toMatchObject({
-      status: 'accepted',
-      authorityScope: 'planning-change',
-      recordedViaRunId: 'run-a',
-    });
-    expect(view.decision?.decision).toBe('approve');
-  });
-  it('gives the Host a response template when a shared approved proposal still needs this Run isolation', async () => {
-    const f = fixture();
-    f.approveShared();
-    const view = await f.service.read({ runId: 'run-b' });
-    expect(view).toMatchObject({
-      status: 'accepted',
-      requiresSubmission: true,
-      runParticipation: 'waiting',
-      requiredInputs: { approve: ['isolation'] },
-    });
-    expect(view.responseTemplate).toMatchObject({ runId: 'run-b', requestId: 'request' });
-  });
-  it('does not turn Open approval into Design authorization', async () => {
-    const f = fixture('design');
-    await expect(
-      f.service.submit({
-        runId: 'run-b',
-        response: {
-          ...f.response(),
-          phase: 'open',
-          decisionKind: 'specification-open',
-          isolation: 'branch',
-        },
-        actor,
-      }),
-    ).rejects.toThrow(/original phase/);
-    expect(f.apply).not.toHaveBeenCalled();
-  });
-  it('leaves an intent revision waiting when the user requests revision', async () => {
-    const f = fixture('open', 'workspace-intent');
-    f.apply.mockImplementationOnce(async () => {});
-    const response: Record<string, unknown> = f.response();
-    delete response.isolation;
-    const view = await f.service.submit({
-      runId: 'run-b',
-      response: { ...response, decision: 'revise' },
-      actor,
-    });
-    expect(view.status).toBe('not-applied');
-    expect(f.state.status).toBe('waiting');
-    expect(f.status).not.toHaveBeenCalled();
-  });
-  it('refuses pending planning drift before writing any decision', async () => {
-    const f = fixture();
-    f.assertCurrentProposal.mockRejectedValueOnce(new Error('Provider drift'));
-    await expect(
-      f.service.submit({ runId: 'run-b', response: f.response(), actor }),
-    ).rejects.toThrow(/Provider drift/);
-    expect(f.apply).not.toHaveBeenCalled();
-    expect(f.approval().decision).toBeNull();
   });
   it('requires request selectors together and never creates a request on read', async () => {
     const f = fixture();

@@ -1,6 +1,6 @@
 {
   "name": "repoctopus",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": {
     "name": "Repoctopus Contributors"
   },
@@ -12,9 +12,10 @@
   },
   "files": [
     "bin",
-    "dist",
-    "!dist/desktop-release",
-    "!dist/desktop-release/**",
+    "dist/repoctopus.mjs",
+    "dist/manifest.json",
+    "dist/workflows",
+    "dist/dashboard",
     "app",
     "docs",
     "deploy/signoz/workflow-health.json",
@@ -48,19 +49,15 @@
     "eval:skill": "node eval/autonomous.mjs",
     "eval:regressions": "node eval/regression.mjs",
     "test:eval": "node --test eval/suite.test.mjs",
-    "build": "npm run build:cli && npm run build:desktop",
+    "build": "npm run build:cli && npm run build:dashboard",
     "build:cli": "node scripts/build.mjs",
-    "build:desktop": "node scripts/build-desktop.mjs",
-    "desktop:assets": "node scripts/generate-desktop-assets.mjs --check",
-    "desktop:prepare": "node scripts/prepare-desktop.mjs",
-    "desktop:smoke": "npm run desktop:prepare && npm run build:desktop && electron scripts/smoke-desktop.mjs",
-    "check:generated": "node scripts/build.mjs --check && node scripts/build-desktop.mjs --check && node scripts/generate-telemetry-reference.mjs --check",
+    "build:dashboard": "node scripts/build-dashboard.mjs",
+    "check:generated": "node scripts/build.mjs --check && node scripts/build-dashboard.mjs --check && node scripts/generate-telemetry-reference.mjs --check",
     "generate:telemetry-reference": "node scripts/generate-telemetry-reference.mjs",
     "check:brand": "node scripts/check-brand.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:provenance": "node scripts/check-provenance.mjs",
     "check:dashboard-salvage": "node scripts/check-dashboard-salvage.mjs",
-    "check:managed-execution-report": "node scripts/check-managed-execution-report.mjs",
     "check:upstream": "node scripts/check-upstream-drift.mjs",
     "format": "prettier --write app domains platform plugins services scripts test workflows deploy third_party docs openspec README.md package.json tsconfig.json eslint.config.js vitest.config.ts",
     "format:check": "prettier --check app domains platform plugins services scripts test workflows deploy third_party docs openspec README.md package.json tsconfig.json eslint.config.js vitest.config.ts",
@@ -71,17 +68,11 @@
     "test:release-npx": "node scripts/release-npx-smoke.mjs",
     "test:windows-multirepo-package-e2e": "node scripts/windows-multirepo-package-e2e.mjs",
     "test:package-e2e": "vitest run test/e2e/package.e2e.test.ts",
-    "test:desktop-e2e": "npm run build:desktop && vitest run test/desktop-host.e2e.test.ts",
     "test:tracer-e2e": "vitest run test/e2e/runtime-tracer.e2e.test.ts",
-    "typecheck:desktop": "tsc --noEmit -p app/desktop/renderer/tsconfig.json",
-    "desktop:start": "npm run desktop:prepare && npm run build:desktop && electron dist/desktop/main.js",
-    "package:desktop": "npm run desktop:assets && npm run build:desktop && electron-builder --config electron-builder.json --win nsis --x64 --publish never",
-    "check:desktop-package": "node scripts/check-desktop-package.mjs",
-    "test:desktop-package-e2e": "node scripts/windows-desktop-package-e2e.mjs",
-    "measure:desktop": "node scripts/measure-windows-desktop.mjs",
+    "typecheck:dashboard": "tsc --noEmit -p app/desktop/renderer/tsconfig.json",
     "spec:validate": "openspec validate --all --strict",
     "pretest": "npm run build",
-    "verify": "npm run typecheck && npm run typecheck:desktop && npm run lint && npm run build && npm run test:eval && npm test && npm run check:generated && npm run check:brand && npm run check:architecture && npm run check:provenance && npm run check:dashboard-salvage && npm run spec:validate && npm run check:managed-execution-report"
+    "verify": "npm run typecheck && npm run typecheck:dashboard && npm run lint && npm run build && npm run test:eval && npm test && npm run check:generated && npm run check:brand && npm run check:architecture && npm run check:provenance && npm run check:dashboard-salvage && npm run spec:validate"
   },
   "dependencies": {
     "@deepseek-ai/cordis": "4.0.5",
@@ -118,8 +109,6 @@
     "@types/node": "26.4.0",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
-    "electron": "44.9.3",
-    "electron-builder": "26.15.3",
     "esbuild": "0.28.2",
     "eslint": "10.4.0",
     "prettier": "3.8.3",
@@ -131,7 +120,6 @@
     "vitest": "4.1.12"
   },
   "allowScripts": {
-    "electron-winstaller@5.4.0": false,
     "esbuild@0.25.12": true,
     "esbuild@0.28.2": true
   },

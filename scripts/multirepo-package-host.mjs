@@ -50,6 +50,7 @@ const env = {
   GIT_TERMINAL_PROMPT: '0',
   OPENSPEC_TELEMETRY: '0',
   OPENSPEC_NO_UPDATE_CHECK: '1',
+  REPOCTOPUS_DASHBOARD: 'off',
   REPOCTOPUS_DESKTOP_OTLP_MODE: 'removed',
 };
 for (const key of Object.keys(env)) {

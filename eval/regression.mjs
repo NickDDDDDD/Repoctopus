@@ -6,14 +6,6 @@ import os from 'node:os';
 import { root, read } from './metrics.mjs';
 // One exact assertion per historical symptom. Additional package scenarios in cases.json.
 const registry = {
-  105: [
-    'change-lifecycle-domain',
-    'atomically materializes revise-plan while retaining unaffected completion',
-  ],
-  120: [
-    'change-lifecycle-domain',
-    'invalidates only Verify evidence and resumes the nearest legal producer',
-  ],
   146: [
     'local-archive',
     'recovers a partially projected archive without rerunning OpenSpec or overwriting conflicting edits',
@@ -23,20 +15,16 @@ const registry = {
     'leaves the original tree untouched on a failed strict validation or out-of-scope output',
   ],
   167: [
-    'desktop-backend-controller',
-    'keeps the first failure visible and retries cleanup before replacing an unconfirmed Host',
-  ],
-  168: [
-    'change-lifecycle-domain',
-    'settles package one exactly once before repairing a legacy empty scope (#168)',
+    'dashboard-browser',
+    'keeps the first read failure visible and recovers in place without spawning another host',
   ],
   169: [
     'cli-task-flow',
     'keeps details read-only and corrects invalid fields on the original command without writing',
   ],
   170: [
-    'legacy-recovery',
-    'offers local termination to active Runs, including those already handed off',
+    'task-flow-service',
+    'starts end Shape and binds candidate checks through real approval and Run stores',
   ],
 };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(registry);

@@ -376,7 +376,7 @@ describe('desktop change projection', () => {
       changeId: 'dashboard',
       runId: 'run-1',
       phase: 'build',
-      buildAction: 'execute',
+      buildAction: null,
       latestSequence: 2,
     });
     expect(snapshot.freshness).toEqual({ status: 'gap', missing: [3] });

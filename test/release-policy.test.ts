@@ -64,7 +64,6 @@ const source = {
 };
 const expected = [
   { name: 'repoctopus-0.1.0.tgz', size: 12, digest: 'sha256:' + 'a'.repeat(64) },
-  { name: 'Repoctopus-Desktop-0.1.0-x64-Setup.exe', size: 25, digest: 'sha256:' + 'b'.repeat(64) },
   { name: 'SHA256SUMS', size: 5, digest: 'sha256:' + 'c'.repeat(64) },
 ];
 const draft = {
@@ -78,11 +77,7 @@ const draft = {
 describe('release preflight', () => {
   it('uses the source package version for both candidate asset names', async () => {
     const release = await policy();
-    expect(release.releaseAssetNames('0.2.3')).toEqual([
-      'repoctopus-0.2.3.tgz',
-      'Repoctopus-Desktop-0.2.3-x64-Setup.exe',
-      'SHA256SUMS',
-    ]);
+    expect(release.releaseAssetNames('0.2.3')).toEqual(['repoctopus-0.2.3.tgz', 'SHA256SUMS']);
     expect(() => release.releaseAssetNames('../0.2.3')).toThrow(/version/i);
   });
 
@@ -152,7 +147,7 @@ describe('release draft reconciliation', () => {
     const release = await policy();
     expect(() => release.assertReadyToPublish(commit, expected, null)).toThrow(/draft/i);
     expect(() =>
-      release.assertReadyToPublish(commit, expected, { ...draft, assets: expected.slice(0, 2) }),
+      release.assertReadyToPublish(commit, expected, { ...draft, assets: expected.slice(0, -1) }),
     ).toThrow(/missing/i);
     expect(() => release.assertReadyToPublish(commit, expected, draft)).not.toThrow();
     expect(() =>

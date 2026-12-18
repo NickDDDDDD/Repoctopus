@@ -15,72 +15,59 @@
     "interaction"
   ],
   "properties": {
-    "apiVersion": { "const": "repoctopus/v1alpha1" },
-    "kind": { "const": "LifecycleHumanDecisionResponse" },
-    "runId": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S" },
-    "phase": { "enum": ["shape", "open", "design", "build", "verify"] },
-    "decisionKind": {
-      "enum": [
-        "specification-shape",
-        "specification-open",
-        "specification-design",
-        "workspace-intent-revision",
-        "build-plan-risk",
-        "verify-repair-stagnation"
-      ]
+    "apiVersion": {
+      "const": "repoctopus/v1alpha1"
     },
-    "requestId": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S" },
-    "proposalHash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-    "decision": { "enum": ["approve", "revise", "reject"] },
-    "isolation": { "enum": ["current", "branch", "worktree"] },
-    "comment": { "type": "string", "maxLength": 4096 },
+    "kind": {
+      "const": "LifecycleHumanDecisionResponse"
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "\\S"
+    },
+    "phase": {
+      "const": "shape"
+    },
+    "decisionKind": {
+      "const": "specification-shape"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "\\S"
+    },
+    "proposalHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "decision": {
+      "enum": ["approve", "revise", "reject"]
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 4096
+    },
     "interaction": {
       "type": "object",
       "additionalProperties": false,
       "required": ["channel", "authorization", "reference"],
       "properties": {
-        "channel": { "enum": ["native", "conversation"] },
-        "authorization": { "enum": ["user-response", "delegated"] },
-        "reference": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S" }
+        "channel": {
+          "enum": ["native", "conversation"]
+        },
+        "authorization": {
+          "enum": ["user-response", "delegated"]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        }
       }
     }
-  },
-  "allOf": [
-    {
-      "if": { "properties": { "decisionKind": { "const": "specification-shape" } } },
-      "then": { "properties": { "phase": { "const": "shape" } } }
-    },
-    {
-      "if": {
-        "properties": {
-          "decisionKind": { "enum": ["specification-open", "workspace-intent-revision"] }
-        }
-      },
-      "then": { "properties": { "phase": { "const": "open" } } }
-    },
-    {
-      "if": { "properties": { "decisionKind": { "const": "specification-design" } } },
-      "then": { "properties": { "phase": { "const": "design" } } }
-    },
-    {
-      "if": { "properties": { "decisionKind": { "const": "build-plan-risk" } } },
-      "then": { "properties": { "phase": { "const": "build" } } }
-    },
-    {
-      "if": { "properties": { "decisionKind": { "const": "verify-repair-stagnation" } } },
-      "then": {
-        "properties": { "phase": { "const": "verify" }, "decision": { "const": "approve" } }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "decision": { "const": "approve" },
-          "decisionKind": { "enum": ["specification-open", "workspace-intent-revision"] }
-        }
-      },
-      "then": { "required": ["isolation"] },
-      "else": { "not": { "required": ["isolation"] } }
-    }
-  ]
+  }
 }

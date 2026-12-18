@@ -81,11 +81,20 @@ export async function inspectRepository(candidate: string): Promise<RepositorySn
   ]);
   if (resolvedCandidate.toLowerCase() !== resolvedTopLevel.toLowerCase()) return null;
   if (!head) throw new Error(`Git repository has no HEAD commit: ${candidate}`);
-  const [branch, remote, statusResult] = await Promise.all([
-    optionalGit(candidate, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
+  const [remote, statusResult] = await Promise.all([
     optionalGit(candidate, ['remote', 'get-url', 'origin']),
-    execute('git', ['status', '--porcelain=v2', '-z', '--untracked-files=all'], { cwd: candidate }),
+    execute('git', ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'], {
+      cwd: candidate,
+    }),
   ]);
+  // Only read the leading headers. A filename may contain a header-like string.
+  const records = statusResult.stdout.split('\0');
+  let branch: string | null = null;
+  while (records[0]?.startsWith('# ')) {
+    const header = records.shift()!;
+    if (header.startsWith('# branch.head ')) branch = header.slice('# branch.head '.length);
+  }
+  if (branch === '(detached)') branch = null;
   const remoteIdentity = remote ? normalizeRemoteIdentity(remote) : null;
   return {
     id: repositoryId(remoteIdentity, resolvedCandidate),
@@ -94,7 +103,7 @@ export async function inspectRepository(candidate: string): Promise<RepositorySn
     remoteIdentity,
     branch,
     head,
-    worktree: worktreeSummary(statusResult.stdout),
+    worktree: worktreeSummary(records.join('\0')),
   };
 }
 

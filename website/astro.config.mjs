@@ -53,7 +53,7 @@ export default defineConfig({
             { label: '完成一次 Change', slug: 'workflow/change' },
             { label: '修复已知缺陷', slug: 'workflow/hotfix' },
             { label: '核对各仓交付', slug: 'workflow/deliver' },
-            { label: '看桌面与诊断', slug: 'team/dashboard' },
+            { label: '看浏览器与诊断', slug: 'team/dashboard' },
             { label: '找回进度与排查', slug: 'workflow/recover' },
           ],
         },

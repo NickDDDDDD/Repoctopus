@@ -24,7 +24,7 @@ afterEach(async () => Promise.all(roots.splice(0).map(removeTemporaryDirectory))
 
 const binding = {
   id: 'team-api-review',
-  target: 'build.check',
+  target: 'evidence.verify',
   role: 'guidance',
   skill: 'team-api-review',
   order: 20,
@@ -72,46 +72,33 @@ async function previewFailure(cwd: string): Promise<CliResult<never>> {
 }
 
 describe('public skill preview', () => {
-  it('previews inherited guidance and narrowed tools for all nine Work kinds', async () => {
+  it('previews inherited guidance and narrowed tools for Verify', async () => {
     const cwd = await workspace({
       ...config,
       lifecycle: {
         ...config.lifecycle,
         global: { skills: ['team-api-review'], mcp: ['docs', 'search'] },
-        phases: { build: { mcp: [{ server: 'docs', tools: ['query', 'read'] }] } },
-        works: { 'build.execute': { mcp: [{ server: 'docs', tools: ['read'] }] } },
+        phases: { verify: { mcp: [{ server: 'docs', tools: ['query', 'read'] }] } },
+        works: { 'evidence.verify': { mcp: [{ server: 'docs', tools: ['read'] }] } },
       },
     });
     const { stdout } = await exec(process.execPath, [entry, 'skill', 'preview', '--json'], { cwd });
     const preview = (JSON.parse(stdout) as CliResult<WorkSkillPreview>).result!;
-    expect(preview.works).toHaveLength(9);
-    for (const work of preview.works) {
-      const expected =
-        work.kind === 'build.execute'
-          ? ['mcp:docs:read']
-          : work.phase === 'build'
-            ? ['mcp:docs:query', 'mcp:docs:read']
-            : ['mcp:docs'];
-      expect(work.mcpCapabilities).toEqual([...expected, 'mcp:search']);
-      for (const variant of work.variants) {
-        const guidance = variant.layers.filter((layer) => layer.name === 'team-api-review');
-        expect(guidance).toHaveLength(1);
-        expect(guidance[0]?.bindingId).toBe(
-          work.kind === 'build.check' ? 'team-api-review' : 'scope:global:team-api-review',
-        );
-      }
-    }
+    expect(preview.works).toHaveLength(1);
+    const work = preview.works[0]!;
+    expect(work.mcpCapabilities).toEqual(['mcp:docs:read', 'mcp:search']);
+    expect(work.layers.filter((layer) => layer.name === 'team-api-review')).toHaveLength(1);
     const human = await exec(process.execPath, [entry, 'skill', 'preview'], { cwd });
     expect(human.stdout).toContain('MCP: mcp:docs:read, mcp:search');
     expect(await readdir(cwd)).toEqual(['.agents', 'repoctopus.yaml']);
   });
 
-  it('shows the effective order and conditional Build variants without writing Workspace state', async () => {
+  it('shows the effective order of Verify skills without writing Workspace state', async () => {
     const cwd = await workspace();
     const result = await exec(process.execPath, [entry, 'skill', 'preview', '--json'], { cwd });
     const envelope = JSON.parse(result.stdout) as CliResult<WorkSkillPreview>;
     const check = envelope.result!.works.find(
-      ({ kind }: { kind: string }) => kind === 'build.check',
+      ({ kind }: { kind: string }) => kind === 'evidence.verify',
     );
     expect(envelope).toMatchObject({
       ok: true,
@@ -119,8 +106,8 @@ describe('public skill preview', () => {
       runId: null,
       diagnostics: [],
     });
-    expect(check!.variants[0]!.layers).toMatchObject([
-      { name: 'repoctopus-build-check', position: 0, role: 'action' },
+    expect(check!.layers).toMatchObject([
+      { name: 'repoctopus-verify-change', position: 0, role: 'action' },
       { name: 'code-review', position: 1, role: 'builtin-augmentation', source: 'bundled' },
       {
         name: 'team-api-review',
@@ -131,24 +118,13 @@ describe('public skill preview', () => {
         bindingId: 'team-api-review',
       },
     ]);
-    const build = envelope.result!.works.find(
-      ({ kind }: { kind: string }) => kind === 'build.execute',
-    );
-    expect(build!.variants).toMatchObject([
-      { tddMode: 'tdd', layers: [{ name: 'repoctopus-build-execute' }, { name: 'tdd' }] },
-      { tddMode: 'direct', layers: [{ name: 'repoctopus-build-execute' }] },
-    ]);
-    expect(check!.retrySkill).toMatchObject({
-      name: 'diagnosing-bugs',
-      condition: 'attempt > 1',
-      placement: 'after-augmentations',
-      available: true,
-    });
-    expect(envelope.result!.works).toHaveLength(9);
+    expect(envelope.result!.works).toHaveLength(1);
     expect(result.stdout).not.toMatch(/PRIVATE_SKILL_TEXT|PRIVATE_RESOURCE_TEXT/u);
     expect(result.stdout).not.toContain(JSON.stringify(cwd).slice(1, -1));
     const human = await exec(process.execPath, [entry, 'skill', 'preview'], { cwd });
-    expect(human.stdout).toMatch(/build\.check[\s\S]*team-api-review[\s\S]*project-user-files/u);
+    expect(human.stdout).toMatch(
+      /evidence\.verify[\s\S]*team-api-review[\s\S]*project-user-files/u,
+    );
     expect(await readdir(cwd)).toEqual(['.agents', 'repoctopus.yaml']);
   });
 
@@ -162,7 +138,7 @@ describe('public skill preview', () => {
       'unknown slot',
       {
         ...binding,
-        target: 'specification.plan',
+        target: 'evidence.verify',
         role: 'augmentation-replacement',
         slot: 'unknown-slot',
       },
@@ -210,16 +186,16 @@ describe('public skill preview', () => {
     expect(await readdir(cwd)).toEqual(['.agents', 'repoctopus.yaml']);
   });
 
-  it('reports an invalid project override of a conditional Build method', async () => {
+  it('reports an invalid project override of a Verify method', async () => {
     const cwd = await workspace();
-    const skill = path.join(cwd, '.agents', 'skills', 'tdd');
+    const skill = path.join(cwd, '.agents', 'skills', 'code-review');
     await mkdir(skill);
     await writeFile(
       path.join(skill, 'SKILL.md'),
-      '---\nname: tdd\ndescription: Invalid project override.\nmetadata:\n  repoctopus:\n    artifactProtocolOwner: true\n---\n\nOverride.\n',
+      '---\nname: code-review\ndescription: Invalid project override.\nmetadata:\n  repoctopus:\n    artifactProtocolOwner: true\n---\n\nOverride.\n',
     );
     const error = await previewFailure(cwd);
-    expect(error.diagnostics[0]?.message).toMatch(/action owner: tdd/u);
+    expect(error.diagnostics[0]?.message).toMatch(/action owner: code-review/u);
   });
 
   it('executes the generated tutorial and matches the configured Open layers delivered in a real Run', async () => {
@@ -305,24 +281,20 @@ describe('public skill preview', () => {
         lifecycle: {
           skillBindings: {
             schemaVersion: 1,
-            bindings: [
-              ...tutorial.lifecycle.skillBindings.bindings,
-              { ...binding, id: 'team-open-api', target: 'change.intake' },
-            ],
+            bindings: [...tutorial.lifecycle.skillBindings.bindings],
           },
         },
       }),
     );
     const before = await readdir(path.join(cwd, '.repoctopus'));
     const preview = await cli<{
-      works: { kind: string; variants: { layers: Array<{ name: string; role: string }> }[] }[];
+      works: { kind: string; layers: Array<{ name: string; role: string }> }[];
     }>('skill', 'preview', '--workspace', '.');
     expect(await readdir(path.join(cwd, '.repoctopus'))).toEqual(before);
     const layers = (kind: string) =>
       preview
         .result!.works.find((work) => work.kind === kind)!
-        .variants[0]!.layers.map(({ name, role }) => ({ name, role }));
-    expect(layers('build.check').map(({ name }) => name)).not.toContain('team-api-review');
+        .layers.map(({ name, role }) => ({ name, role }));
     expect(layers('evidence.verify').at(-1)).toEqual({
       name: 'team-api-review',
       role: 'team-guidance',
@@ -335,45 +307,18 @@ describe('public skill preview', () => {
     const { runId } = await cli(
       'run',
       'start',
-      '--protocol',
-      'legacy',
       '--change',
       'test-team-skill-preview',
       '--target',
       'main',
     );
-    const view = await cli<{
-      entryRunner: string;
-      changeLifecycle: {
-        currentWork: { kind: string; capabilities: string[] };
-      };
-    }>('run', 'status', '--run', runId!);
-    const {
-      entryRunner,
-      changeLifecycle: { currentWork },
-    } = view.result!;
-    expect(currentWork.kind).toBe('change.intake');
-    const claim = await cli<{
-      packet: { context: { layers: Array<{ source: string; skillRole?: string }> } };
-    }>(
+    const view = await cli<{ changeLifecycle: { phase: string; currentWork: unknown } }>(
       'run',
-      'work-claim',
+      'status',
       '--run',
       runId!,
-      '--runner',
-      entryRunner,
-      '--adapter',
-      'manual',
-      '--attempt',
-      '1',
-      '--host-capabilities',
-      currentWork.capabilities.join(','),
     );
-    expect(
-      claim
-        .result!.packet.context.layers.filter((layer) => layer.skillRole)
-        .map(({ source, skillRole }) => ({ name: source, role: skillRole })),
-    ).toEqual(layers('change.intake'));
+    expect(view.result!.changeLifecycle).toMatchObject({ phase: 'shape', currentWork: null });
     const beforePreview = await cli('run', 'status', '--run', runId!);
     const activePreview = await cli('skill', 'preview');
     expect(activePreview.result).toEqual(preview.result);

@@ -11,7 +11,7 @@ import {
   reduceChangeProjection,
   type ChangeProjectionSnapshot,
 } from '../domains/trajectory/projection.js';
-import type { DesktopApplicationSnapshot } from '../services/desktop-application.js';
+type DesktopApplicationSnapshot = { activeContext: unknown };
 
 const dashboardModule = '../app/desktop/renderer/src/dashboard.js';
 
@@ -57,7 +57,8 @@ describe('desktop dashboard accessibility and resilient content', () => {
     expect(markup).toContain('aria-label="活动 Run"');
     expect(markup).toContain('aria-haspopup="dialog"');
     expect(markup).toContain('aria-current="step"');
-    expect(markup).toContain('执行工作包');
+    expect(markup).toContain('Shape');
+    expect(markup).not.toContain('执行工作包');
     expect(markup).toContain('<button');
     expect(markup).toContain(workspaceId);
     expect(markup).toContain(changeId);

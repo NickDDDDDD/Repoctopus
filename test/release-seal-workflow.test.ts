@@ -40,21 +40,11 @@ describe('release seal workflow evidence', () => {
         git('add', '--', 'package.json');
         git('commit', '--no-gpg-sign', '-m', 'test: seal fixture');
         const cli = Buffer.from('isolated CLI identity fixture');
-        const desktop = Buffer.from('isolated desktop identity fixture');
+        const other = Buffer.from('isolated other identity fixture');
         const digest = (value: Buffer) =>
           'sha256:' + createHash('sha256').update(value).digest('hex');
         await writeFile(path.join(assets, 'repoctopus-0.1.0.tgz'), cli);
-        await writeFile(path.join(assets, 'Repoctopus-Desktop-0.1.0-x64-Setup.exe'), desktop);
-        const desktopEvidence = path.join(root, 'desktop.json');
         const workflowEvidence = path.join(root, 'workflow.json');
-        await writeFile(
-          desktopEvidence,
-          JSON.stringify({
-            kind: 'WindowsDesktopPackageE2E',
-            status: 'passed',
-            candidate: { bytes: desktop.length, digest: digest(desktop) },
-          }),
-        );
         if (mode !== 'missing') {
           await writeFile(
             workflowEvidence,
@@ -63,7 +53,7 @@ describe('release seal workflow evidence', () => {
               status: 'passed',
               candidate: {
                 size: cli.length,
-                digest: mode === 'mismatched' ? digest(desktop) : digest(cli),
+                digest: mode === 'mismatched' ? digest(other) : digest(cli),
               },
               runId: 'fixture-run',
               finalStatus: 'completed',
@@ -92,9 +82,8 @@ describe('release seal workflow evidence', () => {
               ...environment,
               RELEASE_COMMIT: git('rev-parse', 'HEAD'),
               RELEASE_TAG: 'v0.1.0',
-              RELEASE_DESKTOP_EVIDENCE: desktopEvidence,
               RELEASE_WORKFLOW_EVIDENCE: workflowEvidence,
-              RELEASE_CLI_DIGEST: digest(mode === 'wrong-digest' ? desktop : cli),
+              RELEASE_CLI_DIGEST: digest(mode === 'wrong-digest' ? other : cli),
               GITHUB_RUN_ID: '1',
               GITHUB_RUN_ATTEMPT: '1',
               RELEASE_CI_RUN: '2',

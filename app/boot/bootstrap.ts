@@ -35,35 +35,7 @@ export async function bootBootstrapComposition(productRoot: string): Promise<Run
         { id: 'browser-maintenance' },
         { id: 'maintenance-command', config: { productRoot } },
       ],
-      requiredServices: [
-        'browserMaintenance',
-        'commandRouter',
-        'project',
-        'projectOnboarding',
-      ],
-    },
-    catalog,
-  );
-  return bootApp({ composition, catalog });
-}
-
-export async function bootDesktopComposition(productRoot: string): Promise<RunningApp> {
-  const catalog = await createRepoctopusBuiltinCatalog(productRoot);
-  const composition = compileComposition(
-    {
-      id: 'repoctopus-desktop',
-      kind: 'desktop',
-      plugins: [
-        { id: 'desktop-application-service' },
-        { id: 'desktop-projection-service' },
-        { id: 'desktop-receiver-service' },
-        { id: 'desktop-application' },
-      ],
-      requiredServices: [
-        'desktopApplication',
-        'desktopProjection',
-        'desktopReceiver',
-      ],
+      requiredServices: ['browserMaintenance', 'commandRouter', 'project', 'projectOnboarding'],
     },
     catalog,
   );

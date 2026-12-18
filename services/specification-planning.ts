@@ -600,12 +600,15 @@ export class SpecificationPlanning extends Service {
   private async collect(
     input: Pick<PrepareSpecificationApprovalInput, 'changeId' | 'approvalPhase' | 'signal'>,
   ) {
-    const [manifest, validation, current] = await Promise.all([
-      this.ctx.specification.planningManifest(input.changeId, input.signal),
-      this.ctx.specification.validate(input.changeId, {
-        strict: true,
-        ...(input.signal ? { signal: input.signal } : {}),
-      }),
+    const [[manifest, validation], current] = await Promise.all([
+      this.ctx.specification.observePlanning?.(input.changeId, input.signal) ??
+        Promise.all([
+          this.ctx.specification.planningManifest(input.changeId, input.signal),
+          this.ctx.specification.validate(input.changeId, {
+            strict: true,
+            ...(input.signal ? { signal: input.signal } : {}),
+          }),
+        ]),
       this.store.load(input.changeId, input.approvalPhase ?? 'design'),
     ]);
     return { manifest, validation, current };

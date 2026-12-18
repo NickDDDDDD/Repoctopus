@@ -1,6 +1,6 @@
 # 接入团队 SigNoz
 
-在 Workspace 的 `repoctopus.yaml` 配置 Collector 地址后，Repoctopus 默认将工作流健康事实和必要诊断作为 OTLP Logs 发到团队的 SigNoz。Windows Desktop 可同时显示当前 Change，两者消费同一套 OTLP 事件。完整字段、信号、单位和指标公式见[遥测 schema v1 参考](telemetry-reference.md)。
+在 Workspace 的 `repoctopus.yaml` 配置 Collector 地址后，Repoctopus 默认将工作流健康事实和必要诊断作为 OTLP Logs 发到团队的 SigNoz。本地看板读取同一批已持久化的观测事件。完整字段、信号、单位和指标公式见[遥测 schema v1 参考](telemetry-reference.md)。
 
 ## 配置
 
@@ -115,20 +115,13 @@ try {
 | `archive_tokens_total`                                                                 | 宿主为这条 Run 提供的完整输入和输出 Token 总和。包含宿主已计入的缓存、推理和子 Agent 用量。                                                                |
 | `archive_code_lines_status`、`archive_token_usage_status`                              | `reported` 表示有真实值。无法读取完整数据时为 `unavailable`，数值字段留空。纯文档交付在可计算时报告零行。                                                  |
 
-宿主在调用 `repoctopus run archive-publish` 时可用 `--agent-host` 声明实际宿主。宿主或适配器拿到与本 Run 匹配的完整用量后，可用 `--token-usage-file` 传入本机 JSON。也可以通过进程环境变量 `REPOCTOPUS_RUN_TOKEN_USAGE_FILE` 指定同一文件。文件只需要 `schemaVersion: 1`、当前 `runId`、`coverage: "complete"`、`inputTokens` 和 `outputTokens`。各次执行应由宿主去重后再累计。无法取得整个 Run 的计数时省略用量文件，使用 `unavailable`。Repoctopus 不读取 IDE 通用聊天记录。
+宿主在调用 `repoctopus run archive` 时可用 `--agent-host` 声明实际宿主。宿主或适配器拿到与本 Run 匹配的完整用量后，可用 `--token-usage-file` 传入本机 JSON。也可以通过进程环境变量 `REPOCTOPUS_RUN_TOKEN_USAGE_FILE` 指定同一文件。文件只需要 `schemaVersion: 1`、当前 `runId`、`coverage: "complete"`、`inputTokens` 和 `outputTokens`。各次执行应由宿主去重后再累计。无法取得整个 Run 的计数时省略用量文件，使用 `unavailable`。Repoctopus 不读取 IDE 通用聊天记录。
 
-归档总览与宿主对照表都按归档事件时间选取样本，同一 Workspace 和 Run 内去重重放事件。每条 Run 只选一次归档结果。`token_coverage` 是报告完整 Token 数的 Run 数除以全部归档 Run 数，范围为 0 到 1。每个宿主独立计算，缺宿主的归入 `unknown`。`code_runs` 为同时上报三个一致行数的 Run 数。没有有效样本时合计为空，真实零值参与统计。Desktop 的归档统计显示同一条 Run 的发布宿主和计数，缺数显示“不可用”。子 Agent 活动保留在运行详情中。
+归档总览与宿主对照表都按归档事件时间选取样本，同一 Workspace 和 Run 内去重重放事件。每条 Run 只选一次归档结果。`token_coverage` 是报告完整 Token 数的 Run 数除以全部归档 Run 数，范围为 0 到 1。每个宿主独立计算，缺宿主的归入 `unknown`。`code_runs` 为同时上报三个一致行数的 Run 数。没有有效样本时合计为空，真实零值参与统计。本地看板 的归档统计显示同一条 Run 的发布宿主和计数，缺数显示“不可用”。子 Agent 活动保留在运行详情中。
 
-## Windows Desktop
+## 本地浏览器看板
 
-正常的 Change Run 会尝试启动或激活已安装的 Desktop，Runtime 从受保护的 discovery 获取本地会话端点和短期凭据。以下变量仅用于隔离的 Receiver 冒烟测试。
-
-```powershell
-$env:REPOCTOPUS_DESKTOP_OTLP_ENDPOINT = 'http://127.0.0.1:4319'
-$env:REPOCTOPUS_DESKTOP_OTLP_TOKEN = '<session-token>'
-```
-
-`REPOCTOPUS_DESKTOP_OTLP_MODE=paused` 暂停本地投递并保留有界积压。`removed` 移除本地目的地。桌面不可用时，Change Run 和远端上报继续执行。详见[启动或恢复 Desktop Dashboard](desktop-activation.md)。
+执行 `repoctopus dashboard` 查看本地工作区记录。看板直接读取已保存的事件，关闭页面不会影响 SigNoz 投递。详见[打开看板](desktop-dashboard.md)。
 
 ## 先落盘，再导出
 
@@ -139,7 +132,7 @@ Trajectory、Attempt、Receipt、Artifact、Bundle、Gate 和轻量 Archive 事�
 - 后续 CLI 启动会继续投递待确认批次。部分拒收和不可重试拒收记录缺口，旧版单游标之前的逐信号覆盖标为未知；
 - 稳定 envelope ID 令重复投递在投影端收敛，但系统不宣称跨目的地 exactly-once。
 
-目的地具有 `enabled`、`paused`、`removed` 三种保留状态。暂停会保留有界积压；移除会停止该目的地积压增长，且不会重置远端 cursor。超过容量时系统保留明确 gap（丢失数量与首个保留序号）和积压健康信息，而不是伪造连续历史。恢复 Desktop 后先追平其独立 cursor，再进入实时接收。
+目的地具有 `enabled`、`paused`、`removed` 三种保留状态。暂停会保留有界积压；移除会停止该目的地积压增长，且不会重置远端 cursor。超过容量时系统保留明确 gap（丢失数量与首个保留序号）和积压健康信息，而不是伪造连续历史。
 
 ## 关联模型
 
@@ -153,9 +146,9 @@ Trajectory、Attempt、Receipt、Artifact、Bundle、Gate 和轻量 Archive 事�
 
 ### Change lifecycle 关联
 
-桌面端的完成详情还包含分支交付清单。仓库、源分支、目标分支和远端提交号只随本机桌面诊断发送，不作为团队遥测属性上报。
+本地看板的完成详情还包含分支交付清单。仓库、源分支、目标分支和远端提交号只随本地看板诊断发送，不作为团队遥测属性上报。
 
-每个 accepted Trajectory 事实只产生一个规范 envelope，再编码为标准 OTLP Trace、Log 和 Metric。Desktop Receiver 与远端 SigNoz 因而消费相同身份与语义，不扫描 Workspace、Git 或 MR 反推阶段。
+每个 accepted Trajectory 事实只产生一个规范 envelope，再编码为标准 OTLP Trace、Log 和 Metric。本地看板与远端 SigNoz 因而消费相同身份与语义，不扫描 Workspace、Git 或 MR 反推阶段。
 
 | 属性                                                | 含义                                   |
 | --------------------------------------------------- | -------------------------------------- |
@@ -212,7 +205,7 @@ Metric label 只使用 authority、classification、scope、result 和 continuat
 
 OTLP 使用两个稳定 instrument：`repoctopus.runtime.stability.events` 对每个版本化稳定性 fact 计数，`repoctopus.runtime.stability.items` 记录 retained/invalidated identity 与 completion 数量。后者把数量作为 measurement value；`measure` 只取 `retained-identities | invalidated-identities | completion-before | completion-retained`，不会把任意数值变成 label。SigNoz 中按 `kind`、`authority`、`result`、`classification`、`scope` 或 `continuation` 聚合即可复算上表比率。
 
-CLI 与 Desktop 展示的 continuation 也来自已提交 checkpoint。动态 `next`/`resume` 选择先写入 `continuation.selected`，随后 OTLP 才导出同一事实；`run status` 不产生新的恢复事件，因此 Dashboard 刷新频率不会抬高 duplicate pull 或 checkpoint recovery 指标。
+CLI 与 本地看板 展示的 continuation 也来自已提交 checkpoint。动态 `next`/`resume` 选择先写入 `continuation.selected`，随后 OTLP 才导出同一事实；`run status` 不产生新的恢复事件，因此 Dashboard 刷新频率不会抬高 duplicate pull 或 checkpoint recovery 指标。
 
 受保护写仓修正产生 `authorizedBranchRebind` lifecycle fact。Trace/Event 可以查看入口、分类、结果、是否恢复 matching poison、仓库数量和授权摘要；`repoctopus.workflow.events` 的 Metric 只暴露 `entrypoint=next|resume`、`result=dispatched|idempotent` 与 `poison_recovery` 三个低基数维度。branch、repository、path、remote、Run ID 和 digest 不进入 Metric labels；需要定位单次恢复时使用 Trace/Event。
 
@@ -237,4 +230,4 @@ OTel 属性使用公开允许列表，包含稳定 ID、Adapter、状态、可�
 
 Change lifecycle 从已接受的转换读取枚举、稳定 ID 和摘要，归档完成事件还可携带已验证的计数。自由文本 wait reason 只映射为有界 category。格式异常、疑似凭据、绝对路径、换行和超长值都会被拒绝。Action summary、规格正文、MR body、commit message、仓库 URL、文件列表和平台响应正文不进入关联属性。
 
-本地 Desktop 与远端 SigNoz 消费同一套 OTLP 事件和属性；Desktop Receiver 不扫描 `.repoctopus/` 或轮询 CLI，因此两个显示端不会因各自推断状态而分叉。Desktop 只负责当前 change 的低延迟视图，SigNoz 负责团队历史、趋势和流程改进。
+本地 本地看板 与远端 SigNoz 消费同一套 OTLP 事件和属性；本地看板 Receiver 不扫描 `.repoctopus/` 或轮询 CLI，因此两个显示端不会因各自推断状态而分叉。本地看板 只负责当前 change 的低延迟视图，SigNoz 负责团队历史、趋势和流程改进。

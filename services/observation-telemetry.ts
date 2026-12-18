@@ -17,7 +17,7 @@ import {
   type ObservationEnvelope,
 } from '../domains/trajectory/observation.js';
 import type { ObservationDelivery, ObservationDestination } from './observation-delivery.js';
-import type { DesktopReceiverConnection } from './desktop-receiver.js';
+type DesktopReceiverConnection = { schemaVersion: 1; endpoint: string; sessionToken: string };
 import type { LifecycleTelemetryEvent, LifecycleTelemetryPort } from './lifecycle-diagnostics.js';
 import { DELEGATION_ACTIVITY_EVENT } from '../domains/work-execution/delegation-activity.js';
 import {
@@ -127,14 +127,9 @@ abstract class CanonicalObservationTelemetry {
 
   protected async deliver(): Promise<void> {
     const desktopMode = this.environment.REPOCTOPUS_DESKTOP_OTLP_MODE?.trim();
-    const discover =
-      desktopMode !== 'paused' &&
-      desktopMode !== 'removed' &&
-      !this.environment.REPOCTOPUS_DESKTOP_OTLP_ENDPOINT?.trim();
     const destinations = observationDestinationsFromEnvironment(
       this.environment,
       this.delivery.workspaceOtlpEndpoint,
-      discover ? await this.delivery.desktopConnection() : null,
     );
     const configured = new Set(destinations.map((destination) => destination.id));
     await Promise.all([
@@ -147,9 +142,7 @@ abstract class CanonicalObservationTelemetry {
             ? 'removed'
             : configured.has('desktop')
               ? 'enabled'
-              : process.platform === 'win32'
-                ? 'paused'
-                : 'removed',
+              : 'removed',
       ),
     ]);
     await this.delivery.deliver(destinations);

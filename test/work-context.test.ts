@@ -51,8 +51,8 @@ function skill(
 function work(kind: string): WorkDescriptor {
   const definition = lifecycleWorkDefinition(BUILTIN_CHANGE_LIFECYCLE_DEFINITION, kind);
   const augmentationSkills =
-    kind === 'build.execute'
-      ? [snapshot('tdd')]
+    kind === 'evidence.verify'
+      ? [snapshot('code-review')]
       : definition.augmentationSkills.map((reference) => snapshot(reference.name));
   const skillComposition = createEffectiveWorkSkillComposition({
     workKind: kind,
@@ -162,63 +162,12 @@ function assemble(
 describe('Work execution context', () => {
   it.each([
     [
-      'change.intake',
-      [
-        'runtime-contract',
-        'action-skill',
-        'specification-protocol',
-        'specification-protocol',
-        'specification-protocol',
-        'specification-protocol',
-        'specification-protocol',
-        'augmentation-skill',
-        'method-profile',
-        'change-inputs',
-      ],
-    ],
-    [
-      'specification.plan',
-      [
-        'runtime-contract',
-        'action-skill',
-        'specification-protocol',
-        'specification-protocol',
-        'specification-protocol',
-        'specification-protocol',
-        'specification-protocol',
-        'augmentation-skill',
-        'method-profile',
-        'change-inputs',
-      ],
-    ],
-    [
-      'build.execute',
-      [
-        'runtime-contract',
-        'action-skill',
-        'specification-protocol',
-        'augmentation-skill',
-        'method-profile',
-        'change-inputs',
-      ],
-    ],
-    [
       'evidence.verify',
       [
         'runtime-contract',
         'action-skill',
         'specification-protocol',
         'augmentation-skill',
-        'method-profile',
-        'change-inputs',
-      ],
-    ],
-    [
-      'delivery.publish',
-      [
-        'runtime-contract',
-        'action-skill',
-        'specification-protocol',
         'method-profile',
         'change-inputs',
       ],
@@ -231,39 +180,12 @@ describe('Work execution context', () => {
     );
   });
 
-  it('adds only the fixed diagnosing-bugs method for a Build retry', () => {
-    const descriptor = work('build.execute');
-    const retryResource = {
-      path: 'scripts/template.sh',
-      digest: digest('first'),
-      encoding: 'utf8' as const,
-      content: 'first',
-    };
-    const context = assemble(descriptor, {
-      diagnosticSkill: skill('diagnosing-bugs', { resources: [retryResource] }),
-    });
-    const changed = assemble(descriptor, {
-      diagnosticSkill: skill('diagnosing-bugs', {
-        resources: [{ ...retryResource, digest: digest('second'), content: 'second' }],
-      }),
-    });
-    expect(context.layers.find(({ source }) => source === 'diagnosing-bugs')?.resources).toEqual([
-      retryResource,
-    ]);
-    expect(changed.digest).not.toBe(context.digest);
-    expect(
-      context.layers
-        .filter((entry) => entry.kind === 'augmentation-skill')
-        .map((entry) => entry.source),
-    ).toEqual(['tdd', 'diagnosing-bugs']);
-  });
-
   it('preserves team binding roles from the frozen Work composition', () => {
-    const action = snapshot('repoctopus-design-change');
+    const action = snapshot('repoctopus-verify-change');
     const replacement = snapshot('team-codebase-design');
     const guidance = snapshot('team-guidance');
     const skillComposition = createEffectiveWorkSkillComposition({
-      workKind: 'specification.plan',
+      workKind: 'evidence.verify',
       layers: [
         {
           role: 'action',
@@ -277,8 +199,8 @@ describe('Work execution context', () => {
           role: 'team-replacement',
           origin: 'team',
           order: 1,
-          bindingId: 'team-design-method',
-          slotId: 'design-method',
+          bindingId: 'team-verify-review',
+          slotId: 'verify-review',
           skill: replacement,
         },
         {
@@ -293,7 +215,7 @@ describe('Work execution context', () => {
     });
     const binding = materializeLifecycleWorkBinding({
       definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      kind: 'specification.plan',
+      kind: 'evidence.verify',
       actionSkill: action,
       augmentationSkills: [replacement, guidance],
       skillComposition,
@@ -320,7 +242,7 @@ describe('Work execution context', () => {
         })),
     ).toEqual([
       {
-        source: 'repoctopus-design-change',
+        source: 'repoctopus-verify-change',
         skillRole: 'action',
         bindingId: null,
         slotId: null,
@@ -328,8 +250,8 @@ describe('Work execution context', () => {
       {
         source: 'team-codebase-design',
         skillRole: 'team-replacement',
-        bindingId: 'team-design-method',
-        slotId: 'design-method',
+        bindingId: 'team-verify-review',
+        slotId: 'verify-review',
       },
       {
         source: 'team-guidance',
@@ -341,14 +263,14 @@ describe('Work execution context', () => {
   });
 
   it('fails before execution for a missing dependency, second owner, or artifact conflict', () => {
-    const build = work('build.execute');
+    const build = work('evidence.verify');
     expect(() => assemble(build, {}, true)).toThrow(/missing or drifted/u);
     expect(() =>
       assemble(build, {
-        augmentationSkills: [skill('tdd', { artifactProtocolOwner: true })],
+        augmentationSkills: [skill('code-review', { artifactProtocolOwner: true })],
       }),
     ).toThrow(/may not become an action owner/u);
-    const design = work('specification.plan');
+    const design = work('evidence.verify');
     expect(() => assemble(design, { actionSkill: skill('tdd') })).toThrow(/missing or drifted/u);
     expect(() =>
       assemble(design, {
@@ -356,6 +278,6 @@ describe('Work execution context', () => {
           index === 0 ? { ...entry, instruction: 'drifted' } : entry,
         ),
       }),
-    ).toThrow(/instructions drifted/u);
+    ).toThrow(/Specification artifact/u);
   });
 });

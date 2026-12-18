@@ -31,18 +31,15 @@ delivery:
 #   global:
 #     skills: [team-guide]
 #   phases:
-#     design:
+#     shape:
 #       mcp:
 #         - server: figma
 #           tools: [get_design_context]
-#   works:
-#     build.execute:
-#       skills: [clean-code]
 #   skillBindings:
 #     schemaVersion: 1
 #     bindings:
 #       - id: team-api-review
-#         target: build.check
+#         target: evidence.verify
 #         role: guidance
 #         skill: team-api-review
 #         order: 20

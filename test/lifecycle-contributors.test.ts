@@ -42,11 +42,11 @@ describe('lifecycle Cordis Contributors', () => {
     expect(context.lifecycleExtensions.list()).toMatchObject([
       { identity: { id: 'repoctopus.core-checkpoints', kind: 'extension' } },
     ]);
-    expect(context.lifecycleDefinitions.current().identity.compatibleWith).toEqual(['4.12.0']);
+    expect(context.lifecycleDefinitions.current().identity.compatibleWith).toEqual(['5.0.0']);
     expect(
       context.lifecycleValidators.resolve('verify.evidence-gate').identity.compatibleWith,
-    ).toEqual(['4.12.0']);
-    expect(context.lifecycleExtensions.list()[0]?.identity.compatibleWith).toEqual(['4.12.0']);
+    ).toEqual(['5.0.0']);
+    expect(context.lifecycleExtensions.list()[0]?.identity.compatibleWith).toEqual(['5.0.0']);
     for (const snapshot of [
       context.lifecycleDefinitions.snapshot(),
       context.lifecycleValidators.snapshot(),
@@ -97,7 +97,7 @@ describe('lifecycle Cordis Contributors', () => {
       declaredWriteScopes: [],
       works: [],
       validations: [
-        { profileId: 'team.license-valid', checkpoint: 'build.after-execute', required: true },
+        { profileId: 'team.license-valid', checkpoint: 'verify.before-gate', required: true },
       ],
     };
     expect(() =>
@@ -125,7 +125,7 @@ describe('lifecycle Cordis Contributors', () => {
         works: [
           {
             kind: 'team.unbounded-write',
-            checkpoint: 'build.after-execute',
+            checkpoint: 'verify.before-gate',
             capabilities: ['repository.read'],
             sideEffectClass: 'repository-write',
             writeScopes: [
@@ -152,7 +152,10 @@ describe('lifecycle Cordis Contributors', () => {
     ).toEqual([
       ['core-transition-requested'],
       ['protected-gate-bypass-requested'],
-      ['premature-specification-archive:team.early-archive'],
+      [
+        'premature-specification-archive:team.early-archive',
+        'undeclared-checkpoint:archive.before-close',
+      ],
       ['undeclared-write-scope:team.unbounded-write'],
       ['undeclared-checkpoint:design.before-approval'],
     ]);

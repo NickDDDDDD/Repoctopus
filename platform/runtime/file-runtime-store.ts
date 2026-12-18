@@ -4,7 +4,6 @@ import path from 'node:path';
 
 import type { RunState } from '../../domains/engine/types.js';
 import { assertVerificationBinding } from '../../domains/change-lifecycle/verification-input.js';
-import { assertBuildProtocolState } from '../../domains/change-lifecycle/build-protocol.js';
 import type { RunStoreInspection } from '../../domains/runtime/types.js';
 import type { ProjectSnapshot } from '../../domains/project/types.js';
 import type {
@@ -150,8 +149,6 @@ export class FileRuntimeStore {
     await this.recover(runId);
     const state = await readJson<RunState>(this.paths(runId).run);
     if (state.status === 'manually_ended') return state;
-    if (state.changeLifecycle?.buildProtocol)
-      assertBuildProtocolState(state.changeLifecycle.buildProtocol);
     if (state.changeLifecycle?.verificationInput)
       assertVerificationBinding(state.changeLifecycle.verificationInput);
     return state;
@@ -215,11 +212,10 @@ export class FileRuntimeStore {
           readTrajectory(paths.trajectory),
         ]);
         if (state.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
+        assertWritableRun(state);
         if (state.changeLifecycle?.verificationInput) {
           assertVerificationBinding(state.changeLifecycle.verificationInput);
         }
-        if (state.changeLifecycle?.buildProtocol)
-          assertBuildProtocolState(state.changeLifecycle.buildProtocol);
         const result = await operation({ state, workflow, trajectory });
         if (result.state && result.event) {
           await this.commitUnlocked(
@@ -254,6 +250,7 @@ export class FileRuntimeStore {
     if (options.event.stateVersion !== options.state.stateVersion) {
       throw new Error('Event stateVersion does not match next Run state');
     }
+    assertWritableRun(options.state);
     const runExists = await exists(paths.run);
     if (options.previousStateVersion === null) {
       if (runExists) throw new Error(`Run already exists: ${options.state.runId}`);
@@ -263,6 +260,7 @@ export class FileRuntimeStore {
     } else {
       if (!runExists) throw new Error(`Run does not exist: ${options.state.runId}`);
       const current = await readJson<RunState>(paths.run);
+      assertWritableRun(current);
       if (current.status === 'manually_ended') throw new Error('Manually ended Run is immutable');
       if (current.stateVersion !== options.previousStateVersion) {
         throw new Error(
@@ -414,4 +412,10 @@ export class FileRuntimeStore {
     }
     return { deferred: false, acceptedBundleIds: [...accepted].sort() };
   }
+}
+
+function assertWritableRun(state: RunState) {
+  const lifecycle = state.changeLifecycle;
+  if (lifecycle && (lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff))
+    throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0 to finish it.');
 }

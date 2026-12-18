@@ -111,7 +111,7 @@ const lockedDesktopDependencies = new Map(
     dependency.version,
   ]),
 );
-for (const dependency of ['electron', 'electron-builder', 'vite', 'react']) {
+for (const dependency of ['vite', 'react']) {
   const installed =
     packageManifest.dependencies?.[dependency] ?? packageManifest.devDependencies?.[dependency];
   if (!installed || installed !== lockedDesktopDependencies.get(dependency)) {

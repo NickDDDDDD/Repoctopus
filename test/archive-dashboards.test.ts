@@ -232,6 +232,32 @@ it('shows real zeroes, historical gaps and separate manual endings without reope
   expect(html).not.toMatch(/归档完成|工作流失败|归档受阻/);
 });
 
+it('uses four stages for partial streams and restores mixed history without invented actions', () => {
+  const partial = project([tasks[2]!]);
+  expect(partial.changes[0]?.phases.map(({ phase }) => phase)).toEqual([
+    'shape',
+    'build',
+    'verify',
+    'archive',
+  ]);
+  expect(partial.changes[0]?.displayState).toBe('gap');
+  const restored = JSON.parse(JSON.stringify(partial)) as typeof partial;
+  const replay = [tasks[0]!, tasks[1]!, ...legacy].reduce(
+    (state, e) => reduceChangeProjection(state, e).snapshot,
+    restored,
+  );
+  const modern = replay.changes.find((c) => c.runId === 'tasks')!;
+  expect(modern.phases.map(({ phase }) => phase)).toEqual(['shape', 'build', 'verify', 'archive']);
+  expect(modern.phase).toBe('verify');
+  expect(modern.buildActions).toEqual([]);
+  expect(replay.changes.find((c) => c.runId === 'legacy')?.phases[0]?.phase).toBe('open');
+  for (const phase of ['build', 'verify', 'archive']) {
+    const current = project(observations('partial', { phase })).changes[0]!;
+    expect(current.phases[0]?.phase).toBe('shape');
+    expect(current.buildActions).toEqual([]);
+  }
+});
+
 it('shows child activity in tasks-v1 without inventing legacy Build actions', () => {
   const correlation = {
     ...tasks[1]!.correlation,

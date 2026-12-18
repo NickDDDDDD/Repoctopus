@@ -261,7 +261,6 @@ if (
   dshAdoption.upstream?.license !== 'MIT' ||
   !Array.isArray(dshAdoption.npmPackages) ||
   !Array.isArray(dshAdoption.desktopDependencies) ||
-  typeof dshAdoption.desktopBinaryPreparation !== 'object' ||
   !Array.isArray(dshAdoption.desktopReferenceSurface) ||
   !Array.isArray(dshAdoption.desktopInstallScripts) ||
   !Array.isArray(dshAdoption.components) ||
@@ -312,28 +311,6 @@ for (const entry of dshAdoption.desktopDependencies ?? []) {
   ) {
     findings.push(`DSH desktop dependency lock mismatch: ${entry.name}@${entry.version}`);
   }
-}
-const desktopBinary = dshAdoption.desktopBinaryPreparation;
-const electronDependency = (dshAdoption.desktopDependencies ?? []).find(
-  (entry) => entry.name === 'electron',
-);
-if (
-  desktopBinary?.package !== 'electron' ||
-  desktopBinary?.version !== electronDependency?.version ||
-  desktopBinary?.acquisition !== 'lazy-package-resolution' ||
-  desktopBinary?.command !== 'npm run desktop:prepare' ||
-  packageJson.scripts?.['desktop:prepare'] !== 'node scripts/prepare-desktop.mjs'
-) {
-  findings.push('Invalid Electron binary preparation policy');
-}
-await readFile(path.join(root, 'scripts', 'prepare-desktop.mjs')).catch(() => {
-  findings.push('Missing Electron binary preparation command');
-});
-const electronScriptKey = `electron@${electronDependency?.version ?? '(missing version)'}`;
-if (Object.hasOwn(packageJson.allowScripts ?? {}, electronScriptKey)) {
-  findings.push(
-    `Electron binary acquisition must not be modeled as an install script: ${electronScriptKey}`,
-  );
 }
 for (const reference of dshAdoption.desktopReferenceSurface ?? []) {
   if (

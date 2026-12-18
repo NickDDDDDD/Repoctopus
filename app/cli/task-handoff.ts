@@ -122,7 +122,7 @@ export function resultStep(
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
         ? ' Judge each criterion against code, observations and relevant checks. Explain why it passes in reason. Address any failed or missing checks. For failed or unknown outcomes omit entries and explain the blocker.'
-        : ' Review only. Wait for authorization before archive-publish.'),
+        : ' Review only.'),
     argv: [
       'repoctopus',
       'run',
@@ -181,7 +181,7 @@ export async function activeTask(
   if (
     view.changeLifecycle?.protocol !== 'tasks-v1' ||
     !work ||
-    !['evidence.verify', 'specification.close', 'delivery.publish'].includes(work.kind) ||
+    work.kind !== 'evidence.verify' ||
     !invocation ||
     (action !== undefined && invocation.invocationId !== action) ||
     checkpoint.workId !== work.workId ||

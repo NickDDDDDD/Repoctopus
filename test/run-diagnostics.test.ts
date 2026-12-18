@@ -10,7 +10,7 @@ import {
   decodeObservationOtlpJson,
   encodeObservationOtlpJson,
 } from '../app/desktop/host/otlp-envelope-codec.js';
-import { ProjectionJournalStore } from '../app/desktop/host/projection-journal-store.js';
+import { ObservationPipeline } from '../services/observation-pipeline.js';
 import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
 
 const scope = {
@@ -407,23 +407,13 @@ it('isolates producer version and Verify correlations to the Desktop destination
   expect(remote).not.toContain('private-gate-2');
 });
 
-it('retains the first scoped Verify rejection across a bounded recent window and journal compaction', async () => {
+it('retains the first scoped Verify rejection across a bounded recent window and dashboard replay', async () => {
   const events = wire([start, ...Array.from({ length: 30 }, (_, i) => rollback(i + 2))]);
-  const state = project([...events].reverse());
   const dir = await temporaryDirectory('repoctopus-diagnostics-');
   try {
-    const store = await ProjectionJournalStore.open(dir, createEmptyChangeProjection(), {
-      maxBytes: 1024,
-      maxEntries: 2,
-    });
-    await store.append(events, state);
-    await store.close(state);
-    const reopened = await ProjectionJournalStore.open(dir, createEmptyChangeProjection());
-    const replay = events.reduce(
-      (p, item) => reduceChangeProjection(p, item).snapshot,
-      reopened.snapshot,
-    );
-    await reopened.close(replay);
+    const store = await ObservationPipeline.open(dir);
+    await store.append(events);
+    const replay = project([...(await ObservationPipeline.history(dir))].reverse());
     const diagnostics = replay.changes[0]?.diagnostics;
     expect(diagnostics?.runtimeVersion).toBe('1.27.3');
     expect(diagnostics?.firstAnomaly).toMatchObject({

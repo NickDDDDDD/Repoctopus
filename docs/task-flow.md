@@ -1,6 +1,6 @@
 # 从 Shape 到 Archive
 
-新 Run 无需选择 Hotfix 或 Full。修复和功能都使用下方六步流程。旧协议中的 Hotfix 在 Open 审批后进入 Build，Full 还包含 Design 阶段。已存在的旧 Run 按原 ID 恢复。
+修复和功能共用同一条流程。审批前查看 proposal.md、specs、design.md 和 tasks.md，确认行为、方案、写入范围和验收条件。
 
 在已接入的 Workspace 根目录运行。新 Change 默认使用 `tasks-v1`。读 `result.hostStep.kind` 判断当前要做的事，按 `argv` 逐项传参。读当前步骤的 `instruction`，按 `resultTemplate` 替换尖括号占位符并保留预填绑定，审批使用 `decision.responseTemplate`。只提交填写后的模板。真实权限、逐项结论和仓库状态由 Runtime 核对。所有文件路径都可替换。优先使用短英文相对路径。中文需求、审批引用、检查观察和总结写进 UTF-8 JSON。遇到真实路径或参数含非 ASCII 字符时，保留原值，使用 `repoctopus.cmd --args-file args.json` 传入 UTF-8 参数数组，省略可执行文件名。无需临时包装脚本。以下示例将本次 Run 的 UTF-8 JSON 放在已忽略的 `.repoctopus/host-tmp/fix-search/`，与 Runtime 记录分开。
 
@@ -72,7 +72,7 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --runn
 repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json
 ```
 
-Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。需要结构化问题、委托凭据或精确控制重试时，保留原有 work-claim 和 work-outcome 接口。结果未知先恢复原 Run，禁止重复执行副作用。
+Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。使用 `run next --task-result` 提交验收结果。结果未知先恢复原 Run，禁止重复执行副作用。
 
 ## 4. Archive 本地归档
 
@@ -84,7 +84,6 @@ repoctopus.cmd run archive --run $run --agent-host codex --json
 
 Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认保留工作区。仅按另行授权执行 Git 交付，核对结果后按仓报告。发布失败时单独恢复 Git 操作。详见[交付与恢复](delivery.md)。
 
-历史 Run 若仍返回 archive-prepare 或 archive-publish，沿用原协议。不要把历史发布意图提交给本地归档命令。
 
 ## 超时和重试
 
@@ -93,6 +92,6 @@ repoctopus.cmd run status --run $run --json
 repoctopus.cmd run next --run $run --auto --json
 ```
 
-先读状态。仅在有待结算的结果时执行第二条。它只推进同一次 Work 内的已提交结果和验收，遇到新输入、人工决定、无进展、结果未知或发布边界即停。原提交已经生效就跟随新的 hostStep。重试相同内容保留原身份和 submission-id。决定超时用原 request-id 和 proposal-hash 查询。远端结果未知时先核对，避免重复写入。结束后清理本次临时文件。
+先读状态。仅在有待结算的结果时执行第二条。它只推进同一次 Work 内的已提交结果和验收，遇到新输入、人工决定、无进展、结果未知或归档边界即停。原提交已经生效就跟随新的 hostStep。重试相同内容保留原身份和 submission-id。决定超时用原 request-id 和 proposal-hash 查询。远端结果未知时先核对，避免重复写入。结束后清理本次临时文件。
 
-未标记 tasks-v1 的旧 Run 沿用原有 Open、Design 和工作包协议。只在需要兼容旧协议的测试或接入时显式指定 `run start --protocol legacy`。
+旧协议 Run 和旧版交接记录仅支持读取。需要继续执行时，请在原工作区使用 1.3.0。

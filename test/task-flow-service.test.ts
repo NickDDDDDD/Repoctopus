@@ -6,9 +6,6 @@ import { EvidenceCoordinator } from '../services/evidence-coordinator.js';
 import { WorkflowRuns } from '../services/workflow-runs.js';
 import { SpecificationPlanning } from '../services/specification-planning.js';
 import {
-  createExecutionWorkspaceIntent,
-  createBuildStrategy,
-  createBuildProtocolState,
   createExecutionWorkspaceBinding,
   type ExecutionWorkspaceIntent,
 } from '../domains/change-lifecycle/build-protocol.js';
@@ -26,13 +23,9 @@ import {
 import { verificationInputFixture } from './helpers/evidence-inputs.js';
 import { hostStep } from '../app/cli/host-step.js';
 
-it.each([
-  'independent',
-  'repair',
-  'current-recovery',
-  'recover-verify',
-  'recover-archive',
-] as const)(
+import { endLocalRun } from '../domains/runtime/task-recovery.js';
+
+it.each(['end', 'independent', 'repair', 'current-recovery'] as const)(
   'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (scenario) => {
     const independent = scenario === 'independent';
@@ -61,24 +54,6 @@ it.each([
           kind: 'RepoctopusWorkspace',
           workspace,
           repositories,
-          ...(scenario.startsWith('recover-')
-            ? {
-                profiles: [
-                  {
-                    id: 'verify',
-                    nodes: [
-                      {
-                        id: 'review',
-                        type: 'host-review',
-                        repository: repositoryId,
-                        covers: ['*'],
-                        required: true,
-                      },
-                    ],
-                  },
-                ],
-              }
-            : {}),
           specificationProvider: {
             id: 'specification-openspec',
             store: { id: workspaceId, repositoryId },
@@ -252,7 +227,7 @@ it.each([
       const evidence = !independent
         ? new EvidenceCoordinator(context, { workspaceRoot: root })
         : null;
-      const planning = new SpecificationPlanning(context, { workspaceRoot: root });
+      new SpecificationPlanning(context, { workspaceRoot: root });
       const service = new WorkflowRuns(context, {
         workspaceRoot: root,
         projectInput: {
@@ -273,9 +248,9 @@ it.each([
         projectConfigDigest: ('sha256:' + config.effectiveDigest) as `sha256:${string}`,
         executionCheckouts: [{ repositoryId, checkoutPath: root }],
       };
-      await expect(service.startChange({ ...start, mode: 'hotfix' })).rejects.toThrow(
-        /spec-driven Shape/,
-      );
+      await expect(
+        service.startChange({ ...start, protocol: 'legacy' } as unknown as typeof start),
+      ).rejects.toThrow(/Unsupported Change/);
       await expect(
         service.startChange({ ...start, verificationProfileId: 'verify' }),
       ).rejects.toThrow(/lifecycle.skillBindings/);
@@ -298,225 +273,6 @@ it.each([
           commits: [{ repositoryId, head }],
         },
       };
-      const archiveInput = (attemptId: string) => ({
-        runId,
-        attemptId,
-        intent: {
-          schemaVersion: 3 as const,
-          changeId,
-          changeBranch: {
-            repositoryId,
-            remoteIdentity,
-            sourceBranch: branch,
-            targetBranch: 'main',
-            remoteOid: head,
-          },
-          businessDeliveries: [
-            {
-              deliveryId: 'app',
-              repositoryId,
-              sourceBranch: branch,
-              targetBranch: 'main',
-              commitMessage: 'feat: change',
-              actions: ['push' as const],
-            },
-          ],
-        },
-        policy: {
-          apiVersion: 'repoctopus/v1alpha1' as const,
-          kind: 'DeliveryPolicy' as const,
-          checkpoint: {
-            automatic: false,
-            protectedBranches: ['main'],
-            commitMessagePattern: '.+',
-            quickChecks: {},
-          },
-          publication: {
-            provider: 'git' as const,
-            remote: 'origin',
-            archiveBranchPrefix: 'archive/',
-          },
-        },
-      });
-      if (scenario === 'recover-verify' || scenario === 'recover-archive') {
-        // Model a pre-Tasks Build checkpoint with the original approved digest and no Plan.
-        const strategy = createBuildStrategy({
-          runId,
-          revision: 1,
-          reviewMode: 'standard',
-          executionMode: 'autonomous',
-          tddMode: 'direct',
-          isolationIntent: 'branch',
-        });
-        const approval = await planning.prepare({
-          changeId,
-          approvalPhase: 'open',
-          decisionRunId: runId,
-          changeBranch: { ...target, sourceBranch: branch },
-          buildStrategyDigest: strategy.semanticDigest,
-        });
-        const { requestId, proposalHash } = approval.decisionRequest;
-        await planning.decide({
-          changeId,
-          approvalPhase: 'open',
-          actor: { actorId: 'test', authenticated: true, source: 'cli' },
-          recordedViaRunId: runId,
-          response: {
-            apiVersion: 'repoctopus/v1alpha1',
-            kind: 'HumanDecisionResponse',
-            decision: 'approve',
-            requestId,
-            proposalHash,
-          },
-        });
-        await store.commitGuarded(runId, ({ state, trajectory }) => {
-          const old = state.changeLifecycle!;
-          old.phase = 'build';
-          old.mode = 'hotfix';
-          old.workspaceIntent = createExecutionWorkspaceIntent({
-            workspaceId,
-            changeId,
-            isolation: 'branch',
-          });
-          old.tasks = taskSet.tasks;
-          old.planningDigest = manifest.semanticDigest;
-          old.buildProtocol = createBuildProtocolState({
-            runId,
-            planningDigest: manifest.semanticDigest,
-            strategy,
-          });
-          delete old.scope;
-          delete old.protocol;
-          delete old.localArchive;
-          state.trigger!.facts.verificationProfileId = 'verify';
-          const stateVersion = state.stateVersion + 1;
-          return {
-            state: { ...state, stateVersion },
-            value: undefined,
-            event: {
-              schemaVersion: 1,
-              runId,
-              stateVersion,
-              sequence: trajectory.length + 1,
-              eventId: 'legacy-build',
-              type: 'run.resumed',
-              timestamp: state.updatedAt,
-              compositionDigest: state.composition.compositionDigest,
-              data: {},
-            },
-          };
-        });
-        // Current OpenSpec adds schemaName and carries a new provider identity.
-        const upgradedProvider = { ...provider, version: '2.4.1' };
-        const upgraded = createSpecificationPlanningManifest({
-          specificationRoot,
-          schema: specificationSchemaFixture(upgradedProvider),
-          change: { ...manifest.change, schemaName: 'spec-driven', provider: upgradedProvider },
-        });
-        mocks.specification.planningManifest.mockResolvedValue(upgraded);
-        context.specification.identity = () => upgradedProvider;
-        mocks.specification.validate.mockResolvedValue({
-          ...(await context.specification.validate(changeId, { strict: true })),
-          provider: upgradedProvider,
-        });
-        const changed = projectFixture({
-          ...projectSnapshot,
-          repositories: projectSnapshot.repositories.map((r) => ({ ...r, head: 'b'.repeat(40) })),
-        });
-        mocks.project.snapshot.mockResolvedValue(changed);
-        const bind = context.executionWorkspace.bind.bind(context.executionWorkspace);
-        context.executionWorkspace.bind = async (input) => {
-          const current = await bind(input);
-          return {
-            ...current,
-            repositories: current.repositories.map((r) => ({ ...r, head: 'b'.repeat(40) })),
-          };
-        };
-        const to = scenario === 'recover-verify' ? ('verify' as const) : ('archive' as const);
-        const candidate = {
-          ...submission.candidate,
-          commits: [{ repositoryId, head: 'b'.repeat(40) }],
-        };
-        const review = candidate.checks.flatMap((c) =>
-          c.acceptanceIds.map((acceptanceId) => ({
-            acceptanceId,
-            status: 'passed',
-            evidenceRef: c.name,
-          })),
-        );
-        const request = {
-          runId,
-          to,
-          actor: 'reviewer',
-          evidence: { candidate, ...(to === 'archive' ? { review } : {}) },
-        };
-        const before = await store.inspect(runId);
-        mocks.specification.planningManifest.mockResolvedValueOnce(
-          createSpecificationPlanningManifest({
-            ...upgraded,
-            change: { ...upgraded.change, title: 'Other change' },
-          }),
-        );
-        expect(await service.recoverLegacy(request)).toMatchObject({ status: 'blocked' });
-        expect(
-          await service.recoverLegacy({
-            ...request,
-            evidence: { candidate: { ...candidate, checks: [] } },
-          }),
-        ).toMatchObject({ status: 'blocked' });
-        if (to === 'archive')
-          expect(
-            await service.recoverLegacy({
-              ...request,
-              evidence: { candidate, review: review.slice(1) },
-            }),
-          ).toMatchObject({ status: 'blocked' });
-        const preview = await service.recoverLegacy(request);
-        expect(preview.status, JSON.stringify(preview)).toBe('preview');
-        if (preview.status !== 'preview') throw Error('missing preview');
-        expect(await store.inspect(runId)).toEqual(before);
-        const confirmed = {
-          ...request,
-          confirm: preview.confirmation,
-          reason: 'Reviewed original implementation',
-        };
-        const applied = await service.recoverLegacy(confirmed);
-        expect(applied.status).toBe('applied');
-        expect(await service.recoverLegacy(confirmed)).toMatchObject({ status: 'replayed' });
-        const saved = await store.loadRun(runId);
-        expect(saved.acceptedEvidenceBundleIds).toEqual([]);
-        expect(saved.changeLifecycle?.phase).toBe(to);
-        expect(saved.changeLifecycle?.buildProtocol).toBeUndefined();
-        expect(saved.skillUsageSnapshots?.map((skill) => skill.name)).toEqual(
-          expect.arrayContaining(['repoctopus-archive-change', 'repoctopus-publish-branches']),
-        );
-        expect(
-          (await store.loadTrajectory(runId)).at(-1)?.data.changeLifecycleTransition?.transitionId,
-        ).toBe('recovery.to-' + to);
-        expect(mocks.delivery.validateArchiveIntent).not.toHaveBeenCalled();
-        if (to === 'verify') {
-          expect(recordWorkCreated).toHaveBeenCalledTimes(1);
-          expect(saved.changeLifecycle?.currentWork).toMatchObject({
-            kind: 'evidence.verify',
-            inputDigest: saved.changeLifecycle?.verificationInput?.digest,
-          });
-          await seedReview('succeeded');
-          const verified = await service.verifyChange({ runId });
-          expect(verified.value.gate, JSON.stringify(verified.diagnostics)).toBe('satisfied');
-          expect(verified.value.run.changeLifecycle?.phase).toBe('archive');
-        } else {
-          expect(recordWorkCreated).not.toHaveBeenCalled();
-          expect(saved.changeLifecycle?.currentWork).toBeNull();
-          const id = saved.changeLifecycle!.legacyHandoff!.archiveReview!.id;
-          await expect(service.prepareArchiveDelivery(archiveInput('other'))).rejects.toThrow(
-            /review ID/,
-          );
-          const prepared = await service.prepareArchiveDelivery(archiveInput(id));
-          expect(prepared.value.changeLifecycle?.currentWork?.kind).toBe('specification.close');
-          expect(prepared.value.changeLifecycle?.evidence.gateStatus).toBe('not-evaluated');
-        }
-        return;
-      }
       const shape = {
         runId,
         isolation: 'branch' as const,
@@ -597,6 +353,21 @@ it.each([
           },
         }),
       ).rejects.toThrow(/unique check/);
+      if (scenario === 'end') {
+        const request = { runId, to: 'end' as const, actor: 'operator' };
+        const preview = await endLocalRun(store, request);
+        if (preview.status !== 'preview') throw new Error('Missing preview');
+        const confirmation = {
+          ...request,
+          confirm: preview.confirmation,
+          reason: 'No further work needed',
+        };
+        expect(await endLocalRun(store, confirmation)).toMatchObject({ status: 'applied' });
+        expect(await endLocalRun(store, confirmation)).toMatchObject({ status: 'replayed' });
+        expect((await store.loadRun(runId)).status).toBe('manually_ended');
+        expect(mocks.specification.archiveLocal).not.toHaveBeenCalled();
+        return;
+      }
       if (scenario === 'current-recovery') {
         const request = { runId, to: 'verify' as const, actor: 'operator' };
         const preview = await service.recoverRun(request);
@@ -790,13 +561,9 @@ it.each([
       const saved = await store.loadRun(runId);
       const report = saved.changeLifecycle?.hostReview;
       if (!report) throw new Error('Expected a host review');
-      const attemptId = report.id;
       expect(saved.acceptedEvidenceBundleIds).toEqual([]);
       expect(saved.changeLifecycle?.verificationInput?.schemaVersion).toBe('host-review-v1');
       expect(saved.changeLifecycle?.localArchive).toEqual({ status: 'pending' });
-      await expect(service.prepareArchiveDelivery(archiveInput(attemptId))).rejects.toThrow(
-        /local Archive/,
-      );
       checkClean.mockResolvedValue(false);
       await expect(service.archiveLocal({ runId })).rejects.toThrow(/clean candidate/);
       const pendingTaskPaths = vi.fn().mockResolvedValue(['notes.txt']);

@@ -66,10 +66,11 @@ describe('CLI preflight', () => {
     expect(summary.split(/\r?\n/u).every((line) => line.length <= 80)).toBe(true);
     const runHelp = await showHelp('run');
     expect(runHelp).toMatch(/^ {2}run start$/mu);
-    expect(runHelp).toMatch(/^ {2}run archive-publish$/mu);
+    expect(runHelp).toMatch(/^ {2}run archive$/mu);
+    expect(runHelp).not.toMatch(/archive-publish|work-claim|upgrade/);
     expect(runHelp).not.toContain('project init');
     const approvalHelp = await showHelp('spec', 'approval');
-    expect(approvalHelp).toMatch(/^ {2}spec approval prepare$/mu);
+    expect(approvalHelp).toMatch(/^ {2}spec approval status$/mu);
     expect(approvalHelp).not.toContain('spec validate');
     expect(await readdir(cwd)).toEqual([]);
   });
@@ -87,59 +88,16 @@ describe('CLI preflight', () => {
   );
 
   it.each([
-    { args: ['run', 'start', '--unknown'], message: 'Unknown option: --unknown' },
-    {
-      args: ['run', 'recover-archive', '--run', 'demo'],
-      message: 'Missing required option: --archive-commit',
-    },
-    {
-      args: ['run', 'resume', '--run', 'demo', '--reviewed-targets', 'other'],
-      message: 'Use --reviewed-targets only with run upgrade-check or run recover-design',
-    },
-    {
-      args: ['run', 'next', '--run', 'demo', '--archive-commit', 'other'],
-      message: 'Use --archive-commit only with run recover-archive',
-    },
-    { args: ['spec', 'inspect'], message: 'Missing required option: --change' },
-    { args: ['run', 'start', '--change', 'sample'], message: 'Missing required option: --target' },
-    {
-      args: [
-        'run',
-        'archive-prepare',
-        '--run',
-        'sample',
-        '--intent',
-        'missing.yaml',
-        '--attempt',
-        'evidence-1',
-      ],
-      message:
-        'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
-    },
-    {
-      args: ['run', 'archive-prepare', '--run', 'sample', '--intent', 'missing.yaml'],
-      message: 'Missing required option: --evidence-attempt',
-    },
-    {
-      args: ['run', 'archive-publish', '--run', 'sample', '--attempt', '2'],
-      message:
-        'run archive-publish no longer accepts ambiguous --attempt; use --work-attempt <integer>',
-    },
-    {
-      args: [
-        'run',
-        'archive-publish',
-        '--run',
-        'sample',
-        '--work-attempt',
-        'zero',
-        '--agent-host',
-        'codex',
-        '--token-usage-file',
-        'absent.json',
-      ],
-      message: 'Option --work-attempt must be an integer',
-    },
+    ...[
+      'work-claim',
+      'work-outcome',
+      'archive-prepare',
+      'archive-publish',
+      'upgrade-check',
+      'recover-design',
+    ].map((retired) => ({ args: ['run', retired], message: 'Usage:' })),
+    { args: ['run', 'start', '--protocol', 'legacy'], message: 'Unknown option: --protocol' },
+    { args: ['run', 'start', '--mode', 'hotfix'], message: 'Unknown option: --mode' },
     {
       args: [
         'run',
@@ -157,11 +115,6 @@ describe('CLI preflight', () => {
       args: ['run', 'decide', '--run', 'sample', '--proposal-hash', 'old'],
       message:
         'Missing required option: --phase, --decision-kind, --request-id, --choice, --channel, --interaction-ref',
-    },
-    {
-      args: ['run', 'work-outcome'],
-      message:
-        'Missing required option: --run, --status, --submission-id, --invocation-id, --host-id, --packet-digest, --summary',
     },
   ] as const)(
     'rejects invalid input before composition and persistence',

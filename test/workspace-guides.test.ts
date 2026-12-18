@@ -48,7 +48,9 @@ describe('Workspace guide ownership', () => {
     expect(agents?.content).toContain('默认加载');
     expect(agents?.content).toContain('只读');
     expect(agents?.content).toContain('明确跳过');
-    expect(agents?.content).toContain('run work-content');
+    expect(agents?.content).toContain('result.hostStep');
+    expect(agents?.content).not.toContain('run work-content');
+    expect(tutorial?.content).not.toContain('run work-outcome');
     expect(agents?.content).toContain('CodeArts');
     const text = tutorial!.content;
     for (const command of [
@@ -64,7 +66,7 @@ describe('Workspace guide ownership', () => {
       '.agents/skills/team-api-review/SKILL.md',
       'target: evidence.verify',
       'repoctopus.cmd skill preview --workspace .',
-      'run work-outcome --auto',
+      '--task-result result.json --auto',
       'Shape → Build ⇄ Verify → Archive',
       'run next --run <run-id> --shape-file <file> --auto',
       'run next --run <run-id> --candidate-file <file> --auto',

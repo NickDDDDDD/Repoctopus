@@ -1,8 +1,7 @@
-import { access, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { managedGroups, testSelection } from './helpers/ci-groups.js';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 const workflowPath = path.join(repositoryRoot, '.github', 'workflows', 'ci.yml');
@@ -126,48 +125,14 @@ describe('repository continuous integration contract', () => {
     expect(workflowProblems(shallowCheckout)).toContain('full-history-checkout');
   });
 
-  it('partitions the entire local suite exactly once and requires every group', async () => {
+  it('requires the full repository suite', async () => {
     const { jobs } = parse(await readFile(workflowPath, 'utf8')) as {
-      jobs: Record<
-        'repository' | 'managed' | 'verify',
-        {
-          permissions?: unknown;
-          strategy: { matrix: { group: string[] } };
-          steps: JsonRecord[];
-        }
-      >;
+      jobs: { verify: { needs: string[]; steps: { run: string }[] } };
     };
-    expect(jobs.repository.steps.at(-1)?.env).toEqual({ REPOCTOPUS_CI_GROUP: 'repository' });
-    expect(jobs.managed.permissions).toBeUndefined();
-    expect(jobs.managed.strategy.matrix).toEqual({ group: Object.keys(managedGroups) });
-    expect(jobs.managed.steps.flatMap(({ run }) => (run ? [run] : []))).toEqual([
-      'npm ci',
-      'npm test',
-    ]);
-    expect(jobs.managed.steps.at(-1)?.env).toEqual({ REPOCTOPUS_CI_GROUP: '${{ matrix.group }}' });
-    const files = jobs.managed.strategy.matrix.group.flatMap(
-      (group) => testSelection(group).include,
-    );
-    expect(new Set(files).size).toBe(files.length);
-    await Promise.all(files.map((file) => access(path.join(repositoryRoot, file))));
-    expect(testSelection(undefined)).toEqual({ include: ['test/**/*.test.ts'] });
-    expect(testSelection('repository')).toEqual({ ...testSelection(undefined), exclude: files });
-    expect(() => testSelection('typo')).toThrow('Unknown CI test group');
-    expect(jobs.verify).toMatchObject({
-      needs: ['repository', 'managed'],
-      if: 'always()',
-      steps: [
-        {
-          env: {
-            REPOSITORY: '${{ needs.repository.result }}',
-            MANAGED: '${{ needs.managed.result }}',
-          },
-          run: 'test "$REPOSITORY" = success && test "$MANAGED" = success',
-        },
-      ],
-    });
+    expect(Object.keys(jobs)).toEqual(['repository', 'verify']);
+    expect(jobs.verify.needs).toEqual(['repository']);
+    expect(jobs.verify.steps[0]!.run).toBe('test "$REPOSITORY" = success');
   });
-
   it('includes offline Eval checks in verify without rerunning historical suites', async () => {
     const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8')) as unknown;
     const commands = String(record(record(packageJson).scripts).verify).split(' && ');

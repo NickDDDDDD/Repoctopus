@@ -194,15 +194,32 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["remote"],
-          "if": { "required": ["provider"], "properties": { "provider": { "const": "github" } } },
-          "then": { "required": ["githubApiBaseUrl", "mrTitleTemplate", "mrBodyTemplate"] },
+          "if": {
+            "required": ["provider"],
+            "properties": {
+              "provider": {
+                "const": "github"
+              }
+            }
+          },
+          "then": {
+            "required": ["githubApiBaseUrl", "mrTitleTemplate", "mrBodyTemplate"]
+          },
           "else": {
             "not": {
               "anyOf": [
-                { "required": ["githubApiBaseUrl"] },
-                { "required": ["mrTitleTemplate"] },
-                { "required": ["mrBodyTemplate"] },
-                { "required": ["apiCredential"] }
+                {
+                  "required": ["githubApiBaseUrl"]
+                },
+                {
+                  "required": ["mrTitleTemplate"]
+                },
+                {
+                  "required": ["mrBodyTemplate"]
+                },
+                {
+                  "required": ["apiCredential"]
+                }
               ]
             }
           },
@@ -260,7 +277,7 @@
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "enum": ["open", "design", "build", "verify", "archive"]
+            "enum": ["shape", "build", "verify", "archive"]
           },
           "additionalProperties": {
             "$ref": "#/$defs/lifecycleScope"
@@ -270,17 +287,7 @@
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "enum": [
-              "change.intake",
-              "specification.plan",
-              "build.configure",
-              "build.plan",
-              "build.execute",
-              "build.check",
-              "evidence.verify",
-              "specification.close",
-              "delivery.publish"
-            ]
+            "enum": ["evidence.verify"]
           },
           "additionalProperties": {
             "$ref": "#/$defs/lifecycleScope"
@@ -889,12 +896,26 @@
       "additionalProperties": false,
       "required": ["id", "type", "repository", "covers"],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "type": { "const": "host-review" },
-        "repository": { "type": "string", "minLength": 1 },
-        "required": { "const": true },
-        "dependsOn": { "const": [] },
-        "covers": { "const": ["*"] }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "host-review"
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "const": true
+        },
+        "dependsOn": {
+          "const": []
+        },
+        "covers": {
+          "const": ["*"]
+        }
       }
     },
     "specificationNode": {

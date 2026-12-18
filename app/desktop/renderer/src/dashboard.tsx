@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import type { DesktopApplicationSnapshot } from '../../../../services/desktop-application.js';
 import {
   activeDelegations,
   changeKey,
@@ -704,7 +703,7 @@ export function Dashboard({
   application,
 }: {
   projection: ChangeProjectionSnapshot;
-  application: DesktopApplicationSnapshot;
+  application: {activeContext: Pick<ProjectedChange, 'runId'|'workspaceId'|'changeId'> | null};
 }) {
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -726,12 +725,6 @@ export function Dashboard({
   const open = (change: ProjectedChange, trigger: HTMLButtonElement) => {
     opener.current = trigger;
     setFocusedKey(changeKey(change));
-    window.repoctopusDesktop.selectChange({
-      schemaVersion: 1,
-      workspaceId: change.workspaceId,
-      changeId: change.changeId,
-      runId: change.runId,
-    });
   };
   const dismiss = () => {
     setFocusedKey(null);

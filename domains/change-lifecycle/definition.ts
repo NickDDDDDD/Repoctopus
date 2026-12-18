@@ -2,40 +2,16 @@ import { createHash } from 'node:crypto';
 
 import { canonicalJson } from '../workflow-contract/canonical.js';
 import {
-  LEGACY_PHASES as CHANGE_PHASES,
-  CHANGE_RUN_STATUSES,
+  TASK_PHASES as CHANGE_PHASES,
   assertChangeLifecycleSnapshot,
   type ChangeLifecycleDefinition,
   type ChangeLifecycleDefinitionSnapshot,
   type ChangeLifecyclePhaseDefinition,
   type ChangeLifecycleSnapshot,
-  type ChangeLifecycleTransitionDefinition,
-  type ChangePhase,
   type ChangeRunIdentity,
-  type RunStatus,
 } from './transition.js';
 import { BUILTIN_METHOD_PROFILE_REGISTRY } from './method-profile.js';
 
-const phaseOrder = new Map<ChangePhase, number>(
-  CHANGE_PHASES.map((phase, index) => [phase, index]),
-);
-const statusOrder = new Map<RunStatus, number>(
-  CHANGE_RUN_STATUSES.map((status, index) => [status, index]),
-);
-const declaredStatuses = new Set<string>(CHANGE_RUN_STATUSES);
-const declaredTransitionKinds = new Set<string>([
-  'advance',
-  'self',
-  'fallback',
-  'halt',
-  'complete',
-]);
-const terminalStatuses = new Set<RunStatus>([
-  'completed',
-  'failed',
-  'manually_ended',
-  'migration_required',
-]);
 const sideEffectClasses = new Set([
   'none',
   'specification-write',
@@ -45,7 +21,6 @@ const sideEffectClasses = new Set([
   'platform-mutation',
 ]);
 const behaviorReferenceOnlySkills = new Set(['to-spec', 'to-tickets']);
-const expectedBuildActions = ['configure', 'plan', 'plan-evidence', 'execute', 'check'] as const;
 
 function profileDigest(value: unknown): `sha256:${string}` {
   return `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`;
@@ -59,175 +34,19 @@ function validatorProfile(id: string) {
 export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
   schemaVersion: 3,
   id: 'repoctopus-change',
-  version: '4.12.0',
-  compatibleDigests: [
-    'sha256:7eebe322d5319097e2cf854bdc5ffad58dbf5937ea191b8aee157ad568cb959a',
-    'sha256:b4dfa220d486e64b691c4e3e54eade9050e7946a696112bd5cc4ae8b2971fa04',
-    'sha256:7ed98c7cc6de17182839e862c8ca8c2ec2b213e891209a2ac9b5176574d9d925',
-    'sha256:86d4ec7c229b56bee77334004b70a63759fb228ed06d3736f0c8132d7af693b1',
-  ],
+  version: '5.0.0',
   phases: [
-    {
-      phase: 'open',
-      workKinds: ['change.intake'],
-      requiredValidatorProfiles: ['open.intake-ready'],
-      extensionCheckpoints: ['open.after-intake'],
-    },
-    {
-      phase: 'design',
-      workKinds: ['specification.plan'],
-      requiredValidatorProfiles: ['design.approval-valid', 'design.artifacts-valid'],
-      extensionCheckpoints: ['design.after-approval', 'design.after-validation'],
-    },
-    {
-      phase: 'build',
-      workKinds: ['build.configure', 'build.plan', 'build.execute', 'build.check'],
-      requiredValidatorProfiles: [
-        'build.binding-valid',
-        'build.plan-valid',
-        'build.plan-evidence-valid',
-        'build.package-valid',
-        'build.check-valid',
-      ],
-      extensionCheckpoints: [
-        'build.after-check',
-        'build.after-execute',
-        'build.after-plan',
-        'build.before-configure',
-      ],
-    },
+    { phase: 'shape', workKinds: [], requiredValidatorProfiles: [], extensionCheckpoints: [] },
+    { phase: 'build', workKinds: [], requiredValidatorProfiles: [], extensionCheckpoints: [] },
     {
       phase: 'verify',
       workKinds: ['evidence.verify'],
       requiredValidatorProfiles: ['verify.evidence-gate'],
       extensionCheckpoints: ['verify.after-gate', 'verify.before-gate'],
     },
-    {
-      phase: 'archive',
-      workKinds: ['specification.close', 'delivery.publish'],
-      requiredValidatorProfiles: ['archive.preflight-valid', 'archive.publication-complete'],
-      extensionCheckpoints: ['archive.before-close', 'archive.before-publish'],
-    },
+    { phase: 'archive', workKinds: [], requiredValidatorProfiles: [], extensionCheckpoints: [] },
   ],
   works: [
-    {
-      kind: 'change.intake',
-      phase: 'open',
-      actionSkill: { name: 'repoctopus-open-change' },
-      augmentationSkills: [{ name: 'grilling' }],
-      augmentationSlots: [
-        {
-          id: 'open-method',
-          defaultSkill: { name: 'grilling' },
-          replaceable: true,
-          contract: { modelInvocable: true, artifactProtocolOwner: false },
-        },
-      ],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.open', '1.0.0'),
-      capabilities: ['repository.read', 'specification.read', 'specification.write'],
-      sideEffectClass: 'specification-write',
-      writeScopes: [
-        {
-          repositorySelector: 'workspace',
-          paths: ['openspec/changes/**'],
-          operations: ['create', 'update'],
-        },
-      ],
-      outputContract: {
-        artifactKinds: ['proposal', 'delta-specs', 'design', 'tasks'],
-        trackerPublish: false,
-      },
-      validatorProfile: validatorProfile('open.intake-ready'),
-      checkpoint: 'open.after-intake',
-    },
-    {
-      kind: 'specification.plan',
-      phase: 'design',
-      actionSkill: { name: 'repoctopus-design-change' },
-      augmentationSkills: [{ name: 'codebase-design' }],
-      augmentationSlots: [
-        {
-          id: 'design-method',
-          defaultSkill: { name: 'codebase-design' },
-          replaceable: true,
-          contract: { modelInvocable: true, artifactProtocolOwner: false },
-        },
-      ],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.design', '1.0.0'),
-      capabilities: ['repository.read', 'specification.read', 'specification.write'],
-      sideEffectClass: 'specification-write',
-      writeScopes: [
-        {
-          repositorySelector: 'workspace',
-          paths: ['openspec/changes/**'],
-          operations: ['create', 'update'],
-        },
-      ],
-      outputContract: {
-        artifactKinds: ['proposal', 'delta-specs', 'design', 'tasks'],
-        trackerPublish: false,
-      },
-      validatorProfile: validatorProfile('design.artifacts-valid'),
-      checkpoint: 'design.after-validation',
-    },
-    {
-      kind: 'build.configure',
-      phase: 'build',
-      actionSkill: { name: 'repoctopus-build-configure' },
-      augmentationSkills: [],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.build', '1.0.0'),
-      capabilities: ['repository.read', 'specification.read'],
-      sideEffectClass: 'none',
-      writeScopes: [],
-      outputContract: { artifactKinds: [], trackerPublish: false },
-      validatorProfile: validatorProfile('build.binding-valid'),
-      checkpoint: 'build.before-configure',
-    },
-    {
-      kind: 'build.plan',
-      phase: 'build',
-      actionSkill: { name: 'repoctopus-build-plan' },
-      augmentationSkills: [],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.build', '1.0.0'),
-      capabilities: ['repository.read', 'specification.read'],
-      sideEffectClass: 'none',
-      writeScopes: [],
-      outputContract: { artifactKinds: [], trackerPublish: false },
-      validatorProfile: validatorProfile('build.plan-valid'),
-      checkpoint: 'build.after-plan',
-    },
-    {
-      kind: 'build.execute',
-      phase: 'build',
-      actionSkill: { name: 'repoctopus-build-execute' },
-      augmentationSkills: [],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.build', '1.0.0'),
-      capabilities: ['process.execute', 'repository.read', 'repository.write'],
-      sideEffectClass: 'repository-write',
-      writeScopes: [
-        {
-          repositorySelector: 'all-repositories',
-          paths: ['**'],
-          operations: ['create', 'update', 'delete'],
-        },
-      ],
-      outputContract: { artifactKinds: [], trackerPublish: false },
-      validatorProfile: validatorProfile('build.package-valid'),
-      checkpoint: 'build.after-execute',
-    },
-    {
-      kind: 'build.check',
-      phase: 'build',
-      actionSkill: { name: 'repoctopus-build-check' },
-      augmentationSkills: [],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.build', '1.0.0'),
-      capabilities: ['process.execute', 'repository.read'],
-      sideEffectClass: 'process',
-      writeScopes: [],
-      outputContract: { artifactKinds: [], trackerPublish: false },
-      validatorProfile: validatorProfile('build.check-valid'),
-      checkpoint: 'build.after-check',
-    },
     {
       kind: 'evidence.verify',
       phase: 'verify',
@@ -249,525 +68,8 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
       validatorProfile: validatorProfile('verify.evidence-gate'),
       checkpoint: 'verify.before-gate',
     },
-    {
-      kind: 'specification.close',
-      phase: 'archive',
-      actionSkill: { name: 'repoctopus-archive-change' },
-      augmentationSkills: [],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.archive', '1.0.0'),
-      capabilities: ['repository.read', 'specification.write'],
-      sideEffectClass: 'specification-write',
-      writeScopes: [
-        {
-          repositorySelector: 'workspace',
-          paths: ['openspec/**'],
-          operations: ['create', 'update', 'delete'],
-        },
-      ],
-      outputContract: { artifactKinds: [], trackerPublish: false },
-      validatorProfile: validatorProfile('archive.preflight-valid'),
-      checkpoint: 'archive.before-close',
-    },
-    {
-      kind: 'delivery.publish',
-      phase: 'archive',
-      actionSkill: { name: 'repoctopus-publish-branches' },
-      augmentationSkills: [],
-      methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.archive', '1.0.0'),
-      capabilities: ['git.publish', 'repository.read'],
-      sideEffectClass: 'git-publish',
-      writeScopes: [],
-      outputContract: { artifactKinds: [], trackerPublish: false },
-      validatorProfile: validatorProfile('archive.publication-complete'),
-      checkpoint: 'archive.before-publish',
-    },
   ],
-  transitions: [
-    ...(['design', 'build', 'verify', 'archive'] as const).map<ChangeLifecycleTransitionDefinition>(
-      (phase) => ({
-        id: `${phase}.strategy-revision-requested`,
-        kind: phase === 'design' ? 'self' : 'fallback',
-        from: { phase, statuses: ['running', 'waiting', 'blocked'] },
-        to: { phase: 'design', status: 'running' },
-        trigger: 'explicit-strategy-revision-intent',
-      }),
-    ),
-    {
-      id: 'open.work-ready',
-      kind: 'self',
-      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'open', status: 'running' },
-      trigger: 'open-work-created',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.approved',
-      kind: 'advance',
-      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'open-valid-and-approved',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.hotfix-approved',
-      kind: 'advance',
-      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'hotfix-open-valid-and-approved',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.await-approval',
-      kind: 'self',
-      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'open', status: 'waiting' },
-      trigger: 'open-valid-awaiting-trusted-decision',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.intent-selected',
-      kind: 'self',
-      from: { phase: 'open', statuses: ['waiting'] },
-      to: { phase: 'open', status: 'waiting' },
-      trigger: 'trusted-execution-workspace-intent-selected',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.workspace-intent-revised',
-      kind: 'advance',
-      from: { phase: 'open', statuses: ['waiting'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'trusted-execution-workspace-intent-revised',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.invalid',
-      kind: 'self',
-      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'open', status: 'blocked' },
-      trigger: 'open-incomplete-or-invalid',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'open.repair-required',
-      kind: 'self',
-      from: { phase: 'open', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'open', status: 'running' },
-      trigger: 'open-evidence-rejected',
-      requiredValidatorProfile: 'open.intake-ready',
-    },
-    {
-      id: 'design.work-ready',
-      kind: 'self',
-      from: { phase: 'design', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'design-work-created',
-      requiredValidatorProfile: 'design.artifacts-valid',
-    },
-    {
-      id: 'design.work-repaired',
-      kind: 'self',
-      from: { phase: 'design', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'design-provider-deterministic-rejection',
-      requiredValidatorProfile: 'design.artifacts-valid',
-    },
-    {
-      id: 'design.approved',
-      kind: 'advance',
-      from: { phase: 'design', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'planning-valid-and-approved',
-      requiredValidatorProfile: 'design.approval-valid',
-    },
-    {
-      id: 'build.adoption-required',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'waiting' },
-      trigger: 'planning-valid-precompleted-tasks-require-decision',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.binding-accepted',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'execution-binding-validated',
-      requiredValidatorProfile: 'build.binding-valid',
-    },
-    {
-      id: 'build.workspace-intent-revision-required',
-      kind: 'fallback',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'open', status: 'waiting' },
-      trigger: 'execution-binding-requires-workspace-intent-revision',
-      requiredValidatorProfile: 'build.binding-valid',
-    },
-    {
-      id: 'build.binding-retry',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'execution-binding-validation-retry',
-      requiredValidatorProfile: 'build.binding-valid',
-    },
-    {
-      id: 'build.binding-revalidation-required',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'execution-binding-state-drifted',
-      requiredValidatorProfile: 'build.binding-valid',
-    },
-    {
-      id: 'build.plan-accepted',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'structured-plan-candidate-validated',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.plan-retry',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'plan-host-validation-retry',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.work-execution-migration-required',
-      kind: 'halt',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'migration_required' },
-      trigger: 'legacy-work-execution-state-is-not-provably-compatible',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.check-work-execution-migration-required',
-      kind: 'halt',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'migration_required' },
-      trigger: 'legacy-build-check-state-is-not-provably-compatible',
-      requiredValidatorProfile: 'build.check-valid',
-    },
-    {
-      id: 'build.plan-evidence-accepted',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'plan-evidence-accepted',
-      requiredValidatorProfile: 'build.plan-evidence-valid',
-    },
-    {
-      id: 'build.plan-approval-required',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'waiting' },
-      trigger: 'high-risk-plan-requires-trusted-decision',
-      requiredValidatorProfile: 'build.plan-evidence-valid',
-    },
-    {
-      id: 'build.plan-approved',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['waiting'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'high-risk-plan-approved-by-trusted-human',
-      requiredValidatorProfile: 'build.plan-evidence-valid',
-    },
-    {
-      id: 'build.plan-rejected',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['waiting'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'high-risk-plan-rejected-for-revision',
-      requiredValidatorProfile: 'build.plan-evidence-valid',
-    },
-    {
-      id: 'build.check-rejected',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'build-check-finding-requires-plan-revision',
-      requiredValidatorProfile: 'build.check-valid',
-    },
-    {
-      id: 'build.work-continued',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'runtime-recovery-continues-current-work-attempt',
-      requiredValidatorProfile: 'build.package-valid',
-    },
-    {
-      id: 'design.await-approval',
-      kind: 'self',
-      from: { phase: 'design', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'design', status: 'waiting' },
-      trigger: 'planning-valid-awaiting-trusted-decision',
-      requiredValidatorProfile: 'design.artifacts-valid',
-    },
-    {
-      id: 'design.invalid',
-      kind: 'self',
-      from: { phase: 'design', statuses: ['running', 'waiting', 'blocked'] },
-      to: { phase: 'design', status: 'blocked' },
-      trigger: 'planning-incomplete-or-invalid',
-      requiredValidatorProfile: 'design.artifacts-valid',
-    },
-    {
-      id: 'build.task-ready',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'next-task-ready',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.adoption-approved',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['waiting'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'precompleted-task-claims-adopted',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.adoption-rejected',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['waiting'] },
-      to: { phase: 'build', status: 'blocked' },
-      trigger: 'precompleted-task-claims-rejected',
-      requiredValidatorProfile: 'build.plan-valid',
-    },
-    {
-      id: 'build.retry-exhausted',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'blocked' },
-      trigger: 'bounded-work-attempts-exhausted',
-      requiredValidatorProfile: 'build.package-valid',
-    },
-    {
-      id: 'build.task-completed',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'task-outcome-validated',
-      requiredValidatorProfile: 'build.package-valid',
-    },
-    {
-      id: 'build.runtime-output-cleanup-accepted',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'runtime-output-cleanup-observed',
-      requiredValidatorProfile: 'build.package-valid',
-    },
-    {
-      id: 'build.read-inputs-reobserved',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'build-read-inputs-reobserved',
-      requiredValidatorProfile: 'build.package-valid',
-    },
-    {
-      id: 'build.package-completed',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'planned-package-outcome-validated',
-      requiredValidatorProfile: 'build.package-valid',
-    },
-    {
-      id: 'build.verification-blocked',
-      kind: 'self',
-      from: { phase: 'build', statuses: ['running', 'blocked'] },
-      to: { phase: 'build', status: 'blocked' },
-      trigger: 'verification-input-incomplete',
-      requiredValidatorProfile: 'build.check-valid',
-    },
-    {
-      id: 'build.validated',
-      kind: 'advance',
-      from: { phase: 'build', statuses: ['running', 'blocked'] },
-      to: { phase: 'verify', status: 'running' },
-      trigger: 'all-tasks-validated',
-      requiredValidatorProfile: 'build.check-valid',
-    },
-    {
-      id: 'verify.satisfied',
-      kind: 'advance',
-      from: { phase: 'verify', statuses: ['running'] },
-      to: { phase: 'archive', status: 'running' },
-      trigger: 'evidence-gate-satisfied',
-      requiredValidatorProfile: 'verify.evidence-gate',
-    },
-    {
-      id: 'archive.preflight-ready',
-      kind: 'self',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'archive', status: 'running' },
-      trigger: 'archive-preflight-accepted',
-      requiredValidatorProfile: 'archive.preflight-valid',
-    },
-    {
-      id: 'archive.reverify',
-      kind: 'fallback',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'verify', status: 'running' },
-      trigger: 'verification-input-stale-before-side-effects',
-      requiredValidatorProfile: 'archive.preflight-valid',
-    },
-    {
-      id: 'archive.specification-closed',
-      kind: 'self',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'archive', status: 'running' },
-      trigger: 'specification-closure-receipt-accepted',
-      requiredValidatorProfile: 'archive.preflight-valid',
-    },
-    {
-      id: 'archive.intent-corrected',
-      kind: 'self',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'archive', status: 'running' },
-      trigger: 'archive-intent-corrected-before-publication',
-      requiredValidatorProfile: 'archive.preflight-valid',
-    },
-    {
-      id: 'archive.planning-drift',
-      kind: 'fallback',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'planning-drift-before-remote-publication',
-      requiredValidatorProfile: 'archive.preflight-valid',
-    },
-    {
-      id: 'archive.work-restored',
-      kind: 'self',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'archive', status: 'running' },
-      trigger: 'compatible-definition-restored-archive-work',
-      requiredValidatorProfile: 'archive.preflight-valid',
-    },
-    {
-      id: 'archive.completed',
-      kind: 'complete',
-      from: { phase: 'archive', statuses: ['running'] },
-      to: { phase: 'archive', status: 'completed' },
-      trigger: 'publication-receipt-accepted',
-      requiredValidatorProfile: 'archive.publication-complete',
-    },
-    {
-      id: 'archive.publication-blocked',
-      kind: 'self',
-      from: { phase: 'archive', statuses: ['running', 'blocked'] },
-      to: { phase: 'archive', status: 'blocked' },
-      trigger: 'publication-receipt-missing-or-invalid',
-      requiredValidatorProfile: 'archive.publication-complete',
-    },
-    {
-      id: 'design.revision-requested',
-      kind: 'self',
-      from: { phase: 'design', statuses: ['waiting'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'planning-revision-requested',
-    },
-    {
-      id: 'build.semantic-plan-drift',
-      kind: 'fallback',
-      from: { phase: 'build', statuses: ['running', 'blocked'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'semantic-plan-drift-detected',
-    },
-    {
-      id: 'verify.semantic-plan-drift',
-      kind: 'fallback',
-      from: { phase: 'verify', statuses: ['running', 'blocked', 'waiting'] },
-      to: { phase: 'design', status: 'running' },
-      trigger: 'semantic-plan-drift-detected',
-    },
-    {
-      id: 'verify.await-repair-decision',
-      kind: 'self',
-      from: { phase: 'verify', statuses: ['running'] },
-      to: { phase: 'verify', status: 'waiting' },
-      trigger: 'verify-repair-stagnated',
-    },
-    {
-      id: 'verify.failed',
-      kind: 'fallback',
-      from: { phase: 'verify', statuses: ['running', 'blocked', 'waiting'] },
-      to: { phase: 'build', status: 'running' },
-      trigger: 'verification-failed-or-drifted',
-    },
-    {
-      id: 'verify.retry',
-      kind: 'self',
-      from: { phase: 'verify', statuses: ['running', 'blocked', 'waiting'] },
-      to: { phase: 'verify', status: 'running' },
-      trigger: 'evidence-or-infrastructure-retry',
-      requiredValidatorProfile: 'verify.evidence-gate',
-    },
-    {
-      id: 'archive.specification-conflict',
-      kind: 'self',
-      from: { phase: 'archive', statuses: ['running', 'waiting'] },
-      to: { phase: 'archive', status: 'blocked' },
-      trigger: 'specification-conflict-detected',
-    },
-  ],
-  buildProtocol: {
-    schemaVersion: 1,
-    actions: [
-      {
-        action: 'configure',
-        workKind: 'build.configure',
-        validatorProfile: 'build.binding-valid',
-        next: 'plan',
-        autoTransition: true,
-      },
-      {
-        action: 'plan',
-        workKind: 'build.plan',
-        validatorProfile: 'build.plan-valid',
-        next: 'plan-evidence',
-        autoTransition: true,
-      },
-      {
-        action: 'plan-evidence',
-        workKind: null,
-        validatorProfile: 'build.plan-evidence-valid',
-        next: 'execute',
-        autoTransition: true,
-      },
-      {
-        action: 'execute',
-        workKind: 'build.execute',
-        validatorProfile: 'build.package-valid',
-        next: 'check',
-        autoTransition: true,
-      },
-      {
-        action: 'check',
-        workKind: 'build.check',
-        validatorProfile: 'build.check-valid',
-        next: 'verify',
-        autoTransition: false,
-      },
-    ],
-    policies: {
-      executionModes: ['autonomous', 'subagent-driven-development'],
-      tddModes: ['tdd', 'direct'],
-      reviewModes: ['standard'],
-      isolations: ['current', 'branch', 'worktree'],
-      allowRuntimeModeSwitch: false,
-    },
-  },
 };
-
 function assertNonEmpty(value: string, label: string): void {
   if (value.trim().length === 0) throw new Error(`${label} must not be empty`);
 }
@@ -782,32 +84,12 @@ function assertUniqueNonEmpty(values: readonly string[], label: string): void {
   }
 }
 
-function assertProtectedPath(
-  transitions: readonly ChangeLifecycleTransitionDefinition[],
-  from: ChangePhase,
-  to: ChangePhase,
-  kind: 'advance' | 'complete',
-): void {
-  const matches = transitions.filter(
-    (transition) =>
-      transition.kind === kind && transition.from.phase === from && transition.to.phase === to,
-  );
-  if (matches.length === 0) {
-    throw new Error(`Lifecycle definition requires a protected ${from} -> ${to} path`);
-  }
-}
-
 export function assertChangeLifecycleDefinition(
   definition: ChangeLifecycleDefinition,
 ): asserts definition is ChangeLifecycleDefinition {
   if (definition.schemaVersion !== 3) throw new Error('Unsupported lifecycle definition schema');
   assertNonEmpty(definition.id, 'Lifecycle definition id');
   assertNonEmpty(definition.version, 'Lifecycle definition version');
-  for (const compatibleDigest of definition.compatibleDigests ?? []) {
-    if (!/^sha256:[a-f0-9]{64}$/u.test(compatibleDigest)) {
-      throw new Error('Lifecycle compatible definition digest must be a sha256 digest');
-    }
-  }
 
   if (
     definition.phases.length !== CHANGE_PHASES.length ||
@@ -818,6 +100,15 @@ export function assertChangeLifecycleDefinition(
 
   const checkpoints = new Set<string>();
   for (const phase of definition.phases) {
+    if (phase.phase !== 'verify') {
+      if (
+        phase.workKinds.length ||
+        phase.requiredValidatorProfiles.length ||
+        phase.extensionCheckpoints.length
+      )
+        throw new Error('Only Verify accepts host work');
+      continue;
+    }
     assertUniqueNonEmpty(phase.workKinds, `${phase.phase} work kinds`);
     assertUniqueNonEmpty(
       phase.requiredValidatorProfiles,
@@ -926,172 +217,13 @@ export function assertChangeLifecycleDefinition(
       throw new Error(`Lifecycle Work has no immutable binding: ${kind}`);
     }
   }
-
-  const build = definition.buildProtocol;
-  if (build.schemaVersion !== 1) throw new Error('Unsupported Build protocol schema');
-  if (
-    build.actions.length !== expectedBuildActions.length ||
-    build.actions.some((action, index) => action.action !== expectedBuildActions[index])
-  ) {
-    throw new Error(`Build Actions must be exactly ${expectedBuildActions.join(' -> ')}`);
-  }
-  const expectedNext = ['plan', 'plan-evidence', 'execute', 'check', 'verify'];
-  for (const [index, action] of build.actions.entries()) {
-    if (action.next !== expectedNext[index])
-      throw new Error('Build Action order cannot be changed');
-    if (action.action === 'plan-evidence') {
-      if (action.workKind !== null) throw new Error('Plan Evidence is a Runtime validator Action');
-    } else {
-      const work = definition.works.find((candidate) => candidate.kind === action.workKind);
-      if (!work || work.phase !== 'build') {
-        throw new Error(`Build Action ${action.action} must bind one Build Work`);
-      }
-      if (work.validatorProfile.id !== action.validatorProfile) {
-        throw new Error(`Build Action ${action.action} validator does not match its Work`);
-      }
-    }
-  }
-  if (
-    canonicalJson(build.policies) !==
-    canonicalJson({
-      executionModes: ['autonomous', 'subagent-driven-development'],
-      tddModes: ['tdd', 'direct'],
-      reviewModes: ['standard'],
-      isolations: ['current', 'branch', 'worktree'],
-      allowRuntimeModeSwitch: false,
-    })
-  ) {
-    throw new Error('Build protocol policies contain unsupported or reordered modes');
-  }
-
-  if (definition.transitions.length === 0) {
-    throw new Error('Lifecycle definition must declare transitions');
-  }
-  const transitionIds = new Set<string>();
-  for (const transition of definition.transitions) {
-    assertNonEmpty(transition.id, 'Lifecycle transition id');
-    assertNonEmpty(transition.trigger, `Lifecycle transition ${transition.id} trigger`);
-    if (!declaredTransitionKinds.has(transition.kind)) {
-      throw new Error(
-        `Lifecycle transition ${transition.id} uses unknown kind: ${transition.kind}`,
-      );
-    }
-    if (transitionIds.has(transition.id)) {
-      throw new Error(`Lifecycle transition id is duplicated: ${transition.id}`);
-    }
-    transitionIds.add(transition.id);
-    assertUniqueNonEmpty(
-      transition.from.statuses,
-      `Lifecycle transition ${transition.id} statuses`,
-    );
-    for (const status of transition.from.statuses) {
-      if (!declaredStatuses.has(status)) {
-        throw new Error(`Lifecycle transition ${transition.id} uses unknown status: ${status}`);
-      }
-      if (terminalStatuses.has(status)) {
-        throw new Error(`Lifecycle transition ${transition.id} cannot start from terminal status`);
-      }
-    }
-    if (!declaredStatuses.has(transition.to.status)) {
-      throw new Error(
-        `Lifecycle transition ${transition.id} targets unknown status: ${transition.to.status}`,
-      );
-    }
-
-    const fromIndex = phaseOrder.get(transition.from.phase);
-    const toIndex = phaseOrder.get(transition.to.phase);
-    if (fromIndex === undefined || toIndex === undefined) {
-      throw new Error(`Lifecycle transition ${transition.id} references an undeclared phase`);
-    }
-    const hotfixAdvance =
-      transition.id === 'open.hotfix-approved' &&
-      transition.from.phase === 'open' &&
-      transition.to.phase === 'build' &&
-      transition.requiredValidatorProfile === 'open.intake-ready';
-    if (transition.kind === 'advance' && toIndex !== fromIndex + 1 && !hotfixAdvance) {
-      throw new Error(`Lifecycle transition ${transition.id} bypasses a protected phase`);
-    }
-    if (transition.kind === 'self' && toIndex !== fromIndex) {
-      throw new Error(`Lifecycle self transition ${transition.id} must remain in its phase`);
-    }
-    if (transition.kind === 'fallback' && toIndex >= fromIndex) {
-      throw new Error(
-        `Lifecycle fallback transition ${transition.id} must target an earlier phase`,
-      );
-    }
-    if (
-      transition.kind === 'halt' &&
-      (toIndex !== fromIndex || !['failed', 'migration_required'].includes(transition.to.status))
-    ) {
-      throw new Error(
-        `Lifecycle halt transition ${transition.id} must stop in failed or migration_required within its phase`,
-      );
-    }
-    if (
-      transition.kind === 'complete' &&
-      (transition.from.phase !== 'archive' ||
-        transition.to.phase !== 'archive' ||
-        transition.to.status !== 'completed')
-    ) {
-      throw new Error(`Lifecycle completion ${transition.id} must complete in Archive`);
-    }
-    if (
-      transition.kind !== 'complete' &&
-      transition.kind !== 'halt' &&
-      terminalStatuses.has(transition.to.status)
-    ) {
-      throw new Error(`Lifecycle transition ${transition.id} cannot target a terminal status`);
-    }
-    if (transition.kind === 'complete' && !transition.requiredValidatorProfile) {
-      throw new Error(`Lifecycle completion ${transition.id} requires a validator profile`);
-    }
-    if (transition.requiredValidatorProfile) {
-      const source = definition.phases[fromIndex]!;
-      if (!source.requiredValidatorProfiles.includes(transition.requiredValidatorProfile)) {
-        throw new Error(
-          `Lifecycle transition ${transition.id} references validator outside ${source.phase}`,
-        );
-      }
-    }
-  }
-
-  for (let index = 0; index < CHANGE_PHASES.length - 1; index += 1) {
-    assertProtectedPath(
-      definition.transitions,
-      CHANGE_PHASES[index]!,
-      CHANGE_PHASES[index + 1]!,
-      'advance',
-    );
-  }
-  assertProtectedPath(definition.transitions, 'archive', 'archive', 'complete');
 }
-
 function normalizePhase(phase: ChangeLifecyclePhaseDefinition): ChangeLifecyclePhaseDefinition {
   return {
     phase: phase.phase,
     workKinds: [...phase.workKinds].sort(),
     requiredValidatorProfiles: [...phase.requiredValidatorProfiles].sort(),
     extensionCheckpoints: [...phase.extensionCheckpoints].sort(),
-  };
-}
-
-function normalizeTransition(
-  transition: ChangeLifecycleTransitionDefinition,
-): ChangeLifecycleTransitionDefinition {
-  return {
-    id: transition.id,
-    kind: transition.kind,
-    from: {
-      phase: transition.from.phase,
-      statuses: [...transition.from.statuses].sort(
-        (left, right) => statusOrder.get(left)! - statusOrder.get(right)!,
-      ),
-    },
-    to: { phase: transition.to.phase, status: transition.to.status },
-    trigger: transition.trigger,
-    ...(transition.requiredValidatorProfile
-      ? { requiredValidatorProfile: transition.requiredValidatorProfile }
-      : {}),
   };
 }
 
@@ -1136,17 +268,10 @@ export function normalizeChangeLifecycleDefinition(
     schemaVersion: 3,
     id: definition.id,
     version: definition.version,
-    ...(definition.compatibleDigests?.length
-      ? { compatibleDigests: [...new Set(definition.compatibleDigests)].sort() }
-      : {}),
     phases: definition.phases.map(normalizePhase),
     works: definition.works
       .map(normalizeWork)
       .sort((left, right) => left.kind.localeCompare(right.kind)),
-    transitions: definition.transitions
-      .map(normalizeTransition)
-      .sort((left, right) => left.id.localeCompare(right.id)),
-    buildProtocol: structuredClone(definition.buildProtocol),
   };
 }
 
@@ -1195,8 +320,8 @@ export function createChangeLifecycleSnapshot(options: {
     definition: prepared.snapshot,
     revision: 0,
     checkEpoch: 0,
-    ...(options.protocol ? { protocol: options.protocol } : {}),
-    phase: options.protocol ? 'shape' : 'open',
+    protocol: 'tasks-v1',
+    phase: 'shape',
     status: 'running',
     currentWork: null,
     waitCondition: null,
@@ -1205,161 +330,4 @@ export function createChangeLifecycleSnapshot(options: {
   };
   assertChangeLifecycleSnapshot(snapshot);
   return snapshot;
-}
-
-export interface ChangeLifecycleRecoveryResult {
-  compatibility: 'same' | 'compatible' | 'completed_history' | 'migration_required';
-  expected: ChangeLifecycleDefinitionSnapshot;
-  current: ChangeLifecycleDefinitionSnapshot;
-  changed: boolean;
-  snapshot: ChangeLifecycleSnapshot;
-}
-
-export function recoverChangeLifecycleSnapshot(options: {
-  persisted: ChangeLifecycleSnapshot;
-  currentDefinition?: ChangeLifecycleDefinition;
-}): ChangeLifecycleRecoveryResult {
-  assertChangeLifecycleSnapshot(options.persisted);
-  const current = prepareChangeLifecycleDefinition(options.currentDefinition).snapshot;
-  const expected = structuredClone(options.persisted.definition);
-  const definitionMatches =
-    expected.id === current.id &&
-    expected.version === current.version &&
-    expected.digest === current.digest;
-
-  const verificationSchemaVersion = (
-    options.persisted.verificationInput as unknown as
-      | { schemaVersion?: number | string }
-      | undefined
-  )?.schemaVersion;
-  if (
-    options.persisted.verificationInput &&
-    verificationSchemaVersion !== 4 &&
-    !(
-      options.persisted.protocol === 'tasks-v1' && verificationSchemaVersion === 'host-review-v1'
-    ) &&
-    options.persisted.status !== 'completed'
-  ) {
-    const evidenceIds = [
-      `verification-input:v${verificationSchemaVersion}`,
-      'verification-input:v4',
-    ];
-    const alreadyStopped =
-      options.persisted.status === 'migration_required' &&
-      options.persisted.blocker?.code === 'change-lifecycle.verification-input-schema-drift' &&
-      canonicalJson(options.persisted.blocker.evidenceIds) === canonicalJson(evidenceIds);
-    if (alreadyStopped) {
-      return {
-        compatibility: 'migration_required',
-        expected,
-        current,
-        changed: false,
-        snapshot: structuredClone(options.persisted),
-      };
-    }
-    const revision = options.persisted.revision + 1;
-    const snapshot: ChangeLifecycleSnapshot = {
-      ...structuredClone(options.persisted),
-      revision,
-      status: 'migration_required',
-      currentWork: null,
-      waitCondition: null,
-      blocker: {
-        code: 'change-lifecycle.verification-input-schema-drift',
-        message: `Verification Input schema v${verificationSchemaVersion} cannot produce an Acceptance Trace`,
-        evidenceIds,
-        sinceRevision: revision,
-      },
-    };
-    assertChangeLifecycleSnapshot(snapshot);
-    return {
-      compatibility: 'migration_required',
-      expected,
-      current,
-      changed: true,
-      snapshot,
-    };
-  }
-
-  if (definitionMatches) {
-    return {
-      compatibility: 'same',
-      expected,
-      current,
-      changed: false,
-      snapshot: structuredClone(options.persisted),
-    };
-  }
-  if (
-    expected.id === current.id &&
-    options.currentDefinition?.compatibleDigests?.includes(expected.digest)
-  ) {
-    const wasDefinitionDrift =
-      options.persisted.status === 'migration_required' &&
-      options.persisted.blocker?.code === 'change-lifecycle.definition-drift' &&
-      options.persisted.blocker.evidenceIds.includes(expected.digest);
-    const snapshot: ChangeLifecycleSnapshot = {
-      ...structuredClone(options.persisted),
-      definition: current,
-      revision: options.persisted.revision + 1,
-      ...(wasDefinitionDrift
-        ? { status: 'running' as const, blocker: null, waitCondition: null }
-        : {}),
-    };
-    assertChangeLifecycleSnapshot(snapshot);
-    return {
-      compatibility: 'compatible',
-      expected,
-      current,
-      changed: true,
-      snapshot,
-    };
-  }
-  if (options.persisted.status === 'completed') {
-    return {
-      compatibility: 'completed_history',
-      expected,
-      current,
-      changed: false,
-      snapshot: structuredClone(options.persisted),
-    };
-  }
-
-  const evidenceIds = [expected.digest, current.digest];
-  const alreadyStopped =
-    options.persisted.status === 'migration_required' &&
-    options.persisted.blocker?.code === 'change-lifecycle.definition-drift' &&
-    canonicalJson(options.persisted.blocker.evidenceIds) === canonicalJson(evidenceIds);
-  if (alreadyStopped) {
-    return {
-      compatibility: 'migration_required',
-      expected,
-      current,
-      changed: false,
-      snapshot: structuredClone(options.persisted),
-    };
-  }
-
-  const revision = options.persisted.revision + 1;
-  const snapshot: ChangeLifecycleSnapshot = {
-    ...structuredClone(options.persisted),
-    revision,
-    status: 'migration_required',
-    currentWork: null,
-    waitCondition: null,
-    blocker: {
-      code: 'change-lifecycle.definition-drift',
-      message: `Lifecycle definition ${expected.id}@${expected.version} no longer matches its fixed digest`,
-      evidenceIds,
-      sinceRevision: revision,
-    },
-  };
-  assertChangeLifecycleSnapshot(snapshot);
-  return {
-    compatibility: 'migration_required',
-    expected,
-    current,
-    changed: true,
-    snapshot,
-  };
 }

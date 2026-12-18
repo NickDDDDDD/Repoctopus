@@ -20,7 +20,6 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import {
   createChangeLifecycleSnapshot,
-  recoverChangeLifecycleSnapshot,
   BUILTIN_CHANGE_LIFECYCLE_DEFINITION as definition,
 } from '../domains/change-lifecycle/definition.js';
 import {
@@ -81,9 +80,7 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
     scope,
     tasks,
   });
-  const resumed = recoverChangeLifecycleSnapshot({
-    persisted: structuredClone(pending),
-  }).snapshot;
+  const resumed = structuredClone(pending);
   expect(resumed.status).toBe('waiting');
   expect(() =>
     advance(resumed, {
@@ -102,16 +99,10 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
     scope: { writeScopes: [] },
   });
   expect(build.buildProtocol).toBeUndefined();
-  expect(() => assertTaskChanges(scope, 'app', ['src/write.ts'])).toThrow();
-  expect(() =>
-    advance(createChangeLifecycleSnapshot({ identity }), {
-      kind: 'shape-proposed',
-      expectedRevision: 0,
-      ...approval,
-      scope,
-      tasks,
-    }),
-  ).toThrow();
+  expect(createChangeLifecycleSnapshot({ identity })).toMatchObject({
+    protocol: 'tasks-v1',
+    phase: 'shape',
+  });
   expect(
     advance(build, {
       kind: 'shape-revision',

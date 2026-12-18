@@ -84,12 +84,12 @@ describe('specification approval CLI', () => {
       path.join(packageRoot, 'docs', 'specification.md'),
       'utf8',
     );
-    expect(documentation).toContain("spec approval prepare --workspace . --run '<run-id>' --json");
-    expect(documentation).toContain("run decision --workspace . --run '<run-id>' --json");
+    expect(documentation).not.toContain('spec approval prepare');
+    expect(documentation).toContain('Shape');
     const selfHosting = await readFile(path.join(packageRoot, 'docs', 'self-hosting.md'), 'utf8');
     expect(selfHosting).toContain('先公开 Change 分支，再启动 Run。');
-    expect(selfHosting).toContain('Archive 在规格关闭后推送归档分支');
-    expect(selfHosting).toContain('团队检查已有 MR 或手工创建需要的 MR');
+    expect(selfHosting).toContain('Archive 仅在本地归档');
+    expect(selfHosting).toContain('Git 交付需要另行授权');
 
     const root = await temporaryDirectory('repoctopus-specification-approval-cli-');
     cleanup.push(root);
@@ -108,20 +108,6 @@ describe('specification approval CLI', () => {
         kind: 'RepoctopusWorkspace',
         workspace: { id: 'specification-cli', repositoryId: 'workspace' },
         repositories: [{ id: 'workspace', path: '.' }],
-        profiles: [
-          {
-            id: 'verify',
-            nodes: [
-              {
-                id: 'check',
-                type: 'command',
-                repository: 'workspace',
-                executable: process.execPath,
-                args: ['-e', 'process.exit(0)'],
-              },
-            ],
-          },
-        ],
         specificationProvider: {
           id: 'specification-openspec',
           store: { id: 'specification-cli', repositoryId: 'workspace' },
@@ -147,7 +133,7 @@ describe('specification approval CLI', () => {
       environment,
     );
     expect(missing.code).toBe(1);
-    expect(missing.diagnostics?.[0]?.message).toMatch(/--run/u);
+    expect(missing.diagnostics?.[0]?.message).toMatch(/Usage:/u);
     const started = await runCli<{
       state: {
         runId: string;
@@ -158,18 +144,7 @@ describe('specification approval CLI', () => {
       packageRoot,
       cwd: workspace,
       environment,
-      args: [
-        'run',
-        'start',
-        '--protocol',
-        'legacy',
-        '--workspace',
-        workspace,
-        '--change',
-        'sample',
-        '--target',
-        'main',
-      ],
+      args: ['run', 'start', '--workspace', workspace, '--change', 'sample', '--target', 'main'],
     });
     const runId = started.runId!;
     const premature = await runFailure(
@@ -177,7 +152,7 @@ describe('specification approval CLI', () => {
       ['spec', 'approval', 'prepare', '--workspace', workspace, '--run', runId],
       environment,
     );
-    expect(premature.diagnostics?.[0]?.message).toMatch(/current complete Design proposal/u);
+    expect(premature.diagnostics?.[0]?.message).toMatch(/Usage:/u);
     const bypass = await runFailure(
       workspace,
       [
@@ -193,7 +168,7 @@ describe('specification approval CLI', () => {
       ],
       environment,
     );
-    expect(bypass.diagnostics?.[0]?.message).toMatch(/revise-strategy/u);
+    expect(bypass.diagnostics?.[0]?.message).toMatch(/Unknown option/u);
     const unchanged = await runCli<{
       state: {
         changeLifecycle: { phase: string; checkEpoch: number };
@@ -205,13 +180,9 @@ describe('specification approval CLI', () => {
       environment,
       args: ['run', 'status', '--workspace', workspace, '--run', runId],
     });
-    expect(unchanged.result!.state.changeLifecycle.phase).toBe('open');
-    expect(unchanged.result!.state.changeLifecycle.checkEpoch).toBe(
-      started.result!.state.changeLifecycle.checkEpoch,
-    );
-    expect(unchanged.result!.state.trigger.facts.buildStrategyPreference).toEqual({
-      schemaVersion: 2,
-    });
+    expect(unchanged.result!.state.changeLifecycle.phase).toBe('shape');
+    expect(unchanged.result!.state.changeLifecycle.checkEpoch).toBe(0);
+    expect(unchanged.result!.state.trigger.facts).not.toHaveProperty('buildStrategyPreference');
     const approval = await runCli({
       packageRoot,
       cwd: workspace,

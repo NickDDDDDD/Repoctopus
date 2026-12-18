@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { strategyCandidateFixture } from './helpers/strategy-candidate.js';
 
 import type { ActionClaimInput } from '../domains/action/types.js';
 import type {
@@ -18,7 +17,7 @@ import { WorkExecutionAuthority } from '../services/work-execution-authority.js'
 
 const digest = (character: string) => `sha256:${character.repeat(64)}` as const;
 
-function frozenPacket(kind = 'build.execute', capabilities: string[] = []): WorkExecutionPacket {
+function frozenPacket(kind = 'evidence.verify', capabilities: string[] = []): WorkExecutionPacket {
   const packet = {
     schemaVersion: 2,
     identity: {
@@ -38,7 +37,8 @@ function frozenPacket(kind = 'build.execute', capabilities: string[] = []): Work
       compositionDigest: digest('f'),
     },
     work: {
-      phase: kind === 'change.intake' ? 'open' : kind === 'specification.plan' ? 'design' : 'build',
+      phase: 'verify',
+      inputDigest: digest('e'),
       kind,
       packageId: 'package-1',
     },
@@ -51,7 +51,7 @@ function frozenPacket(kind = 'build.execute', capabilities: string[] = []): Work
           digest: digest('3'),
           content: JSON.stringify({
             change: { changeId: 'filter-disabled-products' },
-            build: { strategy: { executionMode: 'subagent-driven-development' } },
+            tasks: [{ acceptanceCriteria: [{ acceptanceId: 'a' }] }],
           }),
         },
       ],
@@ -76,7 +76,7 @@ function executor(
   resultOverride?: Record<string, unknown>,
   delegationReceiptsOverride?: WorkExecutionHostOutcome['delegationReceipts'],
   invokeError?: Error,
-  workKind = 'build.execute',
+  workKind = 'evidence.verify',
   consumedLayerDigests: readonly `sha256:${string}`[] = [digest('1'), digest('2')],
   hostOutcomeOverride?: (outcome: WorkExecutionHostOutcome) => unknown,
   packet = frozenPacket(workKind),
@@ -111,20 +111,13 @@ function executor(
       hostId: 'coordinator-1',
       packetDigest: packet.identity.packetDigest,
       status: 'succeeded' as const,
-      summary: 'delegated package completed',
+      summary: 'Verification completed',
       consumedLayerDigests,
       result: (resultOverride ?? {
         schemaVersion: 1,
-        kind: 'build-package-completion',
-        packageId: 'package-1',
-        acceptanceEvidenceIds: ['acceptance-1'],
-        testEvidenceIds: ['test-1'],
-        tddEvidence: {
-          redEvidenceId: 'red-1',
-          greenEvidenceId: 'green-1',
-          regressionEvidenceId: 'regression-1',
-        },
-        implementationDigest: digest('6'),
+        kind: 'verification-review',
+        inputDigest: digest('e'),
+        entries: [{ acceptanceId: 'a', status: 'passed', evidenceRef: 'unit' }],
       }) as WorkExecutionResult,
       delegationReceipts: delegationReceiptsOverride ?? [
         {
@@ -187,14 +180,14 @@ function externalReplayHarness(
   rejectedSubmissionId?: string,
   capabilities: string[] = [],
 ) {
-  const packet = frozenPacket('build.execute', capabilities);
+  const packet = frozenPacket('evidence.verify', capabilities);
   const persistedOutcome: WorkExecutionHostOutcome = {
     schemaVersion: 1,
     invocationId: 'invocation-1',
     hostId: 'external:cli:codex-root',
     packetDigest: packet.identity.packetDigest,
     status: 'succeeded',
-    summary: 'package completed',
+    summary: 'Verification completed',
     consumedLayerDigests: [digest('1'), digest('2')],
     findings: [
       {
@@ -206,11 +199,9 @@ function externalReplayHarness(
     ],
     result: {
       schemaVersion: 1,
-      kind: 'build-package-completion',
-      packageId: 'package-1',
-      acceptanceEvidenceIds: ['acceptance-1'],
-      testEvidenceIds: ['test-1'],
-      implementationDigest: digest('6'),
+      kind: 'verification-review',
+      inputDigest: digest('e'),
+      entries: [{ acceptanceId: 'a', status: 'passed', evidenceRef: 'unit' }],
     },
     delegationReceipts: [
       {
@@ -299,7 +290,7 @@ function externalReplayHarness(
 }
 
 it.each(['evidence.verify', 'specification.close', 'delivery.publish'])(
-  'revalidates a persisted %s submission after interruption without invoking the Host again',
+  'resumes only Verify and rejects retired submissions after interruption (%s)',
   async (kind) => {
     const packet = structuredClone(frozenPacket(kind));
     packet.work = {
@@ -354,6 +345,15 @@ it.each(['evidence.verify', 'specification.close', 'delivery.publish'])(
         },
       },
     } as unknown as Parameters<ManagedWorkExecutor['resumePendingOutcome']>[1];
+    if (kind !== 'evidence.verify') {
+      await expect(service.resumePendingOutcome('run-1', checkpoint)).rejects.toThrow(
+        /authoritative/,
+      );
+      expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
+      expect(authority.markHostCompleted).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalled();
+      return;
+    }
     await service.resumePendingOutcome('run-1', checkpoint);
     expect(workDispatcher.acceptOutcome).toHaveBeenCalledWith({}, checkpoint.pendingSubmission);
     expect(authority.markHostCompleted).not.toHaveBeenCalled();
@@ -365,7 +365,7 @@ it.each(['evidence.verify', 'specification.close', 'delivery.publish'])(
   },
 );
 
-describe('Managed Work Executor Build contract', () => {
+describe('Managed Verify contract', () => {
   it('rejects an incompatible external attempt before persisting a failed result (#146)', async () => {
     const { input, service, markHostCompleted, assertSubmissionCompatible, acceptOutcome } =
       externalReplayHarness(false);
@@ -375,68 +375,6 @@ describe('Managed Work Executor Build contract', () => {
     );
     expect(markHostCompleted).not.toHaveBeenCalled();
     expect(acceptOutcome).not.toHaveBeenCalled();
-  });
-  it.each([null, {}, [{ receiptId: 'bad-parent', parentInvocationId: 'other-invocation' }]])(
-    'rejects malformed Design delegation receipts before accepting the submission: %j',
-    async (receipts) => {
-      const { service, authority, workDispatcher } = executor(
-        strategyCandidateFixture() as unknown as Record<string, unknown>,
-        [],
-        undefined,
-        'specification.plan',
-        undefined,
-        (outcome) => ({ ...outcome, delegationReceipts: receipts }),
-      );
-      await expect(service.execute({} as never)).resolves.toMatchObject({ acceptance: null });
-      expect(authority.markHostCompleted).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        expect.objectContaining<{ diagnostic: unknown }>({ diagnostic: expect.any(String) }),
-      );
-      expect(authority.recordDelegationFacts).not.toHaveBeenCalled();
-      expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
-    },
-  );
-  it('rejects current planning outputs mixed with background observations in the real catalog no-question outcome', async () => {
-    const result = {
-      schemaVersion: 1,
-      kind: 'open-clarification',
-      mode: 'no-questions',
-      facts: [
-        {
-          reference: 'catalog.mjs:1-3',
-          finding: 'exportCatalog 当前输出所有商品，无过滤逻辑',
-        },
-        {
-          reference: 'README.md:3',
-          finding: 'README 确认当前导出器同时输出启用和停用商品',
-        },
-        {
-          reference: 'openspec/changes/filter-disabled-products/proposal.md',
-          finding: '需求明确：导出时过滤 enabled !== true 的商品',
-        },
-        {
-          reference: 'openspec/changes/filter-disabled-products/design.md',
-          finding: '在 exportCatalog 中 map 前加 filter(item => item.enabled)',
-        },
-        {
-          reference: 'openspec/changes/filter-disabled-products/tasks.md',
-          finding: '两个任务：修改过滤逻辑 + 验证格式不变',
-        },
-      ],
-    };
-    const { service, authority, workDispatcher } = executor(result, [], undefined, 'change.intake');
-    await expect(service.execute({} as never)).resolves.toMatchObject({ acceptance: null });
-    expect(authority.markHostCompleted).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining<{ diagnostic: unknown }>({
-        diagnostic: expect.stringMatching(/independent.*source/iu),
-      }),
-    );
-    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
   });
   it('explains the eight extra context layers when a host submits every digest from its ten-layer Open claim', async () => {
     const kinds = [
@@ -451,25 +389,23 @@ describe('Managed Work Executor Build contract', () => {
       'method-profile',
       'change-inputs',
     ] as const;
-    const base = frozenPacket('change.intake');
+    const base = frozenPacket('evidence.verify');
     const layers = kinds.map((kind, index) => ({
       kind,
       digest: digest(String(index)),
       source: kind,
       priority: index,
-      content: kind === 'change-inputs' ? '{"change":{"changeId":"catalog"}}' : kind,
+      content:
+        kind === 'change-inputs'
+          ? '{"tasks":[{"acceptanceCriteria":[{"acceptanceId":"a"}]}]}'
+          : kind,
     }));
     const packet = { ...base, context: { ...base.context, layers } };
     const { service, authority } = executor(
-      {
-        schemaVersion: 1,
-        kind: 'open-clarification',
-        mode: 'confirmed-answers',
-        answers: [{ question: 'Which field?', answer: 'Use status.' }],
-      },
+      undefined,
       [],
       undefined,
-      'change.intake',
+      'evidence.verify',
       layers.map((l) => l.digest),
       undefined,
       packet,
@@ -479,58 +415,18 @@ describe('Managed Work Executor Build contract', () => {
     expect(diagnosis).toContain('Extra');
     for (const index of [0, 2, 3, 4, 5, 6, 8, 9])
       expect(diagnosis).toContain(digest(String(index)));
-    expect(diagnosis).toContain('result.layer.digest');
+    expect(diagnosis).toContain('resultTemplate');
   });
   it('keeps the largest malformed Skill set inside the durable rejection bound', async () => {
     const invalid = Array.from(
       { length: 256 },
       (_, index) => `sha256:${index.toString(16).padStart(64, '0')}` as const,
     );
-    const { service, authority } = executor(undefined, [], undefined, 'change.intake', invalid);
+    const { service, authority } = executor(undefined, [], undefined, 'evidence.verify', invalid);
     await service.execute({} as never);
     const reason = authority.markHostCompleted.mock.calls[0]?.[3] as { diagnostic: string };
     expect(reason.diagnostic).toContain('Extra (256)');
     expect(reason.diagnostic.length).toBeLessThanOrEqual(2048);
-  });
-  it('keeps a successful Open submission correctable when no clarification result accompanies consumed skills', async () => {
-    const { service, authority, workDispatcher } = executor(
-      undefined,
-      [],
-      undefined,
-      'change.intake',
-      undefined,
-      (outcome) => ({ ...outcome, result: undefined }),
-    );
-    await expect(service.execute({} as never)).resolves.toMatchObject({ acceptance: null });
-    expect(authority.markHostCompleted).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining<{ diagnostic: unknown }>({
-        diagnostic: expect.stringMatching(/Open clarification/u),
-      }),
-    );
-    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
-  });
-  it('keeps a successful Design submission correctable until both strategy axes are supplied', async () => {
-    const { service, authority, workDispatcher } = executor(
-      undefined,
-      [],
-      undefined,
-      'specification.plan',
-      undefined,
-      (outcome) => ({ ...outcome, result: undefined }),
-    );
-    await expect(service.execute({} as never)).resolves.toMatchObject({ acceptance: null });
-    expect(authority.markHostCompleted).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining<{ diagnostic: unknown }>({
-        diagnostic: expect.stringMatching(/strategy.*candidate/iu),
-      }),
-    );
-    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
   });
   it.each([
     { calls: undefined, accepted: false },
@@ -599,8 +495,8 @@ describe('Managed Work Executor Build contract', () => {
       (input: ExternalWorkExecutionOutcome) => ({
         ...input,
         result: {
-          ...(input.result as Extract<WorkExecutionResult, { kind: 'build-package-completion' }>),
-          implementationDigest: digest('9'),
+          ...(input.result as Extract<WorkExecutionResult, { kind: 'verification-review' }>),
+          inputDigest: digest('9'),
         },
       }),
     ],
@@ -641,7 +537,7 @@ describe('Managed Work Executor Build contract', () => {
     expect(result.hostOutcome).toBe(persistedOutcome);
     expect(result.hostOutcome.completedAt).toBe('2026-10-28T00:00:00.000Z');
     expect(markHostCompleted).not.toHaveBeenCalled();
-    expect(acceptOutcome).not.toHaveBeenCalled();
+    expect(acceptOutcome).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -710,9 +606,9 @@ describe('Managed Work Executor Build contract', () => {
         runStore: {
           loadRun: vi.fn().mockResolvedValue({
             changeLifecycle: {
-              phase: 'build',
+              phase: 'verify',
               currentWork: {
-                kind: 'build.configure',
+                kind: 'evidence.verify',
                 capabilities: ['subagent.dispatch.attested'],
               },
               buildProtocol: { binding: null },
@@ -748,11 +644,11 @@ describe('Managed Work Executor Build contract', () => {
     'rejects public external first claim attempt %s before Host invocation',
     async (attempt) => {
       const work = {
-        workId: 'open:change-intake',
+        workId: 'verify:review',
         inputDigest: digest('e'),
         checkEpoch: 1,
-        phase: 'open',
-        kind: 'change.intake',
+        phase: 'verify',
+        kind: 'evidence.verify',
         capabilities: [],
         sideEffectClass: 'none',
       };
@@ -763,7 +659,7 @@ describe('Managed Work Executor Build contract', () => {
         composition: { compositionDigest: digest('f') },
         changeLifecycle: {
           identity: { changeId: 'change-1' },
-          phase: 'open',
+          phase: 'verify',
           checkEpoch: 1,
           currentWork: work,
           waitCondition: null,
@@ -866,116 +762,6 @@ describe('Managed Work Executor Build contract', () => {
     },
   );
 
-  it.each([
-    { status: 'claimed', recovered: true },
-    { status: 'context-delivered', recovered: true },
-    { status: 'claimed', recovered: false },
-    { status: 'context-delivered', recovered: false },
-  ] as const)(
-    'handles legacy $status resource recovery ($recovered)',
-    async ({ status, recovered }) => {
-      const packet = structuredClone(frozenPacket('specification.plan'));
-      packet.context = {
-        ...packet.context,
-        layers: [
-          {
-            kind: 'action-skill',
-            priority: 2,
-            source: 'test',
-            content: 'Skill body',
-            digest: digest('1'),
-          },
-        ],
-      };
-      packet.work = {
-        ...packet.work,
-        workId: packet.claim.workId,
-        checkEpoch: packet.claim.checkEpoch,
-        actionSkill: {
-          schemaVersion: 1,
-          name: 'test',
-          provider: 'test',
-          invocation: { modelInvocable: true, userInvocable: true },
-          contentDigest: digest('1'),
-          resourceManifestDigest: digest('2'),
-        },
-        augmentationSkills: [],
-        capabilities: [],
-      };
-      const markContextDelivered = vi.fn();
-      const markHostStarted = vi.fn().mockResolvedValue({ acquired: true });
-      const recoveredResources = [
-        {
-          path: 'reference.md',
-          digest: digest('5'),
-          encoding: 'utf8',
-          content: 'Original resource',
-        },
-      ];
-      const recoverSkillResources = recovered
-        ? vi.fn().mockResolvedValue(recoveredResources)
-        : vi.fn().mockRejectedValue(new Error('resource drift'));
-      const runStore = {
-        loadRun: vi.fn().mockResolvedValue({
-          status: 'running',
-          changeLifecycle: { phase: 'design', currentWork: packet.work },
-          workExecution: {
-            workId: packet.work.workId,
-            attempt: 1,
-            checkEpoch: packet.work.checkEpoch,
-            status,
-          },
-        }),
-      };
-      const authority = {
-        loadAuthoritativePacket: vi.fn().mockResolvedValue({ packet, intent: {} }),
-        markContextDelivered,
-        markHostStarted,
-        recordSkillFacts: vi.fn(),
-      };
-      const dispatcher = Object.create(WorkDispatcher.prototype) as WorkDispatcher;
-      Object.defineProperty(dispatcher, 'contributors', { value: new Map() });
-      Object.defineProperty(dispatcher, 'ctx', {
-        value: {
-          runStore,
-          workExecutionAuthority: authority,
-          workContextAssembler: { recoverSkillResources },
-        },
-      });
-      dispatcher.register({
-        id: 'manual',
-        identity: { id: 'manual', kind: 'work' } as never,
-        requiredCapabilities: [],
-      });
-      const service = Object.create(ManagedWorkExecutor.prototype) as ManagedWorkExecutor;
-      Object.defineProperty(service, 'ctx', {
-        value: { runStore, workDispatcher: dispatcher, workExecutionAuthority: authority },
-      });
-      const result = service.claimExternal({
-        runId: 'run-1',
-        adapter: 'manual',
-        executor: { actorId: 'user', runnerId: 'runner', source: 'cli', authenticated: true },
-      });
-      if (recovered) {
-        await expect(result).resolves.toMatchObject({
-          executionAcquired: true,
-          packet,
-          recoveredSkillResources: [
-            { layerIndex: 0, layerDigest: digest('1'), resources: recoveredResources },
-          ],
-        });
-        expect(packet.context.layers[0]?.resources).toBeUndefined();
-        expect(markHostStarted).toHaveBeenCalledOnce();
-      } else {
-        await expect(result).rejects.toMatchObject({
-          code: 'runtime.work-packet-resources-missing',
-        });
-        expect(markContextDelivered).not.toHaveBeenCalled();
-        expect(markHostStarted).not.toHaveBeenCalled();
-      }
-    },
-  );
-
   it('rejects an under-capable external Runner before persisting the Work claim', async () => {
     const claim = vi
       .fn()
@@ -993,9 +779,9 @@ describe('Managed Work Executor Build contract', () => {
         runStore: {
           loadRun: vi.fn().mockResolvedValue({
             changeLifecycle: {
-              phase: 'build',
+              phase: 'verify',
               currentWork: {
-                kind: 'build.plan',
+                kind: 'evidence.verify',
                 capabilities: ['build.autonomous', 'repository.read', 'specification.read'],
               },
               buildProtocol: {
@@ -1024,73 +810,6 @@ describe('Managed Work Executor Build contract', () => {
     expect(markHostStarted).not.toHaveBeenCalled();
   });
 
-  it('rejects Build claims from a Runner outside the approved Host before persisting a claim', async () => {
-    const packet = frozenPacket();
-    const claim = vi.fn().mockResolvedValue({
-      packet,
-      intent: { runId: 'run-1', workId: 'work-plan', attempt: 1, checkEpoch: 4 },
-    });
-    const service = Object.create(ManagedWorkExecutor.prototype) as ManagedWorkExecutor;
-    Object.defineProperty(service, 'ctx', {
-      value: {
-        workDispatcher: { claim },
-        workExecutionAuthority: { markHostStarted: vi.fn() },
-        runStore: {
-          loadRun: vi.fn().mockResolvedValue({
-            changeLifecycle: {
-              phase: 'build',
-              currentWork: {
-                kind: 'build.plan',
-                capabilities: ['repository.read', 'specification.read'],
-              },
-              buildProtocol: {
-                binding: { coordinatorHostId: 'external:cli:codex-root' },
-              },
-            },
-          }),
-        },
-      },
-    });
-
-    await expect(
-      service.claimExternal({
-        runId: 'run-1',
-        adapter: 'manual',
-        hostCapabilities: [
-          'build.autonomous',
-          'repository.read',
-          'repository.write',
-          'specification.read',
-        ],
-        executor: {
-          actorId: 'user-1',
-          runnerId: 'cli:ephemeral-pid',
-          source: 'cli',
-          authenticated: true,
-        },
-      }),
-    ).rejects.toThrow(/Execution Binding Host/u);
-    expect(claim).not.toHaveBeenCalled();
-  });
-
-  it('records attested Build Execute completion without terminal acceptance', async () => {
-    const { service, authority, workDispatcher } = executor();
-    await expect(service.execute({} as never)).resolves.toMatchObject({
-      hostOutcome: { status: 'succeeded' },
-      acceptance: null,
-    });
-    expect(authority.markHostCompleted).toHaveBeenCalledOnce();
-    expect(authority.recordDelegationFacts).toHaveBeenCalledOnce();
-    expect(authority.recordSkillFacts).toHaveBeenCalledWith(
-      expect.anything(),
-      'consumed',
-      [digest('1'), digest('2')],
-      expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
-    );
-    expect(authority.markHostUnknown).not.toHaveBeenCalled();
-    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
-  });
-
   it.each([
     ['an old or unknown layer', [digest('1'), digest('2'), digest('9')]],
     ['a missing team layer', [digest('1')]],
@@ -1099,7 +818,7 @@ describe('Managed Work Executor Build contract', () => {
       undefined,
       undefined,
       undefined,
-      'build.execute',
+      'evidence.verify',
       consumed,
     );
 
@@ -1123,55 +842,12 @@ describe('Managed Work Executor Build contract', () => {
     );
   });
 
-  it.each([
-    [
-      'build.configure',
-      {
-        schemaVersion: 1,
-        kind: 'execution-binding-candidate',
-        strategyDigest: digest('5'),
-      },
-    ],
-    ['build.plan', { schemaVersion: 1, kind: 'build-plan-candidate', packages: [] }],
-    [
-      'build.check',
-      {
-        schemaVersion: 1,
-        kind: 'build-check-candidate',
-        completedPackageIds: ['package-1'],
-        acceptedTaskIds: ['1.1'],
-        testEvidenceIds: ['test-1'],
-        implementationDigest: digest('6'),
-        reviewerExecutionId: 'reviewer-1',
-      },
-    ],
-  ] as const)(
-    'records a %s submission without accepting a terminal Action Outcome',
-    async (workKind, result) => {
-      const { service, authority, workDispatcher } = executor(
-        result,
-        undefined,
-        undefined,
-        workKind,
-      );
-
-      await expect(service.execute({} as never)).resolves.toMatchObject({
-        hostOutcome: { status: 'succeeded' },
-        acceptance: null,
-      });
-      expect(authority.markHostCompleted).toHaveBeenCalledOnce();
-      expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
-    },
-  );
-
   it('rejects a Host-selected next Action as an unsupported result field', async () => {
     const { service, authority } = executor({
       schemaVersion: 1,
-      kind: 'build-package-completion',
-      packageId: 'package-1',
-      acceptanceEvidenceIds: ['acceptance-1'],
-      testEvidenceIds: ['test-1'],
-      implementationDigest: digest('6'),
+      kind: 'verification-review',
+      inputDigest: digest('e'),
+      entries: [],
       requestedNextAction: 'check',
     });
     await expect(service.execute({} as never)).resolves.toMatchObject({
@@ -1183,34 +859,9 @@ describe('Managed Work Executor Build contract', () => {
       expect.anything(),
       expect.anything(),
       expect.anything(),
-      { diagnostic: expect.stringMatching(/managed Build result schema/u) as unknown },
+      { diagnostic: expect.stringMatching(/Verify requires a verification-review/u) as unknown },
     );
     expect(authority.rejectHostSubmission).not.toHaveBeenCalled();
-  });
-
-  it('fails closed when a successful Build Work has no registered Outcome processor', async () => {
-    const { service, authority, workDispatcher } = executor(
-      {
-        schemaVersion: 1,
-        kind: 'future-build-candidate',
-      },
-      undefined,
-      undefined,
-      'build.future',
-    );
-
-    await expect(service.execute({} as never)).resolves.toMatchObject({
-      hostOutcome: { status: 'succeeded' },
-      acceptance: null,
-    });
-    expect(authority.markHostCompleted).toHaveBeenCalledOnce();
-    const rejection = authority.rejectHostSubmission.mock.calls[0]?.[0] as unknown as {
-      reasonCode: string;
-      diagnostic: string;
-    };
-    expect(rejection.reasonCode).toBe('outcome-processing-error');
-    expect(rejection.diagnostic).toMatch(/no Build Work Outcome processor is registered/iu);
-    expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1236,7 +887,7 @@ describe('Managed Work Executor Build contract', () => {
         undefined,
         undefined,
         undefined,
-        'build.execute',
+        'evidence.verify',
         [digest('1'), digest('2')],
         mutate,
       );
@@ -1255,32 +906,4 @@ describe('Managed Work Executor Build contract', () => {
       expect(workDispatcher.acceptOutcome).not.toHaveBeenCalled();
     },
   );
-
-  it('fails closed when a subagent response is lost before an attested receipt exists', async () => {
-    const missingReceipt = executor(undefined, []);
-    await expect(missingReceipt.service.execute({} as never)).resolves.toMatchObject({
-      hostOutcome: { status: 'succeeded' },
-      acceptance: null,
-    });
-    expect(missingReceipt.authority.markHostCompleted).toHaveBeenCalledOnce();
-    expect(missingReceipt.authority.markHostCompleted).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      { diagnostic: expect.stringMatching(/bounded delegation receipts/u) as unknown },
-    );
-    expect(missingReceipt.authority.rejectHostSubmission).not.toHaveBeenCalled();
-
-    const lostResponse = executor(
-      undefined,
-      undefined,
-      new Error('subagent response lost after dispatch'),
-    );
-    await expect(lostResponse.service.execute({} as never)).rejects.toThrow(/response lost/u);
-    expect(lostResponse.authority.markHostUnknown).toHaveBeenCalledWith(
-      expect.anything(),
-      'subagent response lost after dispatch',
-    );
-    expect(lostResponse.authority.markHostCompleted).not.toHaveBeenCalled();
-  });
 });

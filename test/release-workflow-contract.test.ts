@@ -23,14 +23,7 @@ type Workflow = {
   on: Record<string, unknown>;
   permissions: object;
   jobs: Record<
-    | 'cli'
-    | 'desktop'
-    | 'candidate'
-    | 'acceptance'
-    | 'draft'
-    | 'publish'
-    | 'preflight'
-    | 'public-smoke',
+    'cli' | 'candidate' | 'acceptance' | 'draft' | 'publish' | 'preflight' | 'public-smoke',
     Job
   >;
 };
@@ -58,24 +51,18 @@ describe('GitHub release workflow contract', () => {
       );
       expect(download?.with?.['merge-multiple']).toBe(true);
     }
-    expect(
-      workflow.jobs.desktop.steps.some(({ run }) => run?.includes('test:desktop-package-e2e')),
-    ).toBe(true);
+    expect(workflow.jobs).not.toHaveProperty('desktop');
   });
 
   it('reuses the existing package checks for the versioned release candidates', async () => {
     const consumer = await read('./e2e/package.e2e.test.ts');
     expect(consumer).toContain('REPOCTOPUS_PACKAGE_CANDIDATE');
-    for (const script of ['check-desktop-package.mjs', 'windows-desktop-package-e2e.mjs']) {
-      const source = await read('../scripts/' + script);
-      expect(source).toContain('releaseAssetNames');
-      expect(source).not.toContain('Repoctopus-Desktop-0.1.0-x64-Setup.exe');
-    }
+    expect(consumer).toContain('dashboard');
   });
 
   it('pins public npx consumption to the selected release commit when main advances', async () => {
     const workflow = parse(await read('../.github/workflows/release.yml')) as Workflow;
-    for (const name of ['cli', 'desktop', 'acceptance', 'candidate', 'public-smoke'] as const) {
+    for (const name of ['cli', 'acceptance', 'candidate', 'public-smoke'] as const) {
       const checkout = workflow.jobs[name]?.steps.find(({ uses }) =>
         uses?.startsWith('actions/checkout@'),
       );
@@ -85,14 +72,13 @@ describe('GitHub release workflow contract', () => {
 
   it('binds every Windows check and the sealed output to one CLI artifact', async () => {
     const { jobs } = parse(await read('../.github/workflows/release.yml')) as Workflow;
-    const { cli, desktop, acceptance, candidate, draft } = jobs;
+    const { cli, acceptance, candidate, draft } = jobs;
     const commands = (job: Job) => job.steps.map(({ run }) => run ?? '').join('\n');
     expect(cli.needs).toEqual(['preflight']);
-    expect(desktop.needs).toEqual(['preflight']);
     expect(acceptance.needs).toEqual(['preflight', 'cli']);
-    expect(candidate.needs).toEqual(['preflight', 'cli', 'acceptance', 'desktop']);
+    expect(candidate.needs).toEqual(['preflight', 'cli', 'acceptance']);
     expect(draft.needs).toEqual(['preflight', 'candidate']);
-    for (const job of [cli, desktop, acceptance, candidate]) {
+    for (const job of [cli, acceptance, candidate]) {
       expect(job.if).toBe("inputs.operation == 'prepare'");
       expect(job.permissions).toEqual({ contents: 'read' });
     }
@@ -128,17 +114,11 @@ describe('GitHub release workflow contract', () => {
     expect(receipts.map((step) => step.with?.name)).toEqual(
       ['same-version'].map((id) => 'repoctopus-proof-' + artifactId + '-' + id),
     );
-    expect(
-      candidate.steps.some(
-        (step) => step.with?.['artifact-ids'] === '${{ needs.desktop.outputs.artifact-id }}',
-      ),
-    ).toBe(true);
     const seal = candidate.steps.find((step) =>
       step.run?.includes('scripts/github-release.mjs seal'),
     );
     expect(seal?.env).toMatchObject({
       RELEASE_WORKFLOW_EVIDENCE: '${{ runner.temp }}/proof/same-version.json',
-      RELEASE_DESKTOP_EVIDENCE: '${{ runner.temp }}/desktop/desktop.json',
     });
     expect(
       draft.steps.some(

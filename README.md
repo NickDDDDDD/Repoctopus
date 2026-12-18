@@ -4,6 +4,8 @@
 
 **[产品文档](https://nickdddddd.github.io/Repoctopus/)** · [下载与发布记录](https://github.com/NickDDDDDD/Repoctopus/releases) · [问题反馈](https://github.com/NickDDDDDD/Repoctopus/issues)
 
+1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+
 新 Run 采用 Shape → Build ⇄ Verify → Archive。[按步骤执行一次 Change](docs/task-flow.md)，查看候选模板、验收与超时恢复方法。
 
 ## 项目维护

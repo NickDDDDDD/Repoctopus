@@ -207,8 +207,6 @@ function projectSelections(
     { id: 'action-manual' },
     { id: 'action-work-contributors' },
     { id: 'workflow-source-file' },
-    { id: 'desktop-instance-probe' },
-    runtimeSelection('desktop-launcher', { productRoot }, { productRoot: PRODUCT_ROOT_IDENTITY }),
     runtimeSelection(
       'observation-delivery',
       {
@@ -255,7 +253,6 @@ function projectSelections(
       },
       { workspaceRoot: WORKSPACE_ROOT_IDENTITY },
     ),
-    { id: 'delivery-command' },
     runtimeSelection(
       'consistency-reconciler',
       { workspaceRoot },
@@ -301,7 +298,6 @@ const BASE_REQUIRED_SERVICES = [
   'consistencyReview',
   'commandRouter',
   'delivery',
-  'desktopInstanceProbe',
   'evidenceAdapters',
   'evidenceCoordinator',
   'executionWorkspace',

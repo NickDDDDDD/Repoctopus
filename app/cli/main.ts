@@ -1,8 +1,7 @@
 import { localRecoveryStore } from '../../plugins/run/file-run-store-provider.js';
-import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/legacy-recovery.js';
+import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/task-recovery.js';
+import { launchDashboard, serveDashboard, shouldOpenDashboard } from './dashboard.js';
 import { withManagedWorkspace } from './worktree.js';
-import { inspectRunUpgrade, prepareRunUpgrade } from '../../services/run-upgrade.js';
-import { recoverArchive } from '../../services/archive-upgrade.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
@@ -27,25 +26,10 @@ import { inspectExecutionCheckout } from '../../platform/git/execution-workspace
 
 import { parse } from 'yaml';
 import { PRODUCT_VERSION } from '../../platform/product/version.js';
-
-import type {
-  DeliveryIntentV3,
-  DeliveryPolicy,
-  DeliveryState,
-  DeliveryStateV3,
-} from '../../domains/delivery/types.js';
-import { parseDeliveryIntentV3 } from '../../domains/delivery/v3.js';
-import type { DeliveryV2MigrationPlan } from '../../domains/delivery/migration.js';
 import type { ProjectSnapshot } from '../../domains/project/types.js';
 import type { EffectiveProjectConfig } from '../../domains/project-configuration/types.js';
-import type {
-  ResumeView,
-  RunStatusView,
-  RunStoreInspection,
-  RuntimeResult,
-} from '../../domains/runtime/types.js';
+import type { ResumeView, RunStatusView, RuntimeResult } from '../../domains/runtime/types.js';
 import { parseWorkflowPackage } from '../../domains/workflow-contract/package.js';
-import { loadDeliveryPolicy } from '../../platform/delivery/config.js';
 import {
   assertVerifierConfig,
   verifyMigration,
@@ -60,22 +44,15 @@ import decisionSchema from '../../docs/schemas/lifecycle-human-decision-response
 import { decisionView, detailsArgv, taskContext, taskView } from './task-view.js';
 import { correctionEnvelope, rejectPlaceholders, TaskInputError } from './task-correction.js';
 import { activeTask, resultStep, taskResultStep, taskOutcome } from './task-handoff.js';
-import { outcomeStep } from './task-templates.js';
-import type { ExecuteArchiveDeliveryResult } from '../../services/workflow-runs.js';
 import { discoverReportRuns, exportRunReport } from '../../platform/runtime/run-report.js';
 import { locateChange } from '../../platform/runtime/locate-change.js';
 import {
   WORKSPACE_ENTRY_HOSTS,
   type WorkspaceEntryHost,
 } from '../../domains/project-configuration/entry-skills.js';
-import {
-  readWorkspaceWorkSkill,
-  workPacketReferenceView,
-} from '../../platform/skill/work-packet-reference.js';
+import { workPacketReferenceView } from '../../platform/skill/work-packet-reference.js';
 import type { ExternalWorkClaimResult } from '../../services/managed-work-executor.js';
 import { installPersonalInitSkills } from '../../platform/project-configuration/workspace-entry-skills.js';
-import { execute } from '../../platform/process/execute.js';
-import type { ProvenanceCheck } from '../../platform/provenance/check.js';
 import {
   booleanFlag,
   integerFlag,
@@ -92,12 +69,6 @@ import {
 } from './continuation-diagnostics.js';
 import type { EvidenceCoordinator } from '../../services/evidence-coordinator.js';
 import type { BrowserMaintenance } from '../../services/browser-maintenance.js';
-import type {
-  DelegationReceipt,
-  WorkExecutionFinding,
-  WorkExecutionPacket,
-  WorkExecutionResult,
-} from '../../domains/work-execution/types.js';
 import {
   bootBootstrapComposition,
   bootProjectComposition,
@@ -108,7 +79,6 @@ import {
   renderWorkSkillPreview,
   type WorkSkillPreview,
 } from './skill-preview.js';
-import { reviewHumanDecision } from './human-decision.js';
 import {
   parseProjectConfigurationResponse,
   reviewProjectConfigurationDecision,
@@ -117,11 +87,7 @@ import type {
   SpecificationApprovalState,
   SpecificationValidation,
 } from '../../domains/specification/types.js';
-import {
-  reviewHumanDecision as reviewLifecycleDecision,
-  reviewSpecificationApproval,
-  reviewVerifyRepairDecision,
-} from './specification-approval-decision.js';
+import { reviewSpecificationApproval } from './specification-approval-decision.js';
 import {
   changeProjection,
   renderBranchHandoff,
@@ -134,10 +100,6 @@ import {
 } from './lifecycle-decision.js';
 import type { LifecycleHumanDecisionView } from '../../services/lifecycle-human-decisions.js';
 import type { ConsistencyReconciliationResult } from '../../services/consistency-reconciler.js';
-import {
-  type BuildExecutionMode,
-  type BuildTddMode,
-} from '../../domains/change-lifecycle/build-protocol.js';
 
 const DIST_DIR = path.dirname(fileURLToPath(import.meta.url));
 // The native resolver expands Windows 8.3 names before providers locate bundled resources.
@@ -155,11 +117,10 @@ const USAGE = [
   '  run       Start or resume a Change, handle decisions, and archive it.',
   '  spec      Create, inspect, validate, and review OpenSpec artifacts.',
   '  skill     Find, preview, and install workflow skills.',
-  '  evidence  Inspect or run standalone and legacy checks.',
-  '  delivery  Prepare, publish, and recover delivery for a Change.',
+  '  evidence  Inspect or run standalone checks.',
   '  worktree  Prepare managed checkouts or preview and retry cleanup.',
   '  change    Check for drift in a Change.',
-  '  approval  Review a pending delivery approval.',
+  '  dashboard Open the read-only local workflow dashboard.',
   '  browser   Set up or diagnose browser checks.',
   '  doctor    Check the CLI installation.',
   '',
@@ -189,7 +150,6 @@ const COMMANDS = new Set([
   'spec create',
   'spec inspect',
   'spec validate',
-  'spec approval prepare',
   'spec approval status',
   'spec approval review',
   'evidence plan',
@@ -206,32 +166,14 @@ const COMMANDS = new Set([
   'run next',
   'run verify',
   'run archive',
-  'run archive-prepare',
-  'run archive-publish',
-  'run work-claim',
-  'run work-content',
-  'run work-activity',
-  'run work-outcome',
-  'run work-reconcile',
   'run decide',
-  'run revise-strategy',
   'run decision',
   'run present',
   'run record',
   'run resume',
   'run recover',
-  'run recover-archive',
-  'run recover-design',
-  'run upgrade-check',
   'change reconcile',
-  'delivery checkpoint',
-  'delivery prepare',
-  'delivery status',
-  'delivery publish',
-  'delivery resume',
-  'delivery refresh',
-  'delivery migration-plan',
-  'approval review',
+  'dashboard',
   'browser doctor',
   'browser install',
   'doctor',
@@ -242,18 +184,18 @@ function renderCliHelp(command: string): string {
     (candidate) => candidate === command || candidate.startsWith(`${command} `),
   );
   if (commands.length === 0) return USAGE;
+  if (command === 'dashboard')
+    return 'Usage: repoctopus dashboard [--workspace <directory>] [--no-open] [--json]';
   if (command === 'spec create')
     return 'Usage: repoctopus spec create --change <id> [--workspace <directory>] [--json]\nCreate a spec-driven OpenSpec change. Existing changes are preserved.';
   if (command === 'run start')
     return 'Usage: repoctopus run start --change <id> --target <branch> [--auto] [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
   if (command === 'run archive')
-    return 'Usage: repoctopus run archive --run <id> [--agent-host <host>] [--token-usage-file <file>] [--json]\nArchive locally. Only legacy Runs use --intent <file> --confirm-publish <revision>.';
+    return 'Usage: repoctopus run archive --run <id> [--agent-host <host>] [--token-usage-file <file>] [--json]\nArchive locally.';
   if (command === 'run recover')
-    return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--evidence-file <json>] [--confirm <preview-digest> --reason <text>] [--json]';
+    return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
-    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file> | --runner <id> --task-result <file>] [--runner <id> --host-capabilities <list>] [--auto] [--json]\nUse run next --run <id> --details [--runner <id>] --json to inspect the current inputSchema without advancing. Fill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or explicit publication is needed.';
-  if (command === 'run work-outcome')
-    return 'Usage: repoctopus run work-outcome --run <id> --submission-id <id> --invocation-id <id> --host-id <id> --packet-digest <digest> --status succeeded|failed|unknown --summary <text> [--consumed-layers <digests>] [--result-file <file>] [--auto] [--json]';
+    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file> | --runner <id> --task-result <file>] [--runner <id> --host-capabilities <list>] [--auto] [--json]\nUse run next --run <id> --details [--runner <id>] --json to inspect the current inputSchema without advancing. Fill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or local Archive is needed.';
   if (command === 'project refresh-guides')
     return 'Usage: repoctopus project refresh-guides [--workspace <directory>] [--preview] [--json]\nPreview managed README, AGENTS and Workspace guide updates without writing. Omit --preview to prepare a project review request when changes are needed.';
   if (command === 'worktree prepare')
@@ -271,6 +213,7 @@ function renderCliHelp(command: string): string {
   ].join('\n');
 }
 const CLI_FLAGS = new Set([
+  'no-open',
   'help',
   'json',
   'progress',
@@ -280,27 +223,19 @@ const CLI_FLAGS = new Set([
   'target',
   'remote',
   'profile',
-  'execution-mode',
-  'protocol',
   'shape-file',
   'candidate-file',
   'task-result',
   'to',
   'reason',
   'confirm',
-  'evidence-file',
   'auto',
   'details',
-  'no-spec-change',
-  'tdd-mode',
-  'mode',
   'workflow',
   'run',
   'attempt',
   'work-attempt',
-  'confirm-publish',
   'agent-host',
-  'confirm-git-handoff',
   'token-usage-file',
   'policy',
   'intent',
@@ -357,10 +292,7 @@ const CLI_FLAGS = new Set([
   'scan-root',
   'skip-pointer',
   'entry-hosts',
-  'archive-commit',
-  'reviewed-heads',
   'apply',
-  'reviewed-targets',
   'preview',
   'layout',
   'repositories',
@@ -372,42 +304,16 @@ const REQUIRED_FLAGS = new Map<string, readonly string[]>([
   ['spec create', ['change']],
   ['spec inspect', ['change']],
   ['spec validate', ['change']],
-  ['spec approval prepare', ['run']],
   ['spec approval status', ['change']],
   ['spec approval review', ['change']],
   ['run status', ['run']],
   ['run recover', ['run', 'to']],
-  ['run recover-archive', ['run', 'archive-commit']],
-  ['run recover-design', ['run']],
-  ['run upgrade-check', ['run']],
   ['run next', ['run']],
-  ['run work-claim', ['run']],
-  [
-    'run work-outcome',
-    ['run', 'status', 'submission-id', 'invocation-id', 'host-id', 'packet-digest', 'summary'],
-  ],
   ['run verify', ['run']],
   ['run decision', ['run']],
   ['run present', ['run', 'request-id', 'proposal-hash']],
   ['run decide', ['run']],
-  ['run revise-strategy', ['run']],
-  [
-    'run work-activity',
-    [
-      'run',
-      'runner',
-      'host-id',
-      'invocation-id',
-      'packet-digest',
-      'child-execution-id',
-      'delegation-role',
-      'delegation-stage',
-    ],
-  ],
   ['run archive', ['run']],
-  ['run archive-prepare', ['run', 'intent']],
-  ['run archive-publish', ['run']],
-  ['delivery status', ['change']],
 ]);
 
 function preflightCli(parsed: ParsedArguments): void {
@@ -420,6 +326,12 @@ function preflightCli(parsed: ParsedArguments): void {
   }
   if (booleanFlag(parsed, 'help') || booleanFlag(parsed, 'version')) return;
   const command = parsed.command.join(' ');
+  if (command === 'dashboard') {
+    for (const flag of parsed.flags.keys()) {
+      if (!['workspace', 'no-open', 'json'].includes(flag))
+        throw new Error('Unsupported dashboard option: --' + flag);
+    }
+  } else if (parsed.flags.has('no-open')) throw new Error('Use --no-open with dashboard');
   if (!COMMANDS.has(command)) throw new Error(USAGE);
   if (
     parsed.flags.has('details') &&
@@ -444,10 +356,9 @@ function preflightCli(parsed: ParsedArguments): void {
     );
   if (
     parsed.flags.has('auto') &&
-    (!['run next', 'run work-outcome', 'run start'].includes(command) ||
-      parsed.flags.get('auto') !== true)
+    (!['run next', 'run start'].includes(command) || parsed.flags.get('auto') !== true)
   )
-    throw new Error('Use --auto only with run start, run next or run work-outcome');
+    throw new Error('Use --auto only with run start or run next');
   if (
     parsed.flags.has('task-result') &&
     (command !== 'run next' ||
@@ -474,40 +385,18 @@ function preflightCli(parsed: ParsedArguments): void {
   }
   if (parsed.flags.has('candidate-file') && parsed.flags.has('shape-file'))
     throw new Error('Use one task input file at a time');
-  if (parsed.flags.has('no-spec-change'))
-    throw new Error('Remove --mode hotfix and --no-spec-change. New changes use spec-driven.');
-  if (
-    parsed.flags.has('confirm-git-handoff') &&
-    (command !== 'run archive-publish' || parsed.flags.get('confirm-git-handoff') !== true)
-  )
-    throw new Error(
-      'Use --confirm-git-handoff only with run archive-publish after reviewing a legacy publication',
-    );
-  if (
-    parsed.flags.has('reviewed-targets') &&
-    !['run upgrade-check', 'run recover-design'].includes(command)
-  )
-    throw new Error('Use --reviewed-targets only with run upgrade-check or run recover-design');
-  if (parsed.flags.has('confirm-publish') && command !== 'run archive')
-    throw new Error('Use --confirm-publish only with run archive');
-  if (parsed.flags.has('protocol') && (command !== 'run start' || !parsed.flags.has('change')))
-    throw new Error('Use --protocol with run start --change');
   if (
     (parsed.flags.has('shape-file') || parsed.flags.has('candidate-file')) &&
     command !== 'run next'
   )
     throw new Error('Use --shape-file or --candidate-file with run next');
-  if (parsed.flags.has('archive-commit') && command !== 'run recover-archive')
-    throw new Error('Use --archive-commit only with run recover-archive');
-  for (const flag of ['to', 'reason', 'confirm', 'evidence-file'])
+  for (const flag of ['to', 'reason', 'confirm'])
     if (parsed.flags.has(flag)) {
       if (command !== 'run recover') throw new Error('Use --' + flag + ' only with run recover');
       stringFlag(parsed, flag, { required: true });
     }
   const required = [...(REQUIRED_FLAGS.get(command) ?? [])];
   if (command === 'run start' && parsed.flags.has('change')) required.push('target');
-  if (command === 'run archive-prepare' && !parsed.flags.has('attempt'))
-    required.push('evidence-attempt');
   if (command === 'run decide' && !parsed.flags.has('response-file') && hasDecisionChoice(parsed))
     required.push(
       'phase',
@@ -532,7 +421,6 @@ function preflightCli(parsed: ParsedArguments): void {
     'result-file',
     'findings-file',
     'delegation-receipts-file',
-    'protocol',
   ])
     if (parsed.flags.has(flag)) required.push(flag);
   const missing = required.filter((flag) => !stringFlag(parsed, flag));
@@ -549,6 +437,8 @@ function nextActions(status: RunStatusView): string[] {
   if (lifecycle) {
     if (['completed', 'failed', 'manually_ended', 'migration_required'].includes(lifecycle.status))
       return [];
+    if (lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
+      return ['Historical Run is read-only. Finish with Repoctopus 1.3.0.'];
     if (status.continuation?.planningPresentation) {
       const presentation = status.continuation.planningPresentation;
       return [
@@ -577,16 +467,6 @@ function nextActions(status: RunStatusView): string[] {
         return [
           'Resolve the unavailable observation before resuming this Run. Do not repeat a failed check blindly.',
         ];
-      case 'configure-verify':
-        return [
-          'Use the repoctopus-configure-verify Skill to configure the Verify Profile, then resume this Run.',
-        ];
-      case 'archive-prepare':
-        return [
-          'Prepare the authorized Archive intent for Run ' +
-            status.state.runId +
-            ' before publishing.',
-        ];
       case 'claim':
         return [
           'Claim ' +
@@ -610,64 +490,6 @@ function nextActions(status: RunStatusView): string[] {
   return [];
 }
 
-function evidenceBundleIds(parsed: ParsedArguments): string[] {
-  const value = stringFlag(parsed, 'evidence-bundles', { required: true })!;
-  const ids = value.split(',').map((item) => item.trim());
-  if (ids.length === 0 || ids.some((item) => item.length === 0)) {
-    throw new Error('--evidence-bundles must contain comma-separated Bundle IDs');
-  }
-  return [...new Set(ids)].sort();
-}
-
-async function deliveryInputs(parsed: ParsedArguments): Promise<{
-  workspace: string;
-  config: EffectiveProjectConfig;
-  intent: DeliveryIntentV3;
-  policy: DeliveryPolicy;
-}> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const intentFile = path.resolve(stringFlag(parsed, 'intent', { required: true })!);
-  const policyFile = path.resolve(
-    stringFlag(parsed, 'policy', { fallback: path.join(workspace, 'repoctopus.yaml') })!,
-  );
-  const [config, intentSource, policy] = await Promise.all([
-    loadProjectConfig(workspace),
-    readFile(intentFile, 'utf8'),
-    loadDeliveryPolicy(policyFile),
-  ]);
-  return {
-    workspace,
-    config,
-    intent: parseDeliveryIntentV3(parse(intentSource)),
-    policy,
-  };
-}
-
-async function assertCommittedReport(
-  reportFile: string,
-  project: ProjectSnapshot,
-  intent: DeliveryIntentV3,
-): Promise<void> {
-  const selected = new Set(intent.businessDeliveries.map((item) => item.repositoryId));
-  const repository = project.repositories.find((item) => {
-    if (!selected.has(item.id)) return false;
-    const relative = path.relative(item.path, reportFile);
-    return (
-      relative !== '' &&
-      relative !== '..' &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative)
-    );
-  });
-  if (!repository) {
-    throw new Error(
-      'Verification report must be inside a repository selected by the delivery intent',
-    );
-  }
-  const relative = path.relative(repository.path, reportFile);
-  await execute('git', ['ls-files', '--error-unmatch', '--', relative], { cwd: repository.path });
-}
-
 async function deliveryProject(
   app: Awaited<ReturnType<typeof bootProjectComposition>>,
   input: { workspace: string; config: EffectiveProjectConfig },
@@ -688,206 +510,6 @@ async function currentWorkspaceSnapshot(
   workspace: string,
 ): Promise<ProjectSnapshot> {
   return deliveryProject(app, { workspace, config: await loadProjectConfig(workspace) });
-}
-
-function deliveryNextActions(status: DeliveryState | DeliveryStateV3): string[] {
-  if (status.status === 'awaiting_approval') {
-    return [`repoctopus approval review --change ${status.changeId}`];
-  }
-  if (status.status === 'approved' || status.status === 'partially_published') {
-    return [
-      `repoctopus delivery publish --change ${status.changeId} --intent <file> --policy <file> --report <file>`,
-    ];
-  }
-  if (status.status === 'in_review' && status.schemaVersion === 2)
-    return [`repoctopus delivery refresh --change ${status.changeId}`];
-  return [];
-}
-
-async function deliveryCheckpoint(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const input = await deliveryInputs(parsed);
-  const app = await bootProjectComposition(PRODUCT_ROOT, input.workspace);
-  try {
-    const result = await app.context.commandRouter.execute('delivery.checkpoint', {
-      project: await deliveryProject(app, input),
-      intent: input.intent,
-      policy: input.policy,
-    });
-    return successEnvelope({ command: 'delivery checkpoint', result });
-  } finally {
-    await app.close();
-  }
-}
-
-async function deliveryPrepare(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const input = await deliveryInputs(parsed);
-  const reportFile = path.resolve(stringFlag(parsed, 'report', { required: true })!);
-  const app = await bootProjectComposition(PRODUCT_ROOT, input.workspace);
-  try {
-    const project = await deliveryProject(app, input);
-    await assertCommittedReport(reportFile, project, input.intent);
-    const report = await readFile(reportFile, 'utf8');
-    const result = await app.context.commandRouter.execute<
-      unknown,
-      DeliveryState | DeliveryStateV3
-    >('delivery.prepare', {
-      project,
-      intent: input.intent,
-      policy: input.policy,
-      reportContents: report,
-      evidenceBundleIds: evidenceBundleIds(parsed),
-    });
-    return successEnvelope({
-      command: 'delivery prepare',
-      result,
-      nextActions: deliveryNextActions(result),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function deliveryStatus(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const changeId = stringFlag(parsed, 'change', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute<
-      unknown,
-      DeliveryState | DeliveryStateV3
-    >('delivery.status', { changeId });
-    return successEnvelope({
-      command: 'delivery status',
-      result,
-      nextActions: deliveryNextActions(result),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function approvalReview(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error('Human approval requires an interactive terminal or a trusted IDE Adapter');
-  }
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const changeId = stringFlag(parsed, 'change', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const state = await app.context.commandRouter.execute<unknown, DeliveryState | DeliveryStateV3>(
-      'delivery.status',
-      { changeId },
-    );
-    if (state.status !== 'awaiting_approval' || !state.decisionRequest) {
-      throw new Error(`Delivery is not awaiting approval: ${changeId}`);
-    }
-    const selected = await reviewHumanDecision({
-      request: state.decisionRequest,
-      input: process.stdin,
-      output: process.stdout,
-    });
-    const result = await app.context.commandRouter.execute<
-      unknown,
-      DeliveryState | DeliveryStateV3
-    >('delivery.decide', {
-      changeId,
-      response: {
-        apiVersion: 'repoctopus/v1alpha1',
-        kind: 'HumanDecisionResponse',
-        requestId: state.decisionRequest.requestId,
-        snapshotDigest: state.decisionRequest.snapshotDigest,
-        decision: selected.decision,
-        ...(selected.comment ? { comment: selected.comment } : {}),
-      },
-      actor: {
-        subject: userInfo().username,
-        provider: 'interactive-cli',
-        sessionId: state.decisionRequest.requestId,
-      },
-    });
-    return successEnvelope({
-      command: 'approval review',
-      result,
-      nextActions: deliveryNextActions(result),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function deliveryPublish(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const input = await deliveryInputs(parsed);
-  const changeId = stringFlag(parsed, 'change', { required: true })!;
-  if (input.intent.changeId !== changeId)
-    throw new Error('--change does not match the delivery intent');
-  const report = await readFile(
-    path.resolve(stringFlag(parsed, 'report', { required: true })!),
-    'utf8',
-  );
-  const app = await bootProjectComposition(PRODUCT_ROOT, input.workspace);
-  try {
-    const result = await app.context.commandRouter.execute<
-      unknown,
-      DeliveryState | DeliveryStateV3
-    >('delivery.publish', {
-      project: await deliveryProject(app, input),
-      intent: input.intent,
-      policy: input.policy,
-      reportContents: report,
-      evidenceBundleIds: evidenceBundleIds(parsed),
-    });
-    return successEnvelope({
-      command: 'delivery publish',
-      result,
-      nextActions: deliveryNextActions(result),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function deliveryRefresh(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const changeId = stringFlag(parsed, 'change', { required: true })!;
-  const policy = await loadDeliveryPolicy(
-    path.resolve(
-      stringFlag(parsed, 'policy', { fallback: path.join(workspace, 'repoctopus.yaml') })!,
-    ),
-  );
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute<
-      unknown,
-      DeliveryState | DeliveryStateV3
-    >('delivery.refresh', { changeId, policy });
-    return successEnvelope({
-      command: 'delivery refresh',
-      result,
-      nextActions: deliveryNextActions(result),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function deliveryMigrationPlan(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const changeId = stringFlag(parsed, 'change', { required: true })!;
-  const policy = await loadDeliveryPolicy(
-    path.resolve(
-      stringFlag(parsed, 'policy', { fallback: path.join(workspace, 'repoctopus.yaml') })!,
-    ),
-  );
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute<unknown, DeliveryV2MigrationPlan>(
-      'delivery.migration-plan',
-      { changeId, policy },
-    );
-    return successEnvelope({ command: 'delivery migration-plan', result });
-  } finally {
-    await app.close();
-  }
 }
 
 function skillAudience(parsed: ParsedArguments): 'model' | 'user' {
@@ -934,7 +556,7 @@ async function skillPreview(parsed: ParsedArguments): Promise<CliEnvelope<WorkSk
   try {
     return successEnvelope({
       command: 'skill preview',
-      result: await previewWorkSkills(app.context, workspace),
+      result: await previewWorkSkills(app.context),
     });
   } finally {
     await app.close();
@@ -1038,37 +660,6 @@ function qualifiedSha256(value: string, label: string): `sha256:${string}` {
   return qualified as `sha256:${string}`;
 }
 
-async function specificationApprovalPrepare(
-  parsed: ParsedArguments,
-): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  if (parsed.flags.has('execution-mode') || parsed.flags.has('tdd-mode'))
-    throw new Error('Use run revise-strategy to change the current Run strategy');
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute('run.change.prepare-design', {
-      runId,
-      ...(parsed.flags.has('change')
-        ? { changeId: stringFlag(parsed, 'change', { required: true }) }
-        : {}),
-      ...(parsed.flags.has('branch')
-        ? { sourceBranch: stringFlag(parsed, 'branch', { required: true }) }
-        : {}),
-      ...(parsed.flags.has('target')
-        ? { targetBranch: stringFlag(parsed, 'target', { required: true }) }
-        : {}),
-    });
-    return successEnvelope({
-      command: 'spec approval prepare',
-      runId,
-      result,
-      nextActions: [`repoctopus run decision --run ${runId}`],
-    });
-  } finally {
-    await app.close();
-  }
-}
 async function specificationApprovalStatus(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change', { required: true })!;
@@ -1554,21 +1145,9 @@ async function runIsolation(parsed: ParsedArguments): Promise<CliEnvelope<unknow
 async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const changeId = stringFlag(parsed, 'change');
-  const mode = parsed.flags.has('mode')
-    ? stringFlag(parsed, 'mode', { required: true })
-    : undefined;
-  if (mode !== undefined && (!changeId || (mode !== 'hotfix' && mode !== 'full')))
-    throw new Error('Use --mode full|hotfix when starting a Change');
-  const protocol = stringFlag(parsed, 'protocol', { fallback: 'tasks-v1' });
-  if (protocol !== 'legacy' && protocol !== 'tasks-v1')
-    throw new Error('Use --protocol tasks-v1|legacy');
-  if (protocol !== 'legacy' && mode === 'hotfix')
-    throw new Error(
-      'Remove --mode hotfix. New repairs use the same spec-driven Shape as other changes.',
-    );
+  const protocol = 'tasks-v1';
   const auto = booleanFlag(parsed, 'auto');
-  if (auto && (!changeId || protocol === 'legacy'))
-    throw new Error('Use --auto with a new tasks-v1 Change');
+  if (auto && !changeId) throw new Error('Use --auto with a new tasks-v1 Change');
   const targetBranch = changeId ? stringFlag(parsed, 'target', { required: true })! : null;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
@@ -1578,7 +1157,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     >('change.reconcile', {});
     if (changeId) {
       const config = await loadProjectConfig(workspace);
-      if (protocol !== 'legacy') assertVerifierConfig(config.shared, parsed.flags.has('profile'));
+      assertVerifierConfig(config.shared, parsed.flags.has('profile'));
       const projectSnapshot = await deliveryProject(app, { workspace, config });
       const requested = parsed.flags.has('isolation')
         ? parseExecutionIsolation(stringFlag(parsed, 'isolation', { required: true }))
@@ -1622,11 +1201,8 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           verificationProfileId?: string;
           verificationProfileExplicit?: boolean;
           executionCheckouts: Array<{ repositoryId: string; checkoutPath: string }>;
-          executionMode?: 'autonomous' | 'subagent-driven-development';
-          tddMode?: 'tdd' | 'direct';
           isolation?: ReturnType<typeof parseExecutionIsolation>;
-          mode?: 'full' | 'hotfix';
-          protocol: 'legacy' | 'tasks-v1';
+          protocol: 'tasks-v1';
           protectedBranches?: readonly string[];
         },
         RuntimeResult<RunStatusView>
@@ -1640,31 +1216,11 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         remote: stringFlag(parsed, 'remote', { fallback: 'origin' })!,
         projectSnapshot,
         projectConfigDigest: qualifiedSha256(config.effectiveDigest, 'Project configuration'),
-        ...(protocol === 'legacy'
-          ? {
-              verificationProfileId: stringFlag(
-                parsed,
-                'profile',
-                parsed.flags.has('profile') ? { required: true } : { fallback: 'verify' },
-              )!,
-            }
-          : {}),
-        ...(mode ? { mode } : {}),
         ...(parsed.flags.has('profile') ? { verificationProfileExplicit: true } : {}),
         executionCheckouts: projectSnapshot.repositories.map((repository) => ({
           repositoryId: repository.id,
           checkoutPath: repository.path,
         })),
-        ...(parsed.flags.has('execution-mode')
-          ? {
-              executionMode: stringFlag(parsed, 'execution-mode', {
-                required: true,
-              }) as BuildExecutionMode,
-            }
-          : {}),
-        ...(parsed.flags.has('tdd-mode')
-          ? { tddMode: stringFlag(parsed, 'tdd-mode', { required: true }) as BuildTddMode }
-          : {}),
         ...(selected ? { isolation: selected } : {}),
         protectedBranches: config.shared.delivery?.checkpoint.protectedBranches ?? [],
       });
@@ -1889,30 +1445,18 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
             requiredInputs: ['human-decision'],
             ...(details ? { inputSchema: decisionSchema } : {}),
             instruction:
-              'Show decision.presentation and wait for the real reply. Fill decision.responseTemplate in response.json. Include isolation only for approval. Only then submit with decision.commands.submit. Keep free text in the file.',
+              'Show decision.presentation and wait for the real reply. Fill decision.responseTemplate in response.json. Only then submit with decision.commands.submit. Keep free text in the file.',
           }
         : undefined;
-    const configure = result.diagnostics.some(
-      (d) => d.code === 'change.verify-configuration-required',
-    );
     return successEnvelope({
       command: 'run next',
       runId,
       result: {
-        ...taskView(
-          result.value,
-          configure
-            ? { kind: 'configure-verify', argv: null, requiredInputs: ['profile'] }
-            : (ask ?? step),
-        ),
+        ...taskView(result.value, ask ?? step),
         ...(decision ? { decision: ask && !details ? decisionView(decision) : decision } : {}),
       },
       diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
-      nextActions: configure
-        ? ["Repair the original legacy Run's Verify Profile before resuming."]
-        : ask
-          ? [ask.instruction]
-          : nextActions(result.value),
+      nextActions: ask ? [ask.instruction] : nextActions(result.value),
     });
   } finally {
     await app.close();
@@ -1942,18 +1486,6 @@ async function runVerify(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   }
 }
 
-async function archiveRuntimeInputs(parsed: ParsedArguments) {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const policyFile = path.resolve(
-    stringFlag(parsed, 'policy', { fallback: path.join(workspace, 'repoctopus.yaml') })!,
-  );
-  const [config, policy] = await Promise.all([
-    loadProjectConfig(workspace),
-    loadDeliveryPolicy(policyFile),
-  ]);
-  return { workspace, config, policy };
-}
-
 async function archiveMetrics(parsed: ParsedArguments, runId: string) {
   const declaredHost = stringFlag(parsed, 'agent-host');
   const agentHost = archiveAgentHost(declaredHost);
@@ -1966,79 +1498,21 @@ async function archiveMetrics(parsed: ParsedArguments, runId: string) {
   return { ...(agentHost ? { agentHost } : {}), totalTokens };
 }
 
-async function runArchivePrepare(
-  parsed: ParsedArguments,
-  publish = false,
-): Promise<CliEnvelope<unknown>> {
-  if (parsed.flags.has('attempt')) {
-    throw new Error(
-      'run archive-prepare no longer accepts ambiguous --attempt; use --evidence-attempt <attempt-id>',
-    );
-  }
-  if (publish && !parsed.flags.has('intent') && !parsed.flags.has('confirm-publish')) {
-    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-    const runId = stringFlag(parsed, 'run', { required: true })!;
-    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-    try {
-      const result = await app.context.workflowRuns.archiveLocal({
-        runId,
-        ...(await archiveMetrics(parsed, runId)),
-      });
-      return successEnvelope({
-        command: 'run archive',
-        runId,
-        result: taskView(result.value),
-        diagnostics: result.diagnostics,
-        nextActions: nextActions(result.value),
-      });
-    } finally {
-      await app.close();
-    }
-  }
-  const attemptId = publish ? '' : stringFlag(parsed, 'evidence-attempt', { required: true })!;
-  const { workspace, intent, policy } = await deliveryInputs(parsed);
-  rejectPlaceholders({
-    'changeBranch.remoteOid': intent.changeBranch.remoteOid,
-    'businessSplitReason.summary': intent.businessSplitReason?.summary,
-    ...Object.fromEntries(
-      intent.businessDeliveries.flatMap((delivery, i) => [
-        ['businessDeliveries[' + i + '].targetBranch', delivery.targetBranch],
-        ['businessDeliveries[' + i + '].commitMessage', delivery.commitMessage],
-      ]),
-    ),
-  });
+async function runArchive(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
+  if (parsed.flags.has('intent') || parsed.flags.has('attempt'))
+    throw new Error('Archive operates locally. Omit delivery flags.');
+  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
   try {
-    const router = app.context.commandRouter;
-    if (publish) {
-      const result = await app.context.workflowRuns.archiveAuthorized({
-        runId,
-        intent,
-        policy,
-        revision: stringFlag(parsed, 'confirm-publish', { required: true })!,
-        ...(await archiveMetrics(parsed, runId)),
-      });
-      const { run, ...value } = result.value;
-      return successEnvelope({
-        command: 'run archive',
-        runId,
-        result: { ...taskView(run), value },
-        diagnostics: result.diagnostics,
-        nextActions: nextActions(run),
-      });
-    }
-    const result = await router.execute<unknown, RuntimeResult<RunStatusView>>(
-      'run.archive.prepare',
-      { runId, attemptId, intent, policy },
-    );
-    return successEnvelope({
-      command: 'run archive-prepare',
+    const result = await app.context.workflowRuns.archiveLocal({
       runId,
-      result:
-        result.value.changeLifecycle?.protocol === 'tasks-v1'
-          ? taskView(result.value)
-          : { ...result, hostStep: hostStep(result.value) },
+      ...(await archiveMetrics(parsed, runId)),
+    });
+    return successEnvelope({
+      command: 'run archive',
+      runId,
+      result: taskView(result.value),
       diagnostics: result.diagnostics,
       nextActions: nextActions(result.value),
     });
@@ -2046,60 +1520,6 @@ async function runArchivePrepare(
     await app.close();
   }
 }
-
-async function runArchivePublish(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  if (parsed.flags.has('attempt')) {
-    throw new Error(
-      'run archive-publish no longer accepts ambiguous --attempt; use --work-attempt <integer>',
-    );
-  }
-  const attempt = integerFlag(parsed, 'work-attempt', { fallback: 1, minimum: 1 })!;
-  const { workspace, config, policy } = await archiveRuntimeInputs(parsed);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const { agentHost, totalTokens } = await archiveMetrics(parsed, runId);
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const project = await deliveryProject(app, { workspace, config });
-    const result = await app.context.commandRouter.execute<
-      unknown,
-      RuntimeResult<ExecuteArchiveDeliveryResult>
-    >('run.archive.publish', {
-      runId,
-      attempt,
-      project,
-      policy,
-      agentHost,
-      confirmGitHandoff: booleanFlag(parsed, 'confirm-git-handoff'),
-      totalTokens,
-      executor: {
-        actorId: userInfo().username,
-        runnerId: `cli:${process.pid}`,
-        source: 'cli',
-        authenticated: true,
-      },
-    });
-    return successEnvelope({
-      command: 'run archive-publish',
-      runId,
-      result:
-        result.value.run.changeLifecycle?.protocol === 'tasks-v1'
-          ? {
-              ...taskView(result.value.run),
-              value: {
-                stage: result.value.stage,
-                worktreeCleanupRunId: result.value.worktreeCleanupRunId,
-                branchHandoff: result.value.branchHandoff,
-              },
-            }
-          : { ...result, hostStep: hostStep(result.value.run) },
-      diagnostics: result.diagnostics,
-      nextActions: nextActions(result.value.run),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
 function skillReferenceHost(parsed: ParsedArguments): WorkspaceEntryHost | undefined {
   const value = stringFlag(parsed, 'skill-reference-host');
   const host = WORKSPACE_ENTRY_HOSTS.find((candidate) => candidate === value);
@@ -2107,69 +1527,14 @@ function skillReferenceHost(parsed: ParsedArguments): WorkspaceEntryHost | undef
   return host;
 }
 
-async function runWorkContent(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const host = skillReferenceHost(parsed);
-  const layerIndex = integerFlag(parsed, 'layer-index', { minimum: 0 });
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const packet = await app.context.commandRouter.execute<unknown, WorkExecutionPacket>(
-      'run.work.content',
-      {
-        runId,
-        invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
-        hostId: stringFlag(parsed, 'host-id', { required: true })!,
-        packetDigest: stringFlag(parsed, 'packet-digest', { required: true })!,
-        ...(host ? { skillReferenceHost: host } : {}),
-        executor: {
-          actorId: userInfo().username,
-          runnerId: stringFlag(parsed, 'runner', { required: true })!,
-          source: 'cli',
-          authenticated: true,
-        },
-      },
-    );
-    if (layerIndex === undefined) {
-      return successEnvelope({ command: 'run work-content', runId, result: { packet } });
-    }
-    const layer = packet.context.layers[layerIndex];
-    if (!layer) throw new Error(`Unknown Work content layer index: ${layerIndex}`);
-    const local = host && (await readWorkspaceWorkSkill(workspace, packet, layer, host));
-    return successEnvelope({
-      command: 'run work-content',
-      runId,
-      result: {
-        source: local ? 'workspace' : 'packet',
-        ...(local ? { path: local.path } : {}),
-        layerIndex,
-        layer: local ? local.layer : layer,
-      },
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function runWorkClaim(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    return await claimWork(app.context.commandRouter, parsed, workspace, runId);
-  } finally {
-    await app.close();
-  }
-}
 async function claimWork(
   router: Pick<CommandRouter, 'execute'>,
   parsed: ParsedArguments,
   workspace: string,
   runId: string,
-  taskAttempt?: number,
+  attempt: number,
 ): Promise<CliEnvelope<unknown>> {
-  const adapter = taskAttempt ? 'manual' : stringFlag(parsed, 'adapter', { fallback: 'process' })!;
-  const attempt = taskAttempt ?? integerFlag(parsed, 'attempt', { fallback: 1, minimum: 1 })!;
+  const adapter = 'manual';
   const hostCapabilities = stringFlag(parsed, 'host-capabilities')
     ?.split(',')
     .map((capability) => capability.trim())
@@ -2199,125 +1564,26 @@ async function claimWork(
         }
       : result;
   return successEnvelope({
-    command: taskAttempt ? 'run next' : 'run work-claim',
+    command: 'run next',
     runId,
-    result: taskAttempt
-      ? {
-          executionAcquired: result.executionAcquired,
-          detailsArgv: detailsArgv(runId, runnerId),
-          ...(result.executionAcquired
-            ? {
-                context: taskContext(delivery.packet),
-                hostStep: taskResultStep(result, runnerId),
-              }
-            : { hostStep: { kind: 'wait', argv: null, reason: result.recovery.reason } }),
-        }
-      : { ...delivery, hostStep: outcomeStep(result) },
-    ...(result.executionAcquired && result.packet.work.kind === 'specification.close'
-      ? {
-          nextActions: [
-            'Review the approved Archive inputs and submit the Work Outcome. Leave the active Change and Workspace HEAD intact. Only the Runtime archive-publish step may execute OpenSpec archive and publish the result.',
-          ],
-        }
-      : {}),
+    result: {
+      executionAcquired: result.executionAcquired,
+      detailsArgv: detailsArgv(runId, runnerId),
+      ...(result.executionAcquired
+        ? {
+            context: taskContext(delivery.packet),
+            hostStep: taskResultStep(result, runnerId),
+          }
+        : { hostStep: { kind: 'wait', argv: null, reason: result.recovery.reason } }),
+    },
   });
 }
 
-async function runWorkActivity(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute('run.work.activity', {
-      runId,
-      invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
-      hostId: stringFlag(parsed, 'host-id', { required: true })!,
-      packetDigest: qualifiedSha256(
-        stringFlag(parsed, 'packet-digest', { required: true })!,
-        'Packet digest',
-      ),
-      executor: {
-        actorId: userInfo().username,
-        runnerId: stringFlag(parsed, 'runner', { required: true })!,
-        source: 'cli',
-        authenticated: true,
-      },
-      activity: {
-        executionId: stringFlag(parsed, 'child-execution-id', { required: true })!,
-        role: stringFlag(parsed, 'delegation-role', { required: true })!,
-        stage: stringFlag(parsed, 'delegation-stage', { required: true })!,
-        taskId: stringFlag(parsed, 'task-id'),
-        repositoryId: stringFlag(parsed, 'repository-id'),
-      },
-    });
-    return successEnvelope({ command: 'run work-activity', runId, result });
-  } finally {
-    await app.close();
-  }
-}
-
-async function runWorkOutcome(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const status = stringFlag(parsed, 'status', { required: true });
-  if (status !== 'succeeded' && status !== 'failed' && status !== 'unknown') {
-    throw new Error('--status must be succeeded, failed, or unknown');
-  }
-  const resultFile = stringFlag(parsed, 'result-file');
-  const structuredResult = resultFile
-    ? ((await readJsonFile(resultFile)) as WorkExecutionResult)
-    : undefined;
-  const mcpCalls = stringFlag(parsed, 'mcp-calls');
-  const findingsFile = stringFlag(parsed, 'findings-file');
-  const findings = findingsFile
-    ? ((await readJsonFile(findingsFile)) as readonly WorkExecutionFinding[])
-    : undefined;
-  const receiptsFile = stringFlag(parsed, 'delegation-receipts-file');
-  const delegationReceipts = receiptsFile
-    ? ((await readJsonFile(receiptsFile)) as readonly DelegationReceipt[])
-    : undefined;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    return await submitWork(
-      app.context.commandRouter,
-      {
-        schemaVersion: 3,
-        runId,
-        submissionId: stringFlag(parsed, 'submission-id', { required: true })!,
-        invocationId: stringFlag(parsed, 'invocation-id', { required: true })!,
-        hostId: stringFlag(parsed, 'host-id', { required: true })!,
-        packetDigest: qualifiedSha256(
-          stringFlag(parsed, 'packet-digest', { required: true })!,
-          'Packet digest',
-        ),
-        status,
-        summary: stringFlag(parsed, 'summary', { required: true })!,
-        consumedLayerDigests: (stringFlag(parsed, 'consumed-layers', { fallback: '' }) ?? '')
-          .split(',')
-          .map((value) => value.trim())
-          .filter(Boolean)
-          .map((value) => qualifiedSha256(value, 'Consumed layer digest')),
-        ...(structuredResult ? { result: structuredResult } : {}),
-        ...(findings ? { findings } : {}),
-        ...(mcpCalls === undefined
-          ? {}
-          : {
-              mcpCalls: mcpCalls === 'none' ? [] : mcpCalls.split(',').map((call) => call.trim()),
-            }),
-        ...(receiptsFile ? { delegationReceipts: delegationReceipts! } : {}),
-      },
-      booleanFlag(parsed, 'auto'),
-      'run work-outcome',
-    );
-  } finally {
-    await app.close();
-  }
-}
 async function submitWork(
   router: Pick<CommandRouter, 'execute'>,
   outcome: ExternalWorkExecutionOutcome,
   auto: boolean,
-  command: 'run next' | 'run work-outcome',
+  command: 'run next',
 ): Promise<CliEnvelope<unknown>> {
   const { runId } = outcome;
   const result = await router.execute<unknown, ManagedWorkExecutionResult>(
@@ -2335,15 +1601,7 @@ async function submitWork(
       return successEnvelope({
         command,
         runId,
-        result:
-          command === 'run next'
-            ? taskView(value)
-            : {
-                ...result,
-                hostStep: hostStep(value),
-                changeLifecycle: value.changeLifecycle,
-                continuation: value.continuation,
-              },
+        result: taskView(value),
         diagnostics: [...diagnostics, ...continuationDiagnostics(value.continuation)],
         nextActions: nextActions(value),
       });
@@ -2380,54 +1638,6 @@ async function submitWork(
       ? outcomeCorrectionActions(correction)
       : [`repoctopus run next --run ${runId} --json`],
   });
-}
-
-async function runReviseStrategy(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const mode = parsed.flags.has('mode')
-    ? stringFlag(parsed, 'mode', { required: true })
-    : undefined;
-  if (mode !== undefined && mode !== 'full')
-    throw new Error('Use --mode full to upgrade Hotfix to the full workflow');
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const outcome = await app.context.commandRouter.execute<unknown, RuntimeResult<RunStatusView>>(
-      'run.change.revise-strategy',
-      {
-        runId,
-        ...(mode === 'full' ? { upgradeHotfix: true } : {}),
-        ...(parsed.flags.has('execution-mode')
-          ? { executionMode: stringFlag(parsed, 'execution-mode', { required: true }) }
-          : {}),
-        ...(parsed.flags.has('tdd-mode')
-          ? { tddMode: stringFlag(parsed, 'tdd-mode', { required: true }) }
-          : {}),
-        actor: { actorId: userInfo().username, source: 'cli', authenticated: true },
-      },
-    );
-    return successEnvelope({
-      command: 'run revise-strategy',
-      runId,
-      result: outcome.value,
-      diagnostics: outcome.diagnostics,
-      nextActions: nextActions(outcome.value),
-    });
-  } finally {
-    await app.close();
-  }
-}
-
-async function runWorkReconcile(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
-  const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-  const runId = stringFlag(parsed, 'run', { required: true })!;
-  const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-  try {
-    const result = await app.context.commandRouter.execute('run.work.reconcile', { runId });
-    return successEnvelope({ command: 'run work-reconcile', runId, result });
-  } finally {
-    await app.close();
-  }
 }
 
 function hasDecisionChoice(parsed: ParsedArguments) {
@@ -2523,151 +1733,25 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     const lifecycle = status.changeLifecycle;
     if (
       !lifecycle ||
-      !['shape', 'open', 'design', 'build', 'verify'].includes(lifecycle.phase) ||
+      lifecycle.protocol !== 'tasks-v1' ||
+      lifecycle.legacyHandoff ||
+      lifecycle.phase !== 'shape' ||
       lifecycle.status !== 'waiting' ||
       lifecycle.waitCondition?.kind !== 'human-decision'
     ) {
       throw new Error('Change Run is not waiting for a lifecycle Human Decision');
-    }
-    if (lifecycle.phase === 'verify' && lifecycle.waitCondition.verifyRepair) {
-      const { waitCondition: wait } = lifecycle;
-      const failed = lifecycle.waitCondition.verifyRepair;
-      const approved = await reviewVerifyRepairDecision({
-        proposalHash: wait.proposalDigest,
-        details: [
-          wait.reason,
-          `Evidence Attempt: ${failed.attemptId}`,
-          `Evidence Bundle: ${failed.bundleId}`,
-          `Failed checks: ${failed.failedNodeIds.join(', ')}`,
-          `Affected work packages: ${failed.affectedPackageIds.join(', ')}`,
-        ],
-        input: process.stdin,
-        output: process.stdout,
-      });
-      const result = approved
-        ? await app.context.commandRouter.execute('run.change.decide', {
-            runId,
-            response: {
-              apiVersion: 'repoctopus/v1alpha1',
-              kind: 'HumanDecisionResponse',
-              requestId: wait.requestId,
-              proposalHash: wait.proposalDigest,
-              decision: 'approve',
-            },
-            actor: { actorId: userInfo().username, source: 'cli', authenticated: true },
-          })
-        : decisionView;
-      return successEnvelope({
-        command: 'run decide',
-        runId,
-        result,
-        ...(approved ? { nextActions: [`repoctopus run next --run ${runId}`] } : {}),
-      });
-    }
-    if (
-      lifecycle.phase === 'open' &&
-      lifecycle.waitCondition.waitId.startsWith('workspace-intent:')
-    ) {
-      const revision = lifecycle.waitCondition.workspaceIntentRevision;
-      if (!revision) {
-        throw new Error('Workspace intent revision metadata is missing');
-      }
-      const selected = await reviewLifecycleDecision({
-        decisionKind: 'workspace-intent-revision',
-        title: `Revise execution isolation: ${lifecycle.identity.changeId}`,
-        proposalHash: lifecycle.waitCondition.proposalDigest,
-        details: [
-          lifecycle.waitCondition.reason,
-          `Binding error: ${revision.errorCode}`,
-          `Previous isolation: ${revision.previousIsolation}`,
-          'The replacement is validated before the Run can return to Design.',
-        ],
-        input: process.stdin,
-        output: process.stdout,
-        selectIsolation: true,
-      });
-      const result = await app.context.commandRouter.execute('run.change.decide', {
-        runId,
-        response: {
-          apiVersion: 'repoctopus/v1alpha1',
-          kind: 'HumanDecisionResponse',
-          requestId: lifecycle.waitCondition.requestId,
-          proposalHash: lifecycle.waitCondition.proposalDigest,
-          decision: selected.decision,
-          ...(selected.comment ? { comment: selected.comment } : {}),
-        },
-        actor: {
-          actorId: userInfo().username,
-          source: 'cli',
-          authenticated: true,
-        },
-        ...(selected.isolation ? { isolation: selected.isolation } : {}),
-      });
-      return successEnvelope({
-        command: 'run decide',
-        runId,
-        result,
-        nextActions: [`repoctopus run next --run ${runId}`],
-      });
-    }
-    if (lifecycle.phase === 'build' && lifecycle.waitCondition.waitId.startsWith('build-plan:')) {
-      const selected = await reviewLifecycleDecision({
-        decisionKind: 'build-plan-risk',
-        title: `Approve Build Plan: ${lifecycle.identity.changeId}`,
-        proposalHash: lifecycle.waitCondition.proposalDigest,
-        details: [
-          lifecycle.waitCondition.reason,
-          `Plan revision: ${lifecycle.buildProtocol?.plan?.revision ?? '-'}`,
-        ],
-        input: process.stdin,
-        output: process.stdout,
-      });
-      const result = await app.context.commandRouter.execute('run.change.decide', {
-        runId,
-        response: {
-          apiVersion: 'repoctopus/v1alpha1',
-          kind: 'HumanDecisionResponse',
-          requestId: lifecycle.waitCondition.requestId,
-          proposalHash: lifecycle.waitCondition.proposalDigest,
-          decision: selected.decision,
-          ...(selected.comment ? { comment: selected.comment } : {}),
-        },
-        actor: {
-          actorId: userInfo().username,
-          source: 'cli',
-          authenticated: true,
-        },
-      });
-      return successEnvelope({
-        command: 'run decide',
-        runId,
-        result,
-        nextActions: [`repoctopus run next --run ${runId}`],
-      });
-    }
-    if (lifecycle.phase !== 'open' && lifecycle.phase !== 'design' && lifecycle.phase !== 'shape') {
-      throw new Error('Unsupported lifecycle Human Decision');
     }
     const approval = await app.context.commandRouter.execute<
       { changeId: string; approvalPhase: 'open' | 'design' },
       SpecificationApprovalState | null
     >('specification.approval.status', {
       changeId: lifecycle.identity.changeId,
-      approvalPhase:
-        lifecycle.phase === 'shape'
-          ? lifecycle.mode === 'hotfix'
-            ? 'open'
-            : 'design'
-          : lifecycle.phase,
+      approvalPhase: 'design',
     });
     if (
       !approval ||
       !decisionView.requiresSubmission ||
-      (approval.status !== 'awaiting_approval' &&
-        !(
-          (lifecycle.phase === 'open' || lifecycle.phase === 'shape') &&
-          decisionView.status === 'accepted'
-        )) ||
+      approval.status !== 'awaiting_approval' ||
       approval.decisionRequest.requestId !== lifecycle.waitCondition.requestId ||
       approval.decisionRequest.proposalHash !== lifecycle.waitCondition.proposalDigest
     ) {
@@ -2691,7 +1775,6 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       output: process.stdout,
       selectIsolation: decisionView.requiredInputs.approve.includes('isolation'),
       plannedIsolation: decisionView.plannedIsolation ?? null,
-      hotfix: lifecycle.mode === 'hotfix',
       isolationOnly: decisionView.status === 'accepted' && decisionView.requiresSubmission,
     });
     const result = await app.context.commandRouter.execute<unknown, LifecycleHumanDecisionView>(
@@ -2842,6 +1925,8 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
   }
 }
 
+import type { ProvenanceCheck } from '../../platform/provenance/check.js';
+import type { RunStoreInspection } from '../../domains/runtime/types.js';
 async function doctor(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
   const runId = stringFlag(parsed, 'run', { required: true })!;
@@ -2949,7 +2034,6 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'spec create') return specificationCreate(parsed);
   if (command === 'spec inspect') return specificationInspect(parsed);
   if (command === 'spec validate') return specificationValidate(parsed);
-  if (command === 'spec approval prepare') return specificationApprovalPrepare(parsed);
   if (command === 'spec approval status') return specificationApprovalStatus(parsed);
   if (command === 'spec approval review') return specificationApprovalReview(parsed);
   if (command === 'evidence plan') return evidencePlan(parsed);
@@ -3009,18 +2093,10 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'run status') return runStatus(parsed);
   if (command === 'run next') return runNext(parsed);
   if (command === 'run verify') return runVerify(parsed);
-  if (command === 'run archive') return runArchivePrepare(parsed, true);
-  if (command === 'run archive-prepare') return runArchivePrepare(parsed);
-  if (command === 'run archive-publish') return runArchivePublish(parsed);
-  if (command === 'run work-claim') return runWorkClaim(parsed);
-  if (command === 'run work-content') return runWorkContent(parsed);
-  if (command === 'run work-activity') return runWorkActivity(parsed);
-  if (command === 'run work-outcome') return runWorkOutcome(parsed);
-  if (command === 'run work-reconcile') return runWorkReconcile(parsed);
+  if (command === 'run archive') return runArchive(parsed);
   if (command === 'run decide') return runDecide(parsed);
   if (command === 'run decision') return runDecision(parsed);
   if (command === 'run present') return runDecision(parsed, true);
-  if (command === 'run revise-strategy') return runReviseStrategy(parsed);
   if (command === 'run record') return runRecord(parsed);
   if (command === 'run recover') {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
@@ -3028,7 +2104,6 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     const to = stringFlag(parsed, 'to');
     if (to !== 'end' && to !== 'verify' && to !== 'archive')
       throw new Error('Use --to verify, archive or end');
-    const file = stringFlag(parsed, 'evidence-file');
     const confirm = stringFlag(parsed, 'confirm');
     const reason = stringFlag(parsed, 'reason');
     if (!!confirm !== !!reason?.trim()) throw new Error('Provide --confirm and --reason together');
@@ -3040,9 +2115,6 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         ? { implementationRunnerId: stringFlag(parsed, 'runner', { required: true })! }
         : {}),
       ...(confirm && reason ? { confirm, reason } : {}),
-      ...(file
-        ? { evidence: (await readJsonFile(file)) as NonNullable<RecoveryRequest['evidence']> }
-        : {}),
     };
     if (to === 'end') {
       const result = await endLocalRun(localRecoveryStore(workspace), input);
@@ -3073,70 +2145,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         runId,
         result,
         nextActions:
-          result.status === 'blocked'
-            ? result.missing
-            : result.status === 'preview'
-              ? []
-              : ['repoctopus run status --run ' + runId + ' --json'],
-      });
-    } finally {
-      await app.close();
-    }
-  }
-  if (command === 'run recover-archive') {
-    const { workspace, policy } = await archiveRuntimeInputs(parsed);
-    const runId = stringFlag(parsed, 'run', { required: true })!;
-    const head = stringFlag(parsed, 'archive-commit', { required: true })!;
-    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-    try {
-      const result = await recoverArchive(app.context, workspace, runId, head, policy);
-      return successEnvelope({
-        command,
-        runId,
-        result,
-        nextActions: ['repoctopus run resume --run ' + runId + ' --json'],
-      });
-    } finally {
-      await app.close();
-    }
-  }
-  if (command === 'run recover-design' || command === 'run upgrade-check') {
-    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
-    const runId = stringFlag(parsed, 'run', { required: true })!;
-    const app = await bootProjectComposition(PRODUCT_ROOT, workspace);
-    try {
-      const reviewedHeads = stringFlag(parsed, 'reviewed-heads');
-      if (command === 'run upgrade-check') {
-        const result = await inspectRunUpgrade(
-          app.context,
-          workspace,
-          runId,
-          reviewedHeads,
-          stringFlag(parsed, 'reviewed-targets'),
-        );
-        return successEnvelope({
-          command,
-          runId,
-          result,
-          nextActions:
-            result.kind === 'blocked' || result.kind === 'terminal'
-              ? []
-              : ['repoctopus run resume --run ' + runId + ' --json'],
-        });
-      }
-      const result = await prepareRunUpgrade(
-        app.context,
-        workspace,
-        runId,
-        reviewedHeads,
-        true,
-        stringFlag(parsed, 'reviewed-targets'),
-      );
-      return successEnvelope({
-        command,
-        runId,
-        result,
-        nextActions: ['repoctopus run resume --run ' + runId + ' --json'],
+          result.status === 'preview' ? [] : ['repoctopus run status --run ' + runId + ' --json'],
       });
     } finally {
       await app.close();
@@ -3144,21 +2153,26 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   }
   if (command === 'run resume') return runResume(parsed);
   if (command === 'change reconcile') return changeReconcile(parsed);
-  if (command === 'delivery checkpoint') return deliveryCheckpoint(parsed);
-  if (command === 'delivery prepare') return deliveryPrepare(parsed);
-  if (command === 'delivery status') return deliveryStatus(parsed);
-  if (command === 'approval review') return approvalReview(parsed);
-  if (command === 'delivery publish' || command === 'delivery resume')
-    return deliveryPublish(parsed);
-  if (command === 'delivery refresh') return deliveryRefresh(parsed);
-  if (command === 'delivery migration-plan') return deliveryMigrationPlan(parsed);
   if (command === 'doctor') return doctor(parsed);
+  if (command === 'dashboard') {
+    const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    return successEnvelope({
+      command,
+      result: await launchDashboard(
+        workspace,
+        PRODUCT_ROOT,
+        booleanFlag(parsed, 'no-open') ? 'url' : 'open',
+      ),
+    });
+  }
   if (command === 'browser doctor') return browserDoctor(parsed);
   if (command === 'browser install') return browserInstall(parsed);
   throw new Error(USAGE);
 }
 
 export function renderHuman(envelope: CliEnvelope<unknown>): string {
+  if (envelope.ok && envelope.command === 'dashboard')
+    return 'Repoctopus Dashboard\n' + (envelope.result as { url: string }).url;
   const lines = [envelope.ok ? `Repoctopus ${envelope.command}` : `Repoctopus error`];
   if (envelope.runId) lines.push(`Run: ${envelope.runId}`);
   for (const diagnostic of envelope.diagnostics) {
@@ -3166,7 +2180,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
   }
   const projection = changeProjection(envelope.result);
   const handoff =
-    ['run archive', 'run archive-publish'].includes(envelope.command) && envelope.ok
+    envelope.command === 'run archive' && envelope.ok
       ? (
           envelope.result as
             | { value?: { branchHandoff?: Parameters<typeof renderBranchHandoff>[0] } }
@@ -3194,30 +2208,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
     }
   } else if (projection) lines.push(...renderChangeProjection(projection));
   else if (handoff) lines.push(...renderBranchHandoff(handoff));
-  else if (
-    envelope.command === 'run work-claim' &&
-    envelope.result &&
-    typeof envelope.result === 'object' &&
-    'intent' in envelope.result &&
-    'packet' in envelope.result
-  ) {
-    const result = envelope.result as {
-      intent?: { intentId?: unknown; workId?: unknown; attempt?: unknown };
-      packet?: { identity?: unknown };
-    };
-    lines.push(
-      JSON.stringify(
-        {
-          intentId: result.intent?.intentId,
-          workId: result.intent?.workId,
-          attempt: result.intent?.attempt,
-          packet: result.packet?.identity,
-        },
-        null,
-        2,
-      ),
-    );
-  } else if (envelope.result) lines.push(JSON.stringify(envelope.result, null, 2));
+  else if (envelope.result) lines.push(JSON.stringify(envelope.result, null, 2));
   if (
     projection &&
     envelope.result &&
@@ -3236,6 +2227,11 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   let command = 'help';
   let asJson = false;
   try {
+    if (argv[0] === '--dashboard-worker' && process.send && argv[1]) {
+      const { connection } = await serveDashboard(argv[1], PRODUCT_ROOT);
+      process.send(connection);
+      return 0;
+    }
     if (argv[0] === '--args-file') {
       if (argv.length !== 2 || !argv[1])
         throw new Error('Use repoctopus --args-file <file> with a UTF-8 JSON array of arguments');
@@ -3262,14 +2258,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       booleanFlag(parsed, 'progress') ||
       (!asJson &&
         process.stderr.isTTY &&
-        [
-          'run next',
-          'run verify',
-          'run archive-prepare',
-          'run archive-publish',
-          'evidence run',
-          'evidence resume',
-        ].includes(command));
+        ['run next', 'run verify', 'evidence run', 'evidence resume'].includes(command));
     const startedAt = Date.now();
     const progress = showProgress
       ? setInterval(() => {
@@ -3277,9 +2266,21 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           process.stderr.write(`Repoctopus ${command} is still running (${seconds}s).\n`);
         }, 15_000).unref()
       : undefined;
-    const envelope = await withManagedWorkspace(parsed, () => dispatch(parsed)).finally(() =>
-      clearInterval(progress),
-    );
+    const envelope = await withManagedWorkspace(parsed, async () => {
+      const outcome = await dispatch(parsed);
+      if (
+        outcome.ok &&
+        outcome.runId &&
+        ['run start', 'run resume'].includes(command) &&
+        shouldOpenDashboard(process.env)
+      ) {
+        const workspace = path.resolve(
+          stringFlag(parsed, 'workspace', { fallback: process.cwd() })!,
+        );
+        await launchDashboard(workspace, PRODUCT_ROOT, 'auto').catch(() => undefined);
+      }
+      return outcome;
+    }).finally(() => clearInterval(progress));
     const output = envelope.ok ? process.stdout : process.stderr;
     output.write(`${asJson ? JSON.stringify(envelope) : renderHuman(envelope)}\n`);
     return envelope.ok ? 0 : 1;

@@ -5,24 +5,16 @@ import { writeFile } from 'node:fs/promises';
 import { executionCommitPaths } from '../platform/git/execution-workspace.js';
 import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createExecutionWorkspaceIntent } from '../domains/change-lifecycle/build-protocol.js';
-import {
-  BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-  createChangeLifecycleSnapshot,
-} from '../domains/change-lifecycle/definition.js';
-import { evolveChangeLifecycle } from '../domains/change-lifecycle/transition.js';
 import type { ProjectSnapshot } from '../domains/project/types.js';
 import {
   bindExecutionWorkspace,
-  ExecutionWorkspaceBindingError,
   type ExecutionCheckoutFacts,
 } from '../services/execution-workspace.js';
-import { WorkflowRuns } from '../services/workflow-runs.js';
 import { hostAbsolutePath } from './helpers/host-path.js';
 
-const sha = (value: string): `sha256:${string}` => `sha256:${value.padEnd(64, value).slice(0, 64)}`;
 const workspaceCheckout = hostAbsolutePath('workspace');
 
 function project(path = workspaceCheckout): ProjectSnapshot {
@@ -419,151 +411,5 @@ describe('Execution Workspace binding', () => {
         (checkoutPath) => inspect(checkoutPath).then((entry) => ({ ...entry, worktreeId: 'wt' })),
       ),
     ).rejects.toThrow(/current isolation/iu);
-  });
-
-  it('binds the isolation choice to the current Open Human Decision', () => {
-    const initial = createChangeLifecycleSnapshot({
-      identity: { workspaceId: 'team', changeId: 'change', runId: 'run-1' },
-    });
-    const waiting = evolveChangeLifecycle({
-      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      current: initial,
-      observation: {
-        kind: 'open-gate',
-        result: 'waiting',
-        reason: 'review',
-        evidenceIds: [],
-        inputDigest: sha('a'),
-        requestId: 'request-1',
-        proposalDigest: sha('b'),
-      },
-    }).snapshot;
-    const intent = createExecutionWorkspaceIntent({
-      workspaceId: 'team',
-      changeId: 'change',
-      isolation: 'worktree',
-    });
-    const selected = evolveChangeLifecycle({
-      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      current: waiting,
-      observation: {
-        kind: 'open-workspace-intent-selected',
-        intent,
-        requestId: 'request-1',
-        proposalDigest: sha('b'),
-        actorId: 'user-1',
-      },
-    }).snapshot;
-
-    expect(selected.workspaceIntent).toEqual(intent);
-    expect(() =>
-      evolveChangeLifecycle({
-        definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-        current: selected,
-        observation: {
-          kind: 'open-workspace-intent-selected',
-          intent: createExecutionWorkspaceIntent({
-            workspaceId: 'team',
-            changeId: 'change',
-            isolation: 'current',
-          }),
-          requestId: 'request-1',
-          proposalDigest: sha('b'),
-          actorId: 'user-1',
-        },
-      }),
-    ).toThrow(/cannot replace/u);
-  });
-
-  it('validates an Open isolation before writing lifecycle or specification approval state', async () => {
-    const intentWait = {
-      schemaVersion: 1 as const,
-      kind: 'human-decision' as const,
-      waitId: 'open-approval:request-1',
-      requestId: 'request-1',
-      proposalDigest: sha('b'),
-      inputDigest: sha('a'),
-      reason: 'review',
-    };
-    const lifecycle = {
-      ...createChangeLifecycleSnapshot({
-        identity: { workspaceId: 'team', changeId: 'change', runId: 'run-1' },
-      }),
-      status: 'waiting' as const,
-      currentWork: null,
-      waitCondition: intentWait,
-    };
-    const acceptChangeObservation = vi.fn();
-    const decideSpecification = vi.fn();
-    const bind = vi
-      .fn()
-      .mockRejectedValue(
-        new ExecutionWorkspaceBindingError(
-          'Current isolation cannot bind a linked worktree',
-          'current-linked-worktree',
-          'intent-revision',
-        ),
-      );
-    const service = Object.create(WorkflowRuns.prototype) as WorkflowRuns;
-    Object.defineProperties(service, {
-      operations: {
-        value: { run: (_options: unknown, operation: () => Promise<unknown>) => operation() },
-      },
-      coordinator: { value: { acceptChangeObservation } },
-      loadChangePlanningBase: {
-        value: vi.fn().mockResolvedValue({
-          workspaceRepositoryId: 'workspace',
-          workspaceRepositoryPath: workspaceCheckout,
-          remote: 'origin',
-          targetBranch: 'main',
-        }),
-      },
-      ctx: {
-        value: {
-          runStore: {
-            loadRun: vi.fn().mockResolvedValue({
-              runId: 'run-1',
-              status: 'waiting',
-              changeLifecycle: lifecycle,
-              trigger: {
-                facts: {
-                  executionCheckouts: [
-                    { repositoryId: 'workspace', checkoutPath: workspaceCheckout },
-                  ],
-                },
-              },
-            }),
-            loadProjectSnapshot: vi.fn().mockResolvedValue(project()),
-          },
-          executionWorkspace: { bind },
-          project: { changeBranch: vi.fn().mockResolvedValue({}) },
-          specificationPlanning: {
-            decide: decideSpecification,
-            assertCurrentProposal: vi.fn().mockResolvedValue(undefined),
-          },
-        },
-      },
-    });
-
-    await expect(
-      // This focused unit exercises the authority's isolation precondition; public
-      // Host/terminal coordination is covered by host-human-decision-cli.e2e.
-      service['applyChangeDecision']({
-        runId: 'run-1',
-        response: {
-          apiVersion: 'repoctopus/v1alpha1',
-          kind: 'HumanDecisionResponse',
-          requestId: 'request-1',
-          proposalHash: sha('b'),
-          decision: 'approve',
-        },
-        actor: { actorId: 'trusted-user', source: 'cli', authenticated: true },
-        isolation: 'current',
-      }),
-    ).rejects.toMatchObject({ code: 'current-linked-worktree' });
-
-    expect(bind).toHaveBeenCalledOnce();
-    expect(acceptChangeObservation).not.toHaveBeenCalled();
-    expect(decideSpecification).not.toHaveBeenCalled();
   });
 });
