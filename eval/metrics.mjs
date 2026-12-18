@@ -1,3 +1,4 @@
+import { purposes } from './operations.cjs';
 import { phases, dimensions } from './timing.mjs';
 import assert from 'node:assert/strict';
 import { controls } from './controls.mjs';
@@ -19,6 +20,7 @@ export function harness() {
     'metrics.mjs',
     'cli.mjs',
     'subject.mjs',
+    'operations.cjs',
     'trace.cjs',
     'timing.cjs',
     'timing.mjs',
@@ -105,6 +107,71 @@ export const groups = [
   ],
 ];
 const keys = groups.flatMap(([, columns]) => Object.keys(columns));
+// Attribution requires the same six matching phases as timing. No guessing
+// from repeated "next" calls or totals from older traces.
+export function phaseOperations(span) {
+  if (span.length !== phases.length || span.some((t) => t.operations == null)) return null;
+  return span.flatMap((t, i) => {
+    const totals = { git: 0, openspec: 0 },
+      seen = new Set();
+    assert(Array.isArray(t.operations), 'invalid operation log');
+    const records = t.operations.map(({ tool, command, count, ms }) => {
+      assert(
+        typeof tool === 'string' &&
+          typeof command === 'string' &&
+          Object.hasOwn(totals, tool) &&
+          Object.hasOwn(purposes[tool], command),
+        'unknown operation label',
+      );
+      const key = tool + ' ' + command;
+      assert(!seen.has(key), 'duplicate operation');
+      seen.add(key);
+      assert(
+        Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(ms) && ms >= 0,
+        'invalid operation measurement',
+      );
+      totals[tool] += count;
+      return { phase: phases[i], tool, command, count, ms };
+    });
+    assert(totals.git === t.git && totals.openspec === t.openspec, 'operation count mismatch');
+    return records;
+  });
+}
+
+export function summarizeOperations(samples) {
+  if (!samples.length || samples.some((x) => !x.metrics.operations)) return null;
+  const data = new Map();
+  for (const [i, sample] of samples.entries())
+    for (const op of sample.metrics.operations) {
+      const { phase, tool, command } = op,
+        key = [phase, tool, command].join('/');
+      if (!data.has(key))
+        data.set(key, {
+          phase,
+          tool,
+          command,
+          purpose: purposes[tool][command],
+          counts: Array(samples.length).fill(0),
+          times: Array(samples.length).fill(0),
+        });
+      const row = data.get(key);
+      row.counts[i] = op.count;
+      row.times[i] = op.ms;
+    }
+  return [...data.values()]
+    .map(({ counts, times, ...row }) => ({
+      ...row,
+      count: median(counts),
+      ms: median(times),
+      samples: counts.filter(Boolean).length,
+    }))
+    .sort(
+      (a, b) =>
+        phases.indexOf(a.phase) - phases.indexOf(b.phase) ||
+        a.tool.localeCompare(b.tool) ||
+        a.command.localeCompare(b.command),
+    );
+}
 export function sample(plan, id, dir) {
   const [scenario, , , , agent] = cases[id];
   const file = (name) => path.join(dir, name);
@@ -177,6 +244,7 @@ export function sample(plan, id, dir) {
     stage: r.failure?.stage ?? (passed ? 'complete' : 'validation'),
     status: r.finalStatus ?? null,
     metrics: {
+      operations: control.timing ? phaseOperations(span) : null,
       ...control,
       cliMs,
       childMs,
@@ -237,6 +305,7 @@ export function summarize(plan, samples) {
         : null;
     return {
       id,
+      operations: summarizeOperations(successes),
       timing,
       kind: cases[id][4] ? 'codex' : 'fixture',
       failures: group

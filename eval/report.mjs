@@ -1,4 +1,4 @@
-import { dimensions } from './timing.mjs';
+import { dimensions, phases } from './timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { save, groups } from './metrics.mjs';
@@ -43,6 +43,62 @@ function timingTable(rows, baseline) {
     })
     .join('');
 }
+function operationTables(r) {
+  const versions = [
+    ['基线', r.baseline],
+    ['改造前', r.previous],
+    ['本次', r],
+  ].filter(([, v]) => v);
+  const tables = r.rows.map((row, i) => {
+    const records = versions.map(([, v]) => v.rows[i].operations);
+    const key = (x) => [x.phase, x.tool, x.command].join('/');
+    const labels = new Map(records.flatMap((items) => (items ?? []).map((x) => [key(x), x])));
+    if (!labels.size) return '<p>' + esc(row.id) + ' · 命令用途未采集</p>';
+    const headers = [
+      '阶段',
+      '工具',
+      '命令分类',
+      '用途',
+      ...versions.map(([label]) => label + ' 次数 / 累计 ms'),
+    ];
+    const rows = [...labels.values()].sort(
+      (a, b) =>
+        phases.indexOf(a.phase) - phases.indexOf(b.phase) ||
+        a.tool.localeCompare(b.tool) ||
+        a.command.localeCompare(b.command),
+    );
+    const body = rows
+      .map((op) => {
+        const cells = records.map((items) => {
+          if (!items) return '未采集';
+          const item = items.find((x) => key(x) === key(op));
+          return item ? item.count + ' / ' + item.ms : '0 / 0';
+        });
+        return (
+          '<tr>' +
+          [op.phase, op.tool, op.command, op.purpose, ...cells]
+            .map((x) => '<td>' + esc(x) + '</td>')
+            .join('') +
+          '</tr>'
+        );
+      })
+      .join('');
+    return (
+      '<details open><summary>' +
+      esc(row.id) +
+      '</summary><article><table><thead><tr>' +
+      headers.map((x) => '<th>' + esc(x) + '</th>').join('') +
+      '</tr></thead><tbody>' +
+      body +
+      '</tbody></table></article></details>'
+    );
+  });
+  return (
+    '<h2>Git 与 OpenSpec 命令用途</h2><p>按阶段统计直接调用，排除接入和归档重放。每格为成功样本的次数中位数 / 累计耗时中位数（毫秒）。同类命令并行时会重复计时，实际等待请看阶段表的内部并集。other 为未分类操作。</p>' +
+    tables.join('')
+  );
+}
+
 function groupTables(r) {
   const versions = [
     ['基线', r.baseline],
@@ -243,6 +299,7 @@ export function report(dir, r) {
  <p>进程内余量包含模块加载、I/O 及其他开销。进程外余量包括启动和退出。模板字段含预填和重复项。写入仅计四种核心状态文件及遥测游标的原子替换。代理值不能直接折算人时。</p>
  ${timingTable(r.rows, r.baseline)}
  <p>阶段从上一条 CLI 结束计至当前 CLI 返回。内部 Git 和 OpenSpec 已包含在 CLI 耗时内，并集按重叠时段去重。各列独立取中位数，不能直接相加还原全程中位数。外部 Git 和 Node 检查由测试脚本执行。</p>
+ ${operationTables(r)}
  <h2>逐样本核对</h2>${detailed}<small>${esc(r.plan.candidate.digest)} · 评估程序 ${esc(r.plan.harness)}</small></html>`,
   );
 }

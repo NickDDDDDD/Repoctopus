@@ -4,6 +4,7 @@ const cp = require('node:child_process'),
   path = require('node:path');
 if (process.env.RP_EVAL_TRACE && path.basename(process.argv[1] || '') === 'repoctopus.js') {
   const timer = require('./timing.cjs').clock();
+  const recorder = require('./operations.cjs').recorder(timer);
   const count = { git: 0, openspec: 0, strictValidations: 0, stateWrites: 0, cursorWrites: 0 };
   // Count completed atomic replacements. Never store file names, paths or content.
   const fsp = require('node:fs/promises');
@@ -24,7 +25,7 @@ if (process.env.RP_EVAL_TRACE && path.basename(process.argv[1] || '') === 'repoc
       .replace(/\.(cmd|exe)$/, '');
     if (name === 'git') {
       count.git++;
-      return timer.start('git');
+      return recorder.start('git', args ?? []);
     }
     if (
       name === 'openspec' ||
@@ -32,13 +33,15 @@ if (process.env.RP_EVAL_TRACE && path.basename(process.argv[1] || '') === 'repoc
     ) {
       count.openspec++;
       if (args?.includes('validate') && args.includes('--strict')) count.strictValidations++;
-      return timer.start('openspec');
+      const index =
+        name === 'node' ? args.findIndex((x) => /(^|[\\/])openspec\.(js|mjs|cjs)$/.test(x)) : -1;
+      return recorder.start('openspec', args?.slice(index + 1) ?? []);
     }
   }
   const original = cp.ChildProcess.prototype.spawn;
   cp.ChildProcess.prototype.spawn = function (options) {
-    const finish = observe(options.file, options.args);
-    if (finish) this.once('exit', finish);
+    const finish = observe(options.file, options.args?.slice(1));
+    if (finish) this.once('exit', finish).once('close', finish);
     return original.call(this, options);
   };
   const sync = cp.spawnSync;
@@ -56,6 +59,7 @@ if (process.env.RP_EVAL_TRACE && path.basename(process.argv[1] || '') === 'repoc
       process.env.RP_EVAL_TRACE,
       JSON.stringify({
         command: process.argv[3],
+        operations: recorder.operations.map((x) => ({ ...x, ms: Math.round(x.ms) })),
         ...count,
         processMs: Math.round(performance.now()),
         ...timer.read(),

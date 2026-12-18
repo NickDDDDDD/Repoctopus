@@ -13,6 +13,7 @@ function clock(now = () => performance.now()) {
       return () => {
         const end = now();
         for (const t of timers) if (--t.active === 0) t.ms += end - t.start;
+        return end - since;
       };
     },
     read() {

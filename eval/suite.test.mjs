@@ -1,4 +1,5 @@
 import { friction } from './controls.mjs';
+import { classify, recorder } from './operations.cjs';
 import { clock } from './timing.cjs';
 import { pairedJobs, phaseTimes } from './timing.mjs';
 import test from 'node:test';
@@ -9,6 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
+  phaseOperations,
+  summarizeOperations,
   compare,
   cost,
   score,
@@ -140,6 +143,7 @@ test('verify reloads input files, rejects forged results, stale packages and mis
   const html = fs.readFileSync(path.join(dir, 'report.html'), 'utf8');
   assert(!html.includes('<script>'));
   assert.match(html, /<th>Verify<\/th><td>12<\/td><td>10<\/td>/);
+  assert.match(html, /命令用途未采集/);
   assert.equal(data.rows[0].timing.at(-1).childMs, 36);
   save(path.join(dir, 'receipt.json'), {
     reportHash: hash(data),
@@ -311,4 +315,102 @@ test('friction includes rejected submissions, excludes replay and distinguishes 
   });
   assert.equal(friction([rejected]).templateFields, null);
   assert.deepEqual(friction([]), {});
+});
+
+test('operation labels are bounded and never include branch names, paths or credentials', () => {
+  const secret = 'private-repo';
+  assert.equal(
+    classify('git', [
+      '-C',
+      secret,
+      '-c',
+      'url=' + secret,
+      '--no-optional-locks',
+      'ls-files',
+      '-v',
+      '--',
+      secret,
+    ]),
+    'ls-files -v',
+  );
+  assert.equal(classify('git', ['diff', '--', '--numstat']), 'diff');
+  assert.equal(classify('git', ['remote', 'get-url', secret]), 'remote get-url');
+  assert.equal(
+    classify('openspec', ['validate', secret, '--type', 'spec', '--strict']),
+    'validate spec',
+  );
+  assert.equal(classify('openspec', ['instructions', secret]), 'other');
+  assert.equal(
+    classify('openspec', ['instructions', 'proposal', '--change', secret]),
+    'instructions proposal',
+  );
+  for (const command of [secret, 'constructor', '__proto__', 'toString', 'remote get-url'])
+    assert.equal(classify('git', [command]), 'other');
+});
+
+test('parallel child costs are cumulative per operation, while the wall clock uses a union', () => {
+  let now = 0;
+  const timer = clock(() => now);
+  const log = recorder(timer);
+  const a = log.start('git', ['status', '--', 'private-file']);
+  now = 3;
+  const b = log.start('git', ['status']);
+  now = 5;
+  a();
+  a();
+  now = 9;
+  b();
+  assert.deepEqual(log.operations, [{ tool: 'git', command: 'status', count: 2, ms: 11 }]);
+  assert.equal(timer.read().childMs, 9);
+});
+
+test('phase counts reconcile, missing traces differ from zero and sporadic calls include zeroes', () => {
+  const span = Array.from({ length: 6 }, () => ({ git: 0, openspec: 0, operations: [] }));
+  span[3] = {
+    git: 2,
+    openspec: 0,
+    operations: [{ tool: 'git', command: 'status', count: 2, ms: 32 }],
+  };
+  const ops = phaseOperations(span);
+  assert.equal(ops[0].phase, 'Build');
+  const sample = (operations) => ({ metrics: { operations } });
+  const [row] = summarizeOperations([sample(ops), sample([])]);
+  assert.deepEqual([row.count, row.ms, row.samples], [1, 16, 1]);
+  assert.equal(summarizeOperations([sample(ops), sample(null)]), null);
+  assert.equal(phaseOperations(span.slice(1)), null);
+  span[3].git = 3;
+  assert.throws(() => phaseOperations(span), /mismatch/);
+  span[3].operations[0].command = 'not-a-label';
+  assert.throws(() => phaseOperations(span), /unknown operation/);
+});
+
+test('the real preload traces sync and async children without including private values', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-trace-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const cli = path.join(dir, 'repoctopus.js'),
+    trace = path.join(dir, 'trace.jsonl');
+  fs.writeFileSync(path.join(dir, 'openspec.js'), 'process.exitCode=0');
+  fs.writeFileSync(
+    cli,
+    `
+ const cp=require('node:child_process');
+ cp.spawnSync(process.execPath,['openspec.js','instructions','design','--change','never-record-this']);
+ cp.spawn(process.execPath,['openspec.js','validate','never-record-this','--type','change','--strict']);
+ cp.spawnSync('git',['check-ref-format','--branch','never-record-this']);
+ `,
+  );
+  const result = spawnSync(
+    process.execPath,
+    ['--require', path.join(import.meta.dirname, 'trace.cjs'), cli, 'run', 'next'],
+    { cwd: dir, env: { ...process.env, RP_EVAL_TRACE: trace }, encoding: 'utf8' },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const text = fs.readFileSync(trace, 'utf8');
+  assert(!text.includes('never-record-this') && !text.includes('rp-trace-'));
+  const row = JSON.parse(text);
+  assert.deepEqual([row.git, row.openspec, row.strictValidations], [1, 2, 1]);
+  assert.deepEqual(
+    row.operations.map((o) => o.command),
+    ['instructions design', 'validate change', 'check-ref-format'],
+  );
 });
