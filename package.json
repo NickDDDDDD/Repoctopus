@@ -82,7 +82,7 @@
     "measure:desktop": "node scripts/measure-windows-desktop.mjs",
     "spec:validate": "openspec validate --all --strict",
     "pretest": "npm run build",
-    "verify": "npm run typecheck && npm run typecheck:desktop && npm run lint && npm run build && npm test && npm run check:generated && npm run check:brand && npm run check:architecture && npm run check:provenance && npm run check:dashboard-salvage && npm run spec:validate && npm run check:managed-execution-report"
+    "verify": "npm run typecheck && npm run typecheck:desktop && npm run lint && npm run build && npm run test:eval && npm test && npm run check:generated && npm run check:brand && npm run check:architecture && npm run check:provenance && npm run check:dashboard-salvage && npm run spec:validate && npm run check:managed-execution-report"
   },
   "dependencies": {
     "@deepseek-ai/cordis": "4.0.5",
