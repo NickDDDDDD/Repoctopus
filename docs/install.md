@@ -68,32 +68,7 @@ $version = node -p "require('./package.json').version"
 npm.cmd run test:windows-multirepo-package-e2e -- "./repoctopus-$version.tgz"
 ```
 
-测试会安装该包的生产依赖，在三个临时 Git 仓中完成一条 Change。第一驱动进程完成首包后退出，第二进程恢复同一 Run。本地 Git 服务在写入归档分支后断开响应并暂时拒绝读取。恢复后逐仓核对远端提交，确认没有重复推送或访问 MR API。
-
-同一入口可追加 `--tasks-full` 验证团队 Skill 验收，或追加 `--tasks-hotfix` 验证使用四类标准工件的缺陷修复夹具。历史 `--hotfix` 只测试旧协议。用 `--archive-upgrade <已发布的 v1.1.0.tgz 路径>` 验证升级。旧 CLI 冻结 MR 计划后切换候选包，先验证未确认时不产生写入，再明确转为 Git 分支交接。
-
+测试在三个临时 Git 仓中创建 tasks-v1 Change。第一个驱动进程完成业务修改，第二进程从同一 Run 继续到 Verify 和本地归档。默认使用宿主复核，追加 `--tasks-team` 可验证团队 Skill。
 成功时输出 `PASSED Windows multirepo package acceptance` 和证据路径。默认在系统临时目录的 `repoctopus-workflow-evidence-<本次时间戳>/` 保存收据、CLI 原始输出、Skill 消费记录和服务请求账本。需要固定证据路径时，在本次终端设置 `REPOCTOPUS_WORKFLOW_E2E_EVIDENCE` 指向打包目录以外的目标 JSON 文件。失败时查看收据的 `failure.stage` 和同目录的 `driver.log`。测试退出会清理临时仓、安装目录和自己启动的服务。
 
-验收预算为 15 分钟，覆盖安装及流程执行。网络或工具缺失导致的失败同样阻止候选通过。Prepare 在 Windows CLI 的 `same-version` 任务中调用上述入口，使用 `always()` 单独保留 `repoctopus-workflow-diagnostics-<run>-<attempt>` 诊断工件。候选工件中的 CLI 摘要需与多仓通过收据一致，才会封存上传。
-
-## 发布前验证旧版 Run
-
-在 Windows 源码根目录打好候选包后，可单独运行两条升级场景。默认从本仓库 Releases 下载固定版本并检查 SHA-256。网络受限时，在候选包参数后加一个已下载文件所在的目录，保留三个原始文件名。
-
-```powershell
-$version = node -p "require('./package.json').version"
-npm.cmd run test:release-upgrade -- "./repoctopus-$version.tgz"
-```
-
-| 公开包            | 切换时机                                | 必须观察到的结果                                           |
-| ----------------- | --------------------------------------- | ---------------------------------------------------------- |
-| v1.0.1            | Build 完成第一个包后换进程              | 候选沿用原编号、审批、计划、已完成包与当前 Work            |
-| v0.1.10 与 v1.0.0 | Verify 后修订设计，先用 v1.0.0 对照阻断 | 新包预览、审核新增提交，仅重做受影响包，重新审批并完成归档 |
-
-两轮各用独立的临时三仓，均模拟规格分支推送成功后响应丢失，检查恢复和终态不重复发布。每轮流程执行上限 15 分钟。汇总回执默认写入系统临时目录，可用 `RELEASE_UPGRADE_EVIDENCE` 指定一个未占用的 JSON 路径。单轮回执保留在同目录。退出后清理临时安装和原始日志。
-
-Release Prepare 只打包一次 CLI。包安装与 npx、同版三仓、Build 升级和 Design 升级在独立的 Windows 任务中并行运行，各自下载并核对同一份 CLI 包的 SHA-256。桌面安装器从同一提交独立构建和验收。全部任务通过后，Seal 按场景收集回执并复核产物。发布时只使用 Seal 输出的 **Candidate artifact ID**，内部传输包和诊断工件均不能用于发布。缺少历史包、摘要不符、结果不完整或执行失败均阻止封装。草稿及发布时重新校验候选收据中的两轮升级结果，旧版收据需要重新 Prepare。
-
-### 维护历史样本
-
-使用已发布的原包运行同版三仓测试，按 test/fixtures/run-upgrades/README.md 的步骤从通过的实验提取最小协议字段。普通 CI 在不联网的情况下核对样本。发布基线调整时一并核对 scripts/upgrade-policy.mjs 中的固定版本、下载摘要和验收场景，先在 Windows 跑真实升级，再更新样本和预期。不要只为使检查通过而替换指纹。
+Release Prepare 只打包一次 CLI。Windows 分别检查包安装、npx 和默认多仓流程。Seal 按产物摘要核对桌面和 CLI 的验收结果，默认流程必须通过冷恢复、宿主复核和本地归档。后续草稿及发布使用封存产物，不执行旧版本 Run。

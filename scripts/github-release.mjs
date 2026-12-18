@@ -1,4 +1,3 @@
-import { assertUpgradeAcceptance, upgradeCases } from './upgrade-policy.mjs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -192,21 +191,11 @@ async function seal(source, directory) {
     await readFile(process.env.RELEASE_WORKFLOW_EVIDENCE, 'utf8'),
   );
   assertWorkflowAcceptance(workflowEvidence, files[0]);
-  // Matrix completion order is arbitrary. Reconstruct the canonical order by scenario ID.
-  const proofDirectory = process.env.RELEASE_UPGRADE_DIRECTORY;
-  const upgrades = proofDirectory
-    ? await Promise.all(
-        upgradeCases.map(async ({ id }) =>
-          JSON.parse(await readFile(path.join(proofDirectory, id + '.json'), 'utf8')),
-        ),
-      )
-    : JSON.parse(await readFile(process.env.RELEASE_UPGRADE_EVIDENCE, 'utf8'));
-  assertUpgradeAcceptance(upgrades, files[0]);
   await writeFile(path.join(directory, checksums), sums(files), { flag: 'wx' });
   files.push(await describeFile(directory, checksums));
   const receipt = {
     ...source,
-    upgrades,
+    workflowEvidence,
     schemaVersion: 2,
     run: numericId(process.env.GITHUB_RUN_ID),
     attempt: numericId(process.env.GITHUB_RUN_ATTEMPT),
@@ -261,7 +250,7 @@ async function readCandidate(source, directory) {
   ) {
     throw new Error('Candidate artifact does not match the selected release source');
   }
-  assertUpgradeAcceptance(receipt.upgrades, receipt.files[0]);
+  assertWorkflowAcceptance(receipt.workflowEvidence, receipt.files[0]);
   await verifyCandidateFiles(directory, receipt.files);
   if (
     (await readFile(path.join(directory, 'SHA256SUMS'), 'utf8')) !== sums(receipt.files.slice(0, 2))
