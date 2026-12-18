@@ -1,3 +1,4 @@
+import { dimensions } from './timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { save } from './metrics.mjs';
@@ -6,6 +7,42 @@ const esc = (x) =>
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+function timingTable(rows, baseline) {
+  const headers = [
+    '阶段',
+    '总耗时',
+    'CLI',
+    '内部 Git',
+    '内部 OpenSpec',
+    '内部并集',
+    '外部 Git',
+    'Node 检查',
+    '间隔',
+    'Git 次数',
+    'OpenSpec 次数',
+  ];
+  return rows
+    .map((row, index) => {
+      if (!row.timing) return '';
+      const body = row.timing.map((step, i) => {
+        const before = baseline?.rows[index].timing?.[i];
+        const cells = dimensions.map(
+          (k) => '<td>' + (baseline ? esc(before?.[k]) + ' → ' : '') + esc(step[k]) + '</td>',
+        );
+        return '<tr><th>' + esc(step.phase) + '</th>' + cells.join('') + '</tr>';
+      });
+      return (
+        '<h2>' +
+        esc(row.id) +
+        ' · 阶段中位数（ms）</h2><article><table><thead><tr>' +
+        headers.map((h) => '<th>' + h + '</th>').join('') +
+        '</tr></thead><tbody>' +
+        body.join('') +
+        '</tbody></table></article>'
+      );
+    })
+    .join('');
+}
 export function report(dir, r) {
   save(path.join(dir, 'report.json'), r);
   const keys = [
@@ -137,6 +174,9 @@ export function report(dir, r) {
         esc(s.leaf) +
         ' · ' +
         esc(s.status ?? s.stage) +
+        ' · ' +
+        esc(s.metrics.wallMs) +
+        ' ms' +
         ' · 观测到的 Token ' +
         esc(s.metrics.observedTokens) +
         '</summary><p>' +
@@ -158,6 +198,8 @@ export function report(dir, r) {
  ${comparisons}<article><table><thead><tr>${header.map((x) => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></article>
  <aside>${fails.join('<br>')}</aside><p>每项取成功样本中位数。破折号表示未测。新流程统计启动至首次本地归档的 CLI 及直接子进程。失败调用包括预期的拒绝。模型受控交互和脚本分开，夹具 Token 不计入用量。</p>
  <p>Pass@k 表示至少成功一次，Pass^k 表示全部成功。耗时和 Token 使用 10% 变化阈值。少量样本仅供定位问题，不能证明因果。</p>
+ ${timingTable(r.rows, r.baseline)}
+ <p>阶段从上一条 CLI 结束计至当前 CLI 返回。内部 Git 和 OpenSpec 已包含在 CLI 耗时内，并集按重叠时段去重。各列独立取中位数，不能直接相加还原全程中位数。外部 Git 和 Node 检查由测试脚本执行。</p>
  <h2>逐样本核对</h2>${detailed}<small>${esc(r.plan.candidate.digest)} · 评估程序 ${esc(r.plan.harness)}</small></html>`,
   );
 }

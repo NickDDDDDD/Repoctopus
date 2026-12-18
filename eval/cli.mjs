@@ -1,3 +1,4 @@
+import { pairedJobs } from './timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -68,9 +69,16 @@ function verify(dir) {
   assert.equal(receipt.verdict, r.passed ? 'passed' : 'failed');
   return r;
 }
-async function execute() {
+function prepare(pkg, paired) {
   const ids = o.cases?.split(',') ?? ['default', 'team', 'unpublished', 'offline'];
-  const file = path.resolve(o.package);
+  if (paired) {
+    assert(
+      !o.model && !o.prices && ids.every((id) => Object.hasOwn(cases, id) && !cases[id][4]),
+      'bench only supports fixed fixtures',
+    );
+    assert(Number(o.count ?? 4) >= 2, 'bench needs multiple rounds');
+  }
+  const file = path.resolve(pkg);
   const model = ids.some((id) => cases[id]?.[4]) ? o.model : null;
   if (model !== null)
     assert(model && /^[a-zA-Z0-9._-]+$/.test(model), 'Model cases require explicit --model');
@@ -94,67 +102,113 @@ async function execute() {
   const plan = {
     prices: prices ? { input: prices.input, cached: prices.cached, output: prices.output } : null,
     ids,
-    count: Number(o.count ?? 1),
+    count: Number(o.count ?? (paired ? 4 : 1)),
     candidate,
     model,
     environment,
     harness: harness(),
   };
   const jobs = matrix(plan);
-  const out = output();
-  save(path.join(out, 'plan.json'), plan);
-  for (const { id, leaf } of jobs) {
-    const dir = path.join(out, leaf);
-    fs.mkdirSync(dir);
-    const [scenario, mode, , , agent] = cases[id];
-    const env = {
-      ...process.env,
-      REPOCTOPUS_WORKFLOW_E2E_EVIDENCE: path.join(dir, 'receipt.json'),
-      REPOCTOPUS_WORKFLOW_E2E_ARCHIVE: mode,
-      NODE_OPTIONS:
-        '--require="' + path.join(import.meta.dirname, 'trace.cjs').replaceAll('\\', '/') + '"',
-      RP_EVAL_TRACE: path.join(dir, 'trace.jsonl'),
-    };
-    for (const k of [
-      'REPOCTOPUS_EVAL_SUBJECT',
-      'REPOCTOPUS_WORKFLOW_E2E_DRIFT',
-      'REPOCTOPUS_EXTERNAL_ARCHIVE',
-      'FIXTURE_COLLECTOR',
-      'FIXTURE_HEADER',
-      'RP_EVAL_MODEL',
-    ])
-      delete env[k];
-    if (agent) {
-      env.REPOCTOPUS_EVAL_SUBJECT = agent;
-      env.RP_EVAL_MODEL = model;
-    }
-    console.log(new Date().toISOString(), leaf);
-    const r = await launch(
-      process.execPath,
-      ['scripts/windows-multirepo-package-e2e.mjs', file, '--' + scenario],
-      { env, cwd: root, encoding: 'utf8', windowsHide: true },
-    );
-    fs.writeFileSync(
-      path.join(dir, 'result.log'),
-      (r.stdout ?? '') + (r.stderr ?? '') + (r.error?.message ?? ''),
-    );
-    save(path.join(dir, 'execution.json'), { exit: r.status });
-    console.log(sample(plan, id, dir).passed ? 'passed' : 'failed');
+  return { file, plan, jobs };
+}
+async function runSample({ plan, file, out }, { id, leaf }) {
+  const dir = path.join(out, leaf);
+  fs.mkdirSync(dir);
+  const [scenario, mode, , , agent] = cases[id];
+  const env = {
+    ...process.env,
+    REPOCTOPUS_WORKFLOW_E2E_EVIDENCE: path.join(dir, 'receipt.json'),
+    REPOCTOPUS_WORKFLOW_E2E_ARCHIVE: mode,
+    NODE_OPTIONS:
+      '--require="' + path.join(import.meta.dirname, 'trace.cjs').replaceAll('\\', '/') + '"',
+    RP_EVAL_TRACE: path.join(dir, 'trace.jsonl'),
+  };
+  for (const k of [
+    'REPOCTOPUS_EVAL_SUBJECT',
+    'REPOCTOPUS_WORKFLOW_E2E_DRIFT',
+    'REPOCTOPUS_EXTERNAL_ARCHIVE',
+    'FIXTURE_COLLECTOR',
+    'FIXTURE_HEADER',
+    'RP_EVAL_MODEL',
+  ])
+    delete env[k];
+  if (agent) {
+    const { model } = plan;
+    env.REPOCTOPUS_EVAL_SUBJECT = agent;
+    env.RP_EVAL_MODEL = model;
   }
+  console.log(new Date().toISOString(), leaf);
+  const r = await launch(
+    process.execPath,
+    ['scripts/windows-multirepo-package-e2e.mjs', file, '--' + scenario],
+    { env, cwd: root, encoding: 'utf8', windowsHide: true },
+  );
+  fs.writeFileSync(
+    path.join(dir, 'result.log'),
+    (r.stdout ?? '') + (r.stderr ?? '') + (r.error?.message ?? ''),
+  );
+  save(path.join(dir, 'execution.json'), { exit: r.status });
+  console.log(sample(plan, id, dir).passed ? 'passed' : 'failed');
+}
+function finish({ plan, file, out }) {
   assert.equal(plan.harness, harness(), 'harness changed during experiment');
-  assert.equal(candidate.digest, digest(file));
+  assert.equal(plan.candidate.digest, digest(file));
   const r = collect(plan, out);
   report(out, r);
   save(path.join(out, 'receipt.json'), {
     verdict: r.passed ? 'passed' : 'failed',
     reportHash: hash(r),
   });
-  if (!verify(out).passed) process.exitCode = 1;
+  const checked = verify(out);
+  if (!checked.passed) process.exitCode = 1;
+  return checked;
+}
+function compareReports(b, r, out) {
+  const comparison = compare(b, r);
+  report(out, {
+    ...r,
+    baseline: { ...b.plan.candidate, reportHash: hash(b), rows: b.rows },
+    comparison,
+  });
+  console.table(comparison.map(({ id, verdict }) => ({ id, verdict })));
+  if (!r.passed || comparison.some((c) => c.verdict === '质量退化')) process.exitCode = 1;
 }
 switch (command) {
-  case 'run':
-    await execute();
+  case 'run': {
+    assert(!o.baseline, 'use bench for paired runs');
+    const run = { ...prepare(o.package, false), out: output() };
+    save(path.join(run.out, 'plan.json'), run.plan);
+    for (const job of run.jobs) await runSample(run, job);
+    finish(run);
     break;
+  }
+  case 'bench': {
+    const experiments = {
+      baseline: prepare(o.baseline, true),
+      candidate: prepare(o.package, true),
+    };
+    const out = output();
+    for (const [side, run] of Object.entries(experiments)) {
+      run.out = path.join(out, side);
+      fs.mkdirSync(run.out);
+      save(path.join(run.out, 'plan.json'), run.plan);
+    }
+    const { jobs, plan } = experiments.baseline;
+    const schedule = pairedJobs(jobs, plan.ids.length);
+    save(path.join(out, 'schedule.json'), schedule);
+    for (const job of schedule) {
+      console.log(job.side);
+      await runSample(experiments[job.side], job);
+    }
+    const baseline = finish(experiments.baseline),
+      candidate = finish(experiments.candidate);
+    compareReports(baseline, candidate, out);
+    for (const r of [baseline, candidate])
+      for (const sample of r.samples)
+        if (sample.passed)
+          assert(sample.metrics.timing, 'Incomplete phase timing for ' + sample.leaf);
+    break;
+  }
   case 'verify': {
     const r = verify(o.run);
     assert.equal(r.plan.harness, harness(), 'different harness');
@@ -167,14 +221,7 @@ switch (command) {
     const b = verify(o.baseline),
       r = verify(o.run);
     assert.equal(r.plan.harness, harness(), 'different harness');
-    const comparison = compare(b, r);
-    report(output(), {
-      ...r,
-      baseline: { ...b.plan.candidate, reportHash: hash(b), rows: b.rows },
-      comparison,
-    });
-    console.table(comparison.map(({ id, verdict }) => ({ id, verdict })));
-    if (!r.passed || comparison.some((c) => c.verdict === '质量退化')) process.exitCode = 1;
+    compareReports(b, r, output());
     break;
   }
   case 'list':
@@ -192,6 +239,6 @@ switch (command) {
     break;
   default:
     throw Error(
-      'npm run eval -- list | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
+      'npm run eval -- list | bench --baseline tgz --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
     );
 }

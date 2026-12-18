@@ -1,3 +1,4 @@
+import { phaseTimes } from './timing.mjs';
 import fs from 'node:fs';
 // Re-read driver observations. A green top-level receipt alone is insufficient.
 export function controls({ id, ok, raw, file, m, trace, grade, r }) {
@@ -11,7 +12,8 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
           .filter(Boolean)
           .map((x) => JSON.parse(x))
       : [];
-  const cli = rows('commands.jsonl').filter((x) => /[\\/]repoctopus\.js$/.test(x.argv[0]));
+  const commands = rows('commands.jsonl');
+  const cli = commands.filter((x) => /[\\/]repoctopus\.js$/.test(x.argv[0]));
   const run = cli.filter((x) => x.argv[1] === 'run');
   const sum = (k) => (trace.length ? trace.reduce((total, t) => total + t[k], 0) : null);
   if (ok) {
@@ -56,6 +58,7 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
     .map((x) => json('subject-' + x + '.json'))
     .filter(Boolean);
   return {
+    timing: m ? phaseTimes(commands, trace) : null,
     usage: modelCalls.length
       ? {
           input: modelCalls.reduce((n, x) => n + x.usage.input_tokens, 0),

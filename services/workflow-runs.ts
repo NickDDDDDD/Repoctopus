@@ -25,11 +25,7 @@ import {
   WorkflowRunCoordinator,
   WorkspaceBindingConflictError,
 } from '../domains/runtime/workflow-runs.js';
-import type {
-  ResumeView,
-  RunStatusView,
-  RuntimeResult,
-} from '../domains/runtime/types.js';
+import type { ResumeView, RunStatusView, RuntimeResult } from '../domains/runtime/types.js';
 import type { WorkflowPackage } from '../domains/workflow-contract/types.js';
 import {
   sameSkillUsageSnapshot,
@@ -250,6 +246,13 @@ class BuildConfigureObservationError extends Error {
     message: string,
   ) {
     super(message);
+  }
+}
+
+// Leave the guarded commit before applying a Shape revision or returning a retry.
+class VerifyPlanningConflict extends Error {
+  constructor(readonly observation: PlanningAuthorityObservation) {
+    super(observation.reason);
   }
 }
 
@@ -1379,7 +1382,7 @@ export class WorkflowRuns extends Service {
             })
           ).value
         : (
-            await this.settleVerify({ runId }, undefined, undefined, {
+            await this.settleVerify({ runId }, undefined, {
               receiptId: execution!.receiptId!,
               revision: lifecycle.revision,
             })
@@ -1534,21 +1537,11 @@ export class WorkflowRuns extends Service {
       )
         throw new Error('Missing or changed Shape workspace');
       assertCandidateHeads(lifecycle.scope, lifecycle.candidate, observed);
-      if (checkPlanning && !lifecycle.specificationClosure)
-        await this.assertTaskFiles(state, observed, current);
     }
     if (checkPlanning) {
       const planning = await this.observeChangePlanning(state, lifecycle, signal);
-      if (planning.status === 'unavailable') {
-        throw Object.assign(
-          new Error('Planning authority is unavailable during protected acceptance'),
-          {
-            code: 'runtime.planning-observation-unavailable',
-          },
-        );
-      }
-      if (planning.status !== 'authorized')
-        throw new Error('Evidence planning authority changed during protected acceptance');
+      if (planning.status !== 'authorized') throw new VerifyPlanningConflict(planning);
+      if (!lifecycle.specificationClosure) await this.assertTaskFiles(state, observed, current);
     }
   }
 
@@ -1623,11 +1616,19 @@ export class WorkflowRuns extends Service {
     if (lifecycle.protocol !== 'tasks-v1')
       throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
     const planning = await this.observeChangePlanning(state, lifecycle, signal);
+    return this.handleVerifyPlanning(runId, lifecycle.revision, planning);
+  }
+
+  private async handleVerifyPlanning(
+    runId: string,
+    revision: number,
+    planning: PlanningAuthorityObservation,
+  ) {
     if (planning.status === 'unavailable') return this.planningObservationUnavailable(runId);
     if (planning.status === 'invalid')
       return this.coordinator.acceptChangeObservation(runId, {
         kind: 'shape-revision',
-        expectedRevision: lifecycle.revision,
+        expectedRevision: revision,
         reason: planning.reason,
       });
     return null;
@@ -1648,8 +1649,6 @@ export class WorkflowRuns extends Service {
       throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
     await this.coordinator.recoverChangeLifecycleDefinition(runId);
     await this.ctx.workExecutionAuthority.reconcileCurrentCheckpoint(runId);
-    const evidenceRecovery = await this.recoverEvidenceWorkspace(runId, signal);
-    if (evidenceRecovery) return evidenceRecovery;
     const preflight = await this.ctx.runStore.loadRun(runId);
     if (preflight.reconciliationRequired) {
       return {
@@ -1684,10 +1683,7 @@ export class WorkflowRuns extends Service {
           preflight.workExecution.hostOutcome?.status === 'failed' &&
           preflight.workExecution.actionOutcome?.status === 'failed'))
     ) {
-      const verified = await this.settleVerify({ runId }, signal, {
-        stateVersion: preflight.stateVersion,
-        observed: evidenceRecovery,
-      });
+      const verified = await this.settleVerify({ runId }, signal);
       const continuation =
         verified.value.run.continuation ?? (await this.ctx.workExecutionAuthority.recovery(runId));
       if (!verified.value.run.continuation)
@@ -1700,6 +1696,8 @@ export class WorkflowRuns extends Service {
             : await this.coordinator.status(runId),
       };
     }
+    const evidenceRecovery = await this.recoverEvidenceWorkspace(runId, signal);
+    if (evidenceRecovery) return evidenceRecovery;
     const operation = this.operations.run<RuntimeResult<RunStatusView>>(
       { cancellable: false, signal },
       async () => {
@@ -1783,36 +1781,28 @@ export class WorkflowRuns extends Service {
     return this.settleVerify(input, signal);
   }
 
-  // next already observed these checkouts. Reuse only this pull's observation,
-  // never a previous process's view, and re-observe after a concurrent transition.
   private settleVerify(
     input: VerifyChangeRunInput,
     signal?: AbortSignal,
-    preflight?: { stateVersion: number; observed: RuntimeResult<ResumeView> | null },
     recovery?: { receiptId: string; revision: number },
   ): Promise<RuntimeResult<VerifyChangeRunResult>> {
     return this.operations.run({ cancellable: false, signal }, async () => {
-      const observed = preflight
-        ? preflight.observed
-        : await this.recoverEvidenceWorkspace(input.runId, signal);
-      if (
-        observed &&
-        (observed.value.state.reconciliationRequired ||
-          observed.value.continuation?.continuation === 'reobserve' ||
-          observed.value.changeLifecycle?.phase !== 'verify' ||
-          observed.diagnostics.some((entry) => entry.code === 'change.evidence-inputs-refreshed'))
-      ) {
-        return {
-          value: {
-            attemptId: input.attemptId ?? '',
-            bundleId: null,
-            gate: 'blocked' as const,
-            run: observed.value,
-          },
-          diagnostics: observed.diagnostics,
-        };
-      }
       const state = await this.ctx.runStore.loadRun(input.runId);
+      const blocked = (result: RuntimeResult<RunStatusView>) => ({
+        value: {
+          attemptId: input.attemptId ?? '',
+          bundleId: null,
+          gate: 'blocked' as const,
+          run: result.value,
+        },
+        diagnostics: result.diagnostics,
+      });
+      // Successful reviews check the live plan inside the final guarded write.
+      // Failed reviews can enter rework without that write, so still check here.
+      if (state.workExecution?.actionOutcome?.status !== 'succeeded') {
+        const observed = await this.recoverEvidenceWorkspace(input.runId, signal);
+        if (observed) return blocked(observed);
+      }
       const lifecycle = state.changeLifecycle;
       if (!lifecycle) throw new Error(`Run is not a Change Run: ${input.runId}`);
       if (
@@ -1940,34 +1930,45 @@ export class WorkflowRuns extends Service {
           { artifactType: 'verification-report', mediaType: 'application/json', redacted: true },
         );
         const id = 'review-' + report.sha256;
-        const accepted = await this.coordinator.acceptChangeObservation(
-          input.runId,
-          {
-            kind: 'tasks-reviewed',
-            expectedRevision: current.revision,
-            workId: work.workId,
-            inputDigest: verification.digest,
-            review: { id, report },
-          },
-          {
-            reobserve: async (latest) => {
-              if (
-                latest.workExecution?.receiptId !== execution.receiptId ||
-                latest.changeLifecycle?.verificationInput?.digest !== verification.digest ||
-                latest.workExecution?.status !== 'validated' ||
-                latest.workExecution.validatorId !== work.validatorProfile.id ||
-                canonicalJson(latest.workExecution.hostOutcome?.result) !== canonicalJson(review)
-              )
-                throw new Error('Verify review changed before acceptance');
-              await this.assertReviewPolicy(latest, verification);
-              await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
+        try {
+          const accepted = await this.coordinator.acceptChangeObservation(
+            input.runId,
+            {
+              kind: 'tasks-reviewed',
+              expectedRevision: current.revision,
+              workId: work.workId,
+              inputDigest: verification.digest,
+              review: { id, report },
             },
-          },
-        );
-        return {
-          value: { attemptId: id, bundleId: null, gate: 'satisfied', run: accepted.value },
-          diagnostics: accepted.diagnostics,
-        };
+            {
+              reobserve: async (latest) => {
+                if (
+                  latest.workExecution?.receiptId !== execution.receiptId ||
+                  latest.changeLifecycle?.verificationInput?.digest !== verification.digest ||
+                  latest.workExecution?.status !== 'validated' ||
+                  latest.workExecution.validatorId !== work.validatorProfile.id ||
+                  canonicalJson(latest.workExecution.hostOutcome?.result) !== canonicalJson(review)
+                )
+                  throw new Error('Verify review changed before acceptance');
+                await this.assertReviewPolicy(latest, verification);
+                await this.assertEvidenceWorkspaceAuthorityCurrent(latest, signal);
+              },
+            },
+          );
+          return {
+            value: { attemptId: id, bundleId: null, gate: 'satisfied', run: accepted.value },
+            diagnostics: accepted.diagnostics,
+          };
+        } catch (error) {
+          if (!(error instanceof VerifyPlanningConflict)) throw error;
+          const result = await this.handleVerifyPlanning(
+            input.runId,
+            current.revision,
+            error.observation,
+          );
+          if (!result) throw error;
+          return blocked(result);
+        }
       }
       throw new Error('A tasks-v1 review is required');
     });

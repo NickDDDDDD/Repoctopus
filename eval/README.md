@@ -72,7 +72,30 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 
 自主模式把同一个小需求直接交给安装 Skill 的 Codex，要求在临时本地仓完成分页配置、验收和归档。只使用 workspace-write 沙箱，独立读取 Git、Run 和归档结果。账号或沙箱阻塞时保留失败结果，不降级成脚本通过。此模式的 skill.json 和 answer.txt 单独报告。
 
-### 判断一次优化是否有效
+### 两个版本的性能对比
+
+对固定脚本优先用 `bench`。下面只测团队和默认流程，两版各跑四轮，共 16 个串行样本。命令不启动模型，传入模型场景、`--model` 或 `--prices` 会在启动前报错。
+
+```powershell
+npm.cmd run eval -- bench --baseline $baseline --package $new --cases team,default --out "$lab/paired"
+npm.cmd run eval -- verify --package $baseline --run "$lab/paired/baseline"
+npm.cmd run eval -- verify --package $new --run "$lab/paired/candidate"
+Start-Process "$lab/paired/report.html"
+```
+
+默认跑四轮，`--count` 可选 2 至 20，建议使用偶数。不指定 `--cases` 时包含 default、team、unpublished 和 offline。每个场景依次运行两版，奇数轮先跑基线，偶数轮先跑候选。顺序见 `schedule.json`。两版各有完整的原始记录和报告，根目录的 `report.html` 和 `report.json` 给出对比。
+
+报告中按以下方式读数。
+
+- 每个阶段从上一条 CLI 返回算到当前 CLI 返回。Start 从启动命令开始。排除创建测试仓库、项目接入与重复归档。
+- 每个样本的阶段总耗时等于 CLI、脚本执行的外部 Git、Node 检查和命令间隔之和。外部 Git 包括对本机测试远端的推送。
+- CLI 内部的 Git 与 OpenSpec 只统计直接子进程。按进程启动和退出的单调时钟计算各自活跃时间。内部并集对两类子进程重叠区间去重，已包含在 CLI 耗时中。
+- 每一列独立取成功样本的中位数。Total 先按样本求和再取中位数，因此可能与各阶段中位数之和不同。单次明细在 `samples[].metrics.timing`，汇总在 `rows[].timing`。成功样本缺少阶段计时时，`bench` 返回非零。
+- 尽量避免同时运行构建和其他测试。先对照通过率，再同时检查每轮耗时和中位数，留意外部 Git 及 Node 耗时是否也发生偏移。
+
+### 对比已有的单版本结果
+
+已有两个独立实验时可继续使用 `compare`，该命令只分析现有结果。下面补跑基线，再与前面生成的 `current` 结果对比。
 
 ```powershell
 npm.cmd run eval -- run --package $baseline --out "$lab/v130"

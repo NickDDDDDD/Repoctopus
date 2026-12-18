@@ -25,7 +25,7 @@ import { hostStep } from '../app/cli/host-step.js';
 
 import { endLocalRun } from '../domains/runtime/task-recovery.js';
 
-it.each(['end', 'independent', 'repair', 'current-recovery'] as const)(
+it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
   'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (scenario) => {
     const independent = scenario === 'independent';
@@ -227,7 +227,7 @@ it.each(['end', 'independent', 'repair', 'current-recovery'] as const)(
       const evidence = !independent
         ? new EvidenceCoordinator(context, { workspaceRoot: root })
         : null;
-      new SpecificationPlanning(context, { workspaceRoot: root });
+      const planning = new SpecificationPlanning(context, { workspaceRoot: root });
       const service = new WorkflowRuns(context, {
         workspaceRoot: root,
         projectInput: {
@@ -548,6 +548,28 @@ it.each(['end', 'independent', 'repair', 'current-recovery'] as const)(
         result.value.changeLifecycle?.verificationInput?.digest,
       );
       await seedReview('succeeded');
+      const observe = vi.spyOn(planning, 'observeAuthority');
+      if (scenario === 'drift') {
+        observe.mockRejectedValueOnce(new Error('offline'));
+        const blocked = await service.verifyChange({ runId });
+        expect(blocked.value.run.continuation?.continuation).toBe('reobserve');
+        expect((await store.loadRun(runId)).changeLifecycle?.phase).toBe('verify');
+        observe.mockResolvedValueOnce({
+          status: 'invalid',
+          observationKind: 'semantic',
+          invalidationKind: 'semantic',
+          reason: 'Changed design',
+          reasonCode: 'semantic-drift',
+          planningDigest: digest,
+          evidenceDigests: [],
+          snapshot: null,
+        });
+        const revised = await service.verifyChange({ runId });
+        expect(revised.value.gate).toBe('blocked');
+        expect(revised.value.run.changeLifecycle?.phase).toBe('shape');
+        expect(observe).toHaveBeenCalledTimes(2);
+        return;
+      }
       const request = { runId, to: 'archive' as const, actor: 'reviewer' };
       const preview = await service.recoverRun(request);
       if (preview.status !== 'preview') throw new Error('Missing approved review');
@@ -558,6 +580,7 @@ it.each(['end', 'independent', 'repair', 'current-recovery'] as const)(
         reason: 'Use the approved review',
       });
       expect(accepted).toMatchObject({ status: 'applied', phase: 'archive' });
+      expect(observe).toHaveBeenCalledTimes(1);
       const saved = await store.loadRun(runId);
       const report = saved.changeLifecycle?.hostReview;
       if (!report) throw new Error('Expected a host review');

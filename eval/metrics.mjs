@@ -1,3 +1,4 @@
+import { phases, dimensions } from './timing.mjs';
 import assert from 'node:assert/strict';
 import { controls } from './controls.mjs';
 import fs from 'node:fs';
@@ -19,6 +20,8 @@ export function harness() {
     'cli.mjs',
     'subject.mjs',
     'trace.cjs',
+    'timing.cjs',
+    'timing.mjs',
     'report.mjs',
     '../package-lock.json',
     'controls.mjs',
@@ -171,8 +174,27 @@ export function summarize(plan, samples) {
         'lines',
       ].map((k) => [k, median(successes.map((x) => x.metrics[k]))]),
     );
+    const timing =
+      successes.length && successes.every((x) => x.metrics.timing)
+        ? [...phases, 'Total'].map((phase, i) => ({
+            phase,
+            ...Object.fromEntries(
+              dimensions.map((k) => [
+                k,
+                median(
+                  successes.map(({ metrics }) =>
+                    i === phases.length
+                      ? metrics.timing.reduce((sum, t) => sum + t[k], 0)
+                      : metrics.timing[i][k],
+                  ),
+                ),
+              ]),
+            ),
+          }))
+        : null;
     return {
       id,
+      timing,
       kind: cases[id][4] ? 'codex' : 'fixture',
       passed: successes.length,
       n: group.length,

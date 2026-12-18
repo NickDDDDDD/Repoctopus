@@ -1,3 +1,5 @@
+import { clock } from './timing.cjs';
+import { pairedJobs, phaseTimes } from './timing.mjs';
 import test from 'node:test';
 import { archives } from './collector.mjs';
 import assert from 'node:assert/strict';
@@ -97,11 +99,16 @@ test('verify reloads input files, rejects forged results, stale packages and mis
     fs.writeFileSync(path.join(d, file), items.map((x) => JSON.stringify(x)).join('\n') + '\n');
   rows(
     'commands.jsonl',
-    cmds.map((x) => ({ argv: ['bin/repoctopus.js', 'run', x], exit: 0 })),
+    cmds.map((x, i) => ({
+      argv: ['bin/repoctopus.js', 'run', x],
+      exit: 0,
+      startedAt: i * 12,
+      elapsedMs: 10,
+    })),
   );
   rows(
     'trace.jsonl',
-    cmds.map((command) => ({ command, git: 1, openspec: 1 })),
+    cmds.map((command) => ({ command, git: 1, openspec: 1, gitMs: 3, openspecMs: 4, childMs: 6 })),
   );
   const names = ['web-front', 'backend'];
   rows(
@@ -129,7 +136,10 @@ test('verify reloads input files, rejects forged results, stale packages and mis
   save(path.join(d, 'transitions.json'), ['archive.completed']);
   const data = summarize(p, [{ ...sample(p, 'default', d), leaf }]);
   report(dir, data);
-  assert(!fs.readFileSync(path.join(dir, 'report.html'), 'utf8').includes('<script>'));
+  const html = fs.readFileSync(path.join(dir, 'report.html'), 'utf8');
+  assert(!html.includes('<script>'));
+  assert.match(html, /<th>Verify<\/th><td>12<\/td><td>10<\/td>/);
+  assert.equal(data.rows[0].timing.at(-1).childMs, 36);
   save(path.join(dir, 'receipt.json'), {
     reportHash: hash(data),
     verdict: 'passed',
@@ -172,4 +182,93 @@ test('extract archive OTLP data only, including reported zeros', () => {
     archives({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ attributes }] }] }] }),
     [{ run: 'run', event: 'evt', agent: 'codex', tokens: 0, lines: null }],
   );
+});
+
+test('child clocks take the union within and across tools', () => {
+  let ms = 0;
+  const timers = clock(() => ms);
+  const a = timers.start('git');
+  ms = 2;
+  const b = timers.start('git');
+  ms = 5;
+  const c = timers.start('openspec');
+  ms = 8;
+  a();
+  assert.equal(timers.read().gitMs, null);
+  ms = 10;
+  b();
+  ms = 13;
+  c();
+  assert.deepEqual(timers.read(), { gitMs: 10, openspecMs: 8, childMs: 13 });
+});
+test('paired rounds alternate by case, never start a model and reject a single round', () => {
+  const jobs = ['x', 'y', 'x', 'y'].map((id) => ({ id }));
+  assert.deepEqual(
+    pairedJobs(jobs, 2).map((j) => j.side[0] + j.id),
+    ['bx', 'cx', 'by', 'cy', 'cx', 'bx', 'cy', 'by'],
+  );
+  for (const [id, n, msg] of [
+    ['alias', 2, /fixed fixtures/],
+    ['default', 1, /multiple rounds/],
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      ['eval/cli.mjs', 'bench', '--cases', id, '--count', String(n)],
+      { cwd: root, encoding: 'utf8', windowsHide: true },
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, msg);
+  }
+});
+test('phase medians exclude failures, setup and replay and keep external work distinct', () => {
+  const commands = ['init', 'start', 'next', 'decide', 'next', 'next', 'archive', 'archive'];
+  const trace = commands.map((command) => ({
+    command,
+    git: 2,
+    openspec: 1,
+    gitMs: 1,
+    openspecMs: 2,
+    childMs: 2,
+  }));
+  const rows = commands.map((c, i) => ({
+    argv: ['bin/repoctopus.js', 'run', c],
+    startedAt: i * 20,
+    elapsedMs: 10,
+  }));
+  rows.splice(
+    5,
+    0,
+    { argv: ['status'], command: 'git', startedAt: 90, elapsedMs: 4 },
+    { argv: ['-e'], startedAt: 95, elapsedMs: 3 },
+  );
+  const t = phaseTimes(rows, trace);
+  assert.equal(t.length, 6);
+  assert.equal(
+    t.reduce((sum, x) => sum + x.wallMs, 0),
+    110,
+  );
+  assert.deepEqual(t[4], {
+    phase: 'Verify',
+    wallMs: 20,
+    cliMs: 10,
+    externalGitMs: 4,
+    nodeCheckMs: 3,
+    gapMs: 3,
+    git: 2,
+    openspec: 1,
+    gitMs: 1,
+    openspecMs: 2,
+    childMs: 2,
+  });
+  assert.equal(phaseTimes(rows, trace.slice(0, 6)), null);
+  const group = summarize(
+    plan,
+    [10, 30, 600].map((ms) => ({
+      id: 'default',
+      passed: ms < 600,
+      metrics: { timing: t.map((x) => ({ ...x, cliMs: ms })) },
+    })),
+  );
+  assert.equal(group.rows[0].timing[4].cliMs, 20);
+  assert.equal(group.rows[0].timing.at(-1).cliMs, 120);
 });
