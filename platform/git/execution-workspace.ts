@@ -55,29 +55,19 @@ export async function executionCommitPaths(
 ): Promise<string[]> {
   assertObjectId(previousHead);
   assertObjectId(head);
-  const [history, tree] = await Promise.all([
-    readGitRecords(checkoutPath, [
-      'log',
-      '--format=',
-      '--name-only',
-      '--no-renames',
-      '--diff-merges=combined',
-      '--ignore-submodules=none',
-      '-z',
-      `${previousHead}..${head}`,
-      '--',
-    ]),
-    readGitRecords(checkoutPath, [
-      'diff',
-      '--name-only',
-      '--no-renames',
-      '--ignore-submodules=none',
-      '-z',
-      `${previousHead}...${head}`,
-      '--',
-    ]),
+  // Walk the whole range, including reverted paths. Show merge changes
+  // against the first parent without limiting traversal to that parent.
+  const paths = await readGitRecords(checkoutPath, [
+    'log',
+    '--format=',
+    '--name-only',
+    '--no-renames',
+    '--diff-merges=first-parent',
+    '--ignore-submodules=none',
+    '-z',
+    `${previousHead}..${head}`,
+    '--',
   ]);
-  const paths = [...history, ...tree];
   if (paths.some((file) => !file || file.includes('�') || file.includes('\\'))) {
     throw new Error('Cannot safely read all committed Build paths');
   }
@@ -218,6 +208,13 @@ async function git(
   return value || null;
 }
 
+export async function candidateHead(checkoutPath: string): Promise<string> {
+  const head = await git(checkoutPath, ['rev-parse', '--verify', 'HEAD']);
+  if (!head) throw new Error('Missing candidate HEAD');
+  assertObjectId(head);
+  return head;
+}
+
 export async function observeExecutionRepository(root: string) {
   const status = await execute(
     'git',
@@ -252,6 +249,21 @@ export async function observeExecutionRepository(root: string) {
       worktree: worktreeSummary(status.stdout.slice(header[0].length)),
     },
   };
+}
+
+// Isolation selection only needs ownership. Binding later reads the live HEAD,
+// branch and remote identity once, including any changes since selection.
+export async function isLinkedCheckout(checkoutPath: string): Promise<boolean> {
+  const identity = await git(checkoutPath, [
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-dir',
+    '--git-common-dir',
+  ]);
+  const [directory, common, ...extra] = identity?.split(/\r?\n/u) ?? [];
+  if (!directory || !common || extra.length)
+    throw new Error('Cannot resolve Git checkout ownership');
+  return path.resolve(directory).toLowerCase() !== path.resolve(common).toLowerCase();
 }
 
 export async function inspectExecutionCheckout(

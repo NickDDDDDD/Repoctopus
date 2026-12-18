@@ -13,7 +13,7 @@ import {
   hasVisibleIndex,
   isExecutionRevisionAncestor,
   observeExecutionCleanupCommit,
-  readTrackedExecutionInputs,
+  candidateHead,
 } from '../../platform/git/execution-workspace.js';
 import {
   bindExecutionWorkspace,
@@ -61,8 +61,8 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     return isExecutionRevisionAncestor(checkoutPath, ancestor, descendant);
   }
 
-  readTrackedInputs(checkoutPath: string, head: string): Promise<readonly string[]> {
-    return readTrackedExecutionInputs(checkoutPath, head);
+  override candidateHead(checkoutPath: string) {
+    return candidateHead(checkoutPath);
   }
 
   override pendingTaskPaths(checkoutPath: string) {

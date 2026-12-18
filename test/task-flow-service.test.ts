@@ -401,7 +401,14 @@ it.each(['end', 'independent', 'repair', 'drift', 'current-recovery'] as const)(
         service.submitCandidate({ ...candidateReport, expectedRevision: 1 }),
       ).rejects.toThrow(/Stale/);
 
+      const planningReads = vi.spyOn(planning, 'observeAuthority');
+      checkClean.mockClear();
       const result = await service.submitCandidate(candidateReport);
+      expect(planningReads).toHaveBeenCalledTimes(1);
+      expect(checkClean).toHaveBeenCalledTimes(1);
+      expect(mocks.executionWorkspace.commitPaths).not.toHaveBeenCalled();
+      expect(mocks.executionWorkspace.readTrackedInputs).not.toHaveBeenCalled();
+      planningReads.mockRestore();
       expect(result.value.changeLifecycle?.candidate).toEqual(submission.candidate);
       expect(result.value.changeLifecycle?.verificationInput).not.toHaveProperty('evidenceProfile');
       expect(result.value.changeLifecycle).toMatchObject({

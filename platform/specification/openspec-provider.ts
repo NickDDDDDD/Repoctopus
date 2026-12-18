@@ -1,3 +1,4 @@
+import { readOnce, resetTaskReads } from '../../services/task-observation.js';
 import { applyLocalArchive } from './local-archive.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
@@ -423,7 +424,11 @@ export class OpenSpecProvider extends Specification {
     if (workspace !== this.workspace) return this.checkRoot(workspace, signal);
     const active = this.pendingRootChecks.get(signal);
     if (active) return active;
-    const pending = this.checkRoot(workspace, signal).finally(() => {
+    const pending = readOnce(
+      JSON.stringify(['root', workspace, this.specificationRoot]),
+      signal,
+      () => this.checkRoot(workspace, signal),
+    ).finally(() => {
       this.pendingRootChecks.delete(signal);
     });
     this.pendingRootChecks.set(signal, pending);
@@ -484,6 +489,19 @@ export class OpenSpecProvider extends Specification {
   }
 
   private async json<T>(workspace: string, args: string[], signal?: AbortSignal): Promise<T> {
+    if (workspace === this.workspace && ['status', 'instructions', 'show'].includes(args[0]!)) {
+      return readOnce(JSON.stringify([workspace, this.specificationRoot, ...args]), signal, () =>
+        this.executeJson<T>(workspace, args, signal),
+      );
+    }
+    return this.executeJson<T>(workspace, args, signal);
+  }
+
+  private async executeJson<T>(
+    workspace: string,
+    args: string[],
+    signal?: AbortSignal,
+  ): Promise<T> {
     const primaryRoot = workspace === this.workspace;
     if (primaryRoot) await this.assertRoot(workspace, signal);
     const result = await this.process.execute(
@@ -555,7 +573,9 @@ export class OpenSpecProvider extends Specification {
       throw new Error(`OpenSpec change already exists: ${changeId}`);
     }
     const selection = localPreset ? ['--preset', localPreset] : ['--schema', schema];
+    resetTaskReads();
     await this.json(workspace, ['new', 'change', changeId, ...selection], signal);
+    resetTaskReads();
     const planning = await this.planningContextAt(workspace, changeId, signal);
     if (planning.schemaName !== schema) throw new Error(`Expected OpenSpec schema ${schema}`);
     return planning;

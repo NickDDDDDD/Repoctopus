@@ -39,6 +39,12 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
               review?.inspected?.some((x) => x.name === name && x.head === w.after),
           ),
         );
+      if (id === 'upstream') {
+        const moved = rows('upstream.jsonl');
+        grade.upstream = ['workspace', 'web-front', 'backend'].every((name) =>
+          moved.some((x) => x.name === name && x.before && x.after && x.before !== x.after),
+        );
+      }
       grade.review =
         review?.structured?.entries?.length === 2 &&
         review.structured.entries.every((e) => e.status === 'passed' && !!e.reason?.trim());

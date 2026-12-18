@@ -106,12 +106,16 @@ export async function inspectPublishedChangeBranch(input: {
   targetBranch: string;
 }): Promise<ChangeBranchReference> {
   const published = await inspectRemoteChangeBranch(input);
-  const [currentBranch, localOid, worktreeStatus] = await Promise.all([
-    git(input.repositoryPath, ['branch', '--show-current']),
-    git(input.repositoryPath, ['rev-parse', 'HEAD']),
-    git(input.repositoryPath, [
+  // Read the branch, commit and scoped changes from one status. Ignore
+  // upstream ahead/behind counts, which may change after a background fetch.
+  const { stdout } = await execute(
+    'git',
+    [
       'status',
-      '--porcelain=v1',
+      '--porcelain=v2',
+      '--branch',
+      '--no-ahead-behind',
+      '-z',
       '--untracked-files=all',
       ...(input.planningChangeId
         ? [
@@ -122,8 +126,15 @@ export async function inspectPublishedChangeBranch(input: {
             'openspec/changes/' + input.planningChangeId,
           ]
         : []),
-    ]),
-  ]);
+    ],
+    { cwd: input.repositoryPath },
+  );
+  const header = /^# branch\.oid ([^\0]+)\0# branch\.head ([^\0]+)\0(?:# branch\.[^\0]+\0)*/u.exec(
+    stdout,
+  );
+  const currentBranch = header?.[2],
+    localOid = header?.[1];
+  const worktreeStatus = stdout.slice(header?.[0].length ?? 0);
   if (currentBranch !== input.sourceBranch) {
     throw new PlanningWorkspaceError(
       'workspace-branch-mismatch',

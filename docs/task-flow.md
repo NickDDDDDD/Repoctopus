@@ -85,6 +85,14 @@ repoctopus.cmd run archive --run $run --agent-host codex --json
 Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认保留工作区。仅按另行授权执行 Git 交付，核对结果后按仓报告。发布失败时单独恢复 Git 操作。详见[交付与恢复](delivery.md)。
 
 
+## 团队开发中的远端更新
+
+审批后，其他人向目标分支合入提交，或者本机执行 `git fetch` 更新 `origin/main`，可以继续当前 Run。启动时需要目标分支存在，提交 Shape 时要发布当前方案分支。Build、Verify 和本地 Archive 不要求远端主干仍指向启动时的提交。
+
+Runtime 依据本地候选提交和批准的范围验收。若执行 pull、merge、rebase 或切换分支导致本地候选 HEAD 或绑定变化，先核对实际差异，再按当前步骤更新候选或恢复原工作区。无关的草稿可以保留。与候选路径、明确声明的写入范围、受控规范或配置冲突的改动仍需处理。提交历史中新增后又撤销的越界文件也会被识别。
+
+Build 在接收候选前检查本轮提交涉及的路径，包括 Runtime 产物。不会为此枚举所有历史跟踪文件。自动领取 Verify 时复用同一次命令已确认的工作项。另一次命令领取、更新 Run 或提交验收结论时仍检查当前绑定及规划。
+
 ## 超时和重试
 
 ```powershell

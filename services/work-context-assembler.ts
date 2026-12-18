@@ -74,14 +74,14 @@ export class WorkContextAssembler extends Service {
     const planningKinds = input.work.outputContract.artifactKinds.filter(
       (kind) => kind !== 'verification',
     );
-    // Publication consumes a closed Change. Only the Provider protocol is needed,
-    // and an active planning directory may no longer exist.
+    // Review consumes an approved candidate, not the four authoring templates.
+    // Publication can also run after the active planning directory is gone.
     const phaseContext =
-      input.work.kind === 'delivery.publish' &&
-      input.work.phase === 'archive' &&
-      !planningKinds.length
+      !planningKinds.length &&
+      ((input.work.kind === 'evidence.verify' && input.work.phase === 'verify') ||
+        (input.work.kind === 'delivery.publish' && input.work.phase === 'archive'))
         ? createSpecificationPhaseContext({
-            phase: 'archive',
+            phase: input.work.phase,
             provider: this.ctx.specification.identity(),
             artifacts: [],
           })

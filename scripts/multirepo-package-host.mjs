@@ -477,6 +477,38 @@ function startTasks() {
     template: approved.hostStep.resultTemplate,
   });
   subject?.build(approved.hostStep, decision.presentation.messageMarkdown);
+  if (archiveProbe === 'upstream') {
+    // A separate checkout publishes an unrelated commit while our run is in Build.
+    for (const name of names) {
+      const peer = path.join(root, 'peer-' + name);
+      const bare = path.join(root, 'remotes', 'acceptance', name + '.git');
+      const head = git(name, 'rev-parse', 'HEAD');
+      const before = git(name, 'rev-parse', 'origin/main');
+      run('git', ['clone', '--no-local', bare, peer], root);
+      fs.writeFileSync(path.join(peer, 'peer.txt'), 'unrelated change\n');
+      run('git', ['add', 'peer.txt'], peer);
+      run(
+        'git',
+        [
+          '-c',
+          'user.name=Peer',
+          '-c',
+          'user.email=peer@example.invalid',
+          'commit',
+          '--no-gpg-sign',
+          '-m',
+          'peer change',
+        ],
+        peer,
+      );
+      run('git', ['push', 'origin', 'main'], peer);
+      git(name, 'fetch', 'origin', 'main');
+      const after = git(name, 'rev-parse', 'origin/main');
+      assert.notEqual(before, after);
+      assert.equal(git(name, 'rev-parse', 'HEAD'), head);
+      log('upstream.jsonl', { name, before, after });
+    }
+  }
   implementTasks();
 }
 

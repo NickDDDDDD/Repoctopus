@@ -1,3 +1,4 @@
+import { withTaskObservation } from '../../services/task-observation.js';
 import { localRecoveryStore } from '../../plugins/run/file-run-store-provider.js';
 import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/task-recovery.js';
 import { launchDashboard, serveDashboard, shouldOpenDashboard } from './dashboard.js';
@@ -22,7 +23,7 @@ import {
   isProtectedBranch,
   normalizeProtectedBranchPatterns,
 } from '../../domains/delivery/branch-policy.js';
-import { inspectExecutionCheckout } from '../../platform/git/execution-workspace.js';
+import { isLinkedCheckout } from '../../platform/git/execution-workspace.js';
 
 import { parse } from 'yaml';
 import { PRODUCT_VERSION } from '../../platform/product/version.js';
@@ -1080,7 +1081,7 @@ async function isolationSelection(
   if (snapshot.diagnostics.length)
     throw new Error('Resolve repository diagnostics before selecting isolation');
   const checkouts = await Promise.all(
-    snapshot.repositories.map(({ path }) => inspectExecutionCheckout(path)),
+    snapshot.repositories.map(({ path }) => isLinkedCheckout(path)),
   );
   const dirtyRepositoryIds = snapshot.repositories
     .filter((repo) => repo.worktree.dirty)
@@ -1104,7 +1105,7 @@ async function isolationSelection(
     isolationRequested: booleanFlag(parsed, 'isolation-requested'),
     dirtyRepositoryIds,
     otherChanges,
-    linkedCheckout: checkouts.some((checkout) => !!checkout.worktreeId),
+    linkedCheckout: checkouts.some(Boolean),
     protectedSource,
   });
   return { result, dirtyRepositoryIds, otherChanges };
@@ -2042,7 +2043,7 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'evidence resume') return evidenceResume(parsed);
   if (command === 'evidence inspect') return evidenceInspect(parsed);
   if (command === 'evidence clean') return evidenceClean(parsed);
-  if (command === 'run start') return runStart(parsed);
+  if (command === 'run start') return withTaskObservation(() => runStart(parsed));
   if (command === 'run isolation') return runIsolation(parsed);
   if (command === 'run locate') {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
@@ -2091,10 +2092,10 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
     });
   }
   if (command === 'run status') return runStatus(parsed);
-  if (command === 'run next') return runNext(parsed);
+  if (command === 'run next') return withTaskObservation(() => runNext(parsed));
   if (command === 'run verify') return runVerify(parsed);
   if (command === 'run archive') return runArchive(parsed);
-  if (command === 'run decide') return runDecide(parsed);
+  if (command === 'run decide') return withTaskObservation(() => runDecide(parsed));
   if (command === 'run decision') return runDecision(parsed);
   if (command === 'run present') return runDecision(parsed, true);
   if (command === 'run record') return runRecord(parsed);

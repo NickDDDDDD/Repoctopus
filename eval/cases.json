@@ -1,6 +1,7 @@
 {
   "default": ["tasks-default", "direct", "Host review and local archive", 169],
   "team": ["tasks-team", "direct", "Team Verify Skill", 169],
+  "upstream": ["tasks-default", "upstream", "Remote main advances after approval", 169],
   "offline": [
     "tasks-default",
     "offline",

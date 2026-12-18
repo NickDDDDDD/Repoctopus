@@ -72,6 +72,14 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 
 自主模式把同一个小需求直接交给安装 Skill 的 Codex，要求在临时本地仓完成分页配置、验收和归档。只使用 workspace-write 沙箱，独立读取 Git、Run 和归档结果。账号或沙箱阻塞时保留失败结果，不降级成脚本通过。此模式的 skill.json 和 answer.txt 单独报告。
 
+### 远端主干变动回归
+
+`upstream` 在批准后分别用三个独立克隆向本地测试远端的 main 提交无关文件，并在开发工作区 fetch。检查远端引用已推进、本地 HEAD 不变，并继续执行 Build、Verify 和本地归档。模拟同事操作的耗时包含在样本内，单独执行，避免混入日常性能对比。
+
+```powershell
+npm.cmd run eval -- run --package $new --cases upstream --out "$lab/upstream"
+```
+
 ### 两个版本的性能对比
 
 对固定脚本优先用 `bench`。下面只测团队和默认流程，两版各跑四轮，共 16 个串行样本。命令不启动模型，传入模型场景、`--model` 或 `--prices` 会在启动前报错。

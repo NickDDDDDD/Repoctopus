@@ -90,6 +90,29 @@ it('observes source-only commit paths even if a later commit reverts the extra c
       'unrelated.txt',
     ]);
     await expect(executionCommitPaths(root, external, external)).resolves.toEqual([]);
+    // A merge can introduce a new path that was not in either parent's commits.
+    git('switch', '-c', 'peer');
+    await writeFile(path.join(root, 'peer.txt'), 'peer');
+    git('add', 'peer.txt');
+    commit('peer');
+    git('switch', 'main');
+    git(
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=scope@example.invalid',
+      'merge',
+      '--no-ff',
+      '--no-commit',
+      'peer',
+    );
+    await writeFile(path.join(root, 'merge-only.txt'), 'only in merge');
+    git('add', 'merge-only.txt');
+    commit('merge');
+    expect(await executionCommitPaths(root, implementation, git('rev-parse', 'HEAD'))).toEqual([
+      'merge-only.txt',
+      'peer.txt',
+    ]);
   } finally {
     await removeTemporaryDirectory(root);
   }
