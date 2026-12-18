@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { capture, type CapturedOutput } from '../process/capture.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -45,45 +45,40 @@ export class OpenSpecProcess implements SpecificationProcessPort {
     private readonly environment: NodeJS.ProcessEnv = {},
   ) {}
 
-  execute(
+  async execute(
     args: readonly string[],
     options: { cwd: string; signal?: AbortSignal },
   ): Promise<SpecificationProcessResult> {
-    return new Promise((resolve) => {
-      const child = execFile(
-        process.execPath,
-        [this.entry, ...args],
-        {
-          cwd: path.resolve(options.cwd),
-          encoding: 'utf8',
-          maxBuffer: this.maxBufferBytes,
-          timeout: this.timeoutMs,
-          windowsHide: true,
-          env: { ...process.env, ...this.environment },
-          signal: options.signal,
-        },
-        (error, stdout, stderr) => {
-          const exitCode = typeof error?.code === 'number' ? error.code : error ? 1 : 0;
-          if (!error) {
-            resolve({ exitCode, stdout, stderr });
-            return;
-          }
-          const code = (error as NodeJS.ErrnoException).code;
-          const killed = 'killed' in error && error.killed === true;
-          const failureKind =
-            code === 'ABORT_ERR'
-              ? 'aborted'
-              : code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
-                ? 'output-limit'
-                : killed
-                  ? 'timeout'
-                  : typeof error.code === 'number'
-                    ? 'non-zero-exit'
-                    : 'spawn-error';
-          resolve({ exitCode, stdout, stderr, failureKind });
-        },
-      );
-      child.stdin?.end();
-    });
+    try {
+      const result = await capture(process.execPath, [this.entry, ...args], {
+        cwd: path.resolve(options.cwd),
+        maxBuffer: this.maxBufferBytes,
+        timeout: this.timeoutMs,
+        env: { ...process.env, ...this.environment },
+        signal: options.signal,
+      });
+      return { exitCode: 0, ...result };
+    } catch (error) {
+      const {
+        code,
+        killed,
+        stdout = '',
+        stderr = '',
+      } = error as Partial<CapturedOutput> & {
+        code?: string | number;
+        killed?: boolean;
+      };
+      const failureKind =
+        code === 'ABORT_ERR'
+          ? 'aborted'
+          : code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+            ? 'output-limit'
+            : killed
+              ? 'timeout'
+              : typeof code === 'number'
+                ? 'non-zero-exit'
+                : 'spawn-error';
+      return { exitCode: typeof code === 'number' ? code : 1, stdout, stderr, failureKind };
+    }
   }
 }

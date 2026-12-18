@@ -22,3 +22,10 @@ it('distinguishes a non-repository from an unavailable executable', async () => 
   });
   expect(await execute('other', [], { allowFailure: true })).toEqual({ stdout: '', stderr: '' });
 });
+
+it('does not retry a command that reported EPERM after launch', async () => {
+  execFile.mockImplementationOnce((_exe, _args, _opts, done: (error: Error) => void) =>
+    done(Object.assign(new Error('denied'), { code: 'EPERM', syscall: 'spawn' })),
+  );
+  await expect(execute('git', ['status'])).rejects.toThrow('Cannot start Git (EPERM)');
+});

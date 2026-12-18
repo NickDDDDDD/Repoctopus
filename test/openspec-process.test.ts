@@ -52,3 +52,13 @@ describe('OpenSpec process diagnostics', () => {
     });
   });
 });
+
+it('does not start a command that has already been cancelled', async () => {
+  const fixture = await script('process.exit(1)');
+  await expect(
+    new OpenSpecProcess(fixture.file).execute([], {
+      cwd: fixture.root,
+      signal: AbortSignal.abort(),
+    }),
+  ).resolves.toMatchObject({ exitCode: 1, failureKind: 'aborted' });
+});

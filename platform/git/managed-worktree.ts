@@ -1,13 +1,11 @@
 import { createHash } from 'node:crypto';
 import { lstat, realpath, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { capture } from '../process/capture.js';
 import type { ManagedCheckout, WorktreeRecord } from '../../domains/runtime/worktree-cleanup.js';
 import type { PublicationReceiptItem } from '../../domains/delivery/publication-receipt.js';
 import { normalizeRemoteIdentity } from './remote-identity.js';
 
-const exec = promisify(execFile);
 async function git(cwd: string, ...args: string[]) {
   if (
     ['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY'].some(
@@ -15,9 +13,9 @@ async function git(cwd: string, ...args: string[]) {
     )
   )
     throw new Error('git-environment-override');
-  const { stdout } = await exec('git', ['--no-optional-locks', ...args], {
+  const { stdout } = await capture('git', ['--no-optional-locks', ...args], {
     cwd,
-    windowsHide: true,
+
     timeout: 30000,
     maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },

@@ -1,8 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { capture } from '../process/capture.js';
 import { createHash } from 'node:crypto';
-import { promisify } from 'node:util';
 
 import type {
   ExecutionCheckoutFacts,
@@ -13,7 +12,6 @@ import { readFileRaceSafe } from '../filesystem/race-safe-read.js';
 import { worktreeSummary } from './probe.js';
 import { normalizeRemoteIdentity } from './remote-identity.js';
 
-const execFileAsync = promisify(execFile);
 const objectId = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 
 function assertObjectId(value: string): void {
@@ -335,12 +333,12 @@ export async function isExecutionRevisionAncestor(
   descendant: string,
 ): Promise<boolean> {
   try {
-    await execFileAsync(
+    await capture(
       'git',
       ['--no-replace-objects', 'merge-base', '--is-ancestor', ancestor, descendant],
       {
         cwd: checkoutPath,
-        windowsHide: true,
+        maxBuffer: 1024 * 1024,
       },
     );
     return true;

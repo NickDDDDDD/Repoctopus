@@ -57,6 +57,19 @@ npm.cmd run eval -- verify --package $new --run "$lab/current"
 - default、team、offline、unpublished 使用同一 tasks-v1 协议。tasks-default 和 tasks-team 只是驱动的两组输入。正常路径校验 6 次 CLI、真实红绿测试、进程重启、逐项验收、归档文件、Git HEAD、个人改动和幂等重试。offline 只在归档时切断 Git 传输。1.4.0 新增的 local 从 Start 前禁用 Git 传输，冷启动后再次确认禁令生效，同时检查未推送方案分支和无关的隐藏索引文件。对照 1.3.0 时只选两版共用的场景。
 - Release 对封存包运行 default 场景并保留相同包的验收结果。CI 通过 npm run verify 运行离线 Eval 和常规回归。仅在显式指定时调用模型。
 
+### Windows 沙箱回归（不调用模型）
+
+已安装 Codex CLI 时，可用固定脚本验证安装包在 Windows workspace-write 沙箱内能否执行 Git 和 OpenSpec。宿主准备本地仓库并负责断言，所有 run 命令都通过 codex sandbox 执行，包括进程重启后的恢复和重复归档。命令记录中的 sandbox 字段标识实际使用的执行环境。此回归不评估模型如何选择命令。
+
+```powershell
+$env:RP_TEST_CODEX_SANDBOX = "1"
+try {
+  npm.cmd run test:windows-multirepo-package-e2e -- $new
+} finally {
+  Remove-Item Env:RP_TEST_CODEX_SANDBOX
+}
+```
+
 ### 两种真实模型试验
 
 日常开发使用离线回归和四个固定场景。代码与离线验证稳定后，准备发布候选包时再考虑真实模型实验。Agent 在启动受控模型评估或独立 Agent 端到端测试前，先说明版本、场景、次数和预计 Token 用量，等用户明确确认本次范围后再启动。重复执行或更换候选包须重新确认。常规开发、发布或全量验证授权不包含这两类付费实验。以下命令仅供确认后使用。

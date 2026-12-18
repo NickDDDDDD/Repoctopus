@@ -1,12 +1,6 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { capture, type CapturedOutput } from './capture.js';
 
-const execFileAsync = promisify(execFile);
-
-export interface ProcessResult {
-  stdout: string;
-  stderr: string;
-}
+export type ProcessResult = CapturedOutput;
 
 export async function execute(
   executable: string,
@@ -14,13 +8,10 @@ export async function execute(
   options: { cwd?: string; allowFailure?: boolean } = {},
 ): Promise<ProcessResult> {
   try {
-    const result = await execFileAsync(executable, [...args], {
+    return await capture(executable, args, {
       ...(options.cwd ? { cwd: options.cwd } : {}),
-      encoding: 'utf8',
-      windowsHide: true,
       maxBuffer: 16 * 1024 * 1024,
     });
-    return { stdout: result.stdout, stderr: result.stderr };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code;
     if (executable === 'git' && code && ['EACCES', 'EPERM', 'ENOENT'].includes(code)) {

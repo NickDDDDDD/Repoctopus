@@ -79,8 +79,23 @@ const repository = (name) => path.join(project, name);
 
 function run(command, argv, cwd, expected = [0]) {
   const startedAt = Date.now();
-  const result = spawnSync(process.execPath, [supervisor, '90000', command, ...argv], {
-    cwd,
+  // Keep fixture setup and grading outside the sandbox. Run the installed CLI as the Agent would.
+  const sandbox = env.RP_TEST_CODEX_SANDBOX === '1' && argv[0] === entry && argv[1] === 'run';
+  const launch = sandbox
+    ? [
+        'codex',
+        'sandbox',
+        '-c',
+        'windows.sandbox="unelevated"',
+        '-c',
+        'sandbox_mode="workspace-write"',
+        '--',
+        command,
+        ...argv,
+      ]
+    : [command, ...argv];
+  const result = spawnSync(process.execPath, [supervisor, '90000', ...launch], {
+    cwd: sandbox ? root : cwd,
     env,
     encoding: 'utf8',
     windowsHide: true,
@@ -91,7 +106,8 @@ function run(command, argv, cwd, expected = [0]) {
     elapsedMs: Date.now() - startedAt,
     command,
     argv,
-    cwd,
+    cwd: sandbox ? root : cwd,
+    ...(sandbox ? { sandbox: 'codex-workspace-write' } : {}),
     pid: result.pid,
     exit: result.status,
     stdout: result.stdout,
