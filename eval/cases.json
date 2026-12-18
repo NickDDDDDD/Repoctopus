@@ -1,0 +1,19 @@
+{
+  "legacy": ["legacy", "direct", "Published branches and cold restart", 146],
+  "default": ["tasks-hotfix", "direct", "Host review and local archive", 169],
+  "team": ["tasks-full", "direct", "Team Verify Skill", 169],
+  "offline": [
+    "tasks-hotfix",
+    "offline",
+    "Preserve unrelated edits and prohibit archive transport",
+    169
+  ],
+  "unpublished": ["tasks-hotfix", "unpublished", "No business push", 146],
+  "submitted": ["recover-submitted", "direct", "Settle first package once, stop tracking", 168],
+  "verify": ["recover-verify", "direct", "Resume original candidate into Verify", 170],
+  "archive": ["recover-archive", "direct", "Recover accepted work into Archive", 165],
+  "end": ["recover-end", "direct", "End blocked run without publication", 120],
+  "alias": ["tasks-hotfix", "direct", "Search aliases", null, "alias"],
+  "pagination": ["tasks-hotfix", "direct", "Pagination contract", null, "pagination"],
+  "contract": ["tasks-hotfix", "direct", "Field migration", null, "contract"]
+}

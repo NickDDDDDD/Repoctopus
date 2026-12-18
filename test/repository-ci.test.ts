@@ -168,6 +168,15 @@ describe('repository continuous integration contract', () => {
     });
   });
 
+  it('includes offline Eval checks in verify without rerunning historical suites', async () => {
+    const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8')) as unknown;
+    const commands = String(record(record(packageJson).scripts).verify).split(' && ');
+
+    expect(commands).toContain('npm run test:eval');
+    expect(commands).toContain('npm test');
+    expect(commands).not.toContain('npm run eval:regressions');
+  });
+
   it('builds current sources before the standalone package acceptance command', async () => {
     const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8')) as unknown;
     const scripts = record(record(packageJson).scripts);

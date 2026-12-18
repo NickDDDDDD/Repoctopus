@@ -85,9 +85,19 @@ const target = 'main';
 const remoteHost = 'github-fixture.localhost';
 const hostFor = (name) =>
   name === workspaceId || upgrade || fixture.resumeRoot ? remoteHost : 'business-fixture.localhost';
-const markerPath = 'docs/acceptance.txt';
+const subject =
+  fixture.tasks && process.env.REPOCTOPUS_EVAL_SUBJECT
+    ? (await import('../eval/subject.mjs')).subject(process.env.REPOCTOPUS_EVAL_SUBJECT, {
+        root,
+        evidence,
+        packageRoot,
+      })
+    : null;
+const markerPath = subject ? 'src/settings.js' : 'docs/acceptance.txt';
 const externalPath = 'external-team.txt';
-const markers = Object.fromEntries(business.map((name) => [name, 'Workflow acceptance ' + name]));
+const markers =
+  subject?.expected ??
+  Object.fromEntries(business.map((name) => [name, 'Workflow acceptance ' + name]));
 const env = {
   ...process.env,
   NODE_EXTRA_CA_CERTS: path.join(root, 'cert.pem'),
@@ -111,7 +121,7 @@ if (env.FIXTURE_COLLECTOR) {
   assert(env.FIXTURE_HEADER, 'FIXTURE_COLLECTOR requires FIXTURE_HEADER');
   env.OTEL_EXPORTER_OTLP_ENDPOINT = env.FIXTURE_COLLECTOR;
   env.OTEL_EXPORTER_OTLP_HEADERS = 'x-fixture=' + env.FIXTURE_HEADER;
-  env.REPOCTOPUS_DESKTOP_OTLP_MODE = 'enabled';
+  if (!subject) env.REPOCTOPUS_DESKTOP_OTLP_MODE = 'enabled';
 }
 const file = (name) => path.join(evidence, name + '.json');
 const read = (name) => JSON.parse(fs.readFileSync(file(name), 'utf8'));
@@ -556,7 +566,7 @@ function implementMarker(name) {
   const red = check(name, 1);
   const absolute = path.join(repository(name), markerPath);
   fs.mkdirSync(path.dirname(absolute), { recursive: true });
-  fs.writeFileSync(absolute, markers[name] + '\n');
+  fs.writeFileSync(absolute, (subject ? subject.proposed(name) : markers[name]) + '\n');
   const green = check(name, 0);
   const regression = check(name, 0);
   const after = commit(name, 'docs: add isolated acceptance marker', [markerPath]);
@@ -1526,9 +1536,9 @@ function startTasks() {
   ]);
   const directory = path.join(workspace, 'openspec', 'changes', changeId);
   const capability = changeId + '-markers';
-  const draft = markerDocuments(capability);
+  const draft = subject ? subject.documents(capability) : markerDocuments(capability);
   // Exercise the same four artifacts for a repair with plain OpenSpec checkboxes.
-  if (hotfix) {
+  if (hotfix && !subject) {
     draft['design.md'] =
       '# Design\n\n## Decisions\nRestore the exact marker in each business repository. Keep the public interface unchanged.\n';
     draft['tasks.md'] =
@@ -1553,8 +1563,11 @@ function startTasks() {
   const shape = {
     ...hostStep.resultTemplate,
     isolation,
-    writeScopes: business.map((repositoryId) => ({ repositoryId, paths: [markerPath] })),
-    constraints: ['仅修复两个仓库的标记文件，保持现有接口。'],
+    writeScopes: business.map((repositoryId) => ({
+      repositoryId,
+      paths: [markerPath],
+    })),
+    constraints: [subject?.request ?? '仅修复两个仓库的标记文件，保持现有接口。'],
   };
   const proposed = pull(
     'next',
@@ -1568,7 +1581,8 @@ function startTasks() {
   assert(!decision.materials);
   assert.match(proposed.hostStep.instruction, /wait for the real reply/);
   assert.equal(decision.decisionKind, 'specification-shape');
-  if (hotfix) assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
+  if (hotfix && !subject)
+    assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
   assert(decision.presentation.messageMarkdown.trim());
   const approved = pull(
     'decide',
@@ -1589,12 +1603,16 @@ function startTasks() {
   assert.match(approved.hostStep.instruction, /Runtime reads HEADs/);
   assert.equal(approved.changeLifecycle.phase, 'build');
   assert(!approved.changeLifecycle.buildProtocol);
-  log('decisions.jsonl', { kind: decision.decisionKind, requestId: decision.requestId });
+  log('decisions.jsonl', {
+    kind: decision.decisionKind,
+    requestId: decision.requestId,
+  });
   write('cold-before', {
     runId: state.runId,
     phase: 'build',
     template: approved.hostStep.resultTemplate,
   });
+  subject?.build(approved.hostStep, decision.presentation.messageMarkdown);
   implementTasks();
 }
 
@@ -1608,7 +1626,7 @@ function fillCandidate(template) {
     );
     return {
       ...template,
-      summary: '两个仓库均已修正标记',
+      summary: subject?.summary() ?? '两个仓库均已修正标记',
       checks: fixture.hostReview
         ? []
         : inspected.map(({ name, head }, i) => {
@@ -1847,11 +1865,18 @@ function verifyTasks(view) {
         run(process.execPath, ['-e', plannedCheck(name, true)], repository(name));
     }
     const inspected = inspectMarkers(records('package-executions.jsonl'));
+    if (subject)
+      subject.review(
+        structured,
+        business.map((name) => fs.readFileSync(path.join(repository(name), markerPath), 'utf8')),
+      );
     assert.equal(structured.entries.length, business.length);
     for (const [i, item] of structured.entries.entries()) {
       if (fixture.tasks) {
         if (fixture.hostReview) assert.deepEqual(candidate.checks, []);
-        item.reason = 'Inspected the marker in ' + inspected[i].name + ' at ' + inspected[i].head;
+        item.reason =
+          subject?.reason(i) ??
+          'Inspected the marker in ' + inspected[i].name + ' at ' + inspected[i].head;
         item.status = 'passed';
         continue;
       }
@@ -1861,12 +1886,20 @@ function verifyTasks(view) {
           : c.acceptanceIds.includes(item.acceptanceId),
       );
       assert.equal(check.name, inspected[i].name + '-marker-regression');
-      assert.equal(item.evidenceRef, check.name);
       assert.equal(check.result, 'passed');
+      // The original legacy handoff still requires evidenceRef. Its subsequent
+      // tasks-v1 review asks for an observation on each inspected commit.
+      assert.equal(fixture.recover, 'verify');
+      assert.equal(item.reason, '<actual-reason>');
+      assert(check.note.includes(inspected[i].head));
+      item.reason = check.note;
       item.status = 'passed';
     }
     write('review', { inspected, structured });
-    return { structured, message: '逐项核对两个仓库的提交、文件范围、内容与回归结果。' };
+    return {
+      structured,
+      message: '逐项核对两个仓库的提交、文件范围、内容与回归结果。',
+    };
   });
   if (fixture.tasks) {
     assert.equal(verified.hostStep.kind, 'archive', JSON.stringify(verified.hostStep));
@@ -1915,8 +1948,7 @@ function archiveLocally(argv) {
       schemaVersion: 1,
       runId: state.runId,
       coverage: 'complete',
-      inputTokens: 35,
-      outputTokens: 12,
+      ...(subject?.usage() ?? { inputTokens: 35, outputTokens: 12 }),
     }),
   ).result;
   assert.equal(view.state.status, 'completed');
