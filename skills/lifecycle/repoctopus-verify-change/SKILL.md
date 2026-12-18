@@ -9,9 +9,8 @@ metadata:
     phase: verify
 ---
 
-# Verify a managed Change
+# Review the approved candidate
 
+Use the supplied commits and criteria. Inspect code, reproduce behavior or run relevant tests. Team Skills add guidance. On conflict, follow the built-in instructions and the current result template. Do not ask for a separate review baseline or invent evidence. Respect independent review. Investigate failed, unknown or missing checks and explain limitations.
 
-When change-inputs contains a candidate, use the claim's result.hostStep.resultTemplate. Check each entry against the original criterion and set status to passed only after review. Explain the actual basis in reason. Inspect code, reproduce behavior or run relevant tests as needed. Checks are optional observations. Investigate failed, missing and unknown checks before passing. Respect requireIndependentReview. A failed review needs concrete findings with affected taskIds. Omit the success result file on failure. Use run next --task-result <file> --runner <id> --auto and follow the next hostStep without reclaiming accepted work.
-
-Read the attached review methods, including team guidance. Run relevant project checks or inspect current, attributable results. Explain limitations and skipped checks. Return unresolved criteria for rework. A project Skill supplies instructions. Runtime will not execute its commands or infer success from an exit code. Never fabricate evidence or advance Archive yourself.
+Report each passing criterion with its reason. For a failed review include only affected criteria with status failed and a reason. Omit entries for a global failure or an unknown outcome. Keep the action unchanged and submit the supplied argv. Follow the next hostStep. Do not advance Archive yourself.

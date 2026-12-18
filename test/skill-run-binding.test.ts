@@ -64,6 +64,7 @@ async function writeSkill(workspace: string, name: string, body: string): Promis
 describe('Skill snapshots bound to a Run', () => {
   it('ignores unused Skill changes and blocks a used Skill drift on resume', async () => {
     const workspace = await workspaceFixture();
+    await writeSkill(workspace, 'team-tdd', 'Original team TDD method.');
     let app = await bootProjectComposition(productRoot, workspace);
     await app.context.workflowRuns.start({
       workflow: workflowFixture(),
@@ -73,7 +74,7 @@ describe('Skill snapshots bound to a Run', () => {
     await app.context.commandRouter.execute('skill.get', {
       cwd: workspace,
       audience: 'user',
-      name: 'tdd',
+      name: 'team-tdd',
       runId: 'skill-bound-run',
     });
     await app.close();
@@ -85,12 +86,12 @@ describe('Skill snapshots bound to a Run', () => {
     expect(advanced.value.skillCompatibility?.status).toBe('same');
     await app.close();
 
-    await writeSkill(workspace, 'tdd', 'Changed TDD method.');
+    await writeSkill(workspace, 'team-tdd', 'Changed TDD method.');
     app = await bootProjectComposition(productRoot, workspace);
     const status = await app.context.workflowRuns.status('skill-bound-run');
     expect(status.skillCompatibility).toMatchObject({
       status: 'drifted',
-      changedSkills: ['tdd'],
+      changedSkills: ['team-tdd'],
     });
     const resumed = await app.context.workflowRuns.resume({
       runId: 'skill-bound-run',
@@ -100,7 +101,7 @@ describe('Skill snapshots bound to a Run', () => {
       diagnostics: [{ level: 'error', code: 'runtime.migration-required' }],
       value: {
         execution: { continuation: 'reconcile', reason: 'content-missing-or-corrupt' },
-        skillCompatibility: { status: 'drifted', changedSkills: ['tdd'] },
+        skillCompatibility: { status: 'drifted', changedSkills: ['team-tdd'] },
         state: { stateVersion: status.state.stateVersion },
       },
     });

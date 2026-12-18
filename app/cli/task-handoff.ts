@@ -24,7 +24,7 @@ const report = z.strictObject({
     .array(
       z.strictObject({
         criterion: z.int().positive(),
-        status: z.literal('passed'),
+        status: z.enum(['passed', 'failed']),
         reason: actualText.optional(),
         evidenceRef: actualText.optional(),
       }),
@@ -83,6 +83,30 @@ function reportSchema(
       },
       ...(review ? { required: ['entries'] } : {}),
     },
+    ...(review
+      ? {
+          else: {
+            if: { properties: { status: { const: 'failed' } } },
+            then: {
+              properties: {
+                entries: {
+                  minItems: 1,
+                  maxItems: review.criteria.length,
+                  items: {
+                    required: ['reason'],
+                    properties: {
+                      criterion: { maximum: review.criteria.length },
+                      status: { const: 'failed' },
+                      evidenceRef: false,
+                    },
+                  },
+                },
+              },
+            },
+            else: { properties: { entries: false } },
+          },
+        }
+      : {}),
   };
 }
 
@@ -110,7 +134,7 @@ export function resultStep(
       'Keep action unchanged. Apply the supplied Skill guidance. Report actual status and summary in result.json.' +
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
-        ? ' Judge each criterion against code, observations and relevant checks. Explain why it passes in reason. Address any failed or missing checks. For failed or unknown outcomes omit entries and explain the blocker.'
+        ? ' Judge each criterion against code, observations and relevant checks. Explain why it passes in reason. Address any failed or missing checks. On failure list only affected criteria with status failed and reason. Omit entries for a global failure or unknown outcome.'
         : ' Review only.'),
     argv: [
       'repoctopus',
@@ -125,17 +149,13 @@ export function resultStep(
       '--auto',
       '--json',
     ],
-    requiredInputs: [
-      'status',
-      'summary',
-      ...(review ? ['entries'] : []),
-      ...(mcp ? ['mcpCalls'] : []),
-    ],
+    requiredInputs: ['status', 'summary', ...(mcp ? ['mcpCalls'] : [])],
     ...(review
       ? {
           criteria: review.criteria.map(({ taskId, text }, i) => ({ number: i + 1, taskId, text })),
         }
       : {}),
+    ...(review ? { requiredOnSuccess: ['entries'] } : {}),
     resultTemplate: {
       action,
       status: '<succeeded|failed|unknown>',
@@ -201,19 +221,15 @@ export async function taskOutcome(
   const action = raw && typeof raw === 'object' && 'action' in raw ? raw.action : undefined;
   if (typeof action !== 'string' || !action)
     throw new Error('Missing action. Inspect the original task before submitting.');
-  const { packet, identity, work } = await activeTask(router, view, executor, action);
-  const succeeded =
-    !!raw && typeof raw === 'object' && 'status' in raw && raw.status === 'succeeded';
-  const review = work.kind === 'evidence.verify' && succeeded ? reviewInput(packet) : undefined;
+  const { packet, identity } = await activeTask(router, view, executor, action);
+  const review = reviewInput(packet);
   const input = parseTaskInput(
     report.extend({
       action: z.literal(identity.invocationId),
       mcpCalls: packet.hostRequirement.capabilities.some((c) => c.startsWith('mcp:'))
         ? report.shape.mcpCalls.unwrap()
         : report.shape.mcpCalls,
-      entries: review
-        ? report.shape.entries.unwrap().length(review.criteria.length)
-        : report.shape.entries,
+      entries: report.shape.entries.unwrap().min(1).max(review.criteria.length).optional(),
     }),
     raw,
   );
@@ -226,29 +242,58 @@ export async function taskOutcome(
     consumedLayerDigests: [],
     ...(input.mcpCalls ? { mcpCalls: input.mcpCalls } : {}),
   };
-  if (review) {
-    // The managed executor owns coverage and check provenance for every host.
+  const entries = input.entries ?? [];
+  const reject = (path: string, message: string): never => {
+    throw new TaskInputError([{ path, message }]);
+  };
+  const seen = new Set<number>();
+  const reviewed = entries.map((entry, i) => {
+    const item = review.criteria[entry.criterion - 1];
+    const path = 'entries[' + i + ']';
+    if (!item || seen.has(entry.criterion))
+      return reject(path + '.criterion', 'Use a listed criterion only once.');
+    seen.add(entry.criterion);
+    return { ...entry, ...item, path };
+  });
+  if (input.status === 'succeeded') {
+    if (seen.size !== review.criteria.length)
+      reject(
+        'entries',
+        'Review every criterion. Missing: ' +
+          review.criteria.flatMap((_, i) => (seen.has(i + 1) ? [] : [i + 1])).join(', '),
+      );
     outcome.result = {
       schemaVersion: 1,
       kind: 'verification-review',
       inputDigest: packet.work.inputDigest,
-      entries: (input.entries ?? []).map(({ criterion, status, reason, evidenceRef }) => {
-        const acceptanceId = review.criteria[criterion - 1]?.acceptanceId;
-        if (!acceptanceId || !!reason === !!evidenceRef)
-          throw new TaskInputError([
-            {
-              path: 'entries',
-              message: 'Use a listed criterion and exactly one reason or evidenceRef.',
-            },
-          ]);
+      entries: reviewed.map(({ acceptanceId, status, reason, evidenceRef, path }) => {
+        if (status !== 'passed' || !!reason === !!evidenceRef)
+          return reject(path, 'Use passed with exactly one reason or evidenceRef.');
         return reason
           ? { acceptanceId, status, reason }
           : { acceptanceId, status, evidenceRef: evidenceRef! };
       }),
     };
-  } else if (work.kind !== 'evidence.verify' && input.entries)
-    throw new TaskInputError([
-      { path: 'entries', message: 'Archive results cannot contain Verify entries' },
-    ]);
+  } else if (input.status === 'failed' && reviewed.length) {
+    const ids = new Set<string>();
+    for (const entry of reviewed) {
+      if (entry.status !== 'failed' || !entry.reason || entry.evidenceRef)
+        reject(entry.path, 'List only failed criteria with a reason.');
+      ids.add(entry.taskId);
+    }
+    const taskIds = [...ids];
+    if (taskIds.length > 1024)
+      reject('entries', 'Split feedback or omit entries for a global failure.');
+    outcome.findings = Array.from({ length: Math.ceil(taskIds.length / 64) }, (_, i) => ({
+      kind: 'implementation_failure' as const,
+      code: 'review-failed',
+      summary: input.summary.slice(0, 512),
+      taskIds: taskIds.slice(i * 64, i * 64 + 64),
+    }));
+    outcome.summary = [
+      input.summary,
+      ...reviewed.map((e) => e.taskId + ' (' + e.criterion + '): ' + e.reason),
+    ].join('\n');
+  } else if (entries.length) reject('entries', 'Omit entries when the result is unknown.');
   return outcome;
 }

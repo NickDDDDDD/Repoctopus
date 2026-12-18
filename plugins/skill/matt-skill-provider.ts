@@ -24,12 +24,12 @@ function apply(context: Context, config: Config): void {
           {
             path: path.join(skillsRoot, 'engineering'),
             source: 'bundled',
-            rank: 600,
+            rank: 20,
           },
           {
             path: path.join(skillsRoot, 'productivity'),
             source: 'bundled',
-            rank: 600,
+            rank: 20,
           },
         ],
         watch: false,

@@ -1,3 +1,4 @@
+import { sessionRunner } from './task-templates.js';
 import { taskInputSchema } from './task-input.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import { candidateTemplate, shapeTemplate } from './task-templates.js';
@@ -49,7 +50,9 @@ export function hostStep(status: RunStatusView, details = false) {
               .map((repo) => ({
                 repositoryId: repo.repositoryId,
                 branch: repo.branch,
-                base: repo.head,
+                base:
+                  lifecycle.implementationBases?.find((c) => c.repositoryId === repo.repositoryId)
+                    ?.head ?? repo.head,
                 candidate: lifecycle.candidate!.commits.find(
                   (c) => c.repositoryId === repo.repositoryId,
                 )!.head,
@@ -71,7 +74,10 @@ export function hostStep(status: RunStatusView, details = false) {
     return step('present', c.planningPresentation.retryArgv ?? c.planningPresentation.terminalArgv);
   if (c?.workspaceCorrection) return step('repair-workspace');
   if (c?.continuation === 'awaiting-correction')
-    return step('correct', c.outcomeCorrection?.readArgv ?? null, ['submission-id', 'outcome']);
+    return {
+      ...step('correct', c.outcomeCorrection?.submitArgv ?? null),
+      instruction: c.outcomeCorrection?.diagnostic,
+    };
   const execution = status.state.workExecution;
   if (c?.continuation === 'reconcile') return step('reconcile');
   if (lifecycle.status === 'waiting' && lifecycle.waitCondition?.kind === 'human-decision')
@@ -87,14 +93,24 @@ export function hostStep(status: RunStatusView, details = false) {
         ...(details ? { inputSchema: taskInputSchema(status, 'shape') } : {}),
         ...shapeTemplate(status),
       };
-    if (lifecycle.phase === 'build')
+    if (lifecycle.phase === 'build') {
+      const session = !lifecycle.scope?.requireIndependentReview && sessionRunner();
       return {
-        ...step('candidate', command('next', '--candidate-file', 'candidate.json', '--auto'), [
-          ...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : []),
-        ]),
+        ...step(
+          'candidate',
+          command(
+            'next',
+            '--candidate-file',
+            'candidate.json',
+            '--auto',
+            ...(session ? ['--runner', session.runner] : []),
+          ),
+          [...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : [])],
+        ),
         ...(details ? { inputSchema: taskInputSchema(status, 'candidate') } : {}),
         ...candidateTemplate(status),
       };
+    }
     if (
       lifecycle.phase === 'verify' &&
       execution?.workId === lifecycle.currentWork?.workId &&
@@ -119,7 +135,7 @@ export function hostStep(status: RunStatusView, details = false) {
         'Archive the accepted OpenSpec change locally. This command does not commit, push or merge.',
     };
   const work = lifecycle.currentWork?.kind;
-  const next = lifecycle.protocol === 'tasks-v1' ? command('next', '--auto') : command('next');
+  const next = command('next', '--auto');
   const retry = c?.reason === 'work-failed' || c?.reason === 'host-not-executed';
   const attempt = (c?.attempt ?? 1) + (retry ? 1 : 0);
   if (c?.reason === 'validator-pending' || c?.reason === 'outcome-processing-error')
@@ -129,17 +145,14 @@ export function hostStep(status: RunStatusView, details = false) {
     c?.continuation === 'execute' &&
     (retry || ['work-unclaimed', 'checkpoint-superseded', 'claim-redelivery'].includes(c.reason))
   ) {
-    const claim =
-      lifecycle.protocol === 'tasks-v1'
-        ? command(
-            'next',
-            '--auto',
-            '--runner',
-            '<runner>',
-            '--host-capabilities',
-            '<host-capabilities>',
-          )
-        : null;
+    const claim = command(
+      'next',
+      '--auto',
+      '--runner',
+      '<runner>',
+      '--host-capabilities',
+      '<host-capabilities>',
+    );
     return {
       ...step('claim', claim, ['runner', 'host-capabilities']),
       work,

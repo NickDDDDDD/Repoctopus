@@ -260,7 +260,7 @@ it.each(['full', 'hotfix'])(
           workspaceRepositoryId: 'app',
           repositoryIds: ['app', 'lib'],
           actionSkill: { ...skill, name: 'repoctopus-verify-change' },
-          augmentationSkills: [{ ...skill, name: 'code-review' }],
+          augmentationSkills: [],
         });
         const observation = {
           kind: 'tasks-submitted' as const,

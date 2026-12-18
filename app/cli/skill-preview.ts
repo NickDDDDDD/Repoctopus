@@ -17,23 +17,19 @@ export async function previewWorkSkills(ctx: Context) {
           ? { mcpCapabilities: base.get(kind)!.mcpCapabilities }
           : {}),
 
-        layers: compiled.layers.map(
-          ({ position, role, skill, bindingId, slotId, replacedSkillName }) => {
-            const entry = catalog.get(skill.name)!;
-            if (role !== 'action')
-              assertAugmentationSkillProtocol(skill.name, entry, planningArtifacts);
-            return {
-              position,
-              role,
-              name: skill.name,
-              provider: skill.provider,
-              source: entry.source,
-              bindingId,
-              slotId,
-              replacedSkillName,
-            };
-          },
-        ),
+        layers: compiled.layers.map(({ position, role, skill, bindingId }) => {
+          const entry = catalog.get(skill.name)!;
+          if (role !== 'action')
+            assertAugmentationSkillProtocol(skill.name, entry, planningArtifacts);
+          return {
+            position,
+            role,
+            name: skill.name,
+            provider: skill.provider,
+            source: entry.source,
+            bindingId,
+          };
+        }),
       };
     }),
   };
@@ -46,10 +42,9 @@ export function renderWorkSkillPreview(preview: WorkSkillPreview): string[] {
     `${kind} (${phase})`,
     ...(mcpCapabilities?.length ? [`  MCP: ${mcpCapabilities.join(', ')}`] : []),
     ...layers.map(
-      ({ position, name, role, provider, source, bindingId, slotId }) =>
+      ({ position, name, role, provider, source, bindingId }) =>
         `  ${position + 1}. ${name} [${role}] ${provider}/${source}` +
-        (bindingId ? ` binding=${bindingId}` : '') +
-        (slotId ? ` slot=${slotId}` : ''),
+        (bindingId ? ` binding=${bindingId}` : ''),
     ),
   ]);
 }

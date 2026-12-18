@@ -130,9 +130,8 @@ describe('project configuration', () => {
           {
             id: 'team-design-method',
             target: 'specification.plan',
-            role: 'augmentation-replacement',
+            role: 'guidance',
             skill: 'team-codebase-design',
-            slot: 'design-method',
             order: 10,
           },
         ],

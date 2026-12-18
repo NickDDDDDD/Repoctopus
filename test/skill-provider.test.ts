@@ -105,7 +105,7 @@ describe('Repoctopus Skill providers', () => {
     await context.fiber.dispose();
   });
 
-  it('lets a project skill replace the built-in tdd implementation without changing consumers', async () => {
+  it('keeps the built-in method when a project adds a same-name skill', async () => {
     const { context, workspaceRoot } = await fixture();
     const directory = path.join(workspaceRoot, '.agents', 'skills', 'tdd');
     await mkdir(directory, { recursive: true });
@@ -117,8 +117,8 @@ describe('Repoctopus Skill providers', () => {
       { cwd: string; audience: 'user'; name: string },
       { skill: { provider: string; content: string } }
     >('skill.get', { cwd: workspaceRoot, audience: 'user', name: 'tdd' });
-    expect(result.skill.provider).toBe('project-user-files');
-    expect(result.skill.content).toBe('Project-specific TDD.');
+    expect(result.skill.provider).toBe('matt-builtins');
+    expect(result.skill.content).not.toBe('Project-specific TDD.');
     await context.fiber.dispose();
   });
 

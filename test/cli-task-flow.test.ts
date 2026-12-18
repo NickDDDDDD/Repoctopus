@@ -421,7 +421,30 @@ it('binds compact reports to the actual runner, active task, skills and review e
     result: { inputDigest, entries: acceptanceIds.map((acceptanceId) => ({ acceptanceId })) },
   });
   expect(await submit()).toEqual(first);
-  expect(await submit({ status: 'failed' })).not.toHaveProperty('result');
+  await expect(submit({ status: 'failed' })).rejects.toThrow(/failed criteria/);
+  await expect(submit({ status: 'failed', entries: undefined })).resolves.not.toHaveProperty(
+    'findings',
+  );
+  await expect(
+    submit({
+      status: 'failed',
+      entries: [{ criterion: 2, status: 'failed', reason: 'missing marker' }],
+    }),
+  ).resolves.toMatchObject({
+    findings: [
+      {
+        taskIds: [
+          tasks.find((t) => t.acceptanceCriteria.some((a) => a.acceptanceId === acceptanceIds[1]))!
+            .taskId,
+        ],
+      },
+    ],
+    summary: expect.stringContaining('missing marker') as string,
+  });
+  await expect(submit({ entries: [result.entries[0], result.entries[0]] })).rejects.toThrow(
+    /only once/,
+  );
+  await expect(submit({ status: 'unknown' })).rejects.toThrow(/Omit entries/);
   router.execute.mockRejectedValueOnce(new Error('Wrong runner'));
   await expect(submit()).rejects.toThrow(/Wrong runner/);
   status.state.workExecution!.status = 'submitted';
@@ -579,4 +602,32 @@ it('keeps details read-only and corrects invalid fields on the original command 
     process.exitCode = exit;
     await removeTemporaryDirectory(root);
   }
+});
+
+it('only reuses an explicitly configured host for non-independent Build', () => {
+  vi.stubEnv('REPOCTOPUS_RUNNER', 'real-host');
+  vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', 'repository.read,process.execute');
+  try {
+    const runtime = view('build');
+    expect(hostStep(runtime)?.argv).not.toContain('--runner');
+    runtime.changeLifecycle!.scope!.requireIndependentReview = false;
+    expect(hostStep(runtime)?.argv).toContain('real-host');
+    vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', '');
+    expect(hostStep(runtime)?.argv).not.toContain('--runner');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it('reports the approval baseline after an incidental advance', () => {
+  const runtime = view('archive');
+  Object.assign(runtime.changeLifecycle!, {
+    status: 'completed',
+    candidate,
+    localArchive: { status: 'archived' },
+    implementationBases: [{ repositoryId: 'web', head: 'approved' }],
+    scope: { binding: { repositories: [{ repositoryId: 'web', head: 'before' }] } },
+  });
+  expect(hostStep(runtime)).toMatchObject({
+    gitDelivery: { repositories: [{ base: 'approved' }] },
+  });
 });

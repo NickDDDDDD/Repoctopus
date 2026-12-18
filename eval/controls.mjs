@@ -15,11 +15,29 @@ export function friction(run) {
       : x && typeof x === 'object'
         ? Object.keys(x).length + Object.values(x).reduce((n, v) => n + countFields(v), 0)
         : 0;
+  let corrections = 0,
+    correctionLoops = 0,
+    previousCorrection = false,
+    extraParameters = 0,
+    guided = 0,
+    suggestions = 0,
+    placeholders = 0,
+    responseBytes = 0,
+    skillBytes = 0,
+    templateBytes = 0;
+  const responseStages = [];
+  const bytes = (x) => Buffer.byteLength(JSON.stringify(x));
+  const edits = (x) =>
+    typeof x === 'string'
+      ? Number(/^<[^>]+>$/.test(x))
+      : x && typeof x === 'object'
+        ? Object.values(x).reduce((n, v) => n + edits(v), 0)
+        : 0;
   let templates = 0;
-  for (const call of calls) {
+  for (const [index, call] of calls.entries()) {
     let data;
     try {
-      data = JSON.parse(call.stdout);
+      data = JSON.parse(call.exit !== 0 && call.stderr?.trim() ? call.stderr : call.stdout);
     } catch {
       return { failedCalls: calls.filter((c) => c.exit !== 0).length };
     }
@@ -27,14 +45,71 @@ export function friction(run) {
     if (!data.ok && data.diagnostics?.some((d) => d.level === 'error')) protocolErrors++;
     const step = data.result?.hostStep;
     if (data.result?.state?.status === 'blocked' || step?.kind === 'blocked') blocks++;
-    if (step?.resultTemplate) {
+    const correction =
+      step?.kind === 'correct' ||
+      ['needs-correction', 'awaiting-correction'].includes(data.result?.status);
+    if (correction) corrections++;
+    if (correction && previousCorrection) correctionLoops++;
+    previousCorrection = correction;
+    const template = step?.resultTemplate ?? data.result?.decision?.responseTemplate;
+    const layers =
+      data.result?.context?.layers?.filter(
+        (l) => l.kind === 'action-skill' || l.kind === 'augmentation-skill',
+      ) ?? [];
+    const stage = {
+      responseBytes: bytes(data),
+      templateBytes: template ? bytes(template) : 0,
+      skillBytes: layers.reduce((n, l) => n + bytes(l), 0),
+    };
+    responseStages.push(stage);
+    responseBytes += stage.responseBytes;
+    templateBytes += stage.templateBytes;
+    skillBytes += stage.skillBytes;
+    if (template) {
       templates++;
-      templateFields += countFields(step.resultTemplate);
-      if (Object.hasOwn(step.resultTemplate, 'skillsRead')) skillDeclarations++;
+      templateFields += countFields(template);
+      placeholders += edits(template);
+      if (Object.hasOwn(template, 'skillsRead')) skillDeclarations++;
+    }
+    const suggested = step?.argv ?? data.result?.decision?.commands?.submit;
+    const next = calls[index + 1]?.argv;
+    if (Array.isArray(suggested) && next) {
+      suggestions++;
+      const flags = (a) =>
+        a.filter(
+          (x) =>
+            x.startsWith('--') &&
+            !['--workspace', '--json', '--agent-host', '--token-usage-file'].includes(x),
+        );
+      const supplied = flags(next),
+        expected = flags(suggested);
+      const added = supplied.filter((x) => !expected.includes(x));
+      extraParameters += added.length;
+      if (
+        !added.length &&
+        suggested[2] === next[2] &&
+        expected.every((x) => supplied.includes(x)) &&
+        suggested.every(
+          (x, i) =>
+            !/^<.*>$/.test(x) &&
+            (!['--run', '--runner'].includes(x) || next[next.indexOf(x) + 1] === suggested[i + 1]),
+        )
+      )
+        guided++;
     }
   }
   return {
     failedCalls: calls.filter((c) => c.exit !== 0).length,
+    corrections,
+    correctionLoops,
+    extraParameters,
+    guided,
+    suggestions,
+    placeholders,
+    responseBytes,
+    skillBytes,
+    templateBytes,
+    responseStages,
     blocks,
     protocolErrors,
     templateFields: templates ? templateFields : null,
@@ -96,10 +171,22 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
       grade.review =
         review?.structured?.entries?.length === 2 &&
         review.structured.entries.every((e) => e.status === 'passed' && !!e.reason?.trim());
-      grade.flow =
-        run.map((x) => x.argv[2]).join(',') === 'start,next,decide,next,next,archive,archive' &&
-        run.every((x) => x.exit === 0) &&
-        !run[0].argv.includes('legacy');
+      if (id === 'repair') {
+        const retry = json('repair.json');
+        grade.flow =
+          run.map((x) => x.argv[2]).join(',') ===
+            'start,next,decide,next,next,next,next,next,next,next,archive,archive' &&
+          run.filter((x) => x.exit !== 0).length === 2;
+        grade.repair =
+          retry?.completed === 1 &&
+          retry?.reopened === 1 &&
+          retry?.preserved === true &&
+          friction(run).corrections === 3;
+      } else
+        grade.flow =
+          run.map((x) => x.argv[2]).join(',') === 'start,next,decide,next,next,archive,archive' &&
+          run.every((x) => x.exit === 0) &&
+          !run[0].argv.includes('legacy');
       grade.team =
         id === 'team'
           ? rows('verify-commands.jsonl').length === 2
@@ -113,7 +200,10 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
     .filter(Boolean);
   return {
     ...friction(run),
-    timing: m ? phaseTimes(commands, trace) : null,
+    recoveryCalls: id === 'repair' && m ? m.cliCalls - 6 : null,
+    resetTasks:
+      id === 'repair' && json('repair.json') ? Number(!json('repair.json').preserved) : null,
+    timing: m && id !== 'repair' ? phaseTimes(commands, trace) : null,
     usage: modelCalls.length
       ? {
           input: modelCalls.reduce((n, x) => n + x.usage.input_tokens, 0),

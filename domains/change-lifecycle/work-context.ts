@@ -49,9 +49,7 @@ export interface WorkContextLayer {
   resources?: readonly WorkSkillResource[];
   skillRole?: EffectiveSkillLayerRole;
   bindingId?: string | null;
-  slotId?: string | null;
   skillOrder?: number;
-  replacedSkillName?: string | null;
 }
 
 export interface WorkExecutionContext {
@@ -71,7 +69,7 @@ function layer(
   content: string,
   skill?: Pick<
     NonNullable<WorkDescriptor['skillComposition']>['layers'][number],
-    'role' | 'bindingId' | 'slotId' | 'position' | 'replacedSkillName'
+    'role' | 'bindingId' | 'position'
   >,
   resources?: readonly WorkSkillResource[],
 ): WorkContextLayer {
@@ -87,9 +85,7 @@ function layer(
       ? {
           skillRole: skill.role,
           bindingId: skill.bindingId,
-          slotId: skill.slotId,
           skillOrder: skill.position,
-          replacedSkillName: skill.replacedSkillName,
         }
       : {}),
   };
@@ -147,8 +143,6 @@ export function assembleWorkExecutionContext(input: {
                 origin: 'builtin' as const,
                 order: 0,
                 bindingId: null,
-                slotId: null,
-                replacedSkillName: null,
                 skill: input.work.actionSkill,
               },
             ]
@@ -158,8 +152,6 @@ export function assembleWorkExecutionContext(input: {
           origin: 'builtin' as const,
           order: index + 1,
           bindingId: null,
-          slotId: null,
-          replacedSkillName: null,
           skill,
         })),
       ],

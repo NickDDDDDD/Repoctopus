@@ -151,11 +151,9 @@ describe('team Skill composition observability', () => {
             kind: 'augmentation-skill',
             source: 'team-design-method',
             digest: digest('1'),
-            skillRole: 'team-replacement',
-            bindingId: 'team-design-replacement',
-            slotId: 'design-method',
+            skillRole: 'team-guidance',
+            bindingId: 'team-design-guidance',
             skillOrder: 1,
-            replacedSkillName: 'codebase-design',
           },
         ],
       },
@@ -169,16 +167,16 @@ describe('team Skill composition observability', () => {
     });
 
     expect(trajectory()).toHaveLength(1);
+    expect(trajectory()[0]?.data).not.toHaveProperty('slotId');
+    expect(trajectory()[0]?.data).not.toHaveProperty('replacedSkillName');
     expect(trajectory()[0]).toMatchObject({
       type: 'skill.consumption-rejected',
       data: {
         invocationId: 'host-invocation-1',
         skillName: 'team-design-method',
-        skillRole: 'team-replacement',
-        bindingId: 'team-design-replacement',
-        slotId: 'design-method',
+        skillRole: 'team-guidance',
+        bindingId: 'team-design-guidance',
         skillOrder: 1,
-        replacedSkillName: 'codebase-design',
         result: 'failed',
         reasonCode: 'missing-layer',
       },

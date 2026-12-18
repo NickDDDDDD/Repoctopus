@@ -61,6 +61,16 @@ test('quality first, conflicting costs and unavailable dimensions', () => {
   assert.equal(compare(a, experiment(3, 300))[0].verdict, '成本上升');
   assert(!Object.hasOwn(compare(a, a)[0].deltas, 'tokens'));
 });
+test('following more recommendations with no extra steps is an improvement', () => {
+  const a = experiment(3, 200),
+    b = experiment(3, 200);
+  Object.assign(a.rows[0].metrics, { guided: 4, suggestions: 5 });
+  Object.assign(b.rows[0].metrics, { guided: 5, suggestions: 5 });
+  assert.equal(compare(a, b)[0].verdict, '成本下降');
+  assert.equal(compare(b, a)[0].verdict, '成本上升');
+  b.rows[0].metrics.suggestions = 6;
+  assert.equal(compare(a, b)[0].verdict, '未见明显变化');
+});
 test('different models, harnesses, matrixes and missing runs rejected', () => {
   const a = experiment(3, 200);
   for (const key of ['model', 'harness', 'environment', 'ids', 'count'])
@@ -306,15 +316,54 @@ test('friction includes rejected submissions, excludes replay and distinguishes 
     call('archive', { ok: true }),
     rejected,
   ];
-  assert.deepEqual(friction(run), {
-    failedCalls: 1,
-    blocks: 0,
-    protocolErrors: 1,
-    templateFields: 3,
-    skillDeclarations: 1,
-  });
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(friction(run)).filter(([key]) =>
+        ['failedCalls', 'blocks', 'protocolErrors', 'templateFields', 'skillDeclarations'].includes(
+          key,
+        ),
+      ),
+    ),
+    {
+      failedCalls: 1,
+      blocks: 0,
+      protocolErrors: 1,
+      templateFields: 3,
+      skillDeclarations: 1,
+    },
+  );
   assert.equal(friction([rejected]).templateFields, null);
   assert.deepEqual(friction([]), {});
+});
+
+test('counts approvals, template edits and corrections even on successful CLI exits', () => {
+  const call = (result, argv = []) => ({
+    argv: ['cli', 'run', 'next', ...argv],
+    exit: 0,
+    stdout: JSON.stringify({ ok: true, result }),
+  });
+  const correction = call({ status: 'awaiting-correction', hostStep: { kind: 'correct' } }, [
+    '--runner',
+    'x',
+  ]);
+  const stats = friction([
+    call({
+      decision: {
+        responseTemplate: { id: 'a', decision: '<reply>' },
+        commands: { submit: ['cli', 'run', 'next'] },
+      },
+    }),
+    correction,
+    correction,
+  ]);
+  assert.equal(stats.corrections, 2);
+  assert.equal(stats.correctionLoops, 1);
+  assert.equal(stats.extraParameters, 1);
+  assert.equal(stats.templateFields, 2);
+  assert.equal(stats.placeholders, 1);
+  assert.equal(stats.guided, 0);
+  assert.equal(stats.responseStages.length, 3);
+  assert(stats.responseBytes > stats.templateBytes);
 });
 
 test('operation labels are bounded and never include branch names, paths or credentials', () => {

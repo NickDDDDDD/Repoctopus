@@ -7,7 +7,7 @@ import {
   evidenceInputDigest,
 } from '../../domains/evidence/input-snapshot.js';
 import { createArchiveDeliveryInput } from '../../domains/change-lifecycle/archive-input.js';
-import { createVerificationInput } from '../../domains/change-lifecycle/verification-input.js';
+import { createVerificationInput } from './historical-verification.js';
 import { createEvidenceFingerprint } from '../../domains/evidence/fingerprint.js';
 import { parseSpecificationTasks } from '../../domains/specification/tasks.js';
 import { TEST_COMPOSITION_DIGEST } from './fixtures.js';

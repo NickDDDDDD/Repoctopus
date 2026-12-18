@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  assertVerificationReview,
-  assertAttributableFailure,
-} from '../domains/change-lifecycle/verification-review.js';
+import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
 
 const digest = 'sha256:' + '1'.repeat(64);
 const entries = ['a', 'b'].map((acceptanceId) => ({
@@ -40,28 +37,5 @@ describe('final integration review', () => {
     { ...review, entries: entries.map((e) => ({ ...e, evidenceRef: ' ' })) },
   ])('rejects an incomplete or stale review %#', (value) => {
     expect(() => assertVerificationReview(value, digest, ['a', 'b'])).toThrow(/Verify/);
-  });
-  it('blocks an unlocalized global failure while allowing an individually scoped check', () => {
-    const failed = [{ nodeId: 'global', required: true, status: 'failed' }];
-    const local = { nodeId: 'local', required: true, status: 'failed' };
-    expect(() =>
-      assertAttributableFailure(2, [local, ...failed], [{ id: 'global', covers: ['*'] }]),
-    ).toThrow(/global/);
-    expect(() =>
-      assertAttributableFailure(
-        2,
-        [local, { nodeId: 'global', required: true, status: 'blocked' }],
-        [{ id: 'global', covers: ['*'] }],
-      ),
-    ).not.toThrow();
-    expect(() => assertAttributableFailure(4, failed, [{ id: 'global', covers: ['*'] }])).toThrow(
-      /global/,
-    );
-    expect(() =>
-      assertAttributableFailure(4, failed, [{ id: 'global', covers: ['task:a'] }]),
-    ).not.toThrow();
-    expect(() =>
-      assertAttributableFailure(1, failed, [{ id: 'global', covers: ['*'] }]),
-    ).not.toThrow();
   });
 });

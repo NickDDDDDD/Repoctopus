@@ -51,15 +51,7 @@ export const BUILTIN_CHANGE_LIFECYCLE_DEFINITION: ChangeLifecycleDefinition = {
       kind: 'evidence.verify',
       phase: 'verify',
       actionSkill: { name: 'repoctopus-verify-change' },
-      augmentationSkills: [{ name: 'code-review' }],
-      augmentationSlots: [
-        {
-          id: 'verify-review',
-          defaultSkill: { name: 'code-review' },
-          replaceable: true,
-          contract: { modelInvocable: true, artifactProtocolOwner: false },
-        },
-      ],
+      augmentationSkills: [],
       methodProfile: BUILTIN_METHOD_PROFILE_REGISTRY.snapshot('repoctopus.verify', '1.0.0'),
       capabilities: ['evidence.write', 'process.execute', 'repository.read'],
       sideEffectClass: 'process',
@@ -161,26 +153,6 @@ export function assertChangeLifecycleDefinition(
         );
       }
     }
-    const slots = work.augmentationSlots ?? [];
-    if (slots.length > 0) {
-      assertUniqueNonEmpty(
-        slots.map((slot) => slot.id),
-        `Lifecycle Work ${work.kind} augmentation slots`,
-      );
-    }
-    for (const slot of slots) {
-      const matches = work.augmentationSkills.filter(
-        (skill) => skill.name === slot.defaultSkill.name,
-      );
-      if (matches.length !== 1) {
-        throw new Error(
-          `Lifecycle Work ${work.kind} augmentation slot ${slot.id} must own exactly one built-in augmentation`,
-        );
-      }
-      if (slot.contract.modelInvocable !== true || slot.contract.artifactProtocolOwner !== false) {
-        throw new Error(`Lifecycle Work ${work.kind} augmentation slot contract is unsupported`);
-      }
-    }
     assertNonEmpty(work.methodProfile.id, `Lifecycle Work ${work.kind} Method Profile`);
     assertNonEmpty(
       work.methodProfile.version,
@@ -235,13 +207,6 @@ function normalizeWork(
     phase: work.phase,
     ...(work.actionSkill ? { actionSkill: structuredClone(work.actionSkill) } : {}),
     augmentationSkills: structuredClone(work.augmentationSkills),
-    ...(work.augmentationSlots?.length
-      ? {
-          augmentationSlots: [...work.augmentationSlots]
-            .sort((left, right) => left.id.localeCompare(right.id))
-            .map((slot) => structuredClone(slot)),
-        }
-      : {}),
     methodProfile: structuredClone(work.methodProfile),
     capabilities: [...work.capabilities].sort(),
     sideEffectClass: work.sideEffectClass,

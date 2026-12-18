@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义 Repoctopus 如何发现、选择和加载可替换的 Agent Skill，并把实际使用的方法指令绑定到可恢复 Run，同时隔离团队共享能力与成员个人学习状态。
+定义 Repoctopus 如何发现、选择和加载内置与团队 Agent Skill，并把实际使用的方法指令绑定到可恢复 Run，同时隔离团队共享能力与成员个人学习状态。
 
 ## Requirements
 
@@ -13,7 +13,7 @@ Repoctopus MUST 通过统一 Skill 能力按名称解析多个 Provider 的候�
 #### Scenario: 两个 Provider 提供同名 TDD Skill
 
 - **WHEN** 当前组合中两个 Provider 都提供名为 `tdd` 的 Skill
-- **THEN** 系统按作用域和稳定优先级选择唯一实现，并在目录中标明实际 Provider
+- **THEN** 同一作用域内内置 Skill 优先，项目和个人文件不能覆盖内置同名方法。系统按作用域和稳定优先级选择唯一实现，并在目录中标明实际 Provider
 
 #### Scenario: 替换默认 TDD Provider
 
@@ -132,27 +132,17 @@ Repoctopus MUST 将只用于行为采用的上游文件保存在 Skill Provider 
 
 ### Requirement: 核心阶段提供固定默认方法组合
 
-Repoctopus MUST 为内置 lifecycle 的每个受管 Action 固定方法组合：Open 使用 action Skill 与 `grilling`；Design 使用 action Skill 与 `codebase-design`；Build Configure、Plan、Execute 和 Check 使用各自 Repoctopus-owned action Skill，Execute 从冻结配置读取 autonomous 或 subagent 协调协议并仅在 `tddMode=tdd` 时加载 Matt `tdd`；Build Check 固定加载 Matt `code-review`；Verify 使用 action Skill 与 `code-review`；Archive 使用 action Skill，发布 Work 使用 `pr`。`diagnosing-bugs` 只能由声明的失败事实触发，调用方不得任意选择，系统不得把 Superpowers 或不存在于固定 Matt 快照的 Skill 变成隐式依赖。
+Repoctopus MUST 在 Verify 使用内置验收 Skill。团队可以补充方法，不能覆盖内置规则或修改交付协议。通用代码审查仅在显式选用时加载。
 
-#### Scenario: Build 首次写入尚未加载 TDD
+#### Scenario: 默认验收
 
-- **WHEN** 配置为 `tddMode=tdd`，但当前 Execute Work 尚未向 Host 交付兼容的 action 与 TDD Skill 正文却请求写测试或实现
-- **THEN** 应用边界拒绝写入，Runtime 先完成固定方法装填和 Host preflight 再允许执行
+- **WHEN** Agent 领取没有额外团队指导的 Verify
+- **THEN** 使用已批准条目、候选和当前模板，不强制并行审查、外部 Issue Tracker 或额外基线
 
-#### Scenario: direct TDD 模式不装填 TDD
+#### Scenario: 同名项目文件
 
-- **WHEN** 配置为 `tddMode=direct`
-- **THEN** Execute Work 不加载 `tdd` augmentation，但 action contract 仍要求相关测试与回归 Evidence，Build Check 和 Verify 不得降级
-
-#### Scenario: 故障触发诊断方法
-
-- **WHEN** Build Validator 返回 definition 声明的可诊断失败事实
-- **THEN** Runtime 为同一逻辑 Work 的后续 attempt 加载固定 `diagnosing-bugs` augmentation，而不是让 Agent 自选另一流程或 execution mode
-
-#### Scenario: Verify 只有代码审查身份
-
-- **WHEN** Verify Work 只记录 `code-review` snapshot 而没有向 Host 交付阶段 action 与审查正文
-- **THEN** Runtime 保持 Verify 未执行，不把后续自动命令成功当作 Agent 已完成规格核对和代码审查
+- **WHEN** 项目存在与内置验收 Skill 同名的文件
+- **THEN** 使用内置版本并按顺序加载其余团队指导
 
 ### Requirement: 受保护操作必须匹配当前 Work
 
@@ -262,17 +252,17 @@ Open 和 Design MUST 共同维护同一 Change 下的 proposal、delta specs、d
 
 ### Requirement: 团队绑定编译为唯一有效 Skill composition
 
-Repoctopus MUST 由纯 Compiler 把固定 lifecycle definition、共享团队 binding 与活动 Skill catalog 编译为唯一有序 `EffectiveSkillComposition`。第一版只允许 `guidance` 和 definition 显式 replaceable augmentation slot 的 `augmentation-replacement`；Action Skill 永远不可替换。Runtime MUST 在 Work claim 前解析唯一 Provider、验证 capability/invocation/resource contract、冻结 composition digest，并拒绝调用方、Agent 或 Host 增删、替换、重排或临时加载另一组合。
+Repoctopus MUST 由纯 Compiler 把固定 lifecycle definition、共享团队 binding 与活动 Skill catalog 编译为唯一有序 `EffectiveSkillComposition`。团队只允许通过 `guidance` 增加指导。内置 Skill 优先，不可替换。Runtime MUST 在 Work claim 前解析唯一 Provider、验证 capability/invocation/resource contract、冻结 composition digest，并拒绝调用方、Agent 或 Host 增删、替换、重排或临时加载另一组合。
 
 #### Scenario: 团队追加工程 guidance
 
 - **WHEN** 有效配置把两个只读 guidance Skill 绑定到同一 Work
 - **THEN** Runtime 按 `(order,bindingId)` 稳定顺序交付完整正文和资源，保留 action、内置 augmentation 与 team guidance 角色，且 guidance 不获得额外 write scope、产物或 transition 权限
 
-#### Scenario: 团队替换 augmentation
+#### Scenario: 旧替换配置
 
-- **WHEN** definition 把某 augmentation 声明为 replaceable slot，团队 Skill 满足同一 capability、invocation 和 resource contract
-- **THEN** Compiler 为该 slot 选择唯一 replacement 并冻结其 Provider/provenance；内置 Action 与其他 augmentation 不变
+- **WHEN** 团队配置替换方法或指定 slot
+- **THEN** Runtime 提示改为 guidance 并移除 slot
 
 #### Scenario: 团队尝试替换 Action
 
@@ -284,19 +274,14 @@ Repoctopus MUST 由纯 Compiler 把固定 lifecycle definition、共享团队 bi
 - **WHEN** Run 恢复时共享 binding 或实际使用的 Provider 内容与冻结 composition 不兼容
 - **THEN** Runtime 使尚未接受的 Work 失效并进入显式 drift/migration 诊断，不静默采用新组合或创建第二 Run
 
-### Requirement: 团队 Skill 消费只依据当前 packet 回执
+### Requirement: 团队 Skill 随当前验收下发
 
-Repoctopus MUST 分别记录团队 Skill 的 resolved、delivered 和 consumed 事实。`consumed` 只有在当前 Host invocation 的回执包含匹配 packet/layer digest 时产生；Work 成功、文件存在、最终命令通过或 SkillUsageSnapshot MUST NOT 反推 consumed，也 MUST NOT 把 consumed 表述为方法已执行。
+Runtime MUST 提供当前组合的正文或可读取的引用，无需 Agent 回填阅读摘要。
 
-#### Scenario: Host 未消费 team guidance
+#### Scenario: 验收者读取指导
 
-- **WHEN** packet 包含 team guidance，但 Host outcome 没有确认其当前 layer digest
-- **THEN** 该层保持 delivered，Work 的其他成功结果不得补写 consumed
-
-#### Scenario: Host 回报旧层摘要
-
-- **WHEN** Host outcome 引用上一 revision 或另一个 Work 的 layer digest
-- **THEN** Runtime 拒绝该消费声明并保留可定位诊断，不污染当前组合状态
+- **WHEN** 验收者按模板上报结论
+- **THEN** 复核内容和权限按当前任务验证，不把摘要回显作为阅读证明
 
 ### Requirement: 宿主通过 Repoctopus Skill 进入工作流
 
@@ -388,8 +373,8 @@ Repoctopus MUST 提供共享配置下的只读预览，使用与 Run 相同的�
 
 #### Scenario: 团队查看多个 Work 的生效绑定
 
-- **WHEN** 维护者为 Build Check 添加团队指导，并通过已公开的 Design slot 替换默认方法
-- **THEN** 预览分别显示两个 Work 的实际组合和顺序，保留各 Work 的 Action 层，并列出其余 Work 的默认组合
+- **WHEN** 维护者为 Verify 添加团队指导
+- **THEN** 内置验收 Skill 在前，团队指导在后，冲突时内置要求优先
 - **AND** 每个自定义层可追溯到 YAML 绑定与当前 Workspace 实际解析出的 Provider 和来源
 
 #### Scenario: Build Execute 的 TDD 层取决于执行配置

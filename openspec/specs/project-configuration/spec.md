@@ -143,7 +143,7 @@ Repoctopus MUST 在导入团队插件前验证共享配置登记及静态 Descri
 
 ### Requirement: 团队 Skill binding 属于共享配置
 
-Repoctopus MUST 在 Git 跟踪的 `repoctopus.yaml` 中用版本化 Schema 声明团队 lifecycle Skill binding，并把 binding identity、目标 Work、角色、逻辑 Skill 名、顺序和 replaceable slot 纳入共享配置摘要。第一版 MUST 只允许 `guidance` 和 `augmentation-replacement`；配置 MUST NOT 包含 Provider 文件路径、任意模块路径、内嵌代码、Cordis Loader 内部字段或本机绝对路径。
+Repoctopus MUST 在 Git 跟踪的 `repoctopus.yaml` 中用版本化 Schema 声明团队 lifecycle Skill binding，并把 binding identity、目标 Work、角色、逻辑 Skill 名、顺序纳入共享配置摘要。团队 MUST 只使用 `guidance`，旧替换配置需删除 slot 并改为追加指导；配置 MUST NOT 包含 Provider 文件路径、任意模块路径、内嵌代码、Cordis Loader 内部字段或本机绝对路径。
 
 #### Scenario: 团队为 Design 增加 guidance
 

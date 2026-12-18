@@ -279,6 +279,24 @@ export function report(dir, r) {
         Object.entries(s.grade)
           .map(([k, v]) => esc(k) + ' ' + (v ? '✓' : '×'))
           .join('　') +
+        (s.metrics.responseStages?.length
+          ? '</p><article><table><tr><th>工作流响应序号</th><th>响应 B</th><th>Skill B</th><th>模板 B</th></tr>' +
+            s.metrics.responseStages
+              .map(
+                (row, i) =>
+                  '<tr><td>' +
+                  (i + 1) +
+                  '</td><td>' +
+                  esc(row.responseBytes) +
+                  '</td><td>' +
+                  esc(row.skillBytes) +
+                  '</td><td>' +
+                  esc(row.templateBytes) +
+                  '</td></tr>',
+              )
+              .join('') +
+            '</table></article><p>'
+          : '') +
         '</p><article><table><tr><th>完整驱动顺序（含初始化与重试）</th><th>Git</th><th>OpenSpec</th></tr>' +
         lines +
         '</table></article></details>'

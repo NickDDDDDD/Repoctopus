@@ -17,7 +17,7 @@ description: 把团队检查方法交给 Verifier，逐项核实候选结果，�
 请把 team-verify 追加到 lifecycle.skillBindings 的 bindings 列表。使用 schemaVersion 1，id 和 skill 均为 team-verify，target 为 evidence.verify，role 为 guidance，order 为 20。保留已有绑定，检查实际加载顺序并展示配置差异。
 ```
 
-运行 `repoctopus.cmd skill preview --workspace .`，确认 `evidence.verify` 的默认代码审查之后出现团队方法。要替换默认方法，选择 `role: augmentation-replacement` 和 `slot: verify-review`。
+运行 `repoctopus.cmd skill preview --workspace .`，确认 `evidence.verify` 的内置验收 Skill 之后出现团队方法。只支持追加指导，冲突时遵守内置规则。旧配置改为 `role: guidance` 并删除 `slot`。
 
 ## 核对验收结论
 

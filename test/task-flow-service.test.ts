@@ -215,7 +215,7 @@ it.each([
                           ? 'repoctopus-publish-branches'
                           : 'repoctopus-verify-change',
                     },
-                    augmentationSkills: [{ ...skill, name: 'code-review' }],
+                    augmentationSkills: [],
                   },
             ),
           ),

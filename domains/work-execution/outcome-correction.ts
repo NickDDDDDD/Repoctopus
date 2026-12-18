@@ -32,7 +32,7 @@ export function currentOutcomeCorrection(
   const next = ['repoctopus', 'run', 'next', '--run', runId, '--runner', executor.runnerId];
   return {
     ...correction,
-    readArgv: [...next, '--auto', '--json'],
+    readArgv: [...next, '--details', '--json'],
     submitArgv: [...next, '--task-result', 'result.json', '--auto', '--json'],
   };
 }

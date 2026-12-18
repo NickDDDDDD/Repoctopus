@@ -38,7 +38,7 @@ repoctopus.cmd skill preview --workspace .
 
 ## 3. 核对规则是否生效
 
-确认 `evidence.verify` 在内置 `code-review` 后加载团队 Skill。预览找不到规则时，核对目录、名称和绑定。遇到插件限制时，先检查项目插件配置。
+确认 `evidence.verify` 在内置 `repoctopus-verify-change` 后加载团队 Skill。预览找不到规则时，核对目录、名称和绑定。遇到插件限制时，先检查项目插件配置。
 
 按团队流程提交配置、Skill 及其资源。**新 Run 启动时确定规则组合**，已有任务沿用原组合。下次审查时，核对 Agent 是否按规则给出结论和依据。[更多绑定规则](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合)
 

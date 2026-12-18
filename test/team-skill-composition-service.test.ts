@@ -71,10 +71,9 @@ async function service(
       {
         id: 'verify-review',
         target: 'evidence.verify',
-        role: 'augmentation-replacement',
+        role: 'guidance',
         skill: 'team-design',
         order: 10,
-        slot: 'verify-review',
       },
     ],
   });
@@ -110,7 +109,6 @@ describe('TeamSkillComposition service', () => {
     }
     const execute = await composition.resolveWork(definition, 'evidence.verify');
     expect(execute.augmentationSkills.map((skill) => skill.name)).toEqual([
-      'code-review',
       'team-guide',
       'team-design',
       'team-work',
@@ -127,7 +125,7 @@ describe('TeamSkillComposition service', () => {
     expect((await composition.compile(definition)).digest).toBe(compiled.digest);
   });
 
-  it('resolves project Provider content and freezes replacement and guidance roles', async () => {
+  it('resolves project Provider content and orders additional guidance after the action', async () => {
     const first = await service();
     const resolved = await first.resolveWork(
       BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
@@ -138,26 +136,22 @@ describe('TeamSkillComposition service', () => {
       resolved.skillComposition.layers.map((layer) => ({
         role: layer.role,
         bindingId: layer.bindingId,
-        slotId: layer.slotId,
         name: layer.skill.name,
       })),
     ).toEqual([
       {
         role: 'action',
         bindingId: null,
-        slotId: null,
         name: 'repoctopus-verify-change',
       },
       {
-        role: 'team-replacement',
+        role: 'team-guidance',
         bindingId: 'verify-review',
-        slotId: 'verify-review',
         name: 'team-design',
       },
       {
         role: 'team-guidance',
         bindingId: 'design-guide',
-        slotId: null,
         name: 'team-guide',
       },
     ]);

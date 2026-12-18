@@ -51,6 +51,8 @@ const env = {
   GIT_TERMINAL_PROMPT: '0',
   OPENSPEC_TELEMETRY: '0',
   OPENSPEC_NO_UPDATE_CHECK: '1',
+  REPOCTOPUS_RUNNER: 'package-fixture-host',
+  REPOCTOPUS_HOST_CAPABILITIES: 'process.execute,repository.read,evidence.write,specification.read',
   REPOCTOPUS_DASHBOARD: 'off',
   REPOCTOPUS_DESKTOP_OTLP_MODE: 'removed',
 };
@@ -119,6 +121,17 @@ function cli(label, argv, expectOk = true) {
 const pull = (action, ...argv) =>
   cli(action + '-' + Date.now(), ['run', action, '--run', state.runId, ...argv]);
 
+// Follow the package's recommendation. Older versions omit the two Host
+// arguments, so keep their measured six-call path and record that gap.
+function follow(argv, fileFlag, input, extra = []) {
+  assert.equal(argv[0], 'repoctopus');
+  assert.equal(argv[1], 'run');
+  assert.equal(argv[argv.indexOf('--run') + 1], state.runId);
+  assert(argv.includes(fileFlag));
+  const args = argv.slice(1).filter((x) => x !== '--json');
+  args[args.indexOf(fileFlag) + 1] = input;
+  return cli(args[1] + '-' + Date.now(), [...args, ...extra]);
+}
 function commit(name, title, files) {
   git(name, 'add', '--', ...files);
   git(name, 'commit', '--no-gpg-sign', '-m', title);
@@ -385,7 +398,8 @@ function inspectPacket(claim) {
   assert(layers.some((layer) => layer.kind === 'action-skill'));
   for (const layer of layers) assert(layer.content.trim().length > 60);
   const kind = claim.context.kind;
-  if (kind === 'evidence.verify') assert(layers.some((layer) => layer.source === 'code-review'));
+  if (kind === 'evidence.verify')
+    assert(layers.some((layer) => layer.source === 'repoctopus-verify-change'));
   log('skills.jsonl', {
     kind,
     invocation: claim.hostStep.resultTemplate.action,
@@ -458,11 +472,10 @@ function startTasks() {
     })),
     constraints: [subject?.request ?? '仅修复两个仓库的标记文件，保持现有接口。'],
   };
-  const proposed = pull(
-    'next',
+  const proposed = follow(
+    hostStep.argv,
     '--shape-file',
     write(hostReview ? 'shape' : '范围 确认', shape),
-    '--auto',
   ).result;
   assert.equal(proposed.hostStep.kind, 'decision');
   const { decision } = proposed;
@@ -474,8 +487,8 @@ function startTasks() {
     assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
   assert(decision.presentation.messageMarkdown.trim());
   if (localOnly) fs.appendFileSync(path.join(directory, 'design.md'), '\n');
-  const approved = pull(
-    'decide',
+  const approved = follow(
+    decision.commands.submit,
     '--response-file',
     write('decision-response', {
       ...decision.responseTemplate,
@@ -505,6 +518,7 @@ function startTasks() {
   write('cold-before', {
     runId: state.runId,
     phase: 'build',
+    argv: approved.hostStep.argv,
     template: approved.hostStep.resultTemplate,
   });
   subject?.build(approved.hostStep, decision.presentation.messageMarkdown);
@@ -607,14 +621,7 @@ function performWork(view, kind, review) {
   };
   assert(!Object.hasOwn(report, 'inputDigest'));
   const send = () =>
-    pull(
-      'next',
-      '--auto',
-      '--runner',
-      'package-fixture-host',
-      '--task-result',
-      write('report-' + kind, report),
-    ).result;
+    follow(claim.hostStep.argv, '--task-result', write('report-' + kind, report)).result;
   return kind === 'evidence.verify' && !hostReview ? withUnrelatedCommandUpdate(send) : send();
 }
 function verifyTasks(view) {
@@ -653,21 +660,75 @@ function verifyTasks(view) {
   return verified.hostStep.argv;
 }
 
+// Use real CLI corrections. Do not touch the persisted Run or re-claim its action.
+function repairReview(view) {
+  const { argv, resultTemplate } = view.hostStep;
+  const entries = resultTemplate.entries.map((e) => ({
+    ...e,
+    status: 'passed',
+    reason: 'Reviewed the fixture marker.',
+  }));
+  const file = write('review-correction', {});
+  const submit = (body, ok = true) => {
+    write('review-correction', { ...resultTemplate, summary: 'Local repair exercise', ...body });
+    return cli(
+      'probe-' + Date.now(),
+      argv
+        .slice(1)
+        .filter((a) => a !== '--json')
+        .map((a) => (a === 'result.json' ? file : a)),
+      ok,
+    ).result;
+  };
+  for (const invalid of [entries.slice(1), [entries[0], entries[0]]]) {
+    const result = submit({ status: 'succeeded', entries: invalid }, false);
+    assert.equal(result.status, 'needs-correction');
+    assert(result.hostStep.argv.includes(file));
+  }
+  const reference = submit({
+    status: 'succeeded',
+    entries: [entries[0], { criterion: 2, status: 'passed', evidenceRef: 'absent' }],
+  });
+  assert.equal(reference.status, 'needs-correction');
+  assert(reference.hostStep.argv.includes(file));
+  const back = submit({
+    status: 'failed',
+    entries: [{ criterion: 2, status: 'failed', reason: 'Recheck the backend marker.' }],
+  });
+  assert.equal(back.hostStep.currentTask.taskId, '1.2');
+  const tasks = JSON.parse(
+    fs.readFileSync(path.join(workspace, '.repoctopus', 'runs', state.runId, 'run.json'), 'utf8'),
+  ).changeLifecycle.tasks;
+  write('repair', {
+    completed: tasks.filter((t) => t.status === 'completed').length,
+    reopened: tasks.filter((t) => t.status === 'pending').length,
+    preserved: tasks[0].status === 'completed' && !!tasks[0].completion,
+  });
+  assert.equal(tasks[0].status, 'completed');
+  assert.equal(tasks[1].status, 'pending');
+  return follow(
+    back.hostStep.argv,
+    '--candidate-file',
+    write('rechecked', fillCandidate(back.hostStep.resultTemplate)),
+  ).result;
+}
+
 function resumeTasks() {
   const template = read('cold-before').template;
   if (unrelated) git(workspaceId, 'add', '--', 'local-notes.txt');
   const candidate = fillCandidate(template);
-  const submitted = pull(
-    'next',
+  const { argv } = read('cold-before');
+  const extra = argv.includes('--runner')
+    ? []
+    : ['--runner', env.REPOCTOPUS_RUNNER, '--host-capabilities', env.REPOCTOPUS_HOST_CAPABILITIES];
+  const submitted = follow(
+    argv,
     '--candidate-file',
     write(hostReview ? 'candidate' : '候选 结果', candidate),
-    '--auto',
-    '--runner',
-    'package-fixture-host',
-    '--host-capabilities',
-    'process.execute,repository.read,evidence.write,specification.read',
+    extra,
   ).result;
-  return verifyTasks(submitted);
+  assert(submitted.executionAcquired, 'Candidate recommendation did not acquire Verify');
+  return verifyTasks(archiveProbe === 'repair' ? repairReview(submitted) : submitted);
 }
 
 function archiveLocally(argv) {
@@ -767,9 +828,9 @@ function finishComparison() {
   write('transitions', transitions);
   write('terminal', { runId: state.runId, status: terminal.state.status });
   const measurement = measureWorkflow(records('commands.jsonl'));
-  assert.equal(measurement.cliCalls, 6);
+  assert.equal(measurement.cliCalls, archiveProbe === 'repair' ? 11 : 6);
   assert.equal(measurement.throughLocalArchive, true);
-  if (measurement) assert.equal(measurement.failedCliCalls, 0);
+  if (measurement) assert.equal(measurement.failedCliCalls, archiveProbe === 'repair' ? 2 : 0);
   const archiveHostClaims = trajectory.filter(
     (event) => event.type === 'work.claimed' && event.data.workId?.startsWith('archive:'),
   ).length;

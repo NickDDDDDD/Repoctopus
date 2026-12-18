@@ -15,11 +15,7 @@ export interface SkillCompositionCatalogEntry {
   requestedCapabilities: readonly string[];
 }
 
-export type EffectiveSkillLayerRole =
-  | 'action'
-  | 'builtin-augmentation'
-  | 'team-guidance'
-  | 'team-replacement';
+export type EffectiveSkillLayerRole = 'action' | 'builtin-augmentation' | 'team-guidance';
 
 export interface EffectiveSkillLayer {
   position: number;
@@ -27,17 +23,10 @@ export interface EffectiveSkillLayer {
   origin: 'builtin' | 'team';
   order: number;
   bindingId: string | null;
-  slotId: string | null;
-  replacedSkillName: string | null;
   skill: SkillUsageSnapshot;
 }
 
-export type EffectiveSkillLayerInput = Omit<
-  EffectiveSkillLayer,
-  'position' | 'replacedSkillName'
-> & {
-  replacedSkillName?: string | null;
-};
+export type EffectiveSkillLayerInput = Omit<EffectiveSkillLayer, 'position'>;
 
 export interface EffectiveWorkSkillComposition {
   schemaVersion: 1;
@@ -107,8 +96,6 @@ function stableLayer(layer: EffectiveSkillLayer) {
     origin: layer.origin,
     order: layer.order,
     bindingId: layer.bindingId,
-    slotId: layer.slotId,
-    replacedSkillName: layer.replacedSkillName,
     skill: layer.skill,
   };
 }
@@ -123,9 +110,7 @@ export function createEffectiveWorkSkillComposition(input: {
     workKind: input.workKind,
     ...(input.mcpCapabilities?.length ? { mcpCapabilities: [...input.mcpCapabilities] } : {}),
     layers: input.layers.map((layer, position) =>
-      structuredClone(
-        stableLayer({ ...layer, position, replacedSkillName: layer.replacedSkillName ?? null }),
-      ),
+      structuredClone(stableLayer({ ...layer, position })),
     ),
   };
   return deepFreeze({ ...stable, digest: digest(stable) });
@@ -189,6 +174,8 @@ export function compileEffectiveSkillComposition(input: {
   }
   const worksByKind = new Map(input.definition.works.map((work) => [work.kind, work] as const));
   for (const binding of input.bindings) {
+    if (binding.role !== 'guidance')
+      throw new Error('Use guidance without a slot. Built-in Skills cannot be replaced.');
     if (!worksByKind.has(binding.target)) {
       throw new Error(`Team Skill binding ${binding.id} targets an unknown lifecycle Work`);
     }
@@ -205,36 +192,6 @@ export function compileEffectiveSkillComposition(input: {
         throw new Error(`Lifecycle Action Skill is unavailable: ${work.actionSkill.name}`);
       }
       if (action) assertCoreSkill(action, 'action');
-      const slots = work.augmentationSlots ?? [];
-      const slotIds = slots.map((slot) => slot.id);
-      if (new Set(slotIds).size !== slotIds.length) {
-        throw new Error(`Lifecycle Work ${work.kind} contains duplicate augmentation slots`);
-      }
-      for (const slot of slots) {
-        if (!work.augmentationSkills.some((skill) => skill.name === slot.defaultSkill.name)) {
-          throw new Error(
-            `Lifecycle augmentation slot ${slot.id} does not reference a built-in augmentation`,
-          );
-        }
-      }
-      const workBindings = input.bindings.filter((binding) => binding.target === work.kind);
-      const replacements = workBindings.filter(
-        (binding) => binding.role === 'augmentation-replacement',
-      );
-      const replacementBySlot = new Map<string, TeamSkillBindingConfig>();
-      for (const replacement of replacements) {
-        const slot = slots.find((candidate) => candidate.id === replacement.slot);
-        if (!slot || !slot.replaceable) {
-          throw new Error(
-            `Team Skill binding ${replacement.id} targets an unknown augmentation slot`,
-          );
-        }
-        if (replacementBySlot.has(slot.id)) {
-          throw new Error(`Team Skill composition contains multiple replacements for ${slot.id}`);
-        }
-        replacementBySlot.set(slot.id, replacement);
-      }
-
       const layers: EffectiveSkillLayerInput[] = [];
       if (action) {
         layers.push({
@@ -242,50 +199,28 @@ export function compileEffectiveSkillComposition(input: {
           origin: 'builtin',
           order: 0,
           bindingId: null,
-          slotId: null,
-          replacedSkillName: null,
           skill: structuredClone(action.snapshot),
         });
       }
       work.augmentationSkills.forEach((reference, index) => {
         const builtin = catalogByName.get(reference.name);
         if (!builtin)
-          throw new Error(`Lifecycle augmentation Skill is unavailable: ${reference.name}`);
+          throw new Error('Lifecycle augmentation Skill is unavailable: ' + reference.name);
         assertCoreSkill(builtin, 'augmentation');
-        const slot = slots.find((candidate) => candidate.defaultSkill.name === reference.name);
-        const replacement = slot ? replacementBySlot.get(slot.id) : undefined;
-        if (replacement) {
-          if (!slot) throw new Error('Replacement binding lost its augmentation slot');
-          const entry = catalogByName.get(replacement.skill)!;
-          if (
-            slot.contract.modelInvocable !== entry.snapshot.invocation.modelInvocable ||
-            slot.contract.artifactProtocolOwner !== entry.artifactProtocolOwner
-          ) {
-            throw new Error(`Team Skill ${replacement.skill} does not satisfy slot ${slot.id}`);
-          }
-          layers.push({
-            role: 'team-replacement',
-            origin: 'team',
-            order: index + 1,
-            bindingId: replacement.id,
-            slotId: slot.id,
-            replacedSkillName: builtin.snapshot.name,
-            skill: structuredClone(entry.snapshot),
-          });
-          return;
-        }
         layers.push({
           role: 'builtin-augmentation',
           origin: 'builtin',
           order: index + 1,
           bindingId: null,
-          slotId: slot?.id ?? null,
-          replacedSkillName: null,
           skill: structuredClone(builtin.snapshot),
         });
       });
-      const explicit = workBindings
-        .filter((candidate) => candidate.role === 'guidance')
+      const explicit = input.bindings
+        .filter(
+          (binding) =>
+            binding.target === work.kind &&
+            !layers.some((layer) => layer.skill.name === binding.skill),
+        )
         .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
       const reserved = new Set([
         ...layers.map((layer) => layer.skill.name),
@@ -308,8 +243,6 @@ export function compileEffectiveSkillComposition(input: {
           origin: 'team',
           order: binding.order,
           bindingId: binding.id,
-          slotId: null,
-          replacedSkillName: null,
           skill: structuredClone(entry.snapshot),
         });
       }

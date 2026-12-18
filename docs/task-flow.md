@@ -77,9 +77,11 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --runn
 
 ## 3. Verify 逐项验收
 
+Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔的 `REPOCTOPUS_HOST_CAPABILITIES`。此时直接使用返回的 argv 即可。两者只在当前进程环境匹配时生效，不把权限保存到 Run。显式参数优先，独立复核保持分离。
+
 上一步同时领取 Verify。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
 
-阅读 result.context 里的当前任务和所有必读 Skill，直接提交复核结论，无需另填阅读声明。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。这两种情况省略 entries 并说明阻塞原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
+阅读 result.context 里的当前任务和所有必读 Skill，直接提交复核结论，无需另填阅读声明。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。局部失败只填受影响的条目，例如 `{"criterion":2,"status":"failed","reason":"异常输入返回 500"}`。其余任务保留完成状态。全局失败或结果未知时省略 entries 并说明原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
 
 ```powershell
 repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json
@@ -116,6 +118,6 @@ repoctopus.cmd run status --run $run --json
 repoctopus.cmd run next --run $run --auto --json
 ```
 
-先读状态。仅在有待结算的结果时执行第二条。它只推进同一次 Work 内的已提交结果和验收，遇到新输入、人工决定、无进展、结果未知或归档边界即停。原提交已经生效就跟随新的 hostStep。重试相同内容保留原身份和 submission-id。决定超时用原 request-id 和 proposal-hash 查询。远端结果未知时先核对，避免重复写入。结束后清理本次临时文件。
+先读状态。仅在有待结算的结果时执行第二条。它只推进同一次 Work 内的已提交结果和验收，遇到新输入、人工决定、无进展、结果未知或归档边界即停。原提交已经生效就跟随新的 hostStep。纠错时保持 action，修改原文件并按返回的 argv 重交。提交标识由 Runtime 生成。决定超时用原 request-id 和 proposal-hash 查询。远端结果未知时先核对，避免重复写入。结束后清理本次临时文件。
 
 旧协议 Run 和旧版交接记录仅支持读取。需要继续执行时，请在原工作区使用 1.3.0。

@@ -50,14 +50,6 @@ function definition(): ChangeLifecycleDefinition {
         phase: 'design',
         actionSkill: { name: 'repoctopus-design-change' },
         augmentationSkills: [{ name: 'codebase-design' }],
-        augmentationSlots: [
-          {
-            id: 'design-method',
-            defaultSkill: { name: 'codebase-design' },
-            replaceable: true,
-            contract: { modelInvocable: true, artifactProtocolOwner: false },
-          },
-        ],
         methodProfile: {
           id: 'design',
           version: '1.0.0',
@@ -87,9 +79,8 @@ const bindings: TeamSkillBindingConfig[] = [
   {
     id: 'team-design-method',
     target: 'specification.plan',
-    role: 'augmentation-replacement',
+    role: 'guidance',
     skill: 'team-design-method',
-    slot: 'design-method',
     order: 10,
   },
 ];
@@ -123,30 +114,31 @@ describe('effective team Skill composition', () => {
     expect(second.digest).toBe(first.digest);
     expect(first.works).toHaveLength(1);
     expect(
-      first.works[0]?.layers.map(({ role, skill, bindingId, slotId }) => ({
+      first.works[0]?.layers.map(({ role, skill, bindingId }) => ({
         role,
         skill: skill.name,
         bindingId,
-        slotId,
       })),
     ).toEqual([
       {
         role: 'action',
         skill: 'repoctopus-design-change',
         bindingId: null,
-        slotId: null,
       },
       {
-        role: 'team-replacement',
+        role: 'builtin-augmentation',
+        skill: 'codebase-design',
+        bindingId: null,
+      },
+      {
+        role: 'team-guidance',
         skill: 'team-design-method',
         bindingId: 'team-design-method',
-        slotId: 'design-method',
       },
       {
         role: 'team-guidance',
         skill: 'team-guidance',
         bindingId: 'team-guidance',
-        slotId: null,
       },
     ]);
   });
@@ -158,17 +150,9 @@ describe('effective team Skill composition', () => {
       error: /unknown lifecycle Work/iu,
     },
     {
-      label: 'unknown replacement slot',
-      mutate: (input: TeamSkillBindingConfig[]) => [{ ...input[1]!, slot: 'unknown-method' }],
-      error: /unknown augmentation slot/iu,
-    },
-    {
-      label: 'duplicate replacement',
-      mutate: (input: TeamSkillBindingConfig[]) => [
-        input[1]!,
-        { ...input[1]!, id: 'second-replacement', skill: 'team-guidance' },
-      ],
-      error: /multiple replacements/iu,
+      label: 'duplicate binding',
+      mutate: (input: TeamSkillBindingConfig[]) => [input[0]!, input[0]!],
+      error: /duplicate binding/iu,
     },
   ])('rejects $label', ({ mutate, error }) => {
     expect(() =>

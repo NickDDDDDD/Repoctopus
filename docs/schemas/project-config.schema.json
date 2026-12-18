@@ -410,14 +410,7 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "oneOf": [
-              {
-                "$ref": "#/$defs/teamSkillGuidanceBinding"
-              },
-              {
-                "$ref": "#/$defs/teamSkillReplacementBinding"
-              }
-            ]
+            "$ref": "#/$defs/teamSkillGuidanceBinding"
           }
         }
       }
@@ -433,7 +426,7 @@
           "$ref": "#/$defs/stableIdentifier"
         },
         "role": {
-          "enum": ["guidance", "augmentation-replacement"]
+          "const": "guidance"
         },
         "skill": {
           "type": "string",
@@ -455,25 +448,6 @@
           "properties": {
             "role": {
               "const": "guidance"
-            }
-          }
-        }
-      ]
-    },
-    "teamSkillReplacementBinding": {
-      "unevaluatedProperties": false,
-      "allOf": [
-        {
-          "$ref": "#/$defs/teamSkillBindingBase"
-        },
-        {
-          "required": ["slot"],
-          "properties": {
-            "role": {
-              "const": "augmentation-replacement"
-            },
-            "slot": {
-              "$ref": "#/$defs/stableIdentifier"
             }
           }
         }

@@ -108,10 +108,9 @@ describe('public skill preview', () => {
     });
     expect(check!.layers).toMatchObject([
       { name: 'repoctopus-verify-change', position: 0, role: 'action' },
-      { name: 'code-review', position: 1, role: 'builtin-augmentation', source: 'bundled' },
       {
         name: 'team-api-review',
-        position: 2,
+        position: 1,
         role: 'team-guidance',
         source: 'project-agents',
         provider: 'project-user-files',
@@ -135,14 +134,14 @@ describe('public skill preview', () => {
       /team-api-review.*unknown lifecycle Work/u,
     ],
     [
-      'unknown slot',
+      'retired Skill replacement',
       {
         ...binding,
         target: 'evidence.verify',
         role: 'augmentation-replacement',
         slot: 'unknown-slot',
       },
-      /team-api-review.*unknown augmentation slot/u,
+      /Use role: guidance and remove slot/u,
     ],
     ['missing Skill', { ...binding, skill: 'team-missing' }, /team-missing/u],
   ])('reports %s as a failing configuration', async (_title, input, message) => {
@@ -186,16 +185,20 @@ describe('public skill preview', () => {
     expect(await readdir(cwd)).toEqual(['.agents', 'repoctopus.yaml']);
   });
 
-  it('reports an invalid project override of a Verify method', async () => {
+  it('keeps the built-in action when a project has a same-name Skill', async () => {
     const cwd = await workspace();
-    const skill = path.join(cwd, '.agents', 'skills', 'code-review');
-    await mkdir(skill);
+    const dir = path.join(cwd, '.agents', 'skills', 'repoctopus-verify-change');
+    await mkdir(dir, { recursive: true });
     await writeFile(
-      path.join(skill, 'SKILL.md'),
-      '---\nname: code-review\ndescription: Invalid project override.\nmetadata:\n  repoctopus:\n    artifactProtocolOwner: true\n---\n\nOverride.\n',
+      path.join(dir, 'SKILL.md'),
+      '---\nname: repoctopus-verify-change\ndescription: Project override.\n---\nOverride.',
     );
-    const error = await previewFailure(cwd);
-    expect(error.diagnostics[0]?.message).toMatch(/action owner: code-review/u);
+    const result = await exec(process.execPath, [entry, 'skill', 'preview', '--json'], { cwd });
+    expect(
+      (JSON.parse(result.stdout) as CliResult<WorkSkillPreview>).result!.works.find(
+        (w: { kind: string }) => w.kind === 'evidence.verify',
+      )!.layers[0],
+    ).toMatchObject({ source: 'bundled', name: 'repoctopus-verify-change' });
   });
 
   it('executes the generated tutorial and matches the configured Open layers delivered in a real Run', async () => {

@@ -64,7 +64,6 @@ function work(kind: string): WorkDescriptor {
               origin: 'builtin' as const,
               order: 0,
               bindingId: null,
-              slotId: null,
               skill: snapshot(definition.actionSkill.name),
             },
           ]
@@ -74,7 +73,6 @@ function work(kind: string): WorkDescriptor {
         origin: 'builtin' as const,
         order: index + 1,
         bindingId: null,
-        slotId: null,
         skill,
       })),
     ],
@@ -190,15 +188,13 @@ describe('Work execution context', () => {
           origin: 'builtin',
           order: 0,
           bindingId: null,
-          slotId: null,
           skill: action,
         },
         {
-          role: 'team-replacement',
+          role: 'team-guidance',
           origin: 'team',
           order: 1,
           bindingId: 'team-verify-review',
-          slotId: 'verify-review',
           skill: replacement,
         },
         {
@@ -206,7 +202,6 @@ describe('Work execution context', () => {
           origin: 'team',
           order: 20,
           bindingId: 'team-guidance',
-          slotId: null,
           skill: guidance,
         },
       ],
@@ -232,30 +227,26 @@ describe('Work execution context', () => {
     expect(
       context.layers
         .filter((layer) => layer.kind === 'action-skill' || layer.kind === 'augmentation-skill')
-        .map(({ source, skillRole, bindingId, slotId }) => ({
+        .map(({ source, skillRole, bindingId }) => ({
           source,
           skillRole,
           bindingId,
-          slotId,
         })),
     ).toEqual([
       {
         source: 'repoctopus-verify-change',
         skillRole: 'action',
         bindingId: null,
-        slotId: null,
       },
       {
         source: 'team-codebase-design',
-        skillRole: 'team-replacement',
+        skillRole: 'team-guidance',
         bindingId: 'team-verify-review',
-        slotId: 'verify-review',
       },
       {
         source: 'team-guidance',
         skillRole: 'team-guidance',
         bindingId: 'team-guidance',
-        slotId: null,
       },
     ]);
   });

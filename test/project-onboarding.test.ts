@@ -352,10 +352,16 @@ describe('project configuration onboarding', () => {
         status: 'create',
       },
     ]);
-    const projected = path.join(workspace, '.agents/skills/code-review/SKILL.md');
+    expect(prepared.request.entrySkills?.some((item) => item.path.includes('/code-review/'))).toBe(
+      false,
+    );
+    const projected = path.join(workspace, '.agents/skills/diagnosing-bugs/SKILL.md');
     expect(prepared.request.entrySkills).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ path: '.agents/skills/code-review/SKILL.md', status: 'create' }),
+        expect.objectContaining({
+          path: '.agents/skills/diagnosing-bugs/SKILL.md',
+          status: 'create',
+        }),
         expect.objectContaining({ path: '.opencode/skills/openspec-explore/SKILL.md' }),
       ]),
     );
@@ -363,7 +369,7 @@ describe('project configuration onboarding', () => {
     await expect(access(entry)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(applyDecision(input)).resolves.toMatchObject({ status: 'confirmed' });
     expect(await readFile(entry, 'utf8')).toContain('name: repoctopus');
-    expect(await readFile(projected, 'utf8')).toContain('name: code-review');
+    expect(await readFile(projected, 'utf8')).toContain('name: diagnosing-bugs');
     await expect(
       access(path.join(path.dirname(projected), 'agents/openai.yaml')),
     ).resolves.toBeUndefined();
@@ -371,14 +377,14 @@ describe('project configuration onboarding', () => {
 
   it('resumes a partially installed method Skill and preserves an extra local resource', async () => {
     const { workspace, input } = await guideDecisionFixture();
-    const skill = path.join(workspace, '.agents/skills/code-review');
+    const skill = path.join(workspace, '.agents/skills/diagnosing-bugs');
     const body = path.join(skill, 'SKILL.md');
     await expect(
       applyDecision({
         ...input,
         hooks: {
           afterEntryWrite: (file) => {
-            if (file === '.agents/skills/code-review/SKILL.md')
+            if (file === '.agents/skills/diagnosing-bugs/SKILL.md')
               throw new Error('method Skill interrupted');
           },
         },

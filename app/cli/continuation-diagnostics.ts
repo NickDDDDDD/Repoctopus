@@ -13,7 +13,7 @@ function displayCorrectionArgv(argv: readonly string[]): string {
 
 export function outcomeCorrectionActions(correction: Correction): string[] {
   return [
-    'Correct the rejected submission on the same invocation using a new submission ID. Preserve its actual result, findings and delegation receipts where applicable. For layer corrections, inspect the packet and read each required Skill with --layer-index <index> before submitting its result.layer.digest.',
+    'Correct result.json on the same action and submit once. Keep valid entries. Do not claim again.',
     ...(correction.readArgv ? [displayCorrectionArgv(correction.readArgv)] : []),
     ...(correction.submitArgv ? [displayCorrectionArgv(correction.submitArgv)] : []),
   ];

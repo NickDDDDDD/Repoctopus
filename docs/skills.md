@@ -19,7 +19,7 @@ Repoctopus 使用 DSH Skill Registry 解析 Skill，并通过 Cordis Provider �
 
 个人安装支持预览。CLI 会检查 Codex 的 `CODEX_HOME`、OpenCode 的 `XDG_CONFIG_HOME` 下的 `opencode/` 和 CodeBuddy Code 的 `CODEBUDDY_CONFIG_DIR`，使用用户目录内的对应位置。首次接入默认预览 Codex 和 OpenCode 的 Workspace 入口。用 `--entry-hosts` 选择实际需要的宿主。
 
-获批的 Workspace 初始化与补装还会安装八个阶段 Action、Matt 的 `grilling`、`codebase-design`、`tdd`、`code-review`、`diagnosing-bugs`、`pr`，以及使用 OpenSpec 时的只读 `openspec-explore`。每个 Skill 的正文和资源位于所选宿主的 `skills/<name>/`。同时提供手动学习入口。 [Teach 的本地状态](#teach-的本地状态)
+获批的 Workspace 初始化与补装还会安装内置验收 `repoctopus-verify-change`、`diagnosing-bugs`，以及使用 OpenSpec 时的只读 `openspec-explore`。每个 Skill 的正文和资源位于所选宿主的 `skills/<name>/`。同时提供手动学习入口。 [Teach 的本地状态](#teach-的本地状态)
 
 把接入或补装产生的 Skill 目录、命令文件与同级的 `.repoctopus-workflow-skills/` 管理记录一起提交并推送，再开始 Change。其他成员拉取后即可使用同一套 Skill，也可通过补装增加团队尚未提交的宿主。升级走同一个补装命令，预览会报告被修改或占用的文件。
 
@@ -84,14 +84,14 @@ repoctopus.cmd skill get --workspace . --audience user --name tdd --json
 
 普通的团队 Skill 接入沿用默认 Provider，按[提供项目 Skill](#提供项目-skill)绑定即可。显式填写 `skillProviders` 会替换整份默认列表，团队自定义来源时需要保留工作流所需的 Provider。
 
-| 优先级 | 来源                            | 用途                           |
-| -----: | ------------------------------- | ------------------------------ |
-|    100 | `<workspace>/.agents/skills`    | 项目为团队替换或新增 Skill     |
-|    500 | `~/.agents/skills`              | 成员在本机替换 Skill           |
-|    600 | Repoctopus 内置 Matt Skills     | 项目没有覆盖时使用的默认实现   |
-|    900 | Repoctopus 内置工作流和支持工具 | 含手动入口 `repoctopus-dignos` |
+| 优先级 | 来源                            | 用途             |
+| -----: | ------------------------------- | ---------------- |
+|     10 | Repoctopus 内置工作流和支持工具 | 固定工作流规则   |
+|     20 | Repoctopus 内置 Matt Skills     | 显式选用的方法   |
+|    100 | `<workspace>/.agents/skills`    | 团队补充的 Skill |
+|    500 | `~/.agents/skills`              | 成员的个人 Skill |
 
-数值越小，优先级越高。项目定义因此会覆盖个人定义和内置定义。Provider 负责发现与加载，Skill 消费方不识别 Provider 名称。
+同一作用域下数值越小，优先级越高。内置同名 Skill 优先。要补充团队规则，使用独立名称和 guidance 绑定。
 
 内置入口为 `repoctopus-dignos`、`grill-with-docs`、`codebase-design`、`tdd`、`diagnosing-bugs`、`code-review`、`pr` 和 `teach`。`grill-with-docs` 使用的 `grilling` 与 `domain-modeling` 也随固定上游快照提供。`to-spec` 与 `to-tickets` 仅作为方法采用的固定参考保存在 Provider roots 之外，不会出现在 Skill 目录或 IDE 投影中；Repoctopus 只通过版本化 Method Profile 使用其中已审核的规则，OpenSpec 仍是规格和任务的唯一结构权威。
 
@@ -103,7 +103,7 @@ Change lifecycle definition 为每个 Work kind 固定一个 action Skill、有�
 
 ## 团队生命周期组合
 
-团队可以在 verify-review 插槽替换默认复核方法，或按下方示例增加指导。旧阶段绑定应先迁移到团队 Skill。删除无效配置前保留原文件，确认仍在处理的旧任务已结束。
+团队通过外挂 Skill 增加指导。内置验收规则与输出契约优先，项目中的同名文件不能覆盖内置 Action。旧替换配置改为 `role: guidance` 并删除 `slot`。旧阶段绑定应先迁移到团队 Skill。删除无效配置前保留原文件，确认仍在处理的旧任务已结束。
 
 ## 提供项目 Skill
 
@@ -135,7 +135,7 @@ lifecycle:
         order: 20
 ```
 
-运行 `repoctopus.cmd skill preview --workspace .`，核对 `evidence.verify` 下的 `team-api-review`、来源 `project-agents` 以及它在默认 `code-review` 之后的位置。将共享 YAML、Skill 正文和所需资源一起提交。既有 Workspace 可通过获批的引导刷新取得同样的本地示例。[刷新引导](project-onboarding.md#补齐或更新-workspace-引导)
+运行 `repoctopus.cmd skill preview --workspace .`，核对 `evidence.verify` 下的 `team-api-review`、来源 `project-agents` 以及它在内置 `repoctopus-verify-change` 之后的位置。将共享 YAML、Skill 正文和所需资源一起提交。既有 Workspace 可通过获批的引导刷新取得同样的本地示例。[刷新引导](project-onboarding.md#补齐或更新-workspace-引导)
 
 平铺的 `<name>.md` 只提供正文。若旧版 Run 已冻结平铺 Skill 的共享目录摘要，升级后可能提示组合变化。用该 Run 原绑定的 Runtime 和原 Workspace Skill 目录状态完成待处理工作后，再按 Runtime 提示接入新版本。需要随当前 Action 交付相对资源时，将正文放在 `<name>/SKILL.md`，资源放在同一 Skill 目录内。
 

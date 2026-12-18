@@ -38,6 +38,7 @@ import {
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
 import { hostStep } from './host-step.js';
 import { advanceTasks, readRun } from './task-advance.js';
+import { sessionRunner } from './task-templates.js';
 import { readJsonFile, taskInput } from './task-input.js';
 import type { CommandRouter } from '../../services/command-router.js';
 import type { ExternalWorkExecutionOutcome } from '../../domains/work-execution/types.js';
@@ -251,20 +252,10 @@ const CLI_FLAGS = new Set([
   'work',
   'adapter',
   'runner',
-  'claim-token',
   'receipt',
-  'input-digest',
-  'invocation-id',
-  'submission-id',
-  'host-id',
-  'packet-digest',
-  'consumed-layers',
-  'mcp-calls',
   'host-capabilities',
   'skill-reference-host',
   'language',
-  'layer-index',
-  'result-file',
   'response-file',
   'phase',
   'decision-kind',
@@ -277,11 +268,6 @@ const CLI_FLAGS = new Set([
   'comment',
   'request-id',
   'proposal-hash',
-  'findings-file',
-  'delegation-receipts-file',
-  'child-execution-id',
-  'delegation-role',
-  'delegation-stage',
   'task-id',
   'repository-id',
   'candidate',
@@ -363,9 +349,7 @@ function preflightCli(parsed: ParsedArguments): void {
   if (
     parsed.flags.has('task-result') &&
     (command !== 'run next' ||
-      ['candidate-file', 'shape-file', 'host-capabilities', 'result-file'].some((flag) =>
-        parsed.flags.has(flag),
-      ))
+      ['candidate-file', 'shape-file', 'host-capabilities'].some((flag) => parsed.flags.has(flag)))
   )
     throw new Error('Submit --task-result separately with run next --runner <id>');
   if (
@@ -414,15 +398,7 @@ function preflightCli(parsed: ParsedArguments): void {
     parsed.flags.has('candidate-file')
   )
     throw new Error('Submit Shape or a candidate separately');
-  for (const flag of [
-    'shape-file',
-    'candidate-file',
-    'task-result',
-    'response-file',
-    'result-file',
-    'findings-file',
-    'delegation-receipts-file',
-  ])
+  for (const flag of ['shape-file', 'candidate-file', 'task-result', 'response-file'])
     if (parsed.flags.has(flag)) required.push(flag);
   const missing = required.filter((flag) => !stringFlag(parsed, flag));
   if (missing.length)
@@ -1391,7 +1367,7 @@ async function advanceTaskCommand(
       executor(),
       await readJsonFile(taskFile),
     );
-    return submitWork(router, outcome, auto, 'run next');
+    return submitWork(router, outcome, auto, 'run next', taskFile);
   }
   let result: RuntimeResult<RunStatusView>;
   if (details) {
@@ -1423,14 +1399,20 @@ async function advanceTaskCommand(
   }
   if (auto) result = await advanceTasks(router, result);
   let step = hostStep(result.value, details);
+  const session =
+    candidate && auto && !result.value.changeLifecycle?.scope?.requireIndependentReview
+      ? sessionRunner()
+      : undefined;
+  const inherited =
+    session && stringFlag(parsed, 'runner') === session.runner ? session.capabilities : undefined;
   if (
-    parsed.flags.has('host-capabilities') &&
+    (parsed.flags.has('host-capabilities') || inherited) &&
     result.value.changeLifecycle?.protocol === 'tasks-v1' &&
     step?.kind === 'claim' &&
     'attempt' in step
   ) {
     const { attempt } = step;
-    return claimWork(router, parsed, workspace, runId, attempt);
+    return claimWork(router, parsed, workspace, runId, attempt, inherited);
   }
   let decision =
     (auto || details) &&
@@ -1556,12 +1538,14 @@ async function claimWork(
   workspace: string,
   runId: string,
   attempt: number,
+  inherited?: string[],
 ): Promise<CliEnvelope<unknown>> {
   const adapter = 'manual';
-  const hostCapabilities = stringFlag(parsed, 'host-capabilities')
-    ?.split(',')
-    .map((capability) => capability.trim())
-    .filter(Boolean);
+  const hostCapabilities =
+    stringFlag(parsed, 'host-capabilities')
+      ?.split(',')
+      .map((capability) => capability.trim())
+      .filter(Boolean) ?? inherited;
   const referenceHost = skillReferenceHost(parsed);
   const runnerId = referenceHost
     ? stringFlag(parsed, 'runner', { required: true })!
@@ -1607,6 +1591,7 @@ async function submitWork(
   outcome: ExternalWorkExecutionOutcome,
   auto: boolean,
   command: 'run next',
+  taskFile: string,
 ): Promise<CliEnvelope<unknown>> {
   const { runId } = outcome;
   const result = await router.execute<unknown, ManagedWorkExecutionResult>(
@@ -1636,9 +1621,14 @@ async function submitWork(
     result:
       command === 'run next'
         ? {
-            status: correction ? 'awaiting-correction' : 'submitted',
+            status: correction ? 'needs-correction' : 'submitted',
+            ...(correction ? { errors: [{ path: '$', message: correction.diagnostic }] } : {}),
             hostStep: correction
-              ? { kind: 'correct', argv: correction.readArgv }
+              ? {
+                  kind: 'correct',
+                  instruction: correction.diagnostic,
+                  argv: correction.submitArgv?.map((a) => (a === 'result.json' ? taskFile : a)),
+                }
               : {
                   kind: 'advance',
                   argv: ['repoctopus', 'run', 'next', '--run', runId, '--auto', '--json'],

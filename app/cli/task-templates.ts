@@ -1,6 +1,16 @@
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import { criteriaForReview } from '../../domains/change-lifecycle/task-acceptance.js';
 
+// A host declares its real session in the invoking environment. Never store
+// capabilities in a Run or copy them from a previous claimant.
+export function sessionRunner() {
+  const runner = process.env.REPOCTOPUS_RUNNER?.trim();
+  const capabilities = process.env.REPOCTOPUS_HOST_CAPABILITIES?.split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+  return runner && capabilities?.length ? { runner, capabilities } : undefined;
+}
+
 export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
   const preferences = state.trigger?.facts.buildStrategyPreference as
     | { executionMode?: string; tddMode?: string }
@@ -41,7 +51,9 @@ export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
       'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime reads HEADs and binds IDs.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
-        : ' To claim Verify now, add --runner and --host-capabilities with actual values.'),
+        : sessionRunner()
+          ? ' Run the supplied command in this session to take Verify.'
+          : ' To claim Verify now, add --runner and --host-capabilities with actual values. Otherwise the next step lists what is needed.'),
     writeScopes: scope?.writeScopes,
     constraints: scope?.constraints,
     currentTask: current

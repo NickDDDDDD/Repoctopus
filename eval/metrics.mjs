@@ -93,12 +93,23 @@ export const groups = [
       failedCalls: '失败调用',
       protocolErrors: '错误响应',
       blocks: '阻塞响应',
+      recoveryCalls: '额外恢复调用',
+      resetTasks: '误重开任务',
+      corrections: '需要纠正',
+      correctionLoops: '连续纠正',
+      guided: '直接沿用命令',
+      suggestions: '建议命令',
+      extraParameters: '额外参数',
+      placeholders: '模板占位符',
       skillDeclarations: '阅读声明',
     },
   ],
   [
     '维护成本代理',
     {
+      responseBytes: '响应 B',
+      skillBytes: 'Skill B',
+      templateBytes: '模板 B',
       templateFields: '模板字段',
       strictValidations: '严格校验',
       stateWrites: '状态文件写入',
@@ -194,8 +205,8 @@ export function sample(plan, id, dir) {
       r.checks.every((x) => x.status === 'passed'),
     target:
       m?.throughLocalArchive === true &&
-      m.cliCalls === 6 &&
-      m.failedCliCalls === 0 &&
+      m.cliCalls === (id === 'repair' ? 11 : 6) &&
+      m.failedCliCalls === (id === 'repair' ? 2 : 0) &&
       r.archiveHostClaims === 0 &&
       r.checks?.some((x) => x.id === 'local-archive'),
   };
@@ -231,7 +242,8 @@ export function sample(plan, id, dir) {
       ? span.reduce((n, x) => n + x[key], 0)
       : null;
   const control = controls({ id, ok, raw, file, m, trace, grade, plan, r });
-  const cliMs = control.timing?.reduce((n, t) => n + t.cliMs, 0) ?? null;
+  const cliMs =
+    control.timing?.reduce((n, t) => n + t.cliMs, 0) ?? (id === 'repair' ? m?.cliMs : null);
   const processMs = sum('processMs'),
     childMs = sum('childMs');
   const passed = ok && Object.values(grade).every(Boolean);
@@ -344,6 +356,14 @@ export function compare(base, candidate) {
       deltas[k] = Number((b - a).toFixed(6));
       // Component timings explain total time, they do not cast independent votes.
       if (k.endsWith('Ms') && k !== 'wallMs') continue;
+      // Recommendation coverage is a benefit. The denominator is context,
+      // and adding more steps alone must never improve a verdict.
+      if (k === 'suggestions') continue;
+      if (k === 'guided') {
+        if (old.metrics.suggestions === row.metrics.suggestions && a !== b)
+          changes.push(Math.sign(a - b));
+        continue;
+      }
       if (Math.abs(b - a) > (['wallMs', 'tokens', 'estimatedCost'].includes(k) ? a * 0.1 : 0))
         changes.push(Math.sign(b - a));
     }

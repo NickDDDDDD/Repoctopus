@@ -1,5 +1,3 @@
-import { VerifyRepairUnavailableError } from './verify-repair.js';
-
 export interface VerificationReview {
   schemaVersion: 1;
   kind: 'verification-review';
@@ -97,20 +95,4 @@ export function assertVerificationReview(
       `Verify missing acceptanceId: ${[...remaining].join(', ')}. Complete the review on the same invocation.`,
     );
   if (errors.length) throw new Error(errors.join(' '));
-}
-
-// A wildcard describes a gate on the entire candidate, not fault ownership.
-export function assertAttributableFailure(
-  packages: number,
-  checks: readonly { nodeId: string; required: boolean; status: string }[],
-  nodes: readonly { id: string; covers?: readonly string[] }[],
-) {
-  if (packages < 2) return;
-  const global = new Set(nodes.filter((n) => n.covers?.includes('*')).map((n) => n.id));
-  const failure = checks.find((c) => c.required && c.status === 'failed' && global.has(c.nodeId));
-  if (failure) {
-    throw new VerifyRepairUnavailableError(
-      `global check ${failure.nodeId} failed. Inspect the failed Attempt, fix its input or localize coverage with task selectors, then resume this Run. Completed packages are preserved.`,
-    );
-  }
 }

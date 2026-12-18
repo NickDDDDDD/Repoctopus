@@ -154,8 +154,6 @@ export class TeamSkillComposition extends Service {
         origin: 'builtin' as const,
         order: compiled.layers.length + index,
         bindingId: null,
-        slotId: null,
-        replacedSkillName: null,
         skill: entry.snapshot,
       };
     });

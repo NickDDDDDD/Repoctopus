@@ -229,7 +229,7 @@ export function renderWorkspaceGuides(
     'repoctopus.cmd skill preview --workspace .',
     fence,
     '',
-    '查看 `evidence.verify`。使用默认 Skill 组合时，`team-api-review` 会排在内置 `code-review` 之后，Provider 为 `project-user-files`，来源为 `project-agents`。需要给脚本读取时添加 `--json`。若命令失败，按诊断检查文件位置、Skill 名称及绑定。',
+    '查看 `evidence.verify`。使用默认 Skill 组合时，`team-api-review` 会排在内置 `repoctopus-verify-change` 之后，Provider 为 `project-user-files`，来源为 `project-agents`。需要给脚本读取时添加 `--json`。若命令失败，按诊断检查文件位置、Skill 名称及绑定。',
     '将 `repoctopus.yaml`、`SKILL.md` 和该 Skill 需要的同目录资源一起提交到 Workspace。团队在新 Run 中使用评审合入后的版本。已有 Run 遇到 Skill 内容变化时，按 Runtime 诊断恢复原绑定版本。',
     '',
     '## 刷新已有 Workspace 的引导',

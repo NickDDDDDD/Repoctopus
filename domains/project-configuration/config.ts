@@ -158,29 +158,19 @@ function parseTeamSkillBindings(value: unknown): TeamSkillBindingsConfig {
   const bindings = root.bindings.map((value, index): TeamSkillBindingConfig => {
     const itemField = `${field}.bindings[${index}]`;
     const binding = object(value, itemField);
-    exactKeys(binding, ['id', 'target', 'role', 'skill', 'order', 'slot'], itemField);
-    if (binding.role !== 'guidance' && binding.role !== 'augmentation-replacement') {
+    if (binding.role !== 'guidance' || 'slot' in binding)
       throw new ProjectConfigError(
-        'expected guidance or augmentation-replacement',
-        `${itemField}.role`,
+        'Use role: guidance and remove slot. Built-in Skills cannot be replaced.',
+        itemField,
       );
-    }
-    const role: TeamSkillBindingConfig['role'] = binding.role;
-    const slot =
-      binding.slot === undefined ? undefined : identifier(binding.slot, `${itemField}.slot`);
-    if (role === 'guidance' && slot !== undefined) {
-      throw new ProjectConfigError('guidance cannot target a slot', `${itemField}.slot`);
-    }
-    if (role === 'augmentation-replacement' && slot === undefined) {
-      throw new ProjectConfigError('augmentation-replacement requires a slot', `${itemField}.slot`);
-    }
+    exactKeys(binding, ['id', 'target', 'role', 'skill', 'order'], itemField);
+    const role = binding.role;
     return {
       id: identifier(binding.id, `${itemField}.id`),
       target: identifier(binding.target, `${itemField}.target`),
       role,
       skill: skillName(binding.skill, `${itemField}.skill`),
       order: nonNegativeInteger(binding.order, `${itemField}.order`),
-      ...(slot === undefined ? {} : { slot }),
     };
   });
   if (new Set(bindings.map((binding) => binding.id)).size !== bindings.length) {

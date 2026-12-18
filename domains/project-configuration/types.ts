@@ -118,7 +118,7 @@ export interface SpecificationProviderReference extends CapabilityProviderRefere
   };
 }
 
-export type TeamSkillBindingRole = 'guidance' | 'augmentation-replacement';
+export type TeamSkillBindingRole = 'guidance';
 
 export interface TeamSkillBindingConfig {
   id: string;
@@ -126,7 +126,6 @@ export interface TeamSkillBindingConfig {
   role: TeamSkillBindingRole;
   skill: string;
   order: number;
-  slot?: string;
 }
 
 export interface TeamSkillBindingsConfig {

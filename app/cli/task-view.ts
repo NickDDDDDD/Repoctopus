@@ -2,7 +2,6 @@ import type { RunStatusView } from '../../domains/runtime/types.js';
 import type { WorkExecutionPacket } from '../../domains/work-execution/types.js';
 import type { LifecycleHumanDecisionView } from '../../services/lifecycle-human-decisions.js';
 import type { workPacketReferenceView } from '../../platform/skill/work-packet-reference.js';
-import type { ArchiveDeliveryInput } from '../../domains/change-lifecycle/archive-input.js';
 import type { SpecificationTask } from '../../domains/specification/types.js';
 import {
   criteriaForReview,
@@ -109,7 +108,6 @@ export function taskContext({ work, context }: Packet) {
     candidate?: TaskCandidate;
     tasks?: SpecificationTask[];
     requireIndependentReview?: boolean;
-    archiveDeliveryInput?: ArchiveDeliveryInput;
   };
   const common = {
     kind,
@@ -138,17 +136,5 @@ export function taskContext({ work, context }: Packet) {
       },
     };
   }
-  if (!input.archiveDeliveryInput) return common;
-  const { changeId, changeBranch, businessDeliveries, businessSplitReason, publicationCheckpoint } =
-    input.archiveDeliveryInput;
-  return {
-    ...common,
-    archiveDeliveryInput: {
-      changeId,
-      changeBranch,
-      businessDeliveries,
-      businessSplitReason,
-      repositories: publicationCheckpoint.repositories,
-    },
-  };
+  return common;
 }

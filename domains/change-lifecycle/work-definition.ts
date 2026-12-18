@@ -61,8 +61,6 @@ export function materializeLifecycleWorkBinding(input: {
                 origin: 'builtin' as const,
                 order: 0,
                 bindingId: null,
-                slotId: null,
-                replacedSkillName: null,
                 skill: input.actionSkill,
               },
             ]
@@ -72,10 +70,6 @@ export function materializeLifecycleWorkBinding(input: {
           origin: 'builtin' as const,
           order: index + 1,
           bindingId: null,
-          slotId:
-            work.augmentationSlots?.find((slot) => slot.defaultSkill.name === skill.name)?.id ??
-            null,
-          replacedSkillName: null,
           skill,
         })),
       ],
