@@ -1,4 +1,3 @@
-import { authorizedArchiveWork } from '../services/authorized-archive.js';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -11,9 +10,7 @@ import {
   candidateFromReport,
   assertCandidateChecks,
 } from '../domains/change-lifecycle/task-acceptance.js';
-import { outcomeStep } from '../app/cli/task-templates.js';
 import { parseSpecificationTasks } from '../domains/specification/tasks.js';
-import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
 import { classifyWorkContinuation } from '../domains/change-lifecycle/continuation.js';
 import type { RunStatusView } from '../domains/runtime/types.js';
 import type { ExternalWorkClaimResult } from '../services/managed-work-executor.js';
@@ -82,7 +79,7 @@ function view(phase: string, status?: string, outcome = 'succeeded') {
       writeScopes: [],
     },
     evidence: { latestAttemptId: 'evidence-1' },
-    nextActions: phase === 'archive' && !currentWork ? [{ id: 'archive.prepare' }] : [],
+    nextActions: phase === 'archive' && !currentWork ? [{ id: 'archive.local' }] : [],
   };
   return {
     state: {
@@ -109,9 +106,6 @@ it('drives the CLI with a real argument file, collects missing options, and neve
     process.argv = [process.execPath, 'repoctopus', '--help'];
     const { main } = await import('../app/cli/main.js');
     expect(await main(['run', 'work-outcome', '--json'])).toBe(1);
-    expect(stderr.mock.calls.at(-1)?.[0]).toMatch(
-      /--run.*--status.*--submission-id.*--invocation-id.*--host-id.*--packet-digest.*--summary/,
-    );
     expect(await main(['spec', 'create', '--change', 'repair', '--mode', 'hotfix', '--json'])).toBe(
       1,
     );
@@ -192,65 +186,17 @@ it('drives the CLI with a real argument file, collects missing options, and neve
     expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject({
       result: { hostStep: { kind: 'candidate' } },
     });
-    const file = path.join(root, '本次 验收.json');
     const args = path.join(root, '命令 参数.json');
-    const review = {
-      schemaVersion: 1,
-      kind: 'verification-review',
-      inputDigest,
-      entries: acceptanceIds.map((acceptanceId) => ({
-        acceptanceId,
-        status: 'passed',
-        evidenceRef: '路径 测试',
-      })),
-    };
-    await writeFile(file, '\uFEFF' + JSON.stringify(review));
     await writeFile(
       args,
-      '\uFEFF' +
-        JSON.stringify([
-          'run',
-          'work-outcome',
-          '--run',
-          'r',
-          '--status',
-          'succeeded',
-          '--submission-id',
-          's1',
-          '--invocation-id',
-          'invocation',
-          '--host-id',
-          'host',
-          '--packet-digest',
-          inputDigest,
-          '--summary',
-          '检查 完成',
-          '--consumed-layers',
-          inputDigest,
-          '--result-file',
-          file,
-          '--auto',
-          '--json',
-        ]),
+      '\uFEFF' + JSON.stringify(['run', 'next', '--run', 'r', '--details', '--json']),
     );
-    executeCommand
-      .mockClear()
-      .mockResolvedValueOnce({ executionAcquired: true, acceptance: { accepted: true } })
-      .mockResolvedValueOnce(view('verify', 'outcome'))
-      .mockResolvedValueOnce({ value: view('archive'), diagnostics: [] });
+    executeCommand.mockClear().mockResolvedValueOnce(view('archive'));
     expect(await main(['--args-file', args])).toBe(0);
-    expect(executeCommand.mock.calls.map(([command]) => command)).toEqual([
-      'run.work.outcome',
-      'run.status',
-      'run.next',
-    ]);
-    expect(executeCommand.mock.calls[0]?.[1]).toMatchObject({
-      summary: '检查 完成',
-      result: review,
-    });
+    expect(executeCommand.mock.calls.map(([command]) => command)).toEqual(['run.status']);
     expect(JSON.parse(String(stdout.mock.calls.at(-1)?.[0]))).toMatchObject({
       ok: true,
-      result: { hostStep: { kind: 'archive-prepare' } },
+      result: { hostStep: { kind: 'archive' } },
     });
   } finally {
     stdout.mockRestore();
@@ -304,7 +250,7 @@ it('lists missing fields together and uses one Shape and never implies passing c
     },
   });
   expect(hostStep(view('archive'), true)).toMatchObject({
-    inputSchema: { properties: { schemaVersion: { const: 3 } } },
+    kind: 'archive',
   });
   expect(() => taskInput(view('build'), 'candidate', {})).toThrow(
     /runId.*expectedRevision.*implementationRunnerId/,
@@ -323,39 +269,6 @@ it('lists missing fields together and uses one Shape and never implies passing c
   });
 });
 
-it('binds the submit command and review to the acquired packet and actual candidate checks', () => {
-  const claim = {
-    executionAcquired: true,
-    invocation: { invocationId: 'i', host: { id: 'host' } },
-    packet: {
-      claim: { runId: 'r' },
-      identity: { packetDigest: inputDigest },
-      work: { kind: 'evidence.verify', inputDigest },
-      hostRequirement: { capabilities: [] },
-      context: {
-        layers: [{ kind: 'change-inputs', content: JSON.stringify({ tasks, candidate }) }],
-      },
-    },
-  } as unknown as ExternalWorkClaimResult;
-  const step = outcomeStep(claim)!;
-  expect(step.argv).toEqual(
-    expect.arrayContaining(['work-outcome', 'i', 'host', inputDigest, '--auto', '--result-file']),
-  );
-  if (!('resultTemplate' in step)) throw new Error('Missing review template');
-  const review = step.resultTemplate;
-  expect(() =>
-    assertVerificationReview(review, inputDigest, acceptanceIds, candidate.checks),
-  ).toThrow(/passed/);
-  review.entries.forEach((entry) => {
-    entry.status = 'passed';
-    Object.assign(entry, { reason: 'checked both paths' });
-  });
-  assertVerificationReview(review, inputDigest, acceptanceIds, candidate.checks);
-  expect(
-    outcomeStep({ ...claim, executionAcquired: false } as ExternalWorkClaimResult),
-  ).toBeUndefined();
-});
-
 it('resumes a timed-out submission, settles once, and stops before preparing Archive', async () => {
   const execute = vi
     .fn()
@@ -370,19 +283,8 @@ it('resumes a timed-out submission, settles once, and stops before preparing Arc
     ['run.next', { runId: 'r' }],
   ]);
   expect(hostStep(settled.value)).toMatchObject({
-    kind: 'archive-prepare',
-    argv: [
-      'repoctopus',
-      'run',
-      'archive-prepare',
-      '--run',
-      'r',
-      '--evidence-attempt',
-      'evidence-1',
-      '--intent',
-      'intent.json',
-      '--json',
-    ],
+    kind: 'archive',
+    argv: ['repoctopus', 'run', 'archive', '--run', 'r', '--json'],
   });
   await advanceTasks({ execute }, settled);
   expect(execute).toHaveBeenCalledTimes(2);
@@ -406,7 +308,7 @@ it('stops before new claims, unknown outcomes, approvals, legacy transitions and
     view('verify'),
     view('verify', 'invoking'),
     view('verify', 'unknown'),
-    view('archive', 'outcome'),
+    view('archive'),
   ])
     await advanceTasks({ execute }, { value, diagnostics: [] });
   expect(execute).not.toHaveBeenCalled();
@@ -415,7 +317,7 @@ it('stops before new claims, unknown outcomes, approvals, legacy transitions and
     attempt: 1,
     requireIndependentReview: true,
   });
-  expect(hostStep(view('archive', 'outcome'))?.kind).toBe('archive-publish');
+  expect(hostStep(legacy)?.kind).toBe('read-only');
 });
 
 it('derives identities only from an explicit, complete coverage decision', () => {
@@ -677,106 +579,4 @@ it('keeps details read-only and corrects invalid fields on the original command 
     process.exitCode = exit;
     await removeTemporaryDirectory(root);
   }
-});
-
-it('routes only the matching unresolved built-in publication to its journal', () => {
-  const preview = view('archive');
-  const actionSkill = { name: 'repoctopus-publish-branches', provider: 'repoctopus-lifecycle' };
-  const work = {
-    kind: 'delivery.publish',
-    workId: 'publish',
-    checkEpoch: 3,
-    actionSkill,
-    augmentationSkills: [],
-    capabilities: ['git.publish'],
-    skillComposition: {
-      workKind: 'delivery.publish',
-      layers: [{ role: 'action', origin: 'builtin', skill: actionSkill }],
-    },
-  };
-  Object.assign(preview.changeLifecycle!, {
-    currentWork: work,
-    verificationInput: { schemaVersion: 'host-review-v1' },
-    hostReview: { id: 'review' },
-    archiveDeliveryInput: { digest: 'bound', evidenceBundleId: 'review' },
-    specificationClosure: { status: 'closed' },
-  });
-  Object.assign(preview.state, { status: 'running', changeLifecycle: preview.changeLifecycle });
-  Object.assign(preview.continuation!, {
-    continuation: 'reconcile',
-    reason: 'external-result-unknown',
-    workId: 'publish',
-    checkEpoch: 3,
-  });
-  expect(hostStep(preview)).toMatchObject({
-    kind: 'archive-publish',
-    reason: 'external-result-unknown',
-  });
-  Object.assign(preview.continuation!, { checkEpoch: 2 });
-  expect(hostStep(preview)?.kind).toBe('reconcile');
-});
-
-it('only offers bound publication for reviewed tasks and leaves custom or unresolved work alone', () => {
-  const preview = view('archive');
-  Object.assign(preview.changeLifecycle!, { candidate });
-  expect(hostStep(preview)).toMatchObject({
-    authorizedArgv: [
-      'repoctopus',
-      'run',
-      'archive',
-      '--run',
-      'r',
-      '--intent',
-      'intent.json',
-      '--confirm-publish',
-      '2',
-      '--json',
-    ],
-  });
-  const work = {
-    kind: 'specification.close',
-    actionSkill: { provider: 'repoctopus-lifecycle', name: 'repoctopus-archive-change' },
-    augmentationSkills: [],
-    capabilities: ['repository.read', 'specification.write'],
-  };
-  const builtin = {
-    ...work,
-    workId: 'close',
-    inputDigest: 'bound',
-    checkEpoch: 1,
-    skillComposition: {
-      workKind: work.kind,
-      layers: [{ role: 'action', origin: 'builtin', skill: work.actionSkill }],
-    },
-  };
-  const allowed = (change: object, status: object = {}) => {
-    const lifecycle = {
-      ...preview.changeLifecycle!,
-      currentWork: { ...builtin, ...change },
-      archiveDeliveryInput: { digest: 'bound' },
-    };
-    const state = {
-      ...preview.state,
-      status: 'running',
-      changeLifecycle: lifecycle,
-      ...status,
-    } as unknown as typeof preview.state;
-    return authorizedArchiveWork(
-      state,
-      'specification.close',
-      'bound',
-      state.changeLifecycle!.currentWork!,
-    );
-  };
-  expect(allowed({})).toBe(true);
-  for (const change of [
-    { augmentationSkills: [{}] },
-    { capabilities: ['mcp:custom'] },
-    { actionSkill: { provider: 'custom', name: work.actionSkill.name } },
-    { skillComposition: { ...builtin.skillComposition, mcpCapabilities: ['tool'] } },
-  ])
-    expect(allowed(change)).toBe(false);
-  for (const status of ['unknown', 'invoking', 'submitted', 'validated'])
-    expect(allowed({}, { workExecution: { status } })).toBe(false);
-  expect(allowed({}, { reconciliationRequired: true })).toBe(false);
 });

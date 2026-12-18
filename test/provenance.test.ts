@@ -30,10 +30,9 @@ async function provenanceFixture(development = false): Promise<string> {
   });
   await mkdir(path.join(root, 'scripts'), { recursive: true });
   await Promise.all(
-    [
-      'package.json',
-      ...(development ? ['package-lock.json', 'scripts/prepare-desktop.mjs'] : []),
-    ].map((file) => cp(path.join(productRoot, file), path.join(root, file))),
+    ['package.json', ...(development ? ['package-lock.json'] : [])].map((file) =>
+      cp(path.join(productRoot, file), path.join(root, file)),
+    ),
   );
   const dshPackages = JSON.parse(
     await readFile(path.join(productRoot, 'third_party', 'dsh-adoption.json'), 'utf8'),
@@ -304,26 +303,6 @@ describe('third-party provenance', () => {
     );
   });
 
-  it('rejects modeling Electron lazy binary acquisition as an install script', async () => {
-    const root = await provenanceFixture();
-    const packagePath = path.join(root, 'package.json');
-    const adoption = JSON.parse(
-      await readFile(path.join(root, 'third_party', 'dsh-adoption.json'), 'utf8'),
-    ) as { desktopBinaryPreparation: { version: string } };
-    const electronScriptKey = `electron@${adoption.desktopBinaryPreparation.version}`;
-    const packageJson = JSON.parse(await readFile(packagePath, 'utf8')) as {
-      allowScripts?: Record<string, boolean>;
-    };
-    packageJson.allowScripts = { ...packageJson.allowScripts, [electronScriptKey]: true };
-    await writeFile(packagePath, JSON.stringify(packageJson, null, 2));
-
-    const result = await checkProvenance(root);
-    expect(result.valid).toBe(false);
-    expect(result.findings).toContain(
-      `Electron binary acquisition must not be modeled as an install script: ${electronScriptKey}`,
-    );
-  });
-
   it('rejects a drift manifest that disagrees with adopted provenance', async () => {
     const root = await provenanceFixture();
     const baselinePath = path.join(root, 'third_party', 'upstream-baselines.json');
@@ -380,7 +359,7 @@ describe('third-party provenance', () => {
 });
 
 describe('development source provenance audit', () => {
-  it.each(['version', 'integrity', 'preparation-script'])(
+  it.each(['version', 'integrity'])(
     'still rejects development %s drift after runtime diagnostic separation',
     async (kind) => {
       const root = await provenanceFixture(true);
@@ -397,8 +376,7 @@ describe('development source provenance audit', () => {
           cwd: root,
         });
       await expect(run()).resolves.toBeDefined();
-      if (kind === 'preparation-script') await rm(path.join(root, 'scripts/prepare-desktop.mjs'));
-      else {
+      {
         const file = path.join(root, 'package-lock.json');
         const lock = JSON.parse(await readFile(file, 'utf8')) as {
           packages: Record<string, Record<string, string>>;

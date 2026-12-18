@@ -24,10 +24,10 @@ const passed = {
   runId: 'fixture-run',
   finalStatus: 'completed',
   checks: [
-    { id: 'init-to-archive', status: 'passed' },
-    { id: 'build-cold-recovery', status: 'passed' },
-    { id: 'git-push-response-loss', status: 'passed' },
-    { id: 'terminal-recovery', status: 'passed' },
+    { id: 'tasks-default', status: 'passed' },
+    { id: 'cold-recovery', status: 'passed' },
+    { id: 'host-review', status: 'passed' },
+    { id: 'local-archive', status: 'passed' },
   ],
 };
 
@@ -103,7 +103,7 @@ describe('Windows multirepository release acceptance', () => {
         },
       );
       expect(child.status).toBe(1);
-      expect(child.stderr).toContain('Usage:');
+      expect(child.stderr).toContain('Supply a package tarball');
       expect(JSON.parse(await readFile(evidence, 'utf8'))).toMatchObject({
         kind: 'WindowsMultirepoPackageE2E',
         status: 'failed',

@@ -173,17 +173,8 @@ async function seal(source, directory) {
   if ((await git('rev-parse', 'HEAD')) !== source.commit || (await git('status', '--porcelain'))) {
     throw new Error('Expected a clean candidate checkout at the exact source commit');
   }
-  const [cli, desktop, checksums] = releaseAssetNames(source.version);
-  const files = await Promise.all([describeFile(directory, cli), describeFile(directory, desktop)]);
-  const evidence = JSON.parse(await readFile(process.env.RELEASE_DESKTOP_EVIDENCE, 'utf8'));
-  if (
-    evidence.kind !== 'WindowsDesktopPackageE2E' ||
-    evidence.status !== 'passed' ||
-    evidence.candidate?.bytes !== files[1].size ||
-    evidence.candidate?.digest !== files[1].digest
-  ) {
-    throw new Error('Desktop acceptance receipt does not match the candidate EXE');
-  }
+  const [cli, checksums] = releaseAssetNames(source.version);
+  const files = [await describeFile(directory, cli)];
   if (process.env.RELEASE_CLI_DIGEST !== files[0].digest) {
     throw new Error('CLI tarball changed after verification');
   }
@@ -253,7 +244,8 @@ async function readCandidate(source, directory) {
   assertWorkflowAcceptance(receipt.workflowEvidence, receipt.files[0]);
   await verifyCandidateFiles(directory, receipt.files);
   if (
-    (await readFile(path.join(directory, 'SHA256SUMS'), 'utf8')) !== sums(receipt.files.slice(0, 2))
+    (await readFile(path.join(directory, 'SHA256SUMS'), 'utf8')) !==
+    sums(receipt.files.slice(0, -1))
   ) {
     throw new Error('SHA256SUMS does not describe the candidate assets');
   }
@@ -426,8 +418,8 @@ if (operation === 'preflight') {
   if (process.env.RELEASE_CHECK_TAG === 'true') await readRelease(source);
   await output({ ...source, ...ci, ...candidate });
 } else if (operation === 'names') {
-  const [cli, desktop] = releaseAssetNames(source.version);
-  await output({ cli, desktop });
+  const [cli] = releaseAssetNames(source.version);
+  await output({ cli });
 } else if (operation === 'cli-digest') {
   const [cli] = releaseAssetNames(source.version);
   await output({ digest: (await describeFile(path.resolve(folder), cli)).digest });

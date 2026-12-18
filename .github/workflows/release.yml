@@ -187,51 +187,10 @@ jobs:
           path: ${{ runner.temp }}/proof
           if-no-files-found: warn
 
-  desktop:
-    name: Build and verify Windows installer
-    if: inputs.operation == 'prepare'
-    needs: [preflight]
-    runs-on: windows-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.preflight.outputs.commit }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Test the exact installer
-        shell: pwsh
-        env:
-          REPOCTOPUS_DESKTOP_E2E_EVIDENCE: ${{ runner.temp }}/desktop/desktop.json
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $names = node scripts/github-release.mjs names | ConvertFrom-Json
-          npm.cmd ci
-          npm.cmd run build:cli
-          npm.cmd run package:desktop
-          npm.cmd run check:desktop-package
-          npm.cmd run test:desktop-package-e2e
-          Copy-Item -LiteralPath (Join-Path 'dist/desktop-release' $names.desktop) -Destination (Join-Path $env:RUNNER_TEMP 'desktop')
-      - uses: actions/upload-artifact@v4
-        id: upload
-        with:
-          name: repoctopus-internal-desktop-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/desktop
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
   candidate:
     name: Seal verified candidate packages
     if: inputs.operation == 'prepare'
-    needs: [preflight, cli, acceptance, desktop]
+    needs: [preflight, cli, acceptance]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -254,24 +213,17 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ needs.desktop.outputs.artifact-id }}
-          path: ${{ runner.temp }}/desktop
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
           name: repoctopus-proof-${{ needs.cli.outputs.artifact-id }}-same-version
           path: ${{ runner.temp }}/proof
-      - name: Seal CLI and installer after all acceptance jobs
+      - name: Seal CLI and dashboard after all acceptance jobs
         id: package
         env:
           RELEASE_CI_RUN: ${{ needs.preflight.outputs.ci-run }}
           RELEASE_CI_ATTEMPT: ${{ needs.preflight.outputs.ci-attempt }}
           RELEASE_CLI_DIGEST: ${{ needs.cli.outputs.digest }}
-          RELEASE_DESKTOP_EVIDENCE: ${{ runner.temp }}/desktop/desktop.json
           RELEASE_WORKFLOW_EVIDENCE: ${{ runner.temp }}/proof/same-version.json
         run: |
           directory="$RUNNER_TEMP/repoctopus-release"
-          cp "$RUNNER_TEMP"/desktop/*.exe "$directory/"
           node scripts/github-release.mjs seal "$directory"
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4

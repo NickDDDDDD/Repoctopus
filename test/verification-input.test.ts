@@ -6,14 +6,6 @@ import {
   assertVerificationInput,
   rebaseVerificationInput,
 } from '../domains/change-lifecycle/verification-input.js';
-import { acceptVerifyGate } from '../domains/change-lifecycle/verify-gate.js';
-import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
-import type { EvidenceGateProjection } from '../domains/evidence/types.js';
-import { evolveChangeLifecycle } from '../domains/change-lifecycle/transition.js';
-import {
-  BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-  createChangeLifecycleSnapshot,
-} from '../domains/change-lifecycle/definition.js';
 import type { EvidenceFingerprint } from '../domains/evidence/fingerprint.js';
 import type { EvidenceExecutionPlan } from '../domains/feedback/profile.js';
 import type { SkillUsageSnapshot } from '../domains/skill/types.js';
@@ -32,8 +24,6 @@ const skill: SkillUsageSnapshot = {
   contentDigest: digest('s'),
   resourceManifestDigest: digest('r'),
 };
-const reviewSkill: SkillUsageSnapshot = { ...skill, name: 'code-review' };
-const verifySkill: SkillUsageSnapshot = { ...skill, name: 'repoctopus-verify-change' };
 const plan: EvidenceExecutionPlan = {
   schemaVersion: 1,
   profileId: 'verify',
@@ -195,122 +185,6 @@ describe('Verification input', () => {
     });
     expect(input.digest).toMatch(/^sha256:[a-f0-9]{64}$/u);
     expect(create().digest).toBe(input.digest);
-  });
-
-  it('accepts only a satisfied Gate bound to the same Run, Work, state, and input', () => {
-    const verification = create();
-    const work = createVerifyWork({
-      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      checkEpoch: verification.checkEpoch,
-      verification,
-      actionSkill: verifySkill,
-      augmentationSkills: [reviewSkill],
-      workspaceRepositoryId: 'workspace',
-      repositoryIds: ['workspace'],
-    });
-    const lifecycle = {
-      ...createChangeLifecycleSnapshot({
-        identity: {
-          workspaceId: 'team',
-          changeId: 'verify-input',
-          runId: 'run-1',
-        },
-      }),
-      phase: 'verify' as const,
-      status: 'running' as const,
-      checkEpoch: verification.checkEpoch,
-      currentWork: work,
-      tasks,
-      planningDigest: digest('p'),
-      verificationInput: verification,
-    };
-    const gate: EvidenceGateProjection = {
-      schemaVersion: 3,
-      dependencies: evidenceDependencyFixture('gate', 'gate-fixture'),
-      kind: 'EvidenceGateProjection',
-      failureKind: 'none',
-      workflowRunId: 'run-1',
-      workflowActionId: work.workId,
-      workflowStepId: 'verify',
-      workflowStateVersion: 7,
-      checkEpoch: verification.checkEpoch,
-      compositionDigest: verification.compositionDigest,
-      profileId: 'verify',
-      bundleId: 'bundle-1',
-      inputFingerprint: verification.evidenceProfile.fingerprintDigest,
-      verificationInputDigest: verification.digest,
-      acceptanceSetHash: verification.acceptanceSetHash,
-      outcome: 'passed',
-      status: 'satisfied',
-      reason: 'passed',
-    };
-    const accepted = acceptVerifyGate({
-      runId: 'run-1',
-      lifecycle,
-      gate,
-      attemptId: 'attempt-1',
-      checkEpoch: verification.checkEpoch,
-    });
-    expect(accepted).toMatchObject({
-      runId: 'run-1',
-      workId: work.workId,
-      inputDigest: verification.digest,
-      bundleId: 'bundle-1',
-    });
-    const { dependencies: _proof, ...missingProof } = verification;
-    expect(_proof).toBeDefined();
-    expect(() =>
-      acceptVerifyGate({
-        runId: 'run-1',
-        lifecycle: { ...lifecycle, verificationInput: missingProof as typeof verification },
-        gate,
-        attemptId: 'attempt-1',
-        checkEpoch: verification.checkEpoch,
-      }),
-    ).toThrow(/dependenc/u);
-    const archived = evolveChangeLifecycle({
-      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      current: lifecycle,
-      observation: { kind: 'verify-gate-satisfied', ...accepted },
-    });
-    expect(archived.snapshot).toMatchObject({ phase: 'archive', status: 'running' });
-
-    expect(() =>
-      acceptVerifyGate({
-        runId: 'run-1',
-        lifecycle,
-        gate: { ...gate, checkEpoch: 0 },
-        attemptId: 'attempt-old',
-        checkEpoch: verification.checkEpoch,
-      }),
-    ).toThrow(/stale checkEpoch/u);
-    expect(() =>
-      acceptVerifyGate({
-        runId: 'run-1',
-        lifecycle,
-        gate: { ...gate, workflowRunId: 'run-2' },
-        attemptId: 'attempt-other-run',
-        checkEpoch: verification.checkEpoch,
-      }),
-    ).toThrow(/another workflow run/u);
-    expect(() =>
-      acceptVerifyGate({
-        runId: 'run-1',
-        lifecycle,
-        gate: { ...gate, inputFingerprint: 'fingerprint-old' },
-        attemptId: 'attempt-old-input',
-        checkEpoch: verification.checkEpoch,
-      }),
-    ).toThrow(/stale verification inputs/u);
-    expect(() =>
-      acceptVerifyGate({
-        runId: 'run-1',
-        lifecycle,
-        gate: { ...gate, verificationInputDigest: null, acceptanceSetHash: null },
-        attemptId: 'attempt-no-trace',
-        checkEpoch: verification.checkEpoch,
-      }),
-    ).toThrow(/matching Acceptance Trace/u);
   });
 
   it('fails closed when any required verification identity is missing or mismatched', () => {

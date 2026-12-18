@@ -22,6 +22,14 @@ export async function execute(
     });
     return { stdout: result.stdout, stderr: result.stderr };
   } catch (error) {
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (executable === 'git' && code && ['EACCES', 'EPERM', 'ENOENT'].includes(code)) {
+      const hint =
+        code === 'ENOENT'
+          ? 'Check Git on PATH and the working directory'
+          : 'Check Git execution permissions and sandbox rules';
+      throw new Error(`Cannot start Git (${code}). ${hint}.`, { cause: error });
+    }
     if (options.allowFailure && error && typeof error === 'object') {
       const detail = error as { stdout?: string; stderr?: string };
       return { stdout: detail.stdout ?? '', stderr: detail.stderr ?? '' };

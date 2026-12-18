@@ -3,30 +3,20 @@ import {
   recoveryReplay,
   type RecoveryRequest,
   type recoveryPreview,
-} from './legacy-recovery.js';
-import { hasReviewedHandoffSource, upgradeBoundInstructions } from './design-upgrade.js';
-import { compareRunCompositions, executionOrigin, retainsTaskComposition } from './run-upgrade.js';
+} from './task-recovery.js';
+import {
+  compareRunCompositions,
+  executionOrigin,
+  retainsTaskComposition,
+} from './run-composition.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { decide, recordOutcome, startRun } from '../engine/loop.js';
 import type { ActionOutcome, EngineAction, RunState, RunTriggerSnapshot } from '../engine/types.js';
 import { hashProjectSnapshot, reconcileProjectSnapshots } from '../project/snapshot.js';
 import { hashWorkflowDefinition } from '../workflow-contract/hash.js';
-import {
-  advanceRuntimeOutputCleanupCheckpoint,
-  canAcceptBuildRuntimeCleanup,
-  hasRejectedStaleBuildInputOutcome,
-  isRuntimeOutputCleanupConflict,
-  type BuildWorkspaceRecovery,
-  type RuntimeOutputCleanupProof,
-} from './build-workspace-recovery.js';
-import type { EvidenceWorkspaceRecovery } from './evidence-workspace-recovery.js';
-import type { ProjectReconciliation, ProjectSnapshot } from '../project/types.js';
-import type {
-  DesktopActivationFact,
-  TrajectoryEvent,
-  TrajectoryEventType,
-} from '../trajectory/types.js';
+import type { ProjectSnapshot } from '../project/types.js';
+import type { TrajectoryEvent, TrajectoryEventType } from '../trajectory/types.js';
 import type { WorkflowPackage } from '../workflow-contract/types.js';
 import type { CompositionIdentitySnapshot } from '../composition/types.js';
 import { sameSkillUsageSnapshot, type SkillUsageSnapshot } from '../skill/types.js';
@@ -43,21 +33,14 @@ import type {
 } from './types.js';
 import { requireSatisfiedEvidenceGate } from './evidence-guard.js';
 import { canonicalJson } from '../workflow-contract/canonical.js';
+import { BUILTIN_CHANGE_LIFECYCLE_DEFINITION } from '../change-lifecycle/definition.js';
 import {
-  BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-  recoverChangeLifecycleSnapshot,
-} from '../change-lifecycle/definition.js';
-import {
-  applyLifecycleRecoveryDecision,
   evolveChangeLifecycle,
   projectChangeRun,
-  type LifecycleRecoveryMaterialization,
   type ChangeLifecycleObservation,
   type ChangeLifecycleSnapshot,
   type ChangeLifecycleState,
-  type WorkDescriptor,
 } from '../change-lifecycle/transition.js';
-import type { RecoveryDecision } from './recovery.js';
 import {
   isCompletedChangeRun,
   projectCommittedContinuation,
@@ -67,10 +50,7 @@ import {
   compareLifecycleContributorSnapshots,
   type LifecycleContributorSnapshot,
 } from '../change-lifecycle/contributors.js';
-import {
-  projectReconciliationDigest,
-  type AuthorizedProtectedBranchRebind,
-} from './authorized-rebind.js';
+import { projectReconciliationDigest } from './authorized-rebind.js';
 
 export interface StartWorkflowRunOptions {
   workflow: WorkflowPackage;
@@ -82,12 +62,6 @@ export interface StartWorkflowRunOptions {
 }
 
 export type IdempotentStartWorkflowRunOptions = StartWorkflowRunOptions & { runId: string };
-
-interface BuildRuntimeOutputCleanup {
-  proof: RuntimeOutputCleanupProof;
-  work: WorkDescriptor;
-  reobserve: (state: RunState) => Promise<void>;
-}
 
 export interface IdempotentStartWorkflowRunResult {
   disposition: 'started' | 'resumed';
@@ -183,8 +157,6 @@ interface WorkExecutionRetirementFact {
 function retireMismatchedExecution(
   state: RunState,
   snapshot: ChangeLifecycleSnapshot,
-  observationKind: string,
-  options: { authorizedRejectedCorrection?: boolean } = {},
 ): { state: RunState; fact: WorkExecutionRetirementFact | null } {
   const execution = state.workExecution;
   if (
@@ -194,27 +166,7 @@ function retireMismatchedExecution(
   ) {
     return { state, fact: null };
   }
-  const staleBuildInputCanBeRetired =
-    observationKind === 'build-read-inputs-reobserved' && hasRejectedStaleBuildInputOutcome(state);
-  const rejectedCorrectionCanBeRetired =
-    execution.status === 'invoking' &&
-    execution.continuation === 'awaiting-correction' &&
-    execution.pendingSubmission === null &&
-    execution.rejectedSubmissions?.some(
-      (submission) =>
-        submission.rejection.reasonCode === 'outcome-rejected' &&
-        ((options.authorizedRejectedCorrection === true &&
-          submission.outcome.result?.kind === 'build-plan-candidate') ||
-          (['workspace-intent-revision-required', 'workspace-intent-revised'].includes(
-            observationKind,
-          ) &&
-            submission.outcome.result?.kind === 'execution-binding-candidate')),
-    ) === true;
-  if (
-    ['invoking', 'submitted', 'unknown'].includes(execution.status) &&
-    !rejectedCorrectionCanBeRetired &&
-    !staleBuildInputCanBeRetired
-  ) {
+  if (['invoking', 'submitted', 'unknown'].includes(execution.status)) {
     throw new Error(
       'Lifecycle cannot replace an unresolved Work execution; reconcile the authoritative invocation first',
     );
@@ -224,11 +176,7 @@ function retireMismatchedExecution(
   return {
     state: stateWithoutExecution,
     fact: {
-      reason: ['workspace-intent-revision-required', 'workspace-intent-revised'].includes(
-        observationKind,
-      )
-        ? 'workspace-intent-revision'
-        : 'lifecycle-work-changed',
+      reason: 'lifecycle-work-changed',
       retiredWorkId: execution.workId,
       retiredCheckEpoch: execution.checkEpoch,
       nextWorkId: snapshot.currentWork?.workId ?? null,
@@ -563,13 +511,10 @@ export class WorkflowRunCoordinator {
                 latestVerifyObservation?.attemptId ??
                 null,
             },
-            nextActions: projectLifecycleNextActions(
-              {
-                ...structuredClone(state.changeLifecycle),
-                status: state.status,
-              },
-              continuation,
-            ),
+            nextActions: projectLifecycleNextActions({
+              ...structuredClone(state.changeLifecycle),
+              status: state.status,
+            }),
             freshness: {
               stateVersion: state.stateVersion,
               trajectoryOffset: trajectory.length,
@@ -594,46 +539,7 @@ export class WorkflowRunCoordinator {
 
   async recoverChangeLifecycleDefinition(runId: string): Promise<void> {
     await this.prepareWritableComposition(runId);
-    await this.store.commitGuarded(runId, ({ state, trajectory }) => {
-      if (!state.changeLifecycle) return { value: undefined };
-      const recovered = recoverChangeLifecycleSnapshot({
-        persisted: { ...structuredClone(state.changeLifecycle), status: state.status },
-        currentDefinition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      });
-      if (!recovered.changed) return { value: undefined };
-      const timestamp = this.clock().toISOString();
-      const { status, ...changeLifecycle } = recovered.snapshot;
-      const nextState: RunState = {
-        ...state,
-        status,
-        changeLifecycle,
-        stateVersion: state.stateVersion + 1,
-        updatedAt: timestamp,
-      };
-      return {
-        state: nextState,
-        event: event({
-          eventId: stableEventId(runId, recovered.current.digest, 'definition-drift'),
-          sequence: trajectory.length + 1,
-          timestamp,
-          type: 'change.lifecycle.transitioned',
-          state: nextState,
-          data: {
-            reason:
-              recovered.compatibility === 'compatible'
-                ? 'compatible-definition-upgrade'
-                : 'definition-drift',
-            expectedDefinition: recovered.expected,
-            currentDefinition: recovered.current,
-            phase: changeLifecycle.phase,
-            status,
-          },
-        }),
-        value: undefined,
-      };
-    });
   }
-
   async acceptChangeObservation(
     runId: string,
     observation: ChangeLifecycleObservation,
@@ -646,10 +552,6 @@ export class WorkflowRunCoordinator {
         expectedWaitId: string | null;
         snapshot: SpecificationUsageSnapshot;
       };
-      authorizedRebind?: {
-        entrypoint: 'next' | 'resume';
-        evidence: AuthorizedProtectedBranchRebind;
-      };
     },
   ): Promise<RuntimeResult<RunStatusView>> {
     await this.recoverChangeLifecycleDefinition(runId);
@@ -657,8 +559,7 @@ export class WorkflowRunCoordinator {
       if (!state.changeLifecycle) throw new Error(`Run is not a Change Run: ${runId}`);
       if (
         ['build', 'verify', 'archive'].includes(state.changeLifecycle.phase) &&
-        state.reconciliationRequired &&
-        !options?.authorizedRebind
+        state.reconciliationRequired
       ) {
         throw new Error('Build workspace requires reconciliation before advancing the Run');
       }
@@ -675,10 +576,7 @@ export class WorkflowRunCoordinator {
               canonicalJson(entry.data.observation) === canonicalJson(observation))),
       );
       if (replayed) return { value: undefined };
-      const approvesSpecification =
-        observation.kind === 'shape-approved' ||
-        ((observation.kind === 'open-gate' || observation.kind === 'design-gate') &&
-          observation.result === 'approved');
+      const approvesSpecification = observation.kind === 'shape-approved';
       if (approvesSpecification !== Boolean(acceptance))
         throw new Error(
           'Specification evidence is required only for an approved planning transition',
@@ -695,14 +593,8 @@ export class WorkflowRunCoordinator {
         )
           throw new Error('Specification evidence belongs to a stale lifecycle checkpoint');
         if (
-          (observation.kind !== 'open-gate' &&
-            observation.kind !== 'design-gate' &&
-            observation.kind !== 'shape-approved') ||
-          (observation.kind === 'open-gate'
-            ? 'open'
-            : observation.kind === 'shape-approved'
-              ? 'shape'
-              : 'design') !== lifecycle.phase ||
+          observation.kind !== 'shape-approved' ||
+          lifecycle.phase !== 'shape' ||
           !observation.requestId ||
           !observation.proposalDigest ||
           (lifecycle.waitCondition?.kind === 'human-decision' &&
@@ -720,44 +612,6 @@ export class WorkflowRunCoordinator {
           );
       }
       await options?.reobserve?.(state);
-      const authorizedRebind = options?.authorizedRebind;
-      if (authorizedRebind) {
-        if (observation.kind !== 'build-binding-revalidation-required') {
-          throw new Error('Authorized branch rebind can only dispatch Binding revalidation');
-        }
-        if (
-          state.changeLifecycle.phase !== 'build' ||
-          state.changeLifecycle.currentWork?.kind !== 'build.plan' ||
-          state.changeLifecycle.buildProtocol?.binding?.bindingId !==
-            authorizedRebind.evidence.bindingId ||
-          state.reconciliationRequired !== authorizedRebind.evidence.poisonRecovery
-        ) {
-          throw new Error('Authorized branch rebind evidence is stale');
-        }
-        const execution = state.workExecution;
-        if (
-          !execution ||
-          execution.workId !== state.changeLifecycle.currentWork.workId ||
-          execution.checkEpoch !== state.changeLifecycle.checkEpoch ||
-          execution.status !== 'invoking' ||
-          execution.continuation !== 'awaiting-correction' ||
-          execution.pendingSubmission !== null ||
-          execution.rejectedSubmissions?.some(
-            (submission) =>
-              submission.rejection.reasonCode === 'outcome-rejected' &&
-              submission.outcome.result?.kind === 'build-plan-candidate',
-          ) !== true
-        ) {
-          throw new Error('Authorized branch rebind does not match a rejected Plan checkpoint');
-        }
-      }
-      if (
-        (observation.kind === 'verify-gate-satisfied' ||
-          observation.kind === 'verify-gate-rejected') &&
-        observation.checkEpoch !== state.changeLifecycle.checkEpoch
-      ) {
-        throw new Error('Verify Gate is bound to a stale lifecycle checkEpoch');
-      }
       const current: ChangeLifecycleSnapshot = {
         ...structuredClone(state.changeLifecycle),
         status: state.status,
@@ -770,19 +624,12 @@ export class WorkflowRunCoordinator {
       if (!reduced.fact) return { value: undefined };
       const timestamp = this.clock().toISOString();
       const { status, ...changeLifecycle } = reduced.snapshot;
-      const retirement = retireMismatchedExecution(state, reduced.snapshot, observation.kind, {
-        authorizedRejectedCorrection: Boolean(authorizedRebind),
-      });
+      const retirement = retireMismatchedExecution(state, reduced.snapshot);
       const nextState: RunState = {
         ...retirement.state,
         status,
         changeLifecycle,
         ...(acceptance ? { specificationUsageSnapshot: structuredClone(acceptance.snapshot) } : {}),
-        reconciliationRequired: authorizedRebind ? false : state.reconciliationRequired,
-        acceptedEvidenceBundleIds:
-          observation.kind === 'verify-gate-satisfied'
-            ? [...new Set([...state.acceptedEvidenceBundleIds, observation.bundleId])]
-            : state.acceptedEvidenceBundleIds,
         stateVersion: state.stateVersion + 1,
         updatedAt: timestamp,
       };
@@ -801,21 +648,6 @@ export class WorkflowRunCoordinator {
             observation: structuredClone(observation),
             ...(acceptance
               ? { specificationAcceptance: structuredClone(acceptance.snapshot) }
-              : {}),
-            ...(authorizedRebind
-              ? {
-                  authorizedBranchRebind: {
-                    schemaVersion: 1,
-                    entrypoint: authorizedRebind.entrypoint,
-                    classification: authorizedRebind.evidence.kind,
-                    result: 'dispatched',
-                    poisonRecovery: authorizedRebind.evidence.poisonRecovery,
-                    repositoryCount: authorizedRebind.evidence.repositoryCount,
-                    authorizationDigest: authorizedRebind.evidence.authorizationDigest,
-                    projectReconciliationDigest:
-                      authorizedRebind.evidence.projectReconciliationDigest,
-                  },
-                }
               : {}),
             ...(retirement.fact ? { executionRetirement: structuredClone(retirement.fact) } : {}),
             ...(status === 'completed' || status === 'failed'
@@ -836,219 +668,6 @@ export class WorkflowRunCoordinator {
     });
     const diagnostics = await this.flushTelemetry(runId);
     return { value: await this.status(runId), diagnostics };
-  }
-
-  async reserveVerifyEvidenceAttempt(
-    runId: string,
-    persist: (state: RunState) => Promise<void>,
-  ): Promise<void> {
-    await this.store.commitGuarded(runId, async ({ state }) => {
-      this.assertWritableComposition(state);
-      await persist(state);
-      return { value: undefined };
-    });
-  }
-
-  assertChangeObservationFeasible(state: RunState, observation: ChangeLifecycleObservation): void {
-    if (!state.changeLifecycle) throw new Error(`Run is not a Change Run: ${state.runId}`);
-    const current: ChangeLifecycleSnapshot = {
-      ...structuredClone(state.changeLifecycle),
-      status: state.status,
-    };
-    const reduced = evolveChangeLifecycle({
-      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      current,
-      observation,
-    });
-    if (!reduced.fact) {
-      throw new Error(`Change lifecycle transition is infeasible for ${observation.kind}`);
-    }
-  }
-
-  assertRecoveryDecisionFeasible(
-    state: RunState,
-    decision: RecoveryDecision,
-    materialization: LifecycleRecoveryMaterialization,
-  ): void {
-    if (!state.changeLifecycle) throw new Error(`Run is not a Change Run: ${state.runId}`);
-    const current: ChangeLifecycleSnapshot = {
-      ...structuredClone(state.changeLifecycle),
-      status: state.status,
-    };
-    const reduced = applyLifecycleRecoveryDecision({
-      definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      current,
-      decision,
-      materialization,
-    });
-    if (!reduced.fact) {
-      throw new Error('Change lifecycle recovery transition is infeasible');
-    }
-  }
-
-  async acceptRecoveryDecision(
-    runId: string,
-    decision: RecoveryDecision,
-    materialization: LifecycleRecoveryMaterialization,
-    options?: { reobserve(state: RunState): Promise<void> },
-  ): Promise<RuntimeResult<RunStatusView>> {
-    await this.recoverChangeLifecycleDefinition(runId);
-    await this.store.commitGuarded(runId, async ({ state, trajectory }) => {
-      if (!state.changeLifecycle) throw new Error(`Run is not a Change Run: ${runId}`);
-      if (
-        ['build', 'verify', 'archive'].includes(state.changeLifecycle.phase) &&
-        state.reconciliationRequired
-      ) {
-        throw new Error('Build workspace requires reconciliation before applying recovery');
-      }
-      if (decision.runId !== runId) throw new Error('Recovery decision Run identity is invalid');
-      const replayed = trajectory.find(
-        (entry) =>
-          entry.type === 'change.lifecycle.transitioned' &&
-          (entry.data.recoveryDecision as { decisionId?: unknown } | undefined)?.decisionId ===
-            decision.decisionId,
-      );
-      const approval = materialization.verifyRepairApproval;
-      const approvalObservation = approval
-        ? { kind: 'verify-repair-decision', ...approval }
-        : undefined;
-      if (replayed) {
-        if (
-          approvalObservation &&
-          canonicalJson(replayed.data.observation ?? null) !== canonicalJson(approvalObservation)
-        )
-          throw new Error('Verify repair decision conflicts with the committed response');
-        return { value: undefined };
-      }
-      await options?.reobserve(state);
-      const current: ChangeLifecycleSnapshot = {
-        ...structuredClone(state.changeLifecycle),
-        status: state.status,
-      };
-      const reduced = applyLifecycleRecoveryDecision({
-        definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-        current,
-        decision,
-        materialization,
-      });
-      if (!reduced.fact) throw new Error('Recovery decision did not materialize a transition');
-      const timestamp = this.clock().toISOString();
-      const { status, ...changeLifecycle } = reduced.snapshot;
-      const retirement = retireMismatchedExecution(
-        state,
-        reduced.snapshot,
-        'runtime-recovery-decision',
-      );
-      const nextState: RunState = {
-        ...retirement.state,
-        status,
-        changeLifecycle,
-        stateVersion: state.stateVersion + 1,
-        updatedAt: timestamp,
-      };
-      return {
-        state: nextState,
-        event: event({
-          eventId: stableEventId(runId, decision.decisionId),
-          sequence: trajectory.length + 1,
-          timestamp,
-          type: 'change.lifecycle.transitioned',
-          state: nextState,
-          data: {
-            observationKind: 'runtime-recovery-decision',
-            ...(approvalObservation ? { observation: approvalObservation } : {}),
-            recoveryDecision: structuredClone(decision),
-            ...(materialization.observedVerifyGate
-              ? { observedVerifyGate: materialization.observedVerifyGate }
-              : {}),
-            ...(materialization.verifyRepair
-              ? {
-                  verifyRepair: {
-                    digest: materialization.verifyRepair.digest,
-                    affectedPackageCount:
-                      materialization.verifyRepair.scope.affectedPackageIds.length,
-                    retainedPackageCount: materialization.verifyRepair.retained.length,
-                    attemptId: materialization.verifyRepair.source.attemptId,
-                    bundleId: materialization.verifyRepair.source.bundleId,
-                  },
-                }
-              : {}),
-            changeLifecycleTransition: reduced.fact,
-            ...(retirement.fact ? { executionRetirement: structuredClone(retirement.fact) } : {}),
-          },
-        }),
-        value: undefined,
-      };
-    });
-    await this.recordRecoveryTrajectory(runId, decision);
-    const diagnostics = await this.flushTelemetry(runId);
-    return { value: await this.status(runId), diagnostics };
-  }
-
-  private async recordRecoveryTrajectory(runId: string, decision: RecoveryDecision): Promise<void> {
-    const stages = [
-      {
-        type: 'recovery.observed' as const,
-        data: { authority: decision.authority, reasonCode: decision.reasonCode },
-      },
-      {
-        type: 'recovery.classified' as const,
-        data: {
-          authority: decision.authority,
-          action: decision.action,
-          reasonCode: decision.reasonCode,
-        },
-      },
-      {
-        type: 'recovery.applied' as const,
-        data: {
-          authority: decision.authority,
-          action: decision.action,
-          result: 'applied',
-          retainedCount: decision.retainedIdentities.length,
-          invalidatedCount: decision.invalidatedIdentities.length,
-        },
-      },
-      ...(decision.action === 'invalidate-evidence'
-        ? [
-            {
-              type: 'evidence.invalidated' as const,
-              data: {
-                authority: decision.authority,
-                reasonCode: decision.reasonCode,
-                retainedCount: decision.retainedIdentities.length,
-                invalidatedCount: decision.invalidatedIdentities.length,
-              },
-            },
-          ]
-        : []),
-    ];
-    for (const stage of stages) {
-      await this.store.commitGuarded(runId, ({ state, trajectory }) => {
-        const eventId = stableEventId(runId, decision.decisionId, stage.type);
-        if (trajectory.some((candidate) => candidate.eventId === eventId)) {
-          return { value: undefined };
-        }
-        const timestamp = this.clock().toISOString();
-        const nextState = {
-          ...state,
-          stateVersion: state.stateVersion + 1,
-          updatedAt: timestamp,
-        };
-        return {
-          state: nextState,
-          event: event({
-            eventId,
-            sequence: trajectory.length + 1,
-            timestamp,
-            type: stage.type,
-            state: nextState,
-            data: { decisionId: decision.decisionId, ...stage.data },
-          }),
-          value: undefined,
-        };
-      });
-    }
   }
 
   private assertSameStartIdentity(
@@ -1115,44 +734,6 @@ export class WorkflowRunCoordinator {
     });
     await this.flushTelemetry(runId);
     return result;
-  }
-
-  /** Persists one idempotent application-side fact without changing lifecycle phase or Work. */
-  async recordDesktopActivation(
-    runId: string,
-    intentId: `sha256:${string}`,
-    fact: DesktopActivationFact,
-  ): Promise<RuntimeDiagnostic[]> {
-    if (!/^sha256:[a-f0-9]{64}$/u.test(intentId)) {
-      throw new Error('Desktop activation intent identity must be a sha256 digest');
-    }
-    await this.prepareWritableComposition(runId);
-    await this.store.commitGuarded(runId, ({ state, trajectory }) => {
-      this.assertWritableComposition(state);
-      const eventId = stableEventId(runId, intentId, 'desktop.activation');
-      if (trajectory.some((candidate) => candidate.eventId === eventId)) {
-        return { value: undefined };
-      }
-      const timestamp = this.clock().toISOString();
-      const nextState: RunState = {
-        ...state,
-        stateVersion: state.stateVersion + 1,
-        updatedAt: timestamp,
-      };
-      return {
-        state: nextState,
-        event: event({
-          eventId,
-          sequence: trajectory.length + 1,
-          timestamp,
-          type: 'desktop.activation',
-          state: nextState,
-          data: { ...fact },
-        }),
-        value: undefined,
-      };
-    });
-    return this.flushTelemetry(runId);
   }
 
   async next(
@@ -1297,246 +878,6 @@ export class WorkflowRunCoordinator {
     });
     const diagnostics = await this.flushTelemetry(options.runId);
     return { value: await this.status(options.runId), diagnostics };
-  }
-
-  async reconcileBuildWorkspace(
-    runId: string,
-    observation: BuildWorkspaceRecovery,
-    cleanup?: BuildRuntimeOutputCleanup,
-    reobserve?: (state: RunState) => Promise<void>,
-  ): Promise<
-    RuntimeResult<
-      ResumeView & { reconciliation: ProjectReconciliation; reissuedWork?: WorkDescriptor }
-    >
-  > {
-    return this.reconcileBoundWorkspace(
-      runId,
-      observation,
-      'buildWorkspaceRecovery',
-      cleanup,
-      reobserve,
-    );
-  }
-
-  async reconcileEvidenceWorkspace(
-    runId: string,
-    observation: EvidenceWorkspaceRecovery,
-  ): Promise<RuntimeResult<ResumeView & { reconciliation: ProjectReconciliation }>> {
-    return this.reconcileBoundWorkspace(runId, observation, 'evidenceWorkspaceRecovery');
-  }
-
-  private async reconcileBoundWorkspace(
-    runId: string,
-    observation: BuildWorkspaceRecovery | EvidenceWorkspaceRecovery,
-    recoveryKind: 'buildWorkspaceRecovery' | 'evidenceWorkspaceRecovery',
-    cleanup?: BuildRuntimeOutputCleanup,
-    reobserve?: (state: RunState) => Promise<void>,
-  ): Promise<
-    RuntimeResult<
-      ResumeView & { reconciliation: ProjectReconciliation; reissuedWork?: WorkDescriptor }
-    >
-  > {
-    const result = await this.store.commitGuarded<{
-      blocked: boolean;
-      reissuedWork?: WorkDescriptor;
-    }>(runId, async ({ state, trajectory }) => {
-      this.assertWritableComposition(state);
-      const lifecycle = state.changeLifecycle;
-      const protocol = lifecycle?.buildProtocol;
-      if (
-        state.stateVersion !== observation.expectedStateVersion ||
-        ('phase' in observation
-          ? state.changeLifecycle?.phase !== observation.phase ||
-            state.changeLifecycle.verificationInput?.digest !== observation.verificationInputDigest
-          : state.changeLifecycle?.phase !== 'build') ||
-        protocol?.binding?.bindingId !== observation.bindingId ||
-        protocol.workspaceCheckpoint?.digest !== observation.checkpointDigest
-      ) {
-        throw new Error(
-          'Build workspace recovery observation is stale; retry from the current Run',
-        );
-      }
-      await reobserve?.(state);
-      const previous = trajectory.findLast((entry) =>
-        ['recovery.reconciled', 'run.resumed'].includes(entry.type),
-      );
-      const previousRecovery = previous?.data[recoveryKind] as
-        | (Pick<
-            BuildWorkspaceRecovery,
-            'observationDigest' | 'bindingId' | 'checkpointDigest' | 'conflicts'
-          > & {
-            ownsBlocker: boolean;
-          })
-        | undefined;
-      const workspace = state.trigger?.facts.targetBranch as { repositoryId?: string } | undefined;
-      const cleanupConflict =
-        recoveryKind === 'buildWorkspaceRecovery' &&
-        lifecycle?.currentWork?.kind === 'build.execute' &&
-        workspace?.repositoryId !== undefined &&
-        isRuntimeOutputCleanupConflict(observation, workspace.repositoryId);
-      const ownsCleanupConflict =
-        !state.reconciliationRequired ||
-        (cleanupConflict &&
-          previous?.type === 'recovery.reconciled' &&
-          previousRecovery?.ownsBlocker === true &&
-          previousRecovery.bindingId === observation.bindingId &&
-          previousRecovery.checkpointDigest === observation.checkpointDigest &&
-          previousRecovery.observationDigest === observation.observationDigest &&
-          isRuntimeOutputCleanupConflict(previousRecovery, workspace.repositoryId!));
-      if (
-        cleanup &&
-        lifecycle &&
-        cleanupConflict &&
-        cleanup.proof.repositoryId === workspace?.repositoryId &&
-        canAcceptBuildRuntimeCleanup(state) &&
-        ownsCleanupConflict
-      ) {
-        await cleanup.reobserve(state);
-        const workspaceCheckpoint = advanceRuntimeOutputCleanupCheckpoint(
-          protocol.workspaceCheckpoint,
-          cleanup.proof,
-        );
-        const reduced = evolveChangeLifecycle({
-          definition: BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-          current: { ...lifecycle, status: state.status },
-          observation: {
-            kind: 'runtime-output-cleanup-observed',
-            workspaceCheckpoint,
-            work: cleanup.work,
-          },
-        });
-        if (!reduced.fact)
-          throw new Error('Runtime output cleanup requires a lifecycle transition');
-        const retirement = retireMismatchedExecution(
-          state,
-          reduced.snapshot,
-          'runtime-output-cleanup-observed',
-        );
-        const { status, ...changeLifecycle } = reduced.snapshot;
-        const timestamp = this.clock().toISOString();
-        const nextState: RunState = {
-          ...retirement.state,
-          status,
-          changeLifecycle,
-          reconciliationRequired: false,
-          stateVersion: state.stateVersion + 1,
-          updatedAt: timestamp,
-        };
-        return {
-          state: nextState,
-          event: event({
-            eventId: stableEventId(
-              runId,
-              reduced.fact.transitionId,
-              String(reduced.fact.revision),
-              cleanup.proof.digest,
-            ),
-            sequence: trajectory.length + 1,
-            timestamp,
-            type: 'change.lifecycle.transitioned',
-            state: nextState,
-            data: {
-              changeLifecycleTransition: reduced.fact,
-              observationKind: 'runtime-output-cleanup-observed',
-              runtimeOutputCleanup: cleanup.proof,
-              ...(retirement.fact ? { executionRetirement: retirement.fact } : {}),
-            },
-          }),
-          value: { blocked: false, reissuedWork: cleanup.work },
-        };
-      }
-      // A newer checkout observation cannot acquire the authority of an existing blocker.
-      if (cleanupConflict && !ownsCleanupConflict) return { value: { blocked: true } };
-      const matchingSnapshotConflict =
-        previousRecovery === undefined &&
-        previous?.type === 'recovery.reconciled' &&
-        canonicalJson(previous.data.reconciliation) === canonicalJson(observation.reconciliation);
-      const ownedBlocker =
-        !state.reconciliationRequired ||
-        previousRecovery?.ownsBlocker === true ||
-        matchingSnapshotConflict;
-      const deferredReadInputs = new Set(
-        recoveryKind === 'buildWorkspaceRecovery' && reobserve && 'readInputHeads' in observation
-          ? observation.readInputHeads?.map(
-              ({ repositoryId }) => `build-read-input-changed:${repositoryId}`,
-            )
-          : [],
-      );
-      const requiresReconciliation =
-        observation.conflicts.some((conflict) => !deferredReadInputs.has(conflict)) ||
-        (state.reconciliationRequired && !ownedBlocker);
-      const work = recoveryKind === 'buildWorkspaceRecovery' ? lifecycle?.currentWork : null;
-      const cleanupTransition =
-        work && trajectory.findLast((entry) => entry.type === 'change.lifecycle.transitioned');
-      const transition =
-        cleanupTransition &&
-        (cleanupTransition.data.changeLifecycleTransition as
-          | { transitionId: string; workId: string | null }
-          | undefined);
-      const value = {
-        blocked: requiresReconciliation,
-        ...(!requiresReconciliation &&
-        work &&
-        transition?.transitionId === 'build.runtime-output-cleanup-accepted' &&
-        transition.workId === work.workId
-          ? { reissuedWork: work }
-          : {}),
-      };
-      if (
-        previousRecovery?.observationDigest === observation.observationDigest &&
-        state.reconciliationRequired === requiresReconciliation
-      ) {
-        return { value };
-      }
-      const timestamp = this.clock().toISOString();
-      const nextState = {
-        ...state,
-        reconciliationRequired: requiresReconciliation,
-        stateVersion: state.stateVersion + 1,
-        updatedAt: timestamp,
-      };
-      return {
-        state: nextState,
-        event: event({
-          eventId: stableEventId(
-            runId,
-            recoveryKind,
-            previous?.eventId ?? 'initial',
-            observation.observationDigest,
-          ),
-          sequence: trajectory.length + 1,
-          timestamp,
-          type: requiresReconciliation ? 'recovery.reconciled' : 'run.resumed',
-          state: nextState,
-          data: {
-            reconciliation: observation.reconciliation,
-            [recoveryKind]: {
-              ...observation,
-              ownsBlocker: requiresReconciliation && ownedBlocker,
-            },
-          },
-        }),
-        value,
-      };
-    });
-    const diagnostics: RuntimeDiagnostic[] = result.blocked
-      ? [
-          {
-            level: 'warning',
-            code: 'runtime.project-changed',
-            message: `Build workspace recovery blocked: ${observation.conflicts.join(', ') || 'unresolved project reconciliation'}`,
-          },
-        ]
-      : [];
-    diagnostics.push(...(await this.flushTelemetry(runId)));
-    return {
-      value: {
-        ...(await this.status(runId)),
-        reconciliation: { ...observation.reconciliation, requiresReconciliation: result.blocked },
-        ...(result.reissuedWork ? { reissuedWork: result.reissuedWork } : {}),
-      },
-      diagnostics,
-    };
   }
 
   async resume(options: {
@@ -1700,6 +1041,11 @@ export class WorkflowRunCoordinator {
       this.store.loadRun(runId),
       this.store.loadTrajectory(runId),
     ]);
+    if (
+      state.changeLifecycle &&
+      (state.changeLifecycle.protocol !== 'tasks-v1' || state.changeLifecycle.legacyHandoff)
+    )
+      throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0 to finish it.');
     const compatibility = compareRunCompositions(state, this.composition);
     const contributorCompatibility =
       state.lifecycleContributorSnapshot && this.lifecycleContributors
@@ -1734,29 +1080,6 @@ export class WorkflowRunCoordinator {
       stateVersion: state.stateVersion + 1,
       updatedAt: timestamp,
     };
-    const source = state.changeLifecycle?.skillCompositionDigest;
-    if (
-      source &&
-      hasReviewedHandoffSource(source) &&
-      state.skillUsageSnapshots &&
-      this.resolveUpgradeSkills &&
-      nextState.changeLifecycle
-    ) {
-      const { effectiveComposition, catalog } = await this.resolveUpgradeSkills();
-      const updated = upgradeBoundInstructions(
-        source,
-        state.skillUsageSnapshots,
-        effectiveComposition.digest,
-        catalog,
-      );
-      if (updated) {
-        nextState.skillUsageSnapshots = updated;
-        nextState.changeLifecycle = {
-          ...nextState.changeLifecycle,
-          skillCompositionDigest: effectiveComposition.digest,
-        };
-      }
-    }
     const changed = event({
       eventId: stableEventId(
         runId,
@@ -1772,13 +1095,6 @@ export class WorkflowRunCoordinator {
         previousCompositionDigest: state.composition.compositionDigest,
         compositionDigest: this.composition.compositionDigest,
         executionOrigin: executionOrigin(state),
-        ...(nextState.skillUsageSnapshots !== state.skillUsageSnapshots
-          ? {
-              previousSkills: state.skillUsageSnapshots,
-              previousSkillCompositionDigest: source,
-              skillCompositionDigest: nextState.changeLifecycle?.skillCompositionDigest,
-            }
-          : {}),
         changedPluginIds: compatibility.changedPluginIds,
         ...(contributorCompatibility
           ? { changedContributorIds: contributorCompatibility.changedContributorIds }

@@ -14,7 +14,6 @@ import {
   type WorkClaimResult,
   type RecoveredSkillResources,
   type WorkExecutionPacket,
-  type WorkOutcomeValidationRecord,
 } from '../domains/work-execution/types.js';
 import type {
   ChangeLifecycleState,
@@ -107,19 +106,15 @@ async function recoverUnstartedPacketResources(
 
 function createChangeInputs(input: {
   runId: string;
-  strategyPreference?: unknown;
   lifecycle: ChangeLifecycleState;
   work: WorkDescriptor;
 }): unknown {
-  const protocol = input.lifecycle.buildProtocol;
-  const plan = protocol?.plan ?? null;
   return {
     runId: input.runId,
     change: input.lifecycle.identity,
     taskId: input.work.taskId ?? null,
     taskRevision: input.work.taskRevision ?? null,
     inputDigest: input.work.inputDigest,
-    ...(input.work.openRepair ? { openRepair: input.work.openRepair } : {}),
     tasks: input.lifecycle.tasks ?? [],
     ...(input.lifecycle.candidate && input.work.kind === 'evidence.verify'
       ? {
@@ -128,33 +123,6 @@ function createChangeInputs(input: {
         }
       : {}),
     workspaceIntent: input.lifecycle.workspaceIntent ?? null,
-    strategyPreference: input.strategyPreference ?? null,
-    strategyRevisionRequest: input.lifecycle.strategyRevisionRequest ?? null,
-    build: protocol
-      ? {
-          currentAction: protocol.currentAction,
-          actionAttempt: protocol.actionAttempt,
-          strategy: protocol.strategy,
-          binding: protocol.binding,
-          plan,
-          planEvidence: protocol.planEvidence,
-          packageCompletions: protocol.packageCompletions,
-          verifyRepair: protocol.verifyRepair,
-          ...(protocol.readInputRevalidations?.length
-            ? {
-                revalidateCompletion:
-                  protocol.readInputRevalidations.find(
-                    ({ packageId }) => packageId === input.work.packageId,
-                  ) ?? null,
-              }
-            : {}),
-          invalidations: protocol.invalidations,
-          currentPackage:
-            plan?.packages.find((candidate) => candidate.packageId === input.work.packageId) ??
-            null,
-        }
-      : null,
-    archiveDeliveryInput: input.lifecycle.archiveDeliveryInput ?? null,
   };
 }
 
@@ -284,12 +252,11 @@ export class WorkDispatcher extends Service {
       work,
       changeId: state.changeLifecycle!.identity.changeId,
       changeInputs: createChangeInputs({
-        strategyPreference: state.trigger?.facts.buildStrategyPreference,
         runId: state.runId,
         lifecycle: state.changeLifecycle!,
         work,
       }),
-      diagnostic: work.phase === 'build' && attempt > 1,
+      diagnostic: false,
     });
     const intent = await this.ctx.actionDispatcher.claim({
       runId: request.runId,
@@ -374,45 +341,6 @@ export class WorkDispatcher extends Service {
       outcome: structuredClone(input),
       receipt,
       validation: 'pending',
-      lifecycleAdvanced: false,
-    };
-  }
-
-  async acceptValidatedOutcome(input: {
-    outcome: ClaimedActionOutcome;
-    validation: WorkOutcomeValidationRecord;
-    reobserve?: () => Promise<void>;
-  }): Promise<WorkOutcomeAcceptance> {
-    const state = await this.ctx.runStore.loadRun(input.outcome.runId);
-    const work = state.changeLifecycle?.currentWork;
-    if (
-      state.status !== 'running' ||
-      !work ||
-      work.workId !== input.outcome.workId ||
-      work.inputDigest !== input.outcome.inputDigest ||
-      work.kind !== input.validation.workKind ||
-      work.inputDigest !== input.validation.stableInputDigest ||
-      work.validatorProfile.id !== input.validation.validatorId
-    ) {
-      throw new Error('Validated Work Outcome does not belong to the active lifecycle Work');
-    }
-    const intent = await this.ctx.workExecutionAuthority.loadIntent(input.outcome.runId);
-    if (!this.contributors.has(intent.adapter)) {
-      throw new Error(`Work Contributor is no longer active: ${intent.adapter}`);
-    }
-    const receipt = await this.ctx.actionDispatcher.complete(input.outcome);
-    await this.ctx.workExecutionAuthority.bindValidatedOutcome({
-      intent,
-      outcome: input.outcome,
-      receipt,
-      validation: input.validation,
-      ...(input.reobserve ? { reobserve: input.reobserve } : {}),
-    });
-    return {
-      intent,
-      outcome: structuredClone(input.outcome),
-      receipt,
-      validation: 'accepted',
       lifecycleAdvanced: false,
     };
   }

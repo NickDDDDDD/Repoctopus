@@ -31,12 +31,12 @@ describe('project configuration', () => {
     const lifecycle = {
       global: { skills: ['team-guide'], mcp: ['docs'] },
       phases: { build: { skills: ['team-build'] } },
-      works: { 'build.execute': { mcp: [{ server: 'docs', tools: ['search', 'get_doc'] }] } },
+      works: { 'evidence.verify': { mcp: [{ server: 'docs', tools: ['search', 'get_doc'] }] } },
     };
     const parsed = parseSharedProjectConfig({ ...(await fixture()), lifecycle }).lifecycle;
     expect(parsed?.global).toEqual(lifecycle.global);
     expect(parsed?.phases).toEqual(lifecycle.phases);
-    expect(parsed?.works?.['build.execute']?.mcp).toEqual([
+    expect(parsed?.works?.['evidence.verify']?.mcp).toEqual([
       { server: 'docs', tools: ['get_doc', 'search'] },
     ]);
   });

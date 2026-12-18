@@ -88,11 +88,9 @@ export function assertCandidateChecks(
   candidate: TaskCandidate,
   reusable: readonly CandidateCheck[] = [],
   independent = false,
-  policy: 'report' | 'legacy-handoff' = 'report',
 ) {
   const { acceptanceCriteria } = approvedAcceptanceSet(tasks);
   const approved = new Set<string>(acceptanceCriteria.map((c) => c.acceptanceId));
-  const missing = new Set(approved);
   const names = new Set<string>();
   const errors: string[] = [];
   const checks: readonly CandidateCheck[] = Array.isArray(candidate.checks) ? candidate.checks : [];
@@ -101,9 +99,7 @@ export function assertCandidateChecks(
     !text(candidate.implementationRunnerId)
   )
     errors.push('Provide candidate.implementationRunnerId for independent review');
-  const strict = policy === 'legacy-handoff';
-  if (!Array.isArray(candidate.checks) || (strict && !checks.length))
-    errors.push('Provide candidate.checks');
+  if (!Array.isArray(candidate.checks)) errors.push('Provide candidate.checks');
   if (candidate.summary !== undefined && !text(candidate.summary))
     errors.push('Provide an actual candidate summary');
   for (const [index, check] of checks.entries()) {
@@ -118,11 +114,8 @@ export function assertCandidateChecks(
       !text(check.note)
     )
       errors.push(path + ' requires a known result and an observation in note');
-    if (strict && check.result !== 'passed')
-      errors.push(path + ' requires a passed result for legacy handoff');
     if (
       !Array.isArray(check.acceptanceIds) ||
-      (strict && !check.acceptanceIds.length) ||
       new Set(check.acceptanceIds).size !== check.acceptanceIds.length ||
       check.acceptanceIds.some((id: string) => !approved.has(id))
     ) {
@@ -141,8 +134,6 @@ export function assertCandidateChecks(
       )
         errors.push(path + ' requires an unchanged eligible check and reuseReason');
     }
-    check.acceptanceIds.forEach((id: string) => missing.delete(id));
   }
-  if (strict && missing.size) errors.push('Missing acceptanceIds ' + [...missing].join(', '));
   if (errors.length) throw new Error(errors.join('. '));
 }

@@ -73,18 +73,6 @@ function definition(): ChangeLifecycleDefinition {
         checkpoint: 'design.after-validation',
       },
     ],
-    transitions: [],
-    buildProtocol: {
-      schemaVersion: 1,
-      actions: [],
-      policies: {
-        executionModes: ['autonomous'],
-        tddModes: ['direct'],
-        reviewModes: ['standard'],
-        isolations: ['current'],
-        allowRuntimeModeSwitch: false,
-      },
-    },
   };
 }
 

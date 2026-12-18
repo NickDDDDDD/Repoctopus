@@ -364,7 +364,7 @@ function emptyHealth(): ProjectedHealth {
   };
 }
 
-function emptyPhases(phases: readonly ChangePhase[] = LEGACY_PHASES): ProjectedPhase[] {
+function emptyPhases(phases: readonly ChangePhase[] = TASK_PHASES): ProjectedPhase[] {
   return phases.map((phase) => ({
     phase,
     state: 'not-reported',
@@ -1228,7 +1228,7 @@ function createProjectedChange(envelope: ObservationEnvelope): ProjectedChange |
     executionBindingId: null,
     executionBindingRevision: null,
     phases: emptyPhases(),
-    buildActions: emptyBuildActions(),
+    buildActions: [],
     works: [],
     currentWork: null,
     skills: [],
@@ -1276,15 +1276,19 @@ function projectChange(
   change.bindingRevalidations ??= [];
   const value = <T>(next: T | undefined, previous: T | null): T | null =>
     next === undefined ? previous : next;
-  if (
-    (envelope.correlation.phase === 'shape' || envelope.attributes.fromPhase === 'shape') &&
-    !change.phases.some(({ phase }) => phase === 'shape')
-  ) {
-    const reported = change.phases;
-    change.phases = emptyPhases(TASK_PHASES).map(
-      (item) => reported.find((previous) => previous.phase === item.phase) ?? item,
-    );
-    change.buildActions = [];
+  // A partial stream may begin at Build or later. Only explicit phase facts identify legacy Runs.
+  const phases = [envelope.correlation.phase, envelope.attributes.fromPhase];
+  const legacy = phases.some((phase) => phase === 'open' || phase === 'design');
+  if (legacy || phases.includes('shape')) {
+    const layout = legacy ? LEGACY_PHASES : TASK_PHASES;
+    if (change.phases[0]?.phase !== layout[0]) {
+      const reported = change.phases;
+      change.phases = emptyPhases(layout).map(
+        (item) => reported.find((previous) => previous.phase === item.phase) ?? item,
+      );
+      change.buildActions = legacy ? emptyBuildActions() : [];
+      change.buildAction = null;
+    }
   }
   projectRunDiagnostics(change, envelope);
   projectLifecycle(change, envelope);
@@ -1375,6 +1379,22 @@ export function reduceChangeProjection(
   current: ChangeProjectionSnapshot,
   envelope: ObservationEnvelope,
 ): ChangeProjectionReduction {
+  return reduceEnvelope(current, envelope, false);
+}
+
+/** Batch replay owns its snapshot. Do not repeatedly deep-copy private history. */
+export function replayChangeProjection(envelopes: readonly ObservationEnvelope[]) {
+  const snapshot = createEmptyChangeProjection();
+  for (const envelope of envelopes) reduceEnvelope(snapshot, envelope, true);
+  snapshot.seenEnvelopeIds.sort();
+  return snapshot;
+}
+
+function reduceEnvelope(
+  current: ChangeProjectionSnapshot,
+  envelope: ObservationEnvelope,
+  owned: boolean,
+): ChangeProjectionReduction {
   const runKey = projectionKey(envelope);
   const receptionKey = observationReceptionKey(envelope);
   const { runId, sequence } = envelope.identity;
@@ -1390,10 +1410,10 @@ export function reduceChangeProjection(
     const received = current.receivedSequences[runKey] ?? legacy;
     if (received?.includes(sequence)) return { snapshot: current, delta: null };
   }
-  const next = structuredClone(current);
+  const next = owned ? current : structuredClone(current);
   next.version += 1;
   next.seenEnvelopeIds.push(receptionKey);
-  next.seenEnvelopeIds.sort();
+  if (!owned) next.seenEnvelopeIds.sort();
   for (const change of next.changes) {
     const legacy = next.receivedSequences[change.runId];
     if (Array.isArray(legacy)) {

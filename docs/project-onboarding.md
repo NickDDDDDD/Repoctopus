@@ -167,7 +167,7 @@ repoctopus.cmd project review --workspace . --request $request
 
 如果看到 `store_register_root_unhealthy`，说明使用的是尚未具备 Root bootstrap 的旧接入路径，或当前 `openspec/` 已是部分根。不要手工修改 `.repoctopus/` journal，也不要删除已有 `openspec/`。升级后重新运行 `project detect`；缺失根会得到可审批的初始化计划，已存在的不健康根则会给出阻断诊断。
 
-需要移除本机登记时，先停止引用该 Workspace 的 CLI 和 Desktop，再按[注销本机 Store 登记](specification.md#注销本机-store-登记)操作。
+需要移除本机登记时，先停止引用该 Workspace 的 CLI 和 本地看板，再按[注销本机 Store 登记](specification.md#注销本机-store-登记)操作。
 
 ## 验证团队 Skill
 

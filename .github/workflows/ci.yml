@@ -31,34 +31,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Verify repository
-        env:
-          REPOCTOPUS_CI_GROUP: repository
         run: npm run verify
 
-  managed:
-    name: Managed change (${{ matrix.group }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [execution, repositories, recovery]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - name: Run managed scenarios
-        env:
-          REPOCTOPUS_CI_GROUP: ${{ matrix.group }}
-        run: npm test
-
   verify:
-    needs: [repository, managed]
+    needs: [repository]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,5 +42,4 @@ jobs:
       - name: Require all verification groups
         env:
           REPOSITORY: ${{ needs.repository.result }}
-          MANAGED: ${{ needs.managed.result }}
-        run: test "$REPOSITORY" = success && test "$MANAGED" = success
+        run: test "$REPOSITORY" = success

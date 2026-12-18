@@ -27,7 +27,7 @@ description: 找到操作的前置条件、要看的结果和需要时才查阅�
 | 选择项目仓库并共享配置 | [首次接入](../../start/quickstart/) | [配置与引导刷新](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/project-onboarding.md) |
 | 检查 Agent 是否遵守规则 | [绑定并预览](../../team/skills/) | [允许替换的审查方法](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#团队生命周期组合) |
 | 核对团队审查方法 | [设置团队检查](../../team/verify/) | [提供项目 Skill](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/skills.md#提供项目-skill) |
-| 查找等待原因和进度缺口 | [观察本机进度](../../team/dashboard/) | [桌面数据边界](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/desktop-dashboard.md) |
+| 查找等待原因和进度缺口 | [观察本机进度](../../team/dashboard/) | [浏览器数据边界](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/desktop-dashboard.md) |
 | 统计团队返工情况 | [导入团队面板](../../team/observability/) | [遥测字段表](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry-reference.md) |
 
 ## 给团队接入自己的工具

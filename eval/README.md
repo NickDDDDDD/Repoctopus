@@ -59,6 +59,8 @@ npm.cmd run eval -- verify --package $new --run "$lab/current"
 
 ### 两种真实模型试验
 
+日常开发使用离线回归和四个固定场景。代码与离线验证稳定后，准备发布候选包时再考虑真实模型实验。Agent 在启动受控模型评估或独立 Agent 端到端测试前，先说明版本、场景、次数和预计 Token 用量，等用户明确确认本次范围后再启动。重复执行或更换候选包须重新确认。常规开发、发布或全量验证授权不包含这两类付费实验。以下命令仅供确认后使用。
+
 ```powershell
 npm.cmd run eval -- run --package $new --cases alias,pagination,contract --model gpt-6-astra --count 3 --out "$lab/agents"
 npm.cmd run eval -- verify --package $new --run "$lab/agents"

@@ -12,8 +12,6 @@ import type {
   PrepareShapeInput,
   SubmitCandidateInput,
   VerifyChangeRunInput,
-  PrepareArchiveDeliveryInput,
-  ExecuteArchiveDeliveryInput,
 } from '../../services/workflow-runs.js';
 
 interface StartInput {
@@ -47,38 +45,14 @@ const plugin = ((context: Context) => {
           ),
       }),
       context.commandRouter.register({
-        name: 'run.work.activity',
-        execute: ({ input }) =>
-          context.workExecutionAuthority.recordExternalDelegationActivity(
-            input as Parameters<
-              typeof context.workExecutionAuthority.recordExternalDelegationActivity
-            >[0],
-          ),
-      }),
-      context.commandRouter.register({
         name: 'run.work.outcome',
         execute: ({ input }) =>
           context.managedWorkExecutor.acceptExternalOutcome(input as ExternalWorkExecutionOutcome),
       }),
       context.commandRouter.register({
-        name: 'run.work.reconcile',
-        execute: ({ input }) =>
-          context.managedWorkExecutor.reconcile((input as { runId: string }).runId),
-      }),
-      context.commandRouter.register({
         name: 'run.work.verify',
         execute: ({ input, signal }) =>
           context.workflowRuns.verifyChange(input as VerifyChangeRunInput, signal),
-      }),
-      context.commandRouter.register({
-        name: 'run.archive.prepare',
-        execute: ({ input, signal }) =>
-          context.workflowRuns.prepareArchiveDelivery(input as PrepareArchiveDeliveryInput, signal),
-      }),
-      context.commandRouter.register({
-        name: 'run.archive.publish',
-        execute: ({ input, signal }) =>
-          context.workflowRuns.executeArchiveDelivery(input as ExecuteArchiveDeliveryInput, signal),
       }),
       context.commandRouter.register({
         name: 'run.start',
@@ -113,20 +87,6 @@ const plugin = ((context: Context) => {
         name: 'run.decision.present-terminal',
         execute: ({ input }) =>
           context.workflowRuns.presentHumanDecision(input as ReadLifecycleDecisionInput, true),
-      }),
-      context.commandRouter.register({
-        name: 'run.change.prepare-design',
-        execute: ({ input }) =>
-          context.workflowRuns.prepareDesignApproval(
-            input as Parameters<typeof context.workflowRuns.prepareDesignApproval>[0],
-          ),
-      }),
-      context.commandRouter.register({
-        name: 'run.change.revise-strategy',
-        execute: ({ input }) =>
-          context.workflowRuns.reviseStrategy(
-            input as Parameters<typeof context.workflowRuns.reviseStrategy>[0],
-          ),
       }),
       context.commandRouter.register({
         name: 'run.decision.submit',

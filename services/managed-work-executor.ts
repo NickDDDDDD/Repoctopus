@@ -25,15 +25,8 @@ import type {
   WorkExecutionPacket,
 } from '../domains/work-execution/types.js';
 import { assertMcpCalls } from '../domains/work-execution/mcp.js';
-import { assertManagedDelegation } from '../domains/work-execution/delegation.js';
 import { assertBoundedWorkExecutionFindings } from '../domains/work-execution/findings.js';
 import { canonicalJson } from '../domains/workflow-contract/canonical.js';
-import { parseOpenClarification } from '../domains/change-lifecycle/open-clarification.js';
-import { parseBuildStrategyCandidate } from '../domains/change-lifecycle/strategy-selection.js';
-import {
-  resolveBuildWorkOutcomeProcessor,
-  UnregisteredBuildWorkOutcomeProcessorError,
-} from '../domains/work-execution/acceptance.js';
 
 function assertBoundedHostOutcome(outcome: unknown): void {
   let serialized: string;
@@ -200,9 +193,6 @@ function assertBoundedExecutionResult(outcome: WorkExecutionHostOutcome): void {
   if (outcome.result && canonicalJson(outcome.result).length > 1024 * 1024) {
     throw new Error('Work Execution result exceeds the bounded payload size');
   }
-  if (outcome.result?.kind === 'build-plan-candidate' && outcome.result.packages.length > 256) {
-    throw new Error('Build Plan candidate exceeds the package bound');
-  }
   const receipts: readonly unknown[] = Array.isArray(outcome.delegationReceipts)
     ? outcome.delegationReceipts
     : outcome.delegationReceipts === undefined
@@ -246,95 +236,7 @@ function assertBoundedExecutionResult(outcome: WorkExecutionHostOutcome): void {
     }
   }
   if (!outcome.result || outcome.result.kind === 'verification-review') return;
-  if (outcome.result.kind === 'open-clarification') {
-    parseOpenClarification(outcome.result);
-    return;
-  }
-  if (outcome.result.kind === 'build-strategy-candidate') {
-    parseBuildStrategyCandidate(outcome.result);
-    return;
-  }
-  if (typeof outcome.result !== 'object' || Array.isArray(outcome.result)) {
-    throw new Error('Work Execution result must be an object');
-  }
-  const result = outcome.result as Record<string, unknown>;
-  const common = ['schemaVersion', 'kind'];
-  const allowed =
-    result.kind === 'execution-binding-candidate'
-      ? [...common, 'strategyDigest']
-      : result.kind === 'build-plan-candidate'
-        ? [...common, 'packages']
-        : result.kind === 'build-package-completion'
-          ? [
-              ...common,
-              'packageId',
-              'acceptanceEvidenceIds',
-              'testEvidenceIds',
-              'tddEvidence',
-              'implementationDigest',
-            ]
-          : result.kind === 'build-check-candidate'
-            ? [
-                ...common,
-                'completedPackageIds',
-                'acceptedTaskIds',
-                'testEvidenceIds',
-                'implementationDigest',
-                'reviewerExecutionId',
-              ]
-            : [];
-  if (
-    result.schemaVersion !== 1 ||
-    allowed.length === 0 ||
-    Object.keys(result).some((key) => !allowed.includes(key))
-  ) {
-    throw new Error('Work Execution result does not match the managed Build result schema');
-  }
-  const digest = (value: unknown) =>
-    typeof value === 'string' && /^sha256:[a-f0-9]{64}$/u.test(value);
-  const stringList = (value: unknown) =>
-    Array.isArray(value) && value.every((item) => typeof item === 'string' && item.trim());
-  const nonEmpty = (value: unknown) => typeof value === 'string' && Boolean(value.trim());
-  if (result.kind === 'execution-binding-candidate' && !digest(result.strategyDigest)) {
-    throw new Error('Execution Binding candidate strategyDigest must be a SHA-256 digest');
-  }
-  if (
-    result.kind === 'build-plan-candidate' &&
-    (!Array.isArray(result.packages) || result.packages.length > 256)
-  ) {
-    throw new Error('Build Plan candidate packages must be a bounded array');
-  }
-  if (result.kind === 'build-package-completion') {
-    const tdd = result.tddEvidence;
-    if (
-      !nonEmpty(result.packageId) ||
-      !stringList(result.acceptanceEvidenceIds) ||
-      !stringList(result.testEvidenceIds) ||
-      !digest(result.implementationDigest) ||
-      (tdd !== undefined &&
-        (!tdd ||
-          typeof tdd !== 'object' ||
-          Array.isArray(tdd) ||
-          Object.keys(tdd).some(
-            (key) => !['redEvidenceId', 'greenEvidenceId', 'regressionEvidenceId'].includes(key),
-          ) ||
-          !nonEmpty((tdd as Record<string, unknown>).redEvidenceId) ||
-          !nonEmpty((tdd as Record<string, unknown>).greenEvidenceId) ||
-          !nonEmpty((tdd as Record<string, unknown>).regressionEvidenceId)))
-    ) {
-      throw new Error('Build Package completion does not match the managed result schema');
-    }
-  }
-  if (
-    result.kind === 'build-check-candidate' &&
-    (!stringList(result.completedPackageIds) ||
-      !stringList(result.acceptedTaskIds) ||
-      !stringList(result.testEvidenceIds) ||
-      !digest(result.implementationDigest) ||
-      !nonEmpty(result.reviewerExecutionId))
-  ) {
-    throw new Error('Build Check candidate does not match the managed result schema');
-  }
+  throw new Error('Only a verification-review result is supported');
 }
 
 function invocationId(packetDigest: string, hostId: string): string {
@@ -398,7 +300,7 @@ function consumptionDiagnostic(
   const prefix =
     'Successful Work Execution Host Outcome must prove consumption of every delivered action and augmentation Skill layer.';
   const instruction =
-    'Read each action-skill and augmentation-skill using work-content --layer-index <index>. Submit only their distinct result.layer.digest values, excluding all other context kinds, contentDigest, installedDigest and packetDigest.';
+    'Use the active Verify hostStep and its resultTemplate. Only action and augmentation Skill layers count toward consumption.';
   const detail = `Missing: ${describe(failure.missingLayerDigests)}. Extra: ${describe(failure.unknownLayerDigests)}.`;
   const message = `${prefix} ${detail} ${instruction}`;
   if (message.length <= MAX_DIAGNOSTIC_LENGTH) return message;
@@ -465,22 +367,15 @@ export class ManagedWorkExecutor extends Service {
     } as const;
     let rejection: { diagnostic: string; rawPayload?: unknown } | undefined;
     let skillFailure: ReturnType<typeof validateConsumedExecutionSkills> = null;
-    let processingError: UnregisteredBuildWorkOutcomeProcessorError | undefined;
     if (!parsed.valid) {
       rejection = { diagnostic: parsed.diagnostic, rawPayload: parsed.rawPayload };
     } else {
       try {
-        if (packet.work.phase === 'build' && hostOutcome.status === 'succeeded') {
-          resolveBuildWorkOutcomeProcessor(packet.work.kind);
-        }
+        if (packet.work.kind !== 'evidence.verify')
+          throw new Error('Only Verify can submit managed outcomes');
         assertBoundedWorkExecutionFindings(hostOutcome);
         assertBoundedExecutionResult(hostOutcome);
-        if (hostOutcome.status === 'succeeded' && packet.work.kind === 'specification.plan') {
-          parseBuildStrategyCandidate(hostOutcome.result);
-        } else if (hostOutcome.result?.kind === 'build-strategy-candidate') {
-          throw new Error('Build strategy candidate is only accepted for Design Work');
-        }
-        if (packet.work.kind === 'evidence.verify' && hostOutcome.status === 'succeeded') {
+        if (hostOutcome.status === 'succeeded') {
           const inputs = JSON.parse(
             packet.context.layers.find((l) => l.kind === 'change-inputs')?.content ?? '{}',
           ) as {
@@ -512,39 +407,14 @@ export class ManagedWorkExecutor extends Service {
           hostOutcome.mcpCalls,
           hostOutcome.status === 'succeeded',
         );
-        assertManagedDelegation(packet, invocation.host, hostOutcome);
         skillFailure = validateConsumedExecutionSkills(packet, hostOutcome);
-        if (
-          !skillFailure &&
-          hostOutcome.status === 'succeeded' &&
-          packet.work.kind === 'change.intake'
-        ) {
-          const layer = packet.context.layers.find(
-            (candidate) => candidate.kind === 'change-inputs',
-          );
-          const changeId: unknown = (
-            JSON.parse(layer?.content ?? '{}') as { change?: { changeId?: unknown } }
-          ).change?.changeId;
-          if (typeof changeId !== 'string' || !changeId)
-            throw new Error('Open clarification requires the frozen Change identity');
-          parseOpenClarification(hostOutcome.result, changeId);
-        } else if (
-          hostOutcome.result?.kind === 'open-clarification' &&
-          packet.work.kind !== 'change.intake'
-        ) {
-          throw new Error('Open clarification is only accepted for Open Work');
-        }
         if (skillFailure) {
           rejection = {
             diagnostic: consumptionDiagnostic(packet, skillFailure),
           };
         }
       } catch (error) {
-        if (error instanceof UnregisteredBuildWorkOutcomeProcessorError) {
-          processingError = error;
-        } else {
-          rejection = { diagnostic: error instanceof Error ? error.message : String(error) };
-        }
+        rejection = { diagnostic: error instanceof Error ? error.message : String(error) };
       }
     }
 
@@ -585,14 +455,6 @@ export class ManagedWorkExecutor extends Service {
         ...(correction ? { outcomeCorrection: correction } : {}),
       };
     }
-    if (processingError) {
-      await this.ctx.workExecutionAuthority.rejectHostSubmission({
-        intent,
-        reasonCode: 'outcome-processing-error',
-        diagnostic: processingError.message,
-      });
-      return incomplete;
-    }
     await this.ctx.workExecutionAuthority.recordDelegationFacts(packet, hostOutcome);
     await this.ctx.workExecutionAuthority.recordSkillFacts(
       packet,
@@ -608,12 +470,7 @@ export class ManagedWorkExecutor extends Service {
       );
       return incomplete;
     }
-    if (
-      ((packet.work.phase === 'build' || packet.work.openRepair?.strictEvidenceIds) &&
-        hostOutcome.status === 'succeeded') ||
-      submission.status === 'outcome' ||
-      submission.status === 'validated'
-    ) {
+    if (submission.status === 'outcome' || submission.status === 'validated') {
       return incomplete;
     }
     const acceptance = await this.ctx.workDispatcher.acceptOutcome(
@@ -706,21 +563,7 @@ export class ManagedWorkExecutor extends Service {
   }
 
   async claimExternal(request: WorkClaimRequest): Promise<ExternalWorkClaimResult> {
-    const state = await this.ctx.runStore.loadRun(request.runId);
-    const lifecycle = state.changeLifecycle;
     const hostCapabilities = [...new Set(request.hostCapabilities ?? [])].sort();
-    const expectedBinding = lifecycle?.buildProtocol?.binding;
-    const externalHostId = `external:${request.executor.source}:${request.executor.runnerId}`;
-    if (
-      lifecycle?.phase === 'build' &&
-      lifecycle.currentWork?.kind !== 'build.configure' &&
-      expectedBinding &&
-      expectedBinding.coordinatorHostId !== externalHostId
-    ) {
-      throw new Error(
-        'External Runner does not match the current Execution Binding Host; Build Configure must revalidate it before claim',
-      );
-    }
     const claim = await this.ctx.workDispatcher.claim({ ...request, hostCapabilities });
     const host = this.externalHostIdentity(request.executor, hostCapabilities);
     const invocation: WorkExecutionHostInvocation = {
@@ -788,12 +631,7 @@ export class ManagedWorkExecutor extends Service {
     const pending = checkpoint.pendingSubmission,
       invocation = checkpoint.hostInvocation;
     if (
-      ![
-        'specification.plan',
-        'evidence.verify',
-        'specification.close',
-        'delivery.publish',
-      ].includes(packet.work.kind) ||
+      packet.work.kind !== 'evidence.verify' ||
       checkpoint.status !== 'submitted' ||
       !pending ||
       !invocation ||

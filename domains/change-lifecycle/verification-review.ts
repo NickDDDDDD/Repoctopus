@@ -26,7 +26,6 @@ export function assertVerificationReview(
   digest: string,
   ids: readonly string[],
   checks?: readonly { name: string; result?: string; acceptanceIds: readonly string[] }[],
-  policy: 'review' | 'legacy-handoff' = 'review',
 ): asserts value is VerificationReview {
   const remaining = new Set(ids);
   if (
@@ -48,7 +47,7 @@ export function assertVerificationReview(
   for (const entry of value.entries) {
     if (
       (!record(entry, ['acceptanceId', 'status', 'evidenceRef']) &&
-        !(policy === 'review' && checks && record(entry, ['acceptanceId', 'status', 'reason']))) ||
+        !(checks && record(entry, ['acceptanceId', 'status', 'reason']))) ||
       typeof entry.acceptanceId !== 'string'
     ) {
       errors.push('Verify entries require acceptanceId, status and reason or evidenceRef');

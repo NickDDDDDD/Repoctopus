@@ -29,45 +29,10 @@ export function currentOutcomeCorrection(
     invocation.host.id !== `external:${executor.source}:${executor.runnerId}`
   )
     return correction;
-  const identity = [
-    '--run',
-    runId,
-    '--invocation-id',
-    invocation.invocationId,
-    '--host-id',
-    invocation.host.id,
-    '--packet-digest',
-    current.packet.packetDigest,
-  ];
+  const next = ['repoctopus', 'run', 'next', '--run', runId, '--runner', executor.runnerId];
   return {
     ...correction,
-    readArgv: [
-      'repoctopus',
-      'run',
-      'work-content',
-      ...identity,
-      '--runner',
-      executor.runnerId,
-      ...(invocation.skillReferenceHost
-        ? ['--skill-reference-host', invocation.skillReferenceHost]
-        : []),
-      '--json',
-    ],
-    submitArgv: [
-      'repoctopus',
-      'run',
-      'work-outcome',
-      ...identity,
-      '--submission-id',
-      '<new-submission-id>',
-      '--status',
-      '<actual-status>',
-      '--summary',
-      '<actual-summary>',
-      ...(latest.outcome.result ? ['--result-file', '<corrected-result-file>'] : []),
-      '--consumed-layers',
-      '<actually-consumed-skill-layer-digests>',
-      '--json',
-    ],
+    readArgv: [...next, '--auto', '--json'],
+    submitArgv: [...next, '--task-result', 'result.json', '--auto', '--json'],
   };
 }

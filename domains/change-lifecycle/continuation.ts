@@ -268,97 +268,28 @@ export function projectCommittedContinuation(
 
 export function projectLifecycleNextActions(
   snapshot: ChangeLifecycleSnapshot,
-  continuation?: WorkExecutionRecovery,
 ): readonly ChangeNextAction[] {
   if (['completed', 'failed', 'manually_ended', 'migration_required'].includes(snapshot.status))
     return [];
-  if (snapshot.phase === 'archive' && continuation?.reason === 'publication-checkpoint-stale')
-    return [
-      {
-        id: 'archive.preflight',
-        kind: 'repair',
-        label: 'Refresh the authorized Archive publication preflight',
-      },
-    ];
-  if (snapshot.protocol === 'tasks-v1') {
-    if (snapshot.phase === 'shape')
-      return snapshot.waitCondition
-        ? [{ id: 'shape.decision', kind: 'decision', label: 'Confirm Shape scope and acceptance' }]
-        : [
-            {
-              id: 'shape.prepare',
-              kind: 'work',
-              label: 'Prepare OpenSpec artifacts and propose Shape scope',
-            },
-          ];
-    if (snapshot.phase === 'build')
-      return [
-        {
-          id: 'build.candidate',
-          kind: 'work',
-          label: 'Execute approved Tasks and submit candidate commits',
-        },
-      ];
-  }
-  if (snapshot.phase === 'open') {
-    if (snapshot.currentWork) {
-      if (
-        continuation?.continuation === 'reobserve' &&
-        continuation.reason === 'open-gate-pending'
-      ) {
-        return [
+  if (snapshot.protocol !== 'tasks-v1' || snapshot.legacyHandoff) return [];
+  if (snapshot.phase === 'shape')
+    return snapshot.waitCondition
+      ? [{ id: 'shape.decision', kind: 'decision', label: 'Confirm Shape scope and acceptance' }]
+      : [
           {
-            id: snapshot.currentWork.workId,
+            id: 'shape.prepare',
             kind: 'work',
-            label: 'Reobserve Open planning gate',
+            label: 'Prepare OpenSpec artifacts and propose Shape scope',
           },
         ];
-      }
-      return [
-        {
-          id: snapshot.currentWork.workId,
-          kind: 'work',
-          label: `Run ${snapshot.currentWork.kind}`,
-        },
-      ];
-    }
-    return snapshot.status === 'waiting'
-      ? [{ id: 'open.review', kind: 'decision', label: 'Review Open baseline' }]
-      : [];
-  }
-  if (snapshot.phase === 'design') {
-    if (snapshot.status === 'waiting') {
-      return [{ id: 'design.review', kind: 'decision', label: 'Review planning decision' }];
-    }
-    if (snapshot.status === 'blocked') {
-      return [{ id: 'design.repair', kind: 'repair', label: 'Repair planning artifacts' }];
-    }
-    return [{ id: 'design.evaluate', kind: 'work', label: 'Evaluate Design gate' }];
-  }
-  if (snapshot.phase === 'build') {
-    if (snapshot.currentWork) {
-      return [
-        {
-          id: snapshot.currentWork.workId,
-          kind: 'work',
-          label: `Run ${snapshot.currentWork.kind}`,
-        },
-      ];
-    }
-    if (snapshot.status === 'waiting') {
-      return [{ id: 'build.review', kind: 'decision', label: 'Review Build decision' }];
-    }
-    if (snapshot.status === 'blocked') {
-      return [{ id: 'build.blocked', kind: 'wait', label: 'Resolve Build blocker' }];
-    }
+  if (snapshot.phase === 'build')
     return [
       {
-        id: 'build.prepare-verification',
+        id: 'build.candidate',
         kind: 'work',
-        label: 'Prepare immutable verification input',
+        label: 'Execute approved Tasks and submit candidate commits',
       },
     ];
-  }
   if (snapshot.phase === 'verify' && snapshot.currentWork?.kind === 'evidence.verify') {
     if (snapshot.waitCondition?.kind === 'human-decision' && snapshot.waitCondition.verifyRepair)
       return [
@@ -376,24 +307,6 @@ export function projectLifecycleNextActions(
       },
     ];
   }
-  if (snapshot.phase === 'archive' && snapshot.currentWork?.kind === 'specification.close') {
-    return [
-      {
-        id: snapshot.currentWork.workId,
-        kind: 'work',
-        label: 'Close the verified Specification change',
-      },
-    ];
-  }
-  if (snapshot.phase === 'archive' && snapshot.currentWork?.kind === 'delivery.publish') {
-    return [
-      {
-        id: snapshot.currentWork.workId,
-        kind: 'work',
-        label: 'Push approved branches and confirm their remote commits',
-      },
-    ];
-  }
   if (snapshot.phase === 'archive' && snapshot.currentWork === null) {
     if (snapshot.localArchive)
       return [
@@ -403,7 +316,6 @@ export function projectLifecycleNextActions(
           label: 'Archive the reviewed specification locally. Git delivery is separate.',
         },
       ];
-    return [{ id: 'archive.prepare', kind: 'work', label: 'Prepare Archive Delivery input' }];
   }
   return [];
 }

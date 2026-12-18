@@ -80,8 +80,6 @@ describe('project composition assembly', () => {
         'delivery-file',
         'specification-openspec',
         'consistency-reconciler',
-        'desktop-instance-probe',
-        'desktop-launcher',
         'observation-delivery',
         'repository-input-policies',
         'repository-input-policy-host',
@@ -97,17 +95,8 @@ describe('project composition assembly', () => {
     ]) {
       expect(ids).not.toContain(forbidden);
     }
-    const desktopLauncher = composition.entries.find((entry) => entry.id === 'desktop-launcher');
-    expect(desktopLauncher?.config).toEqual({
-      productRoot: path.resolve(import.meta.dirname, '..'),
-    });
-    expect(desktopLauncher?.identityConfig).toEqual({
-      productRoot: '@repoctopus/product-root',
-    });
-    const launcherIdentity = compositionIdentity(composition).plugins.find(
-      (plugin) => plugin.id === 'desktop-launcher',
-    );
-    expect(JSON.stringify(launcherIdentity)).not.toContain(path.resolve(import.meta.dirname, '..'));
+    expect(ids).not.toContain('desktop-launcher');
+    expect(ids).not.toContain('desktop-instance-probe');
     const teamComposition = composition.entries.find(
       (entry) => entry.id === 'team-skill-composition',
     );

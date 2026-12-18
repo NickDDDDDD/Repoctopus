@@ -14,22 +14,21 @@ function continuation(
     schemaVersion: 2,
     continuation: kind,
     reason,
-    workId: 'build.execute:abc',
+    workId: 'evidence.verify:abc',
     attempt: 1,
     checkEpoch: 3,
   };
 }
 
 describe('CLI continuation diagnostics', () => {
-  it('preserves spaced runner and Host identities in a displayed correction command', () => {
+  it('preserves a spaced runner identity in a displayed correction command', () => {
     const readArgv = [
       'repoctopus',
       'run',
-      'work-content',
+      'next',
       '--runner',
       'Codex Agent 1',
-      '--host-id',
-      'external:cli:Codex Agent 1',
+      '--auto',
     ];
     const correction = {
       submissionId: 'prior',
@@ -38,7 +37,7 @@ describe('CLI continuation diagnostics', () => {
       readArgv,
     };
     expect(outcomeCorrectionActions(correction)[1]).toBe(
-      'repoctopus run work-content --runner "Codex Agent 1" --host-id "external:cli:Codex Agent 1"',
+      'repoctopus run next --runner "Codex Agent 1" --auto',
     );
     const special = [...readArgv, '--run', "runner's $name"];
     expect(outcomeCorrectionActions({ ...correction, readArgv: special })[1]).toContain(

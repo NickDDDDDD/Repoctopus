@@ -45,24 +45,17 @@ CLI / IDE / API Application Plugin
 公共入口都必须经 App Boot。当前已切换的真实调用链为：
 
 ```text
-run start/status/next/verify/record/resume/archive/archive-*
+run start/status/next/resume/archive/recover
 CLI → App Boot → CommandRouter → run.* Contributor → WorkflowRuns Service
 
 evidence plan/run/status/resume/inspect/clean
 CLI → App Boot → CommandRouter → evidence.* Contributor → EvidenceCoordinator Service
 
-delivery status/migration-plan（旧状态只读）
-CLI → App Boot → CommandRouter → delivery.* Contributor → migration diagnostic / Delivery query
-
 project detect/prepare/review 与 browser/provenance 维护
 CLI → App Boot → CommandRouter → 对应 Contributor → ProjectOnboarding 或 BrowserMaintenance Service
                    detect → 显式 scan root → Git Project Provider
 
-run archive 本地归档，历史 Run 仍可分步执行 run archive-prepare / archive-publish
-CLI → App Boot → WorkflowRuns → isolated Specification close
-                                → Business Publication Journal
-                                → Specification prepared/committed/pushed/completed Journal
-                                → complete Publication Receipt
+run archive → WorkflowRuns → OpenSpec 本地归档
 
 change reconcile / run start preflight
 CLI → short-lived Project composition → completed Publication Receipts → authoritative platform facts
@@ -87,82 +80,13 @@ Execution Binding 只回答“哪个 Host 可以在哪些 checkout/branch 上执
 
 Build Configure 在冻结 Binding 前按仓库输入策略检查所有登记 checkout 的 Git index 和 HEAD。已绑定的 Run 可以在两个包之间接纳同一 Workspace 的一笔纯运行时输出清理提交。Runtime 从 Git 对象确认直接前驱与删除范围，并复核当前执行、已批准规划和各仓 checkout。若工作树还留有已接受包生成的 Tasks 勾选，Runtime 用 Provider 指定的文件和受管完成事实核对字节。受保护事务一次写入 checkpoint、同包的新 Work 和接受记录，并只清理由同一 Git 冲突产生的 blocker。
 
-## 受管 Work Execution、Action Intent 与 Receipt
+## 单工作流边界
 
-外部副作用不能占用 Run 锁。`run next` 是 Runner 发起的 pull-based 入口，Runtime 根据当前 lifecycle snapshot 选择 Work；Host 和 Agent 都不能指定目标 phase、Work 或 Skill。执行链路为：
+Shape 读取官方 OpenSpec 指令和四份规划文档，批准后固定范围和验收项。Build 由 Agent 执行。Runtime 核对提交、受保护分支和写入边界。检查结果允许缺失或失败，Verify 复核者说明实际风险并逐项作答。Verify 是唯一需要宿主任务包的阶段。团队方法通过 Skill 提供。失败回到 Build，范围变化回到 Shape。
 
-1. ActionStore 先保存不可变 Intent，按 Run 隔离的 packet store 再原子保存完整且深冻结的 packet；Run CAS 最后把唯一 attempt 和 packet identity 绑定为权威 claim。CAS 前的孤立内容没有执行权。
-2. WorkContextAssembler 只在首次 claim 装配 packet；恢复按 checkpoint identity 读取同一 packet，绝不从已变化的 Skill、Provider 或规划文件重组。Run 同步记录 `context-delivered`，正文不进入 Run、日志或遥测。
-3. 唯一 `WorkExecutionHost` preflight 后取得短生命周期 session，通过 Guard 受保护的 repository/process/specification/Git/platform 操作执行当前 Action。
-4. Outcome 必须匹配 invocation、Host、packet 和原 claim；成功的 Build Host 回报先成为 pending submission。Runtime 按注册的 Configure、Plan、Execute、Check 处理器完成 result schema、领域语义与当前 Validator 后，使用一个 guarded commit 重新核对 Work、claim、attempt、checkEpoch、invocation、submission、candidate 和 stable input digest，并一次绑定 accepted submission、Host/Action Outcome、Receipt 与 validation record。Action Store 中提前幂等保存但未被该 commit 绑定的 Receipt 没有执行权，Agent 不能直接改 phase。
-5. Runtime 在同一响应选择下一 continuation。`auto_transition` 只决定客户端是否继续拉取下一项，不改变 transition 合法性。
+项目快照与执行绑定共享一次 Git 读取，独立 worktree 分开读取。规划清单与严格校验在同一次读取中共享 OpenSpec 状态。写入前重新观察，避免把过期状态带进审批和归档。Archive 只更新本地规格。交付需另行授权。
 
-`tasks-v1` 的 Shape 和 Build 消费 OpenSpec Tasks 与用户批准的范围，Agent 在约束内自行实施。CLI 从当前 Run 投影生成填写模板。`--auto` 只让 Runtime 在同一 Work 和 checkEpoch 内处理候选提交和逐项验收，遇到相同执行状态、授权边界或新 Work 时停止。这样进程中断后仍可从已保存的结果恢复，无需另存客户端阶段或调用脚本。详见 [新 Run 操作顺序](task-flow.md)。
-
-旧 Run 的 Build 为保留原有审批与执行回执，继续使用 `Configure → Plan → Plan Evidence → Execute → Check`。Configure 冻结 Runner 提供的多仓 checkout binding、Host 能力、`autonomous|subagent-driven-development`、`tdd|direct` 和 standard review；Runtime 不创建 checkout。Plan 把 OpenSpec Tasks 投影为有界 Work Packages，但不建立第二套规格或 ticket 权威。Plan Evidence 可以按 definition 风险策略自动接受或建立 Human Decision。Execute 只处理当前 package；Check 汇总全部 completion、Task acceptance、测试、独立 review 和仓库事实后，Runtime 才能进入 Verify。
-
-受管子代理不会创建并列 Run 或并行 `currentWork`。具有 `subagent.dispatch.attested` 的协调 Host 在父 invocation 下返回 package-bound delegation receipts；Runtime 校验 execution identity、role、结果和父调用，再把它们写入同一 Trajectory。Autonomous Host 返回 delegation receipt 会被拒绝。
-
-Intent 与 Receipt 独立保存在 `.repoctopus/actions/`，但 `RunState.workExecution` 是 claim、attempt、Host、Outcome、Validator 和 continuation 的唯一权威。同一 claim 重放返回原 packet identity；已保存 Outcome/Receipt 在响应丢失后由单一纯 continuation classifier 从 Validator 或 transition 边界继续，不重复 Host。Open Work 已 `validated` 但 planning gate 尚未完成时固定为 `reobserve/open-gate-pending`；Specification Provider 暂时不可观察时使用 `reobserve/open-observation-unavailable` 重读原 Outcome 对应事实，不调用 Host。只有未知外部执行结果才保持 `reconcile`，且只有 Host 能证明 `not-executed` 才允许新 attempt。
-
-Project Snapshot reconciliation 区分内容变化和身份变化。HEAD/worktree 内容变化只触发阶段 authority 的精确失效与重验；仓库集合、Project/root、path、remote、branch、拓扑或 diagnostics 等身份变化才设置全局 reconciliation blocker。这样正常提交不会把同一 Change 误判为换了项目，同时真正的执行边界漂移仍然 fail closed。
-
-## 归档时的仓库读取
-
-1.3.0 通过创建 Run 时保存的 localArchive 标志选择本地归档，缺失标志的旧 Run 沿用原发布和恢复语义。正常路径只读取一次各仓绑定并核对候选 HEAD、分支、当前复核和批准的 Shape。用 Shape 基线与候选的本地差异统计行数，保留 Agent 与 token 指标。归档阶段不访问远端。
-
-OpenSpec 在独立临时目录中执行官方归档并校验规格和 Store。只将已验证的文件差异写回 Workspace，先写目的文件，再移除原活动文件。中断后按原 Run 与复核恢复，若同一路径出现第三种内容则停止。未授权的业务文件、无关改动和暂存区保持原样。
-
-本地归档以 archive.completed 记录结果。Git 交付信息是给 Agent 的逐仓指引，缺少外部授权时保留当前目录。旧发布执行器与日志仅处理原协议。这样远端故障不会卡住已验收的本地规格，也不会把未发生的推送记录为成功。
-
-## Evidence 与 Gate
-
-新 Change 的 Verify 仅创建审查任务。Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。团队 Skill 和内置方法使用相同的上下文装配机制。候选、配置或范围变动会使原有审查失效。下述机器执行协议仅用于历史 Run 和独立 Evidence 工具。
-
-Evidence 保持 Attempt、Node Journal、Receipt、Artifact、Bundle 与 Gate Projection 的独立生命周期。Evidence Provider 不能写 Run。WorkflowRuns 在持有 RunStore 转换锁时重新核对 Gate 的 `runId`、`actionId`、`stepId`、`stateVersion`、Profile、多仓输入指纹、freshness 和 trust，然后把接受的 Bundle 与下一状态一同提交。
-
-命令、服务、浏览器和视觉采集由 Contributor 通过 Effect 登记到 EvidenceAdapters。EvidenceCoordinator 每次执行按当前 composition 创建适配器集合；Contributor 卸载会撤销登记，不存在旁路组合根。公共 Run 入口只通过 Cordis Service 访问 Gate。
-
-Repository 输入所有权也使用一对多 Contributor。`RepositoryInputPolicies` 在 composition
-激活时编译确定性的、内容寻址的策略；EvidenceCoordinator 只消费编译结果，不硬编码
-Codex 或其他 Host 路径。Git Adapter 负责把 product dirty 输入与 control-plane manifest
-分开采集，并在采集前后重复核对选择集和文件内容。策略没有认领的输入默认属于产品；
-只有插件层明确登记的未跟踪 Host 文件才进入控制面。这样 Host 文件可以原位参与执行，
-同时仍受 Evidence freshness 约束，而不会被误当成待交付源码。
-
-## 生命周期与长任务
-
-Cordis Effect 持有监听器、注册项、Timer、Watcher、进程和浏览器。WorkflowRuns、EvidenceCoordinator 与 Delivery 各自持有已经接纳的操作。Service 卸载时停止接纳新操作；安全操作通过 AbortSignal 取消；已经越过 Journal 边界的操作完成到可恢复点。异步 disposer 只进行有界排空，超时把 `OPERATION_DRAIN_TIMEOUT` 写入 App 生命周期诊断，并保留持久事实供下次启动恢复。
-
-App Boot 关闭时先把 Loader composition 更新为空并等待子 Fiber 的异步 disposer，再释放根 Context。关闭返回意味着插件资源已经释放，或已经产生明确的可恢复超时诊断。
-
-普通插件重载使用 Cordis Loader 和 Fiber，不建立产品级 Runtime Handoff。长任务的权威状态在 Store、Journal 与 Checkpoint，不在旧 Fiber 内存。
-
-## Composition 身份
-
-规范化 composition digest、共享配置摘要、本机覆盖摘要，以及影响语义的 Provider、Contributor 身份会绑定到 Run、Checkpoint、Evidence、Action Intent/Receipt、Delivery Snapshot、Trajectory 与允许列表遥测。恢复或写入时：
-
-- 摘要相同，继续执行。
-- 变化被状态契约明确声明为兼容，记录 `composition.changed`。
-- Engine、RunStore、Evidence Gate 或 Action Adapter 不兼容，Run 进入 `migration_required`；只读查询仍可使用。
-
-## 数据与副作用边界
-
-- `repoctopus.yaml` 是可提交的团队配置，只保存仓库逻辑身份、Provider 选择、策略和环境变量名，不保存 Token、Webhook secret 或机器作者身份。
-- `.repoctopus/` 是工作区本机的持久权威，包含 Run、Journal、Evidence、Action、Delivery、Publication Receipt、一致性审查和规格关闭 Receipt；应限制访问、备份并按保留策略清理。
-- Change 是团队共享工作单元，不由 MR author、Git author、Bot 或某台机器独占。公开 Change 分支的精确远端 OID、非强制 push、Publication Journal 和发布后核对是最终副作用栅栏。
-- 业务仓只由受保护 Adapter 在已核对的精确提交和允许路径上读取或写入。Consistency Reconciler 只按已完成 Receipt 查询平台事实，不回退原 Run，也不直接写 RunStore、Evidence Store、规格文件或 Git。
-- OpenSpec Provider 是唯一执行规格工具关闭命令的边界；Delivery Action Adapter 是唯一执行 commit 和 push 的边界。
-- 遥测只导出允许列表中的稳定身份和低基数结果；秘密、原始 Header、payload、绝对路径、自由文本与规格正文不进入 OTel。
-
-这些约束同时由 composition authority、路径限定的架构检查和违规 fixture 保护。配置与目录权限建议见[短生命周期自举](self-hosting.md)。
-
-## 触手、吸盘、神经与眼睛
-
-- **触手**连接并探测多个独立 Git 仓库，保存逻辑 identity。
-- **吸盘**收集 Git、命令、测试、CI、浏览器画面和运行日志等证据。
-- **神经**是 IDE Adapter、Hook、版本化协议、Cordis Service 与事件。
-- **眼睛**提供 Browser Journey、截图 Artifact 和结构化视觉检查。
+1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
 
 ## 与上游来源的关系
 

@@ -40,9 +40,7 @@ describe('committed lifecycle continuation projector', () => {
         kind: 'build.plan',
       } as ChangeLifecycleSnapshot['currentWork'],
     });
-    expect(projectLifecycleNextActions(current)).toEqual([
-      { id: 'build.plan:abc', kind: 'work', label: 'Run build.plan' },
-    ]);
+    expect(projectLifecycleNextActions(current)).toEqual([]);
     expect(projectLifecycleNextActions(structuredClone(current))).toEqual(
       projectLifecycleNextActions(current),
     );
@@ -52,9 +50,9 @@ describe('committed lifecycle continuation projector', () => {
     expect(
       projectLifecycleNextActions(snapshot({ phase: 'archive', status: 'completed' })),
     ).toEqual([]);
-    expect(projectLifecycleNextActions(snapshot({ phase: 'build', status: 'blocked' }))).toEqual([
-      { id: 'build.blocked', kind: 'wait', label: 'Resolve Build blocker' },
-    ]);
+    expect(projectLifecycleNextActions(snapshot({ phase: 'build', status: 'blocked' }))).toEqual(
+      [],
+    );
   });
 
   it('replays the latest committed continuation selection without live packet or Host I/O', () => {
@@ -243,13 +241,7 @@ describe('committed lifecycle continuation projector', () => {
       reason: 'open-gate-pending',
       observationStage: 'planning-gate',
     });
-    expect(projectLifecycleNextActions(lifecycle, continuation)).toEqual([
-      {
-        id: 'change.intake:abc',
-        kind: 'work',
-        label: 'Reobserve Open planning gate',
-      },
-    ]);
+    expect(projectLifecycleNextActions(lifecycle)).toEqual([]);
   });
 
   it('ignores a stale continuation fact after the committed Work changes', () => {

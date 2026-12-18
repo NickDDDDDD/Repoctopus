@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { decodeObservationOtlpJson } from '../app/desktop/host/otlp-envelope-codec.js';
 import type { ObservationEnvelope } from '../domains/trajectory/observation.js';
-import { DesktopLauncher } from '../services/desktop-launcher.js';
 import { ObservationDelivery } from '../services/observation-delivery.js';
 import { observationDestinationsFromEnvironment } from '../services/observation-telemetry.js';
 
@@ -97,19 +96,6 @@ describe('desktop observation delivery slice', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
-  it('can resolve the authenticated local receiver when close emits its final observation', async () => {
-    const context = new Context();
-    const connection = vi.fn().mockResolvedValue({
-      schemaVersion: 1,
-      endpoint: 'http://127.0.0.1:4319',
-      sessionToken: 'receiver-fixture-token',
-    });
-    const get = vi.spyOn(context, 'get').mockReturnValue({ connection });
-    const delivery = new ObservationDelivery(context);
-    get.mockReturnValue(undefined);
-    expect(await delivery.desktopConnection()).toMatchObject({ endpoint: 'http://127.0.0.1:4319' });
-  });
-
   it('replays one canonical envelope independently to local and remote OTLP destinations', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'repoctopus-delivery-'));
     const remote: ObservationEnvelope[] = [];
@@ -140,25 +126,6 @@ describe('desktop observation delivery slice', () => {
       const failed = await delivery.replay({ id: 'offline', endpoint: 'http://127.0.0.1:1' });
       expect(failed).toMatchObject({ delivered: 0 });
       expect(failed.warning).toBeTruthy();
-      const launcher = new DesktopLauncher(context, {
-        productRoot: path.resolve(import.meta.dirname, '..'),
-        environment: {},
-        platform: 'win32',
-        pathExists: () => Promise.resolve(false),
-        registryQuery: () => Promise.reject(new Error('Registry unavailable in test')),
-      });
-      const launch = await launcher.activate({
-        schemaVersion: 1,
-        workspaceId: 'team-platform',
-        changeId: 'dashboard',
-        runId: 'run-1',
-      });
-      expect(launch.status).toBe('unavailable');
-      expect(launch).toEqual({
-        status: 'unavailable',
-        targetKind: 'installed-protocol',
-        reason: 'target-unavailable',
-      });
     } finally {
       await Promise.all([remoteServer.close(), desktopServer.close()]);
       await context.fiber.dispose();

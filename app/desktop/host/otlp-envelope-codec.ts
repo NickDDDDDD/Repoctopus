@@ -1,4 +1,4 @@
-import type { OtlpSignal } from './otlp-http-receiver.js';
+type OtlpSignal = 'trace' | 'log' | 'metric';
 import { observationReceptionKey } from '../../../domains/trajectory/projection-view.js';
 import { PRODUCT_VERSION } from '../../../platform/product/version.js';
 import {

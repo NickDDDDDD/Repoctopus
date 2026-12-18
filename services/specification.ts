@@ -240,6 +240,10 @@ export abstract class Specification extends Service implements SpecificationWork
       new Error(`Specification provider ${this.identity().id} cannot project Task completion`),
     );
   }
+  observePlanning?(
+    changeId: string,
+    signal?: AbortSignal,
+  ): Promise<[SpecificationPlanningManifest, SpecificationValidation]>;
   async planningManifest(
     changeId: string,
     signal?: AbortSignal,

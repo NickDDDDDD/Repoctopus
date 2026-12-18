@@ -19,4 +19,4 @@ Agent 按 OpenSpec 模板准备提案、规格增量、设计和任务。小修�
 
 ## 继续旧 Run
 
-1.2.0 旧协议的 Hotfix 仍使用原来的四类工件和授权。不要为升级重建 Change。交接或手动结束见[旧 Run 恢复说明](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/runtime-state.md)。
+1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。

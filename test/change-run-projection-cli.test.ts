@@ -4,6 +4,12 @@ import { createChangeLifecycleSnapshot } from '../domains/change-lifecycle/defin
 import { projectChangeRun } from '../domains/change-lifecycle/transition.js';
 import { renderBranchHandoff, renderChangeProjection } from '../app/cli/change-run-view.js';
 
+function historicalSnapshot(input: Parameters<typeof createChangeLifecycleSnapshot>[0]) {
+  const snapshot = createChangeLifecycleSnapshot(input);
+  delete snapshot.protocol;
+  return snapshot;
+}
+
 it('shows the published specification branch and remote commit for manual review', () => {
   const oid = 'b'.repeat(40);
   const text = renderBranchHandoff([
@@ -23,19 +29,20 @@ describe('Change Run CLI projection', () => {
   it('renders the canonical projection without dumping internal Run state', () => {
     const lifecycle = projectChangeRun(
       {
-        ...createChangeLifecycleSnapshot({
+        ...historicalSnapshot({
           identity: {
             workspaceId: 'team',
             changeId: 'projection-test',
             runId: 'change-team-projection-test-g3',
           },
         }),
-        phase: 'design',
+        protocol: 'tasks-v1',
+        phase: 'shape',
         status: 'waiting',
         waitCondition: {
           schemaVersion: 1,
           kind: 'human-decision',
-          waitId: 'wait-design',
+          waitId: 'wait-shape',
           reason: 'Review the planning proposal',
           inputDigest: `sha256:${'a'.repeat(64)}`,
           requestId: 'decision-1',
@@ -49,7 +56,7 @@ describe('Change Run CLI projection', () => {
           acceptedBundleIds: [],
           latestAttemptId: null,
         },
-        nextActions: [{ id: 'design.review', kind: 'decision', label: 'Review planning decision' }],
+        nextActions: [{ id: 'shape.review', kind: 'decision', label: 'Review planning decision' }],
         freshness: {
           stateVersion: 5,
           trajectoryOffset: 8,
@@ -58,7 +65,7 @@ describe('Change Run CLI projection', () => {
       },
     );
     const output = renderChangeProjection(lifecycle).join('\n');
-    expect(output).toContain('Phase: design');
+    expect(output).toContain('Phase: shape');
     expect(output).toContain('Status: waiting');
     expect(output).toContain('Tasks: 1/4');
     expect(output).toContain('Wait: human-decision - Review the planning proposal');
@@ -68,7 +75,7 @@ describe('Change Run CLI projection', () => {
   it('renders the public Build protocol projection without exposing checkout paths', () => {
     const lifecycle = projectChangeRun(
       {
-        ...createChangeLifecycleSnapshot({
+        ...historicalSnapshot({
           identity: {
             workspaceId: 'team',
             changeId: 'build-projection',
@@ -123,7 +130,7 @@ describe('Change Run CLI projection', () => {
   it('renders a terminal Archive projection without a stale next action', () => {
     const lifecycle = projectChangeRun(
       {
-        ...createChangeLifecycleSnapshot({
+        ...historicalSnapshot({
           identity: {
             workspaceId: 'team',
             changeId: 'completed-change',

@@ -27,11 +27,11 @@ description: 核对本地归档结果，按授权逐仓交付。未授权时保�
 
 保留 `delivery.checkpoint`，在 `delivery.publication` 中指定远端名，例如 `remote: origin`。无需配置平台 API、MR 模板或凭据。[完整配置和交付示例](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#配置与-checkpoint)
 
-升级前已冻结 MR 计划时，保留原配置与原 Run。核对已有交付并明确确认转人工交接，历史 MR 结果未知时先对账。[旧 Run 处理步骤](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/delivery.md#升级已有交付)
+1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
 
 ## 发布中断或部分仓库没有回执
 
-先用上面的提示词核对每个仓的远端结果。按源分支、目标分支和提交号查找唯一匹配项。没有匹配、匹配到多个或提交号不符时，先查清差异。核对后[恢复原 Run](../recover/#恢复原-run)，避免重复发布。
+先用上面的提示词核对每个仓的远端结果。按源分支、目标分支和提交号查找唯一匹配项。没有匹配、匹配到多个或提交号不符时，先查清差异。核对后[恢复原 Run](../recover/#中断后继续)，避免重复发布。
 
 ## 合入前评审要求改代码
 

@@ -35,8 +35,6 @@ it('delegates missing, partial and unsuccessful observations to the reviewer', (
 it('legacy handoff requires actual checks covering exactly the approved scope and reports all gaps', () => {
   expect(() => assertCandidateChecks(tasks, candidate)).not.toThrow();
   for (const invalid of [
-    [],
-    [first],
     [...checks, first],
     [...checks, { ...first, name: 'other', acceptanceIds: ['unknown'] }],
     [{ ...first, note: '' }, ...checks.slice(1)],
@@ -44,27 +42,11 @@ it('legacy handoff requires actual checks covering exactly the approved scope an
       { ...first, acceptanceIds: [...first.acceptanceIds, ...first.acceptanceIds] },
       ...checks.slice(1),
     ],
-    ...['unknown', 'failed', 'skipped'].map((result) => [{ ...first, result }, ...checks.slice(1)]),
+    [{ ...first, result: 'skipped' }, ...checks.slice(1)],
   ])
     expect(() =>
-      assertCandidateChecks(
-        tasks,
-        { ...candidate, checks: invalid as typeof checks },
-        [],
-        false,
-        'legacy-handoff',
-      ),
+      assertCandidateChecks(tasks, { ...candidate, checks: invalid as typeof checks }, [], false),
     ).toThrow();
-  expect(() =>
-    assertCandidateChecks(tasks, { ...candidate, checks: [] }, [], false, 'legacy-handoff'),
-  ).toThrow(
-    new RegExp(
-      checks
-        .map((c) => c.acceptanceIds[0])
-        .sort()
-        .join('.*'),
-    ),
-  );
 });
 
 it('binds every review entry to a real covering check and lists all missing criteria', () => {

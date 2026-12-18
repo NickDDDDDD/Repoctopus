@@ -202,35 +202,11 @@ export function parseLifecycleHumanDecisionResponse(
   );
   if (item.apiVersion !== 'repoctopus/v1alpha1' || item.kind !== 'LifecycleHumanDecisionResponse')
     throw new Error('Unsupported Human Decision response version or kind');
-  const phases = {
-    'specification-shape': 'shape',
-    'specification-open': 'open',
-    'specification-design': 'design',
-    'workspace-intent-revision': 'open',
-    'build-plan-risk': 'build',
-    'verify-repair-stagnation': 'verify',
-  } as const;
-  if (
-    typeof item.decisionKind !== 'string' ||
-    !Object.hasOwn(phases, item.decisionKind) ||
-    phases[item.decisionKind as LifecycleDecisionKind] !== item.phase
-  )
+  if (item.phase !== 'shape' || item.decisionKind !== 'specification-shape')
     throw new Error('Human Decision phase and decisionKind do not match');
   if (typeof item.decision !== 'string' || !['approve', 'revise', 'reject'].includes(item.decision))
     throw new Error('Human Decision requires an explicit allowed decision');
-  const decisionKind = item.decisionKind as LifecycleDecisionKind;
-  if (decisionKind === 'verify-repair-stagnation' && item.decision !== 'approve')
-    throw new Error(
-      'Verify repair accepts approval of one repair; leave it pending to stay paused',
-    );
-  if (item.decision === 'approve' && requiresDecisionIsolation(decisionKind)) {
-    if (
-      typeof item.isolation !== 'string' ||
-      !['current', 'branch', 'worktree'].includes(item.isolation)
-    )
-      throw new Error('This approval requires current, branch, or worktree isolation');
-  } else if (Object.hasOwn(item, 'isolation'))
-    throw new Error('Isolation is not applicable to this decision');
+  if (Object.hasOwn(item, 'isolation')) throw new Error('Isolation is fixed by Shape');
   const proposalHash = text(item.proposalHash, 71, 'proposalHash');
   if (!/^sha256:[a-f0-9]{64}$/u.test(proposalHash))
     throw new Error('proposalHash must be a SHA-256 digest');

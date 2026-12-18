@@ -237,7 +237,8 @@ describe('Change lifecycle runtime schema', () => {
       },
       revision: 1,
       checkEpoch: 1,
-      phase: 'design',
+      protocol: 'tasks-v1',
+      phase: 'shape',
       status: 'waiting',
       currentWork: null,
       waitCondition: {
@@ -259,11 +260,11 @@ describe('Change lifecycle runtime schema', () => {
       data: {
         changeLifecycleTransition: {
           schemaVersion: 2,
-          transitionId: 'design.await-approval',
+          transitionId: 'shape-proposed',
           definition: changeLifecycle.definition,
           revision: changeLifecycle.revision,
-          from: { phase: 'design', status: 'running', checkEpoch: 0 },
-          to: { phase: 'design', status: 'waiting', checkEpoch: 1 },
+          from: { phase: 'shape', status: 'running', checkEpoch: 0 },
+          to: { phase: 'shape', status: 'waiting', checkEpoch: 1 },
           workId: null,
           waitId: changeLifecycle.waitCondition!.waitId,
         },
@@ -285,11 +286,29 @@ describe('Change lifecycle runtime schema', () => {
       type: 'change.lifecycle.transitioned',
       data: {
         changeLifecycleTransition: {
-          transitionId: 'design.await-approval',
-          to: { phase: 'design', status: 'waiting' },
+          transitionId: 'shape-proposed',
+          to: { phase: 'shape', status: 'waiting' },
         },
       },
     });
+    const file = store.paths(base.runId).run;
+    const historical = structuredClone(state);
+    delete historical.changeLifecycle.protocol;
+    historical.changeLifecycle.phase = 'design';
+    const bytes = JSON.stringify(historical);
+    await writeFile(file, bytes);
+    expect((await store.loadRun(base.runId)).changeLifecycle?.phase).toBe('design');
+    const mutate = vi.fn();
+    await expect(store.commitGuarded(base.runId, mutate)).rejects.toThrow(/read-only.*1.3.0/);
+    expect(mutate).not.toHaveBeenCalled();
+    await expect(
+      store.commit({
+        state: { ...state, stateVersion: 1 },
+        event: { ...event, stateVersion: 1 },
+        previousStateVersion: 0,
+      }),
+    ).rejects.toThrow(/read-only/);
+    expect(await readFile(file, 'utf8')).toBe(bytes);
   });
 
   it('keeps Agent coordination hints outside Run completion authority', async () => {

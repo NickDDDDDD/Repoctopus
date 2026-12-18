@@ -10,7 +10,7 @@ export function releaseAssetNames(version) {
   ) {
     throw new Error('Expected a numeric major.minor.patch package version');
   }
-  return [`repoctopus-${version}.tgz`, `Repoctopus-Desktop-${version}-x64-Setup.exe`, 'SHA256SUMS'];
+  return [`repoctopus-${version}.tgz`, 'SHA256SUMS'];
 }
 
 export function releaseIsPrerelease(version) {

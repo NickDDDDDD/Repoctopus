@@ -1,99 +1,38 @@
 import { useEffect, useState } from 'react';
-
-import type { DesktopShellState } from '../../shared/renderer-contract.js';
+import type { ChangeProjectionSnapshot } from '../../../../domains/trajectory/projection.js';
 import { Dashboard } from './dashboard.js';
 
-const initialState: DesktopShellState = { protocolVersion: 1, phase: 'starting' };
+const token = location.hash.slice(1) || sessionStorage.getItem('dashboard');
+if (location.hash) {
+  sessionStorage.setItem('dashboard',location.hash.slice(1));
+  history.replaceState(null,'',location.pathname);
+}
 
 export function App() {
-  const [state, setState] = useState<DesktopShellState>(initialState);
-
-  useEffect(() => {
-    let active = true;
-    const updateState = (next: DesktopShellState) => {
-      if (!active) return;
-      setState((current) =>
-        current.phase === 'ready' &&
-        next.phase === 'ready' &&
-        next.projection.version < current.projection.version
-          ? { ...next, projection: current.projection }
-          : next,
-      );
-    };
-    void window.repoctopusDesktop.currentState().then(updateState);
-    const unsubscribe = window.repoctopusDesktop.onState(updateState);
-    const unsubscribeProjection = window.repoctopusDesktop.onProjection((update) => {
-      if (!active) return;
-      setState((current) => {
-        if (current.phase !== 'ready') return current;
-        if (
-          update.snapshot.version !== update.delta.version ||
-          update.snapshot.version <= current.projection.version
-        )
-          return current;
-        return { ...current, projection: update.snapshot };
-      });
-    });
-    return () => {
-      active = false;
-      unsubscribe();
-      unsubscribeProjection();
-    };
-  }, []);
-
-  const content =
-    state.phase === 'starting'
-      ? {
-          eyebrow: '正在连接',
-          title: '正在启动桌面观测',
-          description: 'Repoctopus 正在启动隔离的 Desktop Host，并检查 Cordis 服务是否就绪。',
-        }
-      : state.phase === 'error'
-        ? {
-            eyebrow: '启动失败',
-            title: 'Desktop Host 无法启动',
-            description: state.message,
-          }
-        : null;
-
-  return (
-    <div className="app-shell">
-      <header className="titlebar">
-        <div className="brand-group">
-          <div className="brand">Repoctopus</div>
-        </div>
-        <div className="receiver-state" aria-live="polite">
-          <span aria-hidden="true" />
-          {state.phase === 'ready'
-            ? '本地接收已连接'
-            : state.phase === 'starting'
-              ? '正在连接'
-              : '连接失败'}
-        </div>
-      </header>
-      {state.phase === 'ready' ? (
-        <Dashboard projection={state.projection} application={state.snapshot} />
-      ) : (
-        <main className="startup-surface">
-          <section
-            className="status-group"
-            aria-live="polite"
-            aria-busy={state.phase === 'starting'}
-          >
-            <div className={`status-mark status-mark--${state.phase}`} aria-hidden="true" />
-            <div className="status-copy">
-              <p className="eyebrow">{content?.eyebrow}</p>
-              <h1>{content?.title}</h1>
-              <p className="description">{content?.description}</p>
-            </div>
-            {state.phase === 'error' ? (
-              <button type="button" onClick={() => window.repoctopusDesktop.retry()}>
-                重试启动
-              </button>
-            ) : null}
-          </section>
-        </main>
-      )}
-    </div>
-  );
+ const [projection,setProjection]=useState<ChangeProjectionSnapshot>();
+ const [offline,setOffline]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  let timer:number;
+  const controller=new AbortController();
+  async function refresh(){
+    window.clearTimeout(timer);
+    try{
+      const response=await fetch('/snapshot',{headers:{Authorization:'Bearer '+token},signal:controller.signal});
+      if(!response.ok)throw new Error('Dashboard unavailable');
+      const view=await response.json() as ChangeProjectionSnapshot;
+      if(active){ setProjection(current=>current?.version===view.version && current.freshness.status===view.freshness.status && JSON.stringify(current)===JSON.stringify(view)?current:view);setOffline(false) }
+    }catch{ if(active)setOffline(true) }
+    if(active)timer=window.setTimeout(()=>void refresh(), document.hidden ? 10000:2000);
+  }
+  void refresh();
+  return ()=>{active=false;controller.abort();window.clearTimeout(timer)};
+ },[]);
+ return <div className="app-shell">
+  <header className="titlebar"><div className="brand-group"><div className="brand">Repoctopus</div></div>
+    <div className="receiver-state" aria-live="polite"><span aria-hidden="true"/>{offline?'连接中断 · 正在重试':projection?'本地工作区 · 只读':'正在读取工作区'}</div>
+  </header>
+  {offline && <p role="alert" className="pending-run">看板暂时无法刷新，当前内容可能已过时。请在工作区运行 <code>repoctopus dashboard</code> 重新连接。</p>}
+  {projection ? <Dashboard projection={projection} application={{activeContext:null}} /> : !offline && <main className="startup-surface">正在读取本地运行记录…</main>}
+ </div>;
 }

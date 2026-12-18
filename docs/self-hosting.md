@@ -6,36 +6,7 @@ Repoctopus 使用自己的 Project composition 执行开发、Archive 发布和�
 
 [统一流程](task-flow.md)采用 Shape、Build、Verify 和 Archive。先在 OpenSpec 中说明目标、改法和验收，经一次 Shape 授权后交付实际提交与检查。只有交付得到授权时，才能执行发布。
 
-## 历史协议的自举闭环
-
-```text
-公开 Change 分支并启动 Run
-  → OpenSpec 四类规划产物
-  → 可信用户批准 Open
-  → 深化同一四类规划产物
-  → 可信用户批准 Design
-  → Build Configure（校验已批准策略与实际 Host、隔离绑定）
-  → Build Plan + Plan Evidence
-  → Execute Work Packages
-  → Build Check
-  → Verify Evidence
-  → Archive preflight
-  → 关闭规格并核对业务分支与规格归档分支的远端提交
-  → 完整 Publication Receipt
-  → 原 Change Run completed
-
-下一次 run start 或显式 change reconcile
-  → 按 Receipt 拉取远端 head/state
-  → 无变化直接结束
-  → 有变化进行规格影响审查
-  → 需要修正时建立普通后续 Change
-```
-
-Archive 在确认远端提交后结束。团队检查已有 MR 或手工创建需要的 MR。即使业务与规格在同一个仓库，也要按交付清单分别核对。
-
-公开分支、Planning approval、Delivery approval 与 MR merge 是不同授权边界。Change 是团队共享工作单元，不归 MR author、Git author、某台机器或某个 Agent 独占；具备相同 Workspace、持久状态和凭据的成员都可以安全恢复命令。
-
-先公开 Change 分支，再启动 Run。规划审批核对当前分支与远端的 OID，并绑定实际审批的规划内容。Archive 在规格关闭后推送归档分支，供团队评审归档结果。
+先公开 Change 分支，再启动 Run。按[任务流程](task-flow.md)提交 Shape、候选和验收结果。Archive 仅在本地归档，Git 交付需要另行授权。已有的历史交付可以使用 change reconcile 做只读核对。
 
 ## 1. 准备共享配置
 
@@ -99,69 +70,7 @@ node bin/repoctopus.js run resume --workspace $workspace --run $runId --json
 
 `run start` 在创建新 Run 前执行一次有界 consistency reconcile。平台暂时不可用只产生警告，不阻断新任务；命令不会启动 listener 或 Timer。
 
-在 Windows x64 上，成功创建或恢复 Change Run 后，Runtime 会自动启动或激活 Desktop Dashboard 并转交当前 Run 上下文。直接运行源码时仍须遵循本节统一的 build、freshness preflight、CLI 顺序；不需要配置 Desktop executable。`unavailable` 或 `unsupported` 诊断不回滚 Run，也不停止远端 OTLP。完整步骤见[启动或恢复 Desktop Dashboard](desktop-activation.md)。
-
-同一 Workspace/change 的 `run start` 使用同一个稳定 runId。新 Run 用 `run isolation --change <change-id> --target <branch> --json` 预览隔离。干净、当前分支可承载变更且没有其他活动 Change 时沿用当前检出。若当前检出在目标分支或受保护分支，干净时建议另建分支。显式并行时选 worktree。有未提交改动、其他活动 Change 或未指定方式的隔离要求时，先根据预览选择。Runner 按该选择准备并公开 source branch，再用 `run start --isolation <choice>` 启动。Runtime 检查 checkout、target、remote 和多仓关系，恢复时沿用原绑定。Runtime 负责校验，Runner 负责创建和切换 Git checkout。
-
-新 Run 使用[统一 Shape](task-flow.md)。所有修复和功能均在一次审批中核对计划改法、验收和范围。已有 Run 通过 `run resume --run <run-id>` 恢复，旧协议仍按保存的 Open 或 Design 决定继续。
-
-不要把四类分支事实混成一个字段：`ChangeStartBinding` 只冻结 Run 启动时 Workspace 的 source/target 坐标；Open 的 `ExecutionWorkspaceIntent` 只记录用户选择的 `current|branch|worktree` 隔离模式；Configure 的 `ExecutionWorkspaceBinding` 逐仓记录各自 branch、HEAD 和 worktree ownership；Delivery intent 最后声明每个发布项的 source/target。branch isolation 不要求全部仓使用 Workspace 的 source branch，也不要求它们位于 delivery target。恢复时 Runtime 比较逐仓 Binding，不能从分支命名推断或回填 Open Intent。
-
-Workspace 通过启动校验后，Runtime 仍需检查各业务仓的写入条件。Build Plan 形成精确 write scopes 后，Runtime 会在 Plan Evidence 和首个 Execute Work 之前检查每个可写仓的 Binding branch；`main`、`master`、`release/*` 等模式来自启动时冻结的 Delivery Policy，本次 target branch也始终受保护。只读仓不受此限制。若返回 `change.build-plan-protected-branch`，先为诊断列出的仓创建并立即 push source branch/worktree，再对同一 Run 执行下一次 pull；Runtime 会通过 Binding revalidation 回到 Configure，不要修改 Store、伪造新 Plan 或启动另一个 Change。
-
-Open 和 Design 分别产生独立 Human Decision。Open Host Outcome 成功后若 Specification Provider 暂时不可用，Runtime 返回 `reobserve`：下一次 pull 重读 Provider，但保留同一 Work、attempt、check epoch、invocation、Outcome、Receipt 与 Skill consumption；这不是外部结果未知，因此不能执行 `work-reconcile`。严格校验已经成功、后续 planning branch/approval 观测暂时失败时，Work 保持 `validated`，恢复后从 planning gate 继续而不再次调用 Host。Design 批准后，Runtime 才执行 Build Configure。
-
-日常提交造成的 HEAD/worktree 变化是 content drift，不会全局卡住自举 Run；当前阶段仍必须按自己的 frozen input、planning binding、Evidence 或 closure 规则重验。branch、remote、路径、仓库增删与 Workspace/Project 身份变化属于 identity drift，恢复入口保持 fail closed。
-
-Design Host 根据当前 Tasks、实际影响范围、宿主能力和测试切面，分别建议执行模式与 TDD。未指定的启动参数保持未决定；显式参数是本次偏好。原有 Design Human Decision 展示并批准完整 Strategy，Build Configure 只核验独立 ExecutionBinding，不再增加一次常规配置审批。
-
-Runtime 继续按 Configure → Plan → Plan Evidence → Execute → Check 推进。每次 claim 只要求当前 Work 的能力，不要求只读 Plan Host 具备完整 Execute 能力；Host 如实声明实际可提供的能力，不能从 requirements 反向补齐。外部 Runner 通过 `run work-claim` 和 `run work-outcome --submission-id <new-id> --result-file <file>` 消费当前包与提交结果，保持明确 Runner、invocation 和 packet 身份。子 Agent 模式还要求实际受管委派和回执。
-
-已批准后主动改变配置，使用 `run revise-strategy --run <run-id> --execution-mode <mode> --tdd-mode <mode>`；只给需要改变的轴即可。Runtime 先确认原调用和命令已可安全结束，再派发 Design 修订，用户批准新提案后才采用。无变化请求与恢复不重复审批，Archive 与终态拒绝该入口。原调用结果未知时先 `run work-reconcile`，不能自动重放，也不需要守护进程。
-
-Execution Binding 是 Configure 时冻结的授权基线：repository、branch、isolation、worktree owner 与 Host identity 不会因正常开发 commit 改写。Runtime 另行维护 `BuildWorkspaceCheckpoint` 作为逐 Package 的 Git 进度；Runner 负责在授权 write scope 内 commit/push，Runtime 独立观察 HEAD、证明 fast-forward，并原子接受 Package Completion 与下一 checkpoint。Host 的 Package/Check result 不上报 repository digest。未授权仓变化、历史重写或 identity drift 都会 fail closed；Build Check 只接受与最终 checkpoint 精确一致的 workspace。
-
-如果 Configure 返回 `change.build-tracked-runtime-output`，查看诊断中的仓库和相对路径，把对应的运行时文件从 Git 跟踪中移除，确认忽略规则仍覆盖这些本地文件，然后提交并推送。用原 Run ID 执行 `repoctopus run next --run <run-id>`，Runtime 重新检查 Git index 和 HEAD 后继续 Configure。
-
-如果已经进入 Build Execute，`repoctopus run resume --run <run-id>` 和 `repoctopus run next --run <run-id>` 都能核对一笔纯清理提交。把删除跟踪与业务、规划或配置改动放在不同的提交里。Runtime 只接纳同一 Workspace 分支上紧接已接受 checkpoint 的一笔纯清理提交，并为同一待执行包更新 checkpoint 和 Work。已有完成记录和 Runtime 生成的任务勾选一并保留。其他 Git 冲突继续走原恢复入口，原调用仍有未知结果时先核对该调用。
-
-Plan 因可写仓仍在受保护分支而拒绝时，Runner 负责创建、切换并 push finding 指出的 source branches；Runtime 不代做 Git 操作。随后使用普通 `run next` 或 `run resume`：两者消费同一个 authorized-rebind classifier，只在 rejected candidate、write scopes、旧 Binding、保护策略和 branch-only diff 精确匹配时返回 Configure。若曾被旧恢复路径误写 `reconciliationRequired`，也只有相同授权摘要可以撤销该投影；不要手改 Run Store、恢复旧 checkout 或新建 Change Run。
-
-### 恢复 Design 返工
-
-当 Runtime 返回 Design 时，先按投影执行当前 `specification.plan` Work。不要删除 `.repoctopus/`、修改 `comet-state.yaml`、重建 Run 或手工把 phase 改回 Build。
-
-新 Design 批准后，Runtime 会检查暂停的 Build 候选：
-
-1. Workspace intent、repository binding 和 Host 策略仍相同则保留 Configuration；否则回到 Configure。
-2. Runtime 总是重新接受一份绑定新 planning/task identity 的 Plan。旧 Plan 只作为不可执行候选。
-3. 新 Plan 的 package ID、digest 和依赖仍匹配时保留 completion；其他 package 重新执行。
-4. Plan Evidence、Build Check 和 Verify Evidence 只有在完整输入仍相同时才保留。
-
-如果 `run next` 在相同 checkpoint 上重复调用，它会返回同一 Work 或 Wait，不会重新创建整套 Build Protocol。未知 Host 或发布结果先运行 reconciliation；只有 Adapter 明确证明未执行时才增加 attempt。
-
-`run status` 始终是只读投影，不会为了显示下一步而重新校验 packet、探测 Host 或写恢复事件。需要动态确认外部执行结果时，使用投影返回的 `reconcile` continuation 进入 `run work-reconcile`；不要用反复查询状态代替 reconciliation。
-
-`work-outcome` 只提交候选事实，不代表 Runtime 已经接受 Action Outcome。Runtime 会先执行当前 Work 的结构、领域和 Validator 校验；可纠正拒绝会返回 `awaiting-correction`，并保留同一 Work、claim、attempt、checkEpoch、invocation 与冻结 packet。Runner 必须使用新的 `submission-id` 提交修正版；相同 ID 与相同内容是幂等重放，相同 ID 改变内容是冲突。Store、Provider 或未知处理错误保留原 submission 等待 Runtime 重试，不应伪装成 Agent 可纠正错误。
-
-Archive 使用两个公共入口：
-
-```powershell
-node bin/repoctopus.js run archive-prepare --workspace . --run '<run-id>' --evidence-attempt '<attempt-id>' --intent '<intent.yaml>' --json
-node bin/repoctopus.js run archive-publish --workspace . --run '<run-id>' --work-attempt 1 --json
-```
-
-`archive-prepare` 冻结已经验证的代码、报告、Delivery Intent、远端基线与人工授权请求。批准后，`archive-publish` 在隔离 checkout 关闭规格，核对业务分支和规格归档分支。收到完整交付回执后结束。响应丢失时恢复原 Run，按当前 `hostStep` 重试。Runtime 先读远端，只补齐尚未完成的动作。
-
-后续远端变化使用短生命周期命令：
-
-```powershell
-node bin/repoctopus.js change reconcile --workspace . --json
-node bin/repoctopus.js change reconcile --workspace . --change '<change-id>' --json
-```
-
-候选来自已完成 Change 的 Publication Receipt，不按 MR 作者过滤。检查结果为 `unchanged`、结构化审查请求或暂时不可用诊断；它不会回退已完成 Run。影响结论是 `no-spec-impact`、`spec-update-required` 或 `uncertain`。后两者需要可信用户参与；需要修正规格时创建引用原 Change、Receipt 与受影响 MR 的普通后续 Change。
-
+启动或恢复 Run 后，CLI 默认在本地浏览器打开只读看板。手动查看时执行 `node bin/repoctopus.js dashboard`，详见[本地浏览器看板](desktop-dashboard.md)。
 ## 4. 数据边界
 
 | 数据                                         | 权威位置                       | 运维要求                                |
@@ -191,4 +100,4 @@ instructions/Skills 仍是产品输入。若 Host 内容在 Evidence 后变化�
 
 机器固定基线见 `third_party/upstream-baselines.json`。`npm run check:upstream` 联网检查上游漂移但不自动升级；移动基线必须重新执行采用审计、来源摘要和完整验证。
 
-后续阅读：[交付治理](delivery.md)、[状态与恢复](runtime-state.md)、[插件内核架构](architecture.md)、[启动或恢复 Desktop Dashboard](desktop-activation.md)、[OpenTelemetry 与本地 Desktop](telemetry.md)。
+后续阅读：[交付治理](delivery.md)、[状态与恢复](runtime-state.md)、[插件内核架构](architecture.md)、[启动本地看板](desktop-activation.md)、[OpenTelemetry 与本地看板](telemetry.md)。

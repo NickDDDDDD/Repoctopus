@@ -154,7 +154,17 @@ export class ObservationPipeline {
     directory: string,
     private readonly capacity: number,
   ) {
-    this.file = path.join(directory, STORE_FILE);
+    this.file = ObservationPipeline.filePath(directory);
+  }
+
+  static filePath(directory: string) {
+    return path.join(directory, STORE_FILE);
+  }
+
+  /** Read retained facts without creating directories, advancing cursors or loading project plugins. */
+  static async history(directory: string): Promise<readonly ObservationEnvelope[]> {
+    const pipeline = new ObservationPipeline(directory, 10000);
+    return (await pipeline.readState()).envelopes;
   }
 
   static async open(

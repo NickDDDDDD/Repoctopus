@@ -1,8 +1,5 @@
-import { retainsTaskComposition } from '../domains/runtime/run-upgrade.js';
-import {
-  assertVerificationReview,
-  assertAttributableFailure,
-} from '../domains/change-lifecycle/verification-review.js';
+import { retainsTaskComposition } from '../domains/runtime/run-composition.js';
+import { assertVerificationReview } from '../domains/change-lifecycle/verification-review.js';
 import { assertTaskReviewer } from '../domains/change-lifecycle/task-acceptance.js';
 import { assertTaskProjection } from '../domains/change-lifecycle/task-flow.js';
 import { randomUUID } from 'node:crypto';
@@ -11,11 +8,7 @@ import path from 'node:path';
 
 import { Service, type Context } from '@deepseek-ai/cordis';
 import type { RunState } from '../domains/engine/types.js';
-import {
-  deriveVerifyRepairScope,
-  verifyRepairFailureSignature,
-  VerifyRepairUnavailableError,
-} from '../domains/change-lifecycle/verify-repair.js';
+import { VerifyRepairUnavailableError } from '../domains/change-lifecycle/verify-repair.js';
 
 import {
   createEvidenceFingerprint,
@@ -933,27 +926,9 @@ export class EvidenceCoordinator extends Service {
                 decisionRequests: [],
                 updatedAt: new Date().toISOString(),
               };
-              if (binding?.acceptanceContext) {
-                const workflowRuns = this.ctx.get('workflowRuns');
-                if (!workflowRuns)
-                  throw new VerifyEvidenceCheckpointError(
-                    'Runtime Verify reservation authority is unavailable',
-                  );
-                await workflowRuns.reserveVerifyEvidenceAttempt(
-                  binding.workflowRunId,
-                  async (state) => {
-                    this.assertVerifyCheckpoint(state, {
-                      workId: binding.workflowActionId,
-                      checkEpoch: binding.checkEpoch!,
-                      inputDigest: binding.workflowInputDigest!,
-                      reviewReceiptId: binding.reviewReceiptId!,
-                    });
-                    await atomicWriteJson(this.contextFile(attemptId), context);
-                  },
-                );
-              } else {
-                await atomicWriteJson(this.contextFile(attemptId), context);
-              }
+              if (binding?.acceptanceContext)
+                throw new Error('Standalone evidence cannot settle a Change Run');
+              await atomicWriteJson(this.contextFile(attemptId), context);
               markDurableBoundary();
               return this.executeContext(context, config, operationSignal, 'completed');
             }),
@@ -1400,121 +1375,6 @@ export class EvidenceCoordinator extends Service {
     if (bundle.acceptanceTrace?.verificationInputDigest !== verificationInputDigest)
       throw new Error('Archive Evidence Bundle does not match its frozen Verification Input');
     return this.assessInputs(bundle.attemptId, workflowRunId, expected);
-  }
-
-  async verifyRepairFacts(state: RunState, attemptId: string) {
-    const lifecycle = state.changeLifecycle;
-    const verification = lifecycle?.verificationInput;
-    const protocol = lifecycle?.buildProtocol;
-    const status = await this.status(attemptId);
-    const owner = status.context.workflowBinding;
-    if (
-      !verification ||
-      verification.schemaVersion !== 4 ||
-      !protocol?.plan ||
-      !status.bundle ||
-      lifecycle?.phase !== 'verify' ||
-      !owner ||
-      owner.workflowRunId !== state.runId ||
-      owner.workflowActionId !== lifecycle.currentWork?.workId ||
-      owner.checkEpoch !== lifecycle.checkEpoch ||
-      owner.workflowInputDigest !== verification.digest ||
-      status.bundle.compositionDigest !== state.composition.compositionDigest ||
-      status.bundle.attemptId !== attemptId ||
-      status.bundle.profileId !== verification.evidenceProfile.id
-    )
-      throw new VerifyRepairUnavailableError(
-        'failed evidence does not belong to the active Verify',
-      );
-    const receipts = await Promise.all(
-      status.bundle.receiptIds.map((id) => this.store.loadReceipt(id)),
-    );
-    assertAttributableFailure(
-      protocol.plan.packages.length,
-      status.bundle.checks,
-      status.context.plan.nodes,
-    );
-    const facts = deriveVerifyRepairScope({
-      bundle: status.bundle,
-      verification,
-      plan: protocol.plan,
-      completions: protocol.packageCompletions,
-      receipts,
-    });
-    const assessments = await this.assessSelectedReceiptInputs(
-      attemptId,
-      state.runId,
-      facts.retained.flatMap((r) => r.receiptIds),
-    );
-    const drifted = facts.retained.filter((r) =>
-      r.receiptIds.some((id) => assessments[id] === 'drift'),
-    );
-    return {
-      ...facts,
-      affectedPackageIds: [
-        ...new Set([...facts.affectedPackageIds, ...drifted.map((r) => r.packageId)]),
-      ],
-      retained: facts.retained.filter((r) => !drifted.includes(r)),
-      attemptId,
-      bundleId: status.bundle.bundleId,
-    };
-  }
-
-  async verifyRepairStagnation(state: RunState, attemptId: string, bundleId: string) {
-    const lifecycle = state.changeLifecycle;
-    const previous = lifecycle?.buildProtocol?.verifyRepair?.source;
-    if (!previous) return null;
-    if (
-      lifecycle?.phase !== 'verify' ||
-      !lifecycle.verificationInput ||
-      !lifecycle.currentWork ||
-      previous.checkEpoch >= lifecycle.checkEpoch ||
-      previous.attemptId === attemptId
-    )
-      throw new VerifyRepairUnavailableError('previous repair does not precede the current Verify');
-
-    const [prior, current] = await Promise.all([
-      this.status(previous.attemptId),
-      this.status(attemptId),
-    ]);
-    for (const { evidence, expectedBundle, expectedInput, expectedEpoch } of [
-      {
-        evidence: prior,
-        expectedBundle: previous.bundleId,
-        expectedInput: previous.verificationInputDigest,
-        expectedEpoch: previous.checkEpoch,
-      },
-      {
-        evidence: current,
-        expectedBundle: bundleId,
-        expectedInput: lifecycle.verificationInput.digest,
-        expectedEpoch: lifecycle.checkEpoch,
-      },
-    ]) {
-      const binding = evidence.context.workflowBinding;
-      if (
-        binding?.workflowRunId !== state.runId ||
-        binding.workflowStepId !== 'verify' ||
-        binding.checkEpoch !== expectedEpoch ||
-        binding.workflowInputDigest !== expectedInput ||
-        evidence.bundle?.bundleId !== expectedBundle ||
-        evidence.gate?.failureKind !== 'implementation'
-      )
-        throw new VerifyRepairUnavailableError(
-          'failed Bundle does not match its Verify checkpoint',
-        );
-    }
-    if (current.context.workflowBinding!.workflowActionId !== lifecycle.currentWork.workId)
-      throw new VerifyRepairUnavailableError(
-        'failed Bundle does not match the current Verify Work',
-      );
-    const signature = async (status: EvidenceStatus) =>
-      verifyRepairFailureSignature(
-        status.bundle!,
-        await Promise.all(status.bundle!.receiptIds.map((id) => this.store.loadReceipt(id))),
-      );
-    const [before, after] = await Promise.all([signature(prior), signature(current)]);
-    return before === after ? after : null;
   }
 
   /** Observe only selected nodes and their producer closure. A repair elsewhere may change the whole fingerprint. */

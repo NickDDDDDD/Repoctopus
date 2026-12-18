@@ -945,6 +945,40 @@ export class OpenSpecProvider extends Specification {
     return path.join(workspace, '.repoctopus', 'specification-task-receipts', `${name}.json`);
   }
 
+  override planningManifest(changeId: string, signal?: AbortSignal) {
+    return this.manifestAt(this.workspace, changeId, signal);
+  }
+
+  override async observePlanning(
+    changeId: string,
+    signal?: AbortSignal,
+  ): Promise<[ReturnType<typeof createSpecificationPlanningManifest>, SpecificationValidation]> {
+    const id = changeId.trim();
+    if (!id) throw new Error('Specification change id is required');
+    const status = this.json<StatusResult>(this.workspace, ['status', '--change', id], signal);
+    return Promise.all([
+      this.manifestAt(this.workspace, id, signal, status),
+      this.validateAt(this.workspace, id, { strict: true, ...(signal ? { signal } : {}) }, status),
+    ]);
+  }
+  private async manifestAt(
+    workspace: string,
+    changeId: string,
+    signal?: AbortSignal,
+    sharedStatus?: Promise<StatusResult>,
+  ) {
+    const id = changeId.trim();
+    if (!id) throw new Error('Specification change id is required');
+    // One observation per manifest. Approval and write preflights each get a fresh status.
+    const status =
+      sharedStatus ?? this.json<StatusResult>(workspace, ['status', '--change', id], signal);
+    const [change, schema] = await Promise.all([
+      this.inspectAt(workspace, id, signal, status),
+      this.planningInstructionsAt(workspace, id, signal, status),
+    ]);
+    return createSpecificationPlanningManifest({ change, specificationRoot: this.root(), schema });
+  }
+
   override async planningInstructions(
     changeId: string,
     signal?: AbortSignal,
@@ -1914,19 +1948,7 @@ ${references}
         createSpecificationPlanningGuidance(
           await this.planningInstructionsAt(workspace, changeId, signal),
         ),
-      planningManifest: async (changeId, signal) => {
-        const [change, specificationRoot, schema] = await Promise.all([
-          this.inspectAt(workspace, changeId, signal),
-          (async () => {
-            if (workspace === this.workspace) {
-              await this.assertRoot(workspace, signal);
-            }
-            return this.root();
-          })(),
-          this.planningInstructionsAt(workspace, changeId, signal),
-        ]);
-        return createSpecificationPlanningManifest({ change, specificationRoot, schema });
-      },
+      planningManifest: (changeId, signal) => this.manifestAt(workspace, changeId, signal),
       tasks: (changeId, signal) => this.tasksAt(workspace, changeId, signal),
       evidenceProjection: (changeId, signal) =>
         this.evidenceProjectionAt(workspace, changeId, signal),

@@ -67,7 +67,7 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 请列出实现方案和授权范围，说明各仓的实施顺序和风险。逐条对照验收条件，告诉我用什么检查、能发现哪种错误、还有哪些遗漏。说明推荐的执行和测试方式，等我审阅。
 ```
 
-核对[执行策略](#看懂执行策略)后，确认 Shape 后直接实施。旧 Run 沿用原审批流程。
+核对[执行策略](#看懂执行策略)后，确认 Shape 后直接实施。1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
 
 <span id="build--让-agent-实施"></span>
 

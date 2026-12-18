@@ -5,7 +5,7 @@ description: 让 Agent 检查开发环境、安装团队指定的 Repoctopus 版
 
 import { Code } from '@astrojs/starlight/components';
 import UpgradePrompt from '../../../components/UpgradePrompt.astro';
-import { version, release, download, cliPackage, desktopPackage } from '../../../lib/release';
+import { version, release, download, cliPackage } from '../../../lib/release';
 
 已有 Workspace 的维护者可以直接[复制完整升级提示词](#从旧版升级)，一次更新 CLI、Skill 和项目引导。首次安装或只更新本机 CLI 时，使用下面的安装步骤。团队指定了版本或提供了安装包时，优先使用团队版本。
 
@@ -66,9 +66,9 @@ macOS 和 Linux 使用 `npm`、`npx` 和 `repoctopus`，本地包路径用 `./` 
 - 团队已经建好 Workspace，去[加入已有团队](../join-team/)。
 - 你负责建立项目入口，去[首次接入项目](../quickstart/)。
 
-## 安装可选桌面端
+## 打开本地看板
 
-使用 Windows x64 时，可下载 <a href={`${download}/${desktopPackage}`}>{desktopPackage}</a>。用 <a href={`${download}/SHA256SUMS`}>SHA256SUMS</a> 核对文件后安装。启动或恢复任务时，Repoctopus 会尝试打开[桌面看板](../../team/dashboard/)。开发和审批无需安装看板。
+1.4.0 开发版的看板随 CLI 更新。启动或恢复任务时默认在浏览器打开，也可执行 `repoctopus dashboard`。[查看本地进度和历史](../../team/dashboard/)
 
 ## 从旧版升级
 
@@ -76,7 +76,7 @@ macOS 和 Linux 使用 `npm`、`npx` 和 `repoctopus`，本地包路径用 `./` 
 
 <UpgradePrompt />
 
-在同一会话里分别审批 Skill 和引导更新。遇到进行中的任务，先[检查原任务能否继续](../../workflow/recover/#升级后继续原任务)。旧版反复要求返修设计时，查看 [v0.1.10 恢复说明](../../workflow/recover/#从-v0110-恢复归档前的-design-返修)。
+在同一会话里分别审批 Skill 和引导更新。遇到进行中的任务，先核对[历史 Run 的处理方法](../../workflow/recover/#历史-run)。
 
 <span id="更新已有-workspace-的引导"></span>
 

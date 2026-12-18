@@ -25,6 +25,7 @@ const env = {
   ...isolated,
   OPENSPEC_TELEMETRY: '0',
   OPENSPEC_NO_UPDATE_CHECK: '1',
+  REPOCTOPUS_DASHBOARD: 'off',
   REPOCTOPUS_DESKTOP_OTLP_MODE: 'removed',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: path.join(work, 'gitconfig'),

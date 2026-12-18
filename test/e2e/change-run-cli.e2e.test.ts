@@ -36,7 +36,7 @@ async function runCliFailure(options: Parameters<typeof runCli>[0]): Promise<Cli
 }
 
 describe('Change Run CLI', () => {
-  it('converges concurrent create-or-resume calls on one stable Open Run', async () => {
+  it('converges concurrent create-or-resume calls on one stable Shape Run', async () => {
     const root = await temporaryDirectory('repoctopus-change-run-cli-');
     cleanup.push(root);
     const remote = path.join(root, 'workspace.git');
@@ -64,20 +64,6 @@ describe('Change Run CLI', () => {
             { id: 'workspace', path: '.' },
             { id: 'service', path: '../service' },
           ],
-          profiles: [
-            {
-              id: 'verify',
-              nodes: [
-                {
-                  id: 'service-check',
-                  type: 'command',
-                  repository: 'service',
-                  executable: process.execPath,
-                  args: ['-e', 'process.exit(0)'],
-                },
-              ],
-            },
-          ],
           specificationProvider: {
             id: 'specification-openspec',
             store: { id: 'team-platform', repositoryId: 'workspace' },
@@ -99,8 +85,6 @@ describe('Change Run CLI', () => {
       args: [
         'run',
         'start',
-        '--protocol',
-        'legacy',
         '--workspace',
         workspace,
         '--change',
@@ -136,17 +120,10 @@ describe('Change Run CLI', () => {
     const [first, second] = await Promise.all([start(), start()]);
 
     expect(first.runId).toBe(second.runId);
-    expect(first.result?.state.trigger?.facts.buildStrategyPreference).toEqual({
-      schemaVersion: 2,
-    });
     expect(first.result?.changeLifecycle).toMatchObject({
-      identity: {
-        workspaceId: 'team-platform',
-        changeId: 'stable-create-or-resume',
-      },
-      phase: 'open',
+      protocol: 'tasks-v1',
+      phase: 'shape',
       status: 'running',
-      definition: { id: 'repoctopus-change', version: '4.12.0' },
     });
     const diagnosis = await runCli<{ reportPath: string }>({
       packageRoot,
@@ -155,34 +132,16 @@ describe('Change Run CLI', () => {
       environment,
     });
     const markdown = await readFile(path.join(workspace, diagnosis.result!.reportPath), 'utf8');
-    expect(markdown).toContain('open · running');
-    expect(markdown).toContain('change.intake');
+    expect(markdown).toContain('shape · running');
+    expect(markdown).not.toContain('change.intake');
     expect(markdown).not.toMatch(/team-platform|stable-create-or-resume|检查点与状态或轨迹不一致/);
-    const firstLifecycle = first.result!.changeLifecycle!;
-    const secondLifecycle = second.result!.changeLifecycle!;
-    expect(secondLifecycle).toMatchObject({
-      identity: firstLifecycle.identity,
-      definition: firstLifecycle.definition,
-      phase: firstLifecycle.phase,
-      status: firstLifecycle.status,
-      currentWork: firstLifecycle.currentWork,
-    });
-
     const status = await runCli<RunStatusView>({
       packageRoot,
       cwd: workspace,
       args: ['run', 'status', '--workspace', workspace, '--run', first.runId!],
       environment,
     });
-    expect(status.result?.changeLifecycle).toMatchObject({ phase: 'open', status: 'running' });
-    expect(status.result?.continuation).toMatchObject({
-      schemaVersion: 2,
-      continuation: 'execute',
-      reason: 'work-unclaimed',
-      attempt: null,
-      checkEpoch: 0,
-    });
-    expect(typeof status.result?.continuation?.workId).toBe('string');
+    expect(status.result?.changeLifecycle).toMatchObject({ phase: 'shape', status: 'running' });
     const repeatedStatus = await runCli<RunStatusView>({
       packageRoot,
       cwd: workspace,
@@ -191,6 +150,7 @@ describe('Change Run CLI', () => {
     });
     expect(repeatedStatus.result?.continuation).toEqual(status.result?.continuation);
     expect(repeatedStatus.result?.trajectoryLength).toBe(status.result?.trajectoryLength);
+    expect(status.result?.state.trigger?.facts).not.toHaveProperty('buildStrategyPreference');
     expect(status.result?.state.trigger?.facts).toMatchObject({
       specificationRoot: {
         storeId: 'team-platform',
@@ -208,38 +168,6 @@ describe('Change Run CLI', () => {
     const runDirectories = await readdir(path.join(workspace, '.repoctopus', 'runs'));
     expect(runDirectories).toEqual([first.runId]);
 
-    const partial = await runCli<RunStatusView>({
-      ...startOptions,
-      args: [
-        ...startOptions.args.map((arg) =>
-          arg === 'stable-create-or-resume' ? 'partial-strategy' : arg,
-        ),
-        '--tdd-mode',
-        'direct',
-      ],
-    });
-    expect(partial.result?.state.trigger?.facts.buildStrategyPreference).toEqual({
-      schemaVersion: 2,
-      tddMode: 'direct',
-    });
-
-    const explicit = await runCli<RunStatusView>({
-      ...startOptions,
-      args: [
-        ...startOptions.args.map((arg) =>
-          arg === 'stable-create-or-resume' ? 'explicit-strategy' : arg,
-        ),
-        '--execution-mode',
-        'subagent-driven-development',
-        '--tdd-mode',
-        'direct',
-      ],
-    });
-    expect(explicit.result?.state.trigger?.facts.buildStrategyPreference).toEqual({
-      schemaVersion: 2,
-      executionMode: 'subagent-driven-development',
-      tddMode: 'direct',
-    });
     const beforeInvalid = await readdir(path.join(workspace, '.repoctopus', 'runs'));
     expect(
       await runCliFailure({
@@ -251,13 +179,6 @@ describe('Change Run CLI', () => {
 
     const store = new FileRuntimeStore(workspace);
     const beforeConflict = await store.loadRun(first.runId!);
-    await expect(
-      runCli({
-        ...startOptions,
-        args: ['run', 'revise-strategy', '--run', first.runId!, '--tdd-mode', 'direct'],
-      }),
-    ).rejects.toThrow(/Strategy revision requires/);
-    expect(await store.loadRun(first.runId!)).toEqual(beforeConflict);
     const trajectoryBeforeConflict = await store.loadTrajectory(first.runId!);
     await execFileAsync('git', ['switch', '-c', 'spec/other-source'], { cwd: workspace });
     await execFileAsync('git', ['push', '--set-upstream', 'origin', 'spec/other-source'], {
@@ -273,7 +194,7 @@ describe('Change Run CLI', () => {
 
     for (const [obsolete, error] of [
       [['--generation', '2'], /Unknown option/u],
-      [['--mode', 'adopt-existing'], /Use --mode full\|hotfix/u],
+      [['--mode', 'adopt-existing'], /Unknown option/u],
     ] as const) {
       await expect(
         runCli({
@@ -282,8 +203,6 @@ describe('Change Run CLI', () => {
           args: [
             'run',
             'start',
-            '--protocol',
-            'legacy',
             '--workspace',
             workspace,
             '--change',
@@ -304,8 +223,6 @@ describe('Change Run CLI', () => {
         args: [
           'run',
           'start',
-          '--protocol',
-          'legacy',
           '--workspace',
           workspace,
           '--change',

@@ -29,7 +29,7 @@ describe('Repoctopus self bootstrap', () => {
       await expect(
         app.context.commandRouter.execute('evidence.plan', { profileId: 'verify' }),
       ).rejects.toThrow(/Unknown evidence profile/);
-      const preview = await previewWorkSkills(app.context, productRoot);
+      const preview = await previewWorkSkills(app.context);
 
       expect(before).toBeDefined();
       expect(after).toBeDefined();
@@ -49,7 +49,7 @@ describe('Repoctopus self bootstrap', () => {
         ]),
       );
       const verify = preview.works.find(({ kind }) => kind === 'evidence.verify');
-      expect(verify?.variants[0]?.layers).toContainEqual(
+      expect(verify?.layers).toContainEqual(
         expect.objectContaining({
           name: 'repoctopus-team-verify',
           source: 'project-agents',

@@ -63,25 +63,18 @@ async function service(
     bindings: [
       {
         id: 'design-guide',
-        target: 'specification.plan',
+        target: 'evidence.verify',
         role: 'guidance',
         skill: 'team-guide',
         order: 20,
       },
       {
-        id: 'design-method',
-        target: 'specification.plan',
+        id: 'verify-review',
+        target: 'evidence.verify',
         role: 'augmentation-replacement',
         skill: 'team-design',
         order: 10,
-        slot: 'design-method',
-      },
-      {
-        id: 'build-guide',
-        target: 'build.execute',
-        role: 'guidance',
-        skill: 'team-guide',
-        order: 20,
+        slot: 'verify-review',
       },
     ],
   });
@@ -96,13 +89,13 @@ describe('TeamSkillComposition service', () => {
     const scopes = {
       global: { skills: ['team-guide'], mcp: ['docs', 'search'] },
       phases: {
-        build: {
+        verify: {
           skills: ['team-design', 'team-guide'],
           mcp: [{ server: 'docs', tools: ['read', 'search'] }],
         },
       },
       works: {
-        'build.execute': {
+        'evidence.verify': {
           skills: ['team-work', 'team-guide'],
           mcp: [{ server: 'docs', tools: ['read'] }],
         },
@@ -114,23 +107,17 @@ describe('TeamSkillComposition service', () => {
     for (const work of compiled.works) {
       expect(work.layers.filter((layer) => layer.skill.name === 'team-guide')).toHaveLength(1);
       expect(work.mcpCapabilities).toContain('mcp:search');
-      if (!work.workKind.startsWith('build.')) {
-        expect(work.mcpCapabilities).toContain('mcp:docs');
-        expect(work.layers.some((layer) => layer.skill.name === 'team-design')).toBe(false);
-      } else if (work.workKind !== 'build.execute') {
-        expect(work.mcpCapabilities).toEqual(['mcp:docs:read', 'mcp:docs:search', 'mcp:search']);
-      }
     }
-    const execute = await composition.resolveWork(definition, 'build.execute', undefined, ['tdd']);
+    const execute = await composition.resolveWork(definition, 'evidence.verify');
     expect(execute.augmentationSkills.map((skill) => skill.name)).toEqual([
-      'tdd',
+      'code-review',
       'team-guide',
       'team-design',
       'team-work',
     ]);
     expect(execute.skillComposition.mcpCapabilities).toEqual(['mcp:docs:read', 'mcp:search']);
     expect(Object.isFrozen(execute.skillComposition.mcpCapabilities)).toBe(true);
-    scopes.works['build.execute'].mcp[0]!.tools.push('write');
+    scopes.works['evidence.verify'].mcp[0]!.tools.push('write');
     const restarted = new Context();
     contexts.push(restarted);
     await restarted.plugin(SkillRegistry);
@@ -144,7 +131,7 @@ describe('TeamSkillComposition service', () => {
     const first = await service();
     const resolved = await first.resolveWork(
       BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      'specification.plan',
+      'evidence.verify',
     );
 
     expect(
@@ -159,12 +146,12 @@ describe('TeamSkillComposition service', () => {
         role: 'action',
         bindingId: null,
         slotId: null,
-        name: 'repoctopus-design-change',
+        name: 'repoctopus-verify-change',
       },
       {
         role: 'team-replacement',
-        bindingId: 'design-method',
-        slotId: 'design-method',
+        bindingId: 'verify-review',
+        slotId: 'verify-review',
         name: 'team-design',
       },
       {
@@ -179,51 +166,12 @@ describe('TeamSkillComposition service', () => {
       'team-guide',
     ]);
     expect(resolved.effectiveComposition.digest).toMatch(/^sha256:[a-f0-9]{64}$/u);
-    expect(resolved.effectiveComposition.digest).toBe(
-      'sha256:b8af47476d767f08d8f5a90feff66b6d6fcf3d0bdfe0b02077037aced43f7540',
-    );
   });
 
   it('rejects a team binding that resolves only from a personal Skill source', async () => {
     const composition = await service({ teamSource: 'user-agents' });
     await expect(composition.compile(BUILTIN_CHANGE_LIFECYCLE_DEFINITION)).rejects.toThrow(
       /user source/u,
-    );
-  });
-
-  it('materializes Open, Design and Build packets from one frozen composition', async () => {
-    const composition = await service();
-    const open = await composition.resolveWork(
-      BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      'change.intake',
-    );
-    const design = await composition.resolveWork(
-      BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      'specification.plan',
-    );
-    const build = await composition.resolveWork(
-      BUILTIN_CHANGE_LIFECYCLE_DEFINITION,
-      'build.execute',
-      undefined,
-      ['tdd'],
-    );
-
-    expect(open.skillComposition.layers.map((layer) => layer.role)).toEqual([
-      'action',
-      'builtin-augmentation',
-    ]);
-    expect(design.skillComposition.layers.map((layer) => layer.role)).toEqual([
-      'action',
-      'team-replacement',
-      'team-guidance',
-    ]);
-    expect(build.skillComposition.layers.map((layer) => [layer.role, layer.skill.name])).toEqual([
-      ['action', 'repoctopus-build-execute'],
-      ['builtin-augmentation', 'tdd'],
-      ['team-guidance', 'team-guide'],
-    ]);
-    expect(new Set([open, design, build].map((item) => item.effectiveComposition.digest))).toEqual(
-      new Set([open.effectiveComposition.digest]),
     );
   });
 

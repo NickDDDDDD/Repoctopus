@@ -18,7 +18,6 @@ import builtinLifecycleExtensions from './lifecycle/builtin-extension-contributo
 import projectProbeContributor from './command/project-probe-contributor.js';
 import evidenceContributor from './command/evidence-contributor.js';
 import workflowRunContributor from './command/workflow-run-contributor.js';
-import deliveryContributor from './command/delivery-contributor.js';
 import projectOnboardingContributor from './command/project-onboarding-contributor.js';
 import maintenanceContributor from './command/maintenance-contributor.js';
 import { FileDeliveryProvider } from './delivery/file-delivery-provider.js';
@@ -60,12 +59,6 @@ import filesystemSkillProvider from './skill/filesystem-skill-provider.js';
 import skillCatalogContributor from './command/skill-catalog-contributor.js';
 import specificationContributor from './command/specification-contributor.js';
 import { OpenSpecProvider } from '../platform/specification/openspec-provider.js';
-import desktopApplication from './application/desktop-application.js';
-import { DesktopApplication } from '../services/desktop-application.js';
-import { DesktopProjection } from '../services/desktop-projection.js';
-import { DesktopReceiver } from '../services/desktop-receiver.js';
-import { DesktopLauncher } from '../services/desktop-launcher.js';
-import { DesktopReceiverInstanceProbe } from '../app/desktop/host/receiver-instance-probe.js';
 import { ObservationDelivery } from '../services/observation-delivery.js';
 import { SpecificationPlanning } from '../services/specification-planning.js';
 import { ConsistencyReconciler } from '../services/consistency-reconciler.js';
@@ -125,47 +118,6 @@ const evidenceAdapterDefinitions: readonly EvidenceAdapterDefinition[] = [
 const definitions: readonly BuiltinDefinition[] = [
   {
     descriptor: {
-      id: 'desktop-instance-probe',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'service-provider',
-      source: 'builtin',
-      compositions: ['project'],
-      authorities: [],
-      permissions: ['filesystem', 'network', 'process'],
-      stateSchemas: {},
-    },
-    plugin: DesktopReceiverInstanceProbe,
-    sourceFiles: [
-      'app/desktop/host/receiver-instance-probe.ts',
-      'app/desktop/host/receiver-discovery.ts',
-      'app/desktop/shared/instance-probe.ts',
-      'app/desktop/shared/receiver-health.ts',
-    ],
-  },
-  {
-    descriptor: {
-      id: 'desktop-launcher',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'service-provider',
-      source: 'builtin',
-      compositions: ['project'],
-      authorities: ['desktop-launch'],
-      permissions: ['filesystem', 'process'],
-      stateSchemas: {},
-    },
-    plugin: DesktopLauncher,
-    sourceFiles: [
-      'services/desktop-launcher.ts',
-      'app/desktop/shared/launch-context.ts',
-      'app/desktop/shared/instance-probe.ts',
-    ],
-  },
-  {
-    descriptor: {
       id: 'observation-delivery',
       version: VERSION,
       contractVersion: PLUGIN_CONTRACT_VERSION,
@@ -188,80 +140,6 @@ const definitions: readonly BuiltinDefinition[] = [
       'domains/work-execution/delegation-activity.ts',
       'app/desktop/host/otlp-envelope-codec.ts',
     ],
-  },
-  {
-    descriptor: {
-      id: 'desktop-projection-service',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'service-provider',
-      source: 'builtin',
-      compositions: ['desktop'],
-      authorities: ['desktop-projection'],
-      permissions: [],
-      stateSchemas: { 'desktop-projection': '1' },
-    },
-    plugin: DesktopProjection,
-    sourceFiles: [
-      'services/desktop-projection.ts',
-      'domains/trajectory/projection.ts',
-      'domains/trajectory/projection-view.ts',
-      'domains/work-execution/delegation-activity.ts',
-    ],
-  },
-  {
-    descriptor: {
-      id: 'desktop-receiver-service',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'service-provider',
-      source: 'builtin',
-      compositions: ['desktop'],
-      authorities: ['desktop-otlp-receiver'],
-      permissions: ['network'],
-      stateSchemas: {},
-    },
-    plugin: DesktopReceiver,
-    sourceFiles: [
-      'services/desktop-receiver.ts',
-      'app/desktop/host/otlp-http-receiver.ts',
-      'app/desktop/host/otlp-envelope-codec.ts',
-      'app/desktop/shared/receiver-health.ts',
-    ],
-  },
-  {
-    descriptor: {
-      id: 'desktop-application-service',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'service-provider',
-      source: 'builtin',
-      compositions: ['desktop'],
-      authorities: [],
-      permissions: [],
-      stateSchemas: {},
-    },
-    plugin: DesktopApplication,
-    sourceFiles: ['services/desktop-application.ts'],
-  },
-  {
-    descriptor: {
-      id: 'desktop-application',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'application',
-      source: 'builtin',
-      compositions: ['desktop'],
-      authorities: [],
-      permissions: [],
-      stateSchemas: {},
-    },
-    plugin: desktopApplication,
-    sourceFiles: ['plugins/application/desktop-application.ts'],
   },
   {
     descriptor: {
@@ -438,15 +316,7 @@ const definitions: readonly BuiltinDefinition[] = [
       'plugins/skill/file-skill-provider.ts',
       'plugins/skill/lifecycle-skill-provider.ts',
       'skills/support/repoctopus-dignos/SKILL.md',
-      'skills/lifecycle/repoctopus-open-change/SKILL.md',
-      'skills/lifecycle/repoctopus-design-change/SKILL.md',
-      'skills/lifecycle/repoctopus-build-configure/SKILL.md',
-      'skills/lifecycle/repoctopus-build-plan/SKILL.md',
-      'skills/lifecycle/repoctopus-build-execute/SKILL.md',
-      'skills/lifecycle/repoctopus-build-check/SKILL.md',
       'skills/lifecycle/repoctopus-verify-change/SKILL.md',
-      'skills/lifecycle/repoctopus-archive-change/SKILL.md',
-      'skills/lifecycle/repoctopus-publish-branches/SKILL.md',
     ],
   },
   {
@@ -735,7 +605,6 @@ const definitions: readonly BuiltinDefinition[] = [
     },
     plugin: WorkExecutionAuthority,
     sourceFiles: [
-      'domains/work-execution/acceptance.ts',
       'domains/work-execution/types.ts',
       'domains/telemetry/rule-evaluation.ts',
       'services/work-execution-authority.ts',
@@ -831,7 +700,6 @@ const definitions: readonly BuiltinDefinition[] = [
     },
     plugin: ManagedWorkExecutor,
     sourceFiles: [
-      'domains/work-execution/acceptance.ts',
       'domains/work-execution/types.ts',
       'domains/work-execution/mcp.ts',
       'services/managed-work-executor.ts',
@@ -926,7 +794,6 @@ const definitions: readonly BuiltinDefinition[] = [
       'domains/change-lifecycle/definition.ts',
       'domains/change-lifecycle/build-protocol.ts',
       'domains/delivery/branch-policy.ts',
-      'domains/change-lifecycle/build-work.ts',
       'plugins/lifecycle/builtin-definition-contributor.ts',
     ],
   },
@@ -1257,22 +1124,6 @@ const definitions: readonly BuiltinDefinition[] = [
   },
   {
     descriptor: {
-      id: 'delivery-command',
-      version: VERSION,
-      contractVersion: PLUGIN_CONTRACT_VERSION,
-      configSchemaVersion: '1',
-      kind: 'contributor',
-      source: 'builtin',
-      compositions: ['project'],
-      authorities: [],
-      permissions: [],
-      stateSchemas: {},
-    },
-    plugin: deliveryContributor,
-    sourceFiles: ['plugins/command/delivery-contributor.ts'],
-  },
-  {
-    descriptor: {
       id: 'workflow-runs',
       version: VERSION,
       contractVersion: PLUGIN_CONTRACT_VERSION,
@@ -1293,19 +1144,10 @@ const definitions: readonly BuiltinDefinition[] = [
     },
     plugin: WorkflowRuns,
     sourceFiles: [
-      'services/build-work-outcome-acceptance.ts',
       'services/lifecycle-human-decisions.ts',
       'services/workflow-runs.ts',
-      'services/design-upgrade.ts',
-      'services/archive-upgrade.ts',
-      'services/integrated-delivery.ts',
-      'domains/runtime/archive-upgrade.ts',
-      'services/run-upgrade.ts',
-      'domains/runtime/run-upgrade.ts',
-      'domains/runtime/legacy-recovery.ts',
-      'services/legacy-handoff.ts',
-      'domains/runtime/design-upgrade.ts',
-      'domains/work-execution/acceptance.ts',
+      'domains/runtime/run-composition.ts',
+      'domains/runtime/task-recovery.ts',
       'services/operation-ownership.ts',
       'domains/runtime/workflow-runs.ts',
       'domains/runtime/build-workspace-recovery.ts',
