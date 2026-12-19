@@ -428,7 +428,7 @@ function startTasks() {
   assert.equal(hostStep.kind, 'shape');
   assert(!hostStep.inputSchema);
   assert.equal(hostStep.schema, 'spec-driven');
-  assert(!hostStep.createSpecArgv.includes('--mode'));
+  if (hostStep.createSpecArgv) assert(!hostStep.createSpecArgv.includes('--mode')); // 1.3 baseline
   assert(!Object.hasOwn(hostStep.resultTemplate, 'specBehaviorChanged'));
   const created = read('run-start').result.specification;
   assert.equal(created.schemaName, hostStep.schema);

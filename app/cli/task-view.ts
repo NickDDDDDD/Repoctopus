@@ -32,7 +32,9 @@ export function taskView(view: RunStatusView, step: unknown = hostStep(view)) {
     state: { runId: state.runId, status: state.status },
     changeLifecycle: { protocol, phase, status, ...(blocker ? { blocker } : {}) },
     hostStep: step,
-    detailsArgv: detailsArgv(state.runId, active ? '<runner>' : undefined),
+    ...(lifecycle.localArchive?.status === 'archived'
+      ? {}
+      : { detailsArgv: detailsArgv(state.runId, active ? '<runner>' : undefined) }),
   };
 }
 

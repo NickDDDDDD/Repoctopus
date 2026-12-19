@@ -100,9 +100,11 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 
 自主评估会在删除临时仓库之前写出以下记录。
 
-- `tools.jsonl` 按工具启动顺序合并开始和结束事件。记录角色、事件 ID、操作类别、退出码、可识别的错误和未完成调用。受控实验在各自样本下写出 `tools-builder.jsonl` 和 `tools-reviewer.jsonl`，调用工具仍会判失败。命令仅保留可识别操作，空操作列表代表无法分类。工具明细不保存完整命令、参数、输出、凭据或推理内容。
+- `tools.jsonl` 按工具启动顺序合并开始和结束事件。记录角色、事件 ID、操作类别、退出码、可识别的错误和未完成调用。受控实验在各自样本下写出 `tools-builder.jsonl` 和 `tools-reviewer.jsonl`，调用工具仍会判失败。默认登录模式的自主任务通过 `shellId` 关联 Bash 观测。按 `steps` 查看行号、脱敏命令、退出码和可归因的错误，`stdout`、`stderr` 分别保留字节数与白名单摘要。失败时先看 `errorSummary`。仅保留公开动词、选项和固定场景路径，其他值隐藏。即使 Shell 成功，早先失败的步骤也能在 steps 中查到。每次最多保留 128 步，超出标记 truncated。
+- Bash 只追踪外层脚本实际到达的简单命令。子 Shell、后台任务、覆盖 trap 的脚本和进程中断可能不完整，缺失的退出码为 null。API Key 模式使用 Codex 原生工具，只有合并输出时标记 `combined` 和 `traceSource=request-only`，不把请求文本当作执行记录。两种模式都不保存原始脚本和输出。
 - `invocation.json` 记录调用 ID、角色、模型、镜像、退出状态、耗时和用量。工具事件优先使用 Agent 报告的耗时，否则按同一进程内收到起止事件的时间差计算，缺失时留空。受控模式的调用和 Skill 文件也按角色加后缀。
-- `skills.jsonl` 通过 `invocationId` 关联同一次执行。区分提示词提供（provided）、可能读取（read-candidate）、显式调用（invocation）和 CLI 观察（runtime）。读取和调用可按 toolSequence 回查对应工具，CLI 事件独立编号。后者记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。
+- `skills.jsonl` 通过 `invocationId` 关联同一次执行。区分提示词提供（provided）、可能读取（read-candidate）、显式调用（invocation）和 CLI 观察（runtime）。读取和调用可按 toolSequence 回查对应工具，CLI 事件独立编号，能关联时还写入 toolId 和 toolSequence。request 区分同一 run next 的 Shape、候选、领取和验收参数，children 是该 CLI 直接调用的 Git、OpenSpec 分类次数和累计耗时。不要与 Shell 直接执行的命令混算。CLI 观察也记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。
+- `skill.json` 的 `cli` 逐次列出实际启动的 Repoctopus 命令，包括失败和非 run 命令。按 command 过滤 run 后再比较工作流次数。`shellFailures` 汇总失败工具的编号和原因。Docker 自主场景提供 repoctopus、openspec、git、rg、jq 与 python3，每个会话声明独立 Runner 和实际复核能力。
 - `skill.json` 的 `skillEvidence` 分开列出疑似读取文件的命令、显式 Skill 调用、Runtime 下发和关联到已接受验收的 Skill。每个 Skill 的 `behavior` 表示可核对的结果。入口 Skill 对照最终交付和归档，内置 Verify 对照同一动作的逐项结论和理由，团队 Skill 按下述要求核对。文件读取和显式调用单独统计，行为符合要求也不能证明模型阅读过文件。`repositories` 将前后端的改动范围、工作区、主干引用和已提交内容分别判定。`answer.txt` 仅保存 Agent 的最终答复。
 
 如需测试团队场景，须单独确认本次模型调用。下列命令只运行一次团队场景。

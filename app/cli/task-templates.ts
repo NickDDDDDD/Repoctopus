@@ -11,21 +11,26 @@ export function sessionRunner() {
   return runner && capabilities?.length ? { runner, capabilities } : undefined;
 }
 
-export function shapeTemplate({ state, changeLifecycle }: RunStatusView) {
+export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready = false) {
   const preferences = state.trigger?.facts.buildStrategyPreference as
     | { executionMode?: string; tddMode?: string }
     | undefined;
   return {
     instruction:
-      'Use existing OpenSpec documents or create them once. Explain the approach, scope and checks before approval. In shape.json list writeScopes as {repositoryId, paths: [relative-path]} for every authorized repository and record constraints as strings.',
-    createSpecArgv: [
-      'repoctopus',
-      'spec',
-      'create',
-      '--change',
-      changeLifecycle!.identity.changeId,
-      '--json',
-    ],
+      (ready
+        ? 'The Change is ready. Use result.specification to write the four documents now. Skip spec create and discovery calls. '
+        : 'Use existing OpenSpec documents or create the Change only if missing. ') +
+      'Explain the approach, scope and checks before approval. In shape.json list writeScopes as {repositoryId, paths: [relative-path]} for every authorized repository and record constraints as strings.',
+    ...(!ready && {
+      createSpecArgv: [
+        'repoctopus',
+        'spec',
+        'create',
+        '--change',
+        changeLifecycle!.identity.changeId,
+        '--json',
+      ],
+    }),
     schema: 'spec-driven',
     repositoryIds: state.trigger?.facts.repositoryIds,
     preferences,

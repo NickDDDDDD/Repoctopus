@@ -65,7 +65,8 @@ test('pairs tool starts and completions, preserves interruptions and excludes pa
   );
   assert.equal(tools[0].error, 'spawnSync git EPERM');
   assert.equal(tools[1].invokedSkill, teamSkill);
-  assert.deepEqual(tools[2].operations, ['node', 'repoctopus run next']);
+  assert.equal(tools[2].command, 'repoctopus run next');
+  assert.equal(tools[2].operations, undefined);
   assert(!fs.readFileSync(file, 'utf8').includes('private-value'));
 });
 

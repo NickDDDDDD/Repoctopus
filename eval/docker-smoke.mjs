@@ -14,6 +14,7 @@ assert(pkg && dir, 'npm run eval:docker -- candidate.tgz new-directory');
 fs.mkdirSync(dir);
 const login = mode === '--login';
 const runner = login ? modelRunner(pkg) : buildRunner(pkg);
+let observations;
 async function probe(volume) {
   assert.equal(runner.auth, 'login');
   const server = createServer((req, res) => {
@@ -39,6 +40,7 @@ async function probe(volume) {
       fixture: server.address().port,
     });
     assert.equal(result.status, 0);
+    observations = result.observations;
     return result.stdout;
   } finally {
     delete process.env.RP_HOST_SENTINEL;
@@ -86,11 +88,17 @@ await withTrial(async (volume) => {
           input: 'Run the offline check.',
         }),
       );
-  const events = recordAgentEvents(output, path.join(dir, 'tools.jsonl'), 'offline', {
-    invocationId,
-  });
+  const events = recordAgentEvents(
+    output,
+    path.join(dir, 'tools.jsonl'),
+    'offline',
+    {
+      invocationId,
+    },
+    observations,
+  );
   assert.equal(events.answer, 'offline-finished');
-  assert.equal(events.tools.length, 1);
+  assert.equal(events.tools.length, login ? 3 : 1);
   assert.equal(events.tools[0].exitCode, 0);
   assert(events.tools[0].skillReadCandidates.includes('repoctopus'));
   const { checks } = JSON.parse(fixture('judge', JSON.stringify(base)));
@@ -99,9 +107,33 @@ await withTrial(async (volume) => {
   const records = fixture('records').split('\n').map(JSON.parse);
   assert.equal(records[0].phase, 'shape');
   assert.equal(records[0].ok, true);
-  recordSkillEvents(path.join(dir, 'skills.jsonl'), events.tools, invocationId, records);
+  assert(records[0].children.some((x) => x.tool === 'git'));
+  assert(records[0].children.some((x) => x.tool === 'openspec'));
+  if (login) {
+    assert.deepEqual(
+      records.map((r) => r.command),
+      ['run start', 'spec create'],
+    );
+    for (const [i, expected] of ['ENOENT', 'change-already-exists'].entries()) {
+      const call = events.tools[i + 1];
+      assert.equal(call.error, expected);
+      assert.equal(call.steps.length, 3);
+      assert.equal(call.steps.at(-1).exitCode, 1);
+      assert(!call.operations.some((command) => command.includes('run status')));
+    }
+    assert.equal(records[1].shellId, events.tools[2].shellId);
+  }
+  const cli = recordSkillEvents(
+    path.join(dir, 'skills.jsonl'),
+    events.tools,
+    invocationId,
+    records,
+  );
+  if (login) assert.equal(cli[1].toolId, events.tools[2].id);
   const result = {
     offline: true,
+    cli,
+    failureControls: events.tools.filter((t) => t.status === 'failed').map((t) => t.errorSummary),
     modelInvocations: 0,
     isolatedControlledSessions: threads.size,
     negativeControl: 'incomplete workflow rejected',

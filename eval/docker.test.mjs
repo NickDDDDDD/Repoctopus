@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
+import { splitShell, projectCommand, projectCli } from './shell-diagnostics.mjs';
 import { withShell } from './login.mjs';
 import { runArgs, codexArgs } from './docker.mjs';
 import { launch } from './collector.mjs';
@@ -181,4 +182,94 @@ test('Docker shell events retain only recognized operations, exit codes and team
   assert.deepEqual(tools[0].skillReadCandidates, ['entry']);
   assert.equal(tools[1].teamVerifyPassed, true);
   assert(!fs.readFileSync(file, 'utf8').includes('private'));
+});
+
+test('Bash ties actual steps to one tool and keeps literals, secrets and skipped work off disk', (t) => {
+  const dir = scratch(t),
+    file = path.join(dir, 'tools.jsonl'),
+    skills = path.join(dir, 'skills.jsonl');
+  const id = 'trial-A';
+  const frame = (status, line, statement, pipeline = status) =>
+    '\x1e' + [id, status, line, pipeline, statement].join('\t') + '\x1f';
+  const last = 'repoctopus spec create --change page-size --json';
+  const stderr =
+    frame(0, 1, 'set -e') +
+    frame(0, 2, 'echo secret-value') +
+    frame(0, 3, last) +
+    'OpenSpec change already exists: page-size secret-value\n' +
+    frame(1, 3, last) +
+    frame(1, 0, '');
+  const { stderr: clean, observation } = splitShell(
+    { status: 1, stdout: 'secret-value', stderr },
+    id,
+  );
+  assert.equal(clean, 'OpenSpec change already exists: page-size secret-value\n');
+  const item = {
+    id: 'tool-1',
+    server: 'trial',
+    tool: 'shell',
+    type: 'mcp_tool_call',
+    arguments: {
+      command: 'set -e; echo secret-value; ' + last + '; npm run verify; cat hidden/SKILL.md',
+    },
+    result: { content: [{ text: 'exit=1\neval-shell=' + id + '\nsecret-value' }] },
+  };
+  const { tools } = recordAgentEvents(
+    JSON.stringify({ type: 'item.completed', item }),
+    file,
+    'autonomous',
+    {},
+    new Map([[id, observation]]),
+  );
+  const [row] = tools;
+  assert.deepEqual(row.operations, ['set -e', 'echo <redacted>', last]);
+  assert.equal(row.steps[2].stderr.code, 'change-already-exists');
+  assert.equal(row.stdout.bytes, 12);
+  assert.equal(row.errorSummary, last + ' | OpenSpec change already exists | exit=1');
+  assert.equal(row.skillReadCandidates, undefined);
+  const cli = recordSkillEvents(skills, tools, 'session', [
+    { shellId: id, command: 'spec create', exitCode: 1 },
+    { shellId: 'other', command: 'run next' },
+  ]);
+  assert.equal(cli[0].toolId, item.id);
+  assert.equal(cli[1].toolId, undefined);
+  assert(!/secret-value|hidden|npm run verify/.test(fs.readFileSync(file, 'utf8')));
+  for (const request of [
+    'TOKEN=secret-value git push https://user:secret-value@example.invalid',
+    'node -e "secret-value"',
+    'cat <<EOF\nsecret-value',
+    'repoctopus run next --task-result=secret-value',
+  ])
+    assert(!projectCommand(request).includes('secret-value'));
+});
+
+test('CLI keeps the public verb and flag boundaries on errors outside run', () => {
+  assert.deepEqual(
+    projectCli(['spec', 'approval', 'status', '--workspace', 'secret path --runner']),
+    {
+      command: 'spec approval status',
+      request: 'repoctopus spec approval status --workspace <redacted>',
+    },
+  );
+  assert.equal(projectCli(['project', 'detect']).command, 'project detect');
+  assert.equal(projectCli(['skill', 'preview']).command, 'skill preview');
+  assert.equal(projectCli(['run', 'diagnose']).command, 'run diagnose');
+  assert.equal(projectCli(['unknown-private']).command, 'other');
+});
+
+test('Bash preserves per-process pipeline status, repeated statements and missing completion', () => {
+  const frame = (code, statement, pipeline = code) =>
+    '\x1ex\t' + code + '\t1\t' + pipeline + '\t' + statement + '\x1f';
+  const { observation } = splitShell(
+    { stderr: frame(0, 'false') + frame(0, 'true') + frame(0, 'true', '1 0') },
+    'x',
+  );
+  assert.deepEqual(
+    observation.steps.map((s) => s.exitCode),
+    [1, 0, null],
+  );
+  assert.equal(observation.stdout, null);
+  const long = splitShell({ stderr: frame(0, 'true').repeat(140) }, 'x').observation;
+  assert.equal(long.steps.length, 128);
+  assert(long.truncated);
 });

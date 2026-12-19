@@ -1,6 +1,10 @@
 // Eval-only preload, active only for the fixture's installed CLI.
 import fs from 'node:fs';
 import path from 'node:path';
+import { watchChildren } from './trace.cjs';
+import { clock } from './timing.cjs';
+import { recorder } from './operations.cjs';
+import { projectCli } from './shell-diagnostics.mjs';
 
 export function observeResponse(response, submission, code) {
   const result = response?.result;
@@ -53,10 +57,14 @@ function submissionIn(root) {
 
 if (
   process.env.RP_TRIAL_ENTRY &&
-  process.argv[1] === process.env.RP_TRIAL_ENTRY &&
-  process.argv[2] === 'run'
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === process.env.RP_TRIAL_ENTRY
 ) {
   const root = process.env.RP_TRIAL_PROJECT;
+  const children = recorder(clock());
+  watchChildren(children, { git: 0, openspec: 0, strictValidations: 0 });
+  const { request, command } = projectCli(process.argv.slice(2));
   let submission,
     output = '';
   try {
@@ -80,6 +88,13 @@ if (
       }
       const row = {
         ...observeResponse(response, submission, code),
+        command,
+        request,
+        exitCode: code,
+        shellId: /^[a-f\d-]{36}$/.test(process.env.RP_TRIAL_SHELL_ID)
+          ? process.env.RP_TRIAL_SHELL_ID
+          : null,
+        children: children.operations.map((x) => ({ ...x, ms: Math.round(x.ms) })),
         observedAt: new Date().toISOString(),
       };
       fs.appendFileSync(

@@ -4,7 +4,7 @@ import type { RunStatusView } from '../../domains/runtime/types.js';
 import { candidateTemplate, shapeTemplate } from './task-templates.js';
 
 // Present one action from the existing recovery decision. Never manufacture Host credentials or an approval.
-export function hostStep(status: RunStatusView, details = false) {
+export function hostStep(status: RunStatusView, details = false, specificationReady = false) {
   const lifecycle = status.changeLifecycle;
   if (!lifecycle) return undefined;
   const c = status.continuation;
@@ -35,6 +35,8 @@ export function hostStep(status: RunStatusView, details = false) {
     return lifecycle.localArchive?.status === 'archived'
       ? {
           ...step('done'),
+          instruction:
+            'Local Archive is complete. Report this Run and archive ID now. No run status or run next is needed. Git delivery requires separate authorization.',
           archive: lifecycle.localArchive,
           gitDelivery: {
             status: 'separate',
@@ -91,7 +93,7 @@ export function hostStep(status: RunStatusView, details = false) {
           'constraints',
         ]),
         ...(details ? { inputSchema: taskInputSchema(status, 'shape') } : {}),
-        ...shapeTemplate(status),
+        ...shapeTemplate(status, specificationReady),
       };
     if (lifecycle.phase === 'build') {
       const session = !lifecycle.scope?.requireIndependentReview && sessionRunner();

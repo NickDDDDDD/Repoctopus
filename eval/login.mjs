@@ -1,5 +1,6 @@
 // The signed-in CLI handles inference only. The only command tool is a private, per-call
 // MCP endpoint backed by an unprivileged, offline Docker container.
+import { splitShell } from './shell-diagnostics.mjs';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -50,7 +51,7 @@ const shell = {
     additionalProperties: false,
   },
 };
-export async function withShell(execute, fn) {
+export async function withShell(execute, fn, observations) {
   const endpoint = '/' + randomUUID();
   const server = createServer(async (req, res) => {
     if (
@@ -87,10 +88,19 @@ export async function withShell(execute, fn) {
         params.name === 'shell' &&
         typeof params.arguments?.command === 'string'
       ) {
-        const r = execute(params.arguments.command);
+        const shellId = randomUUID();
+        const r = execute(params.arguments.command, shellId);
+        const { stderr, observation } = splitShell(r, shellId);
+        observations?.set(shellId, observation);
         const status = r.status ?? -1;
         const text =
-          'exit=' + status + '\n' + (r.stdout ?? '') + (r.stderr ?? '') + (r.error?.code ?? '');
+          'exit=' +
+          status +
+          '\n' +
+          (observations ? 'eval-shell=' + shellId + '\n' : '') +
+          (r.stdout ?? '') +
+          stderr +
+          (r.error?.code ?? '');
         result = {
           isError: status !== 0,
           content: [{ type: 'text', text: text.slice(0, 196608) }],
@@ -122,78 +132,88 @@ export async function withShell(execute, fn) {
   }
 }
 export async function signedInSession({ model, prompt, timeout, execute, fixture }) {
-  return withShell(execute, async (url) => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-controller-'));
-    try {
-      const args = [
-        'exec',
-        '--ignore-user-config',
-        '--ephemeral',
-        '--skip-git-repo-check',
-        '--disable',
-        'apps',
-        '--disable',
-        'plugins',
-        '--disable',
-        'multi_agent',
-        '--disable',
-        'skill_search',
-        '--disable',
-        'shell_snapshot',
-        '--enable',
-        'skip_host_skill_discovery',
-        '-c',
-        'web_search="disabled"',
-        '--sandbox',
-        'read-only',
-        '-c',
-        'mcp_servers.trial.url=' + JSON.stringify(url),
-        '-c',
-        'mcp_servers.trial.required=true',
-        '-c',
-        'mcp_servers.trial.tools.shell.approval_mode="approve"',
-        '-c',
-        'mcp_servers.trial.tool_timeout_sec=110',
-        '-c',
-        'suppress_unstable_features_warning=true',
-        ...(fixture
-          ? [
-              '-c',
-              'model_provider="eval"',
-              '-c',
-              'model_providers.eval.name="Eval"',
-              '-c',
-              'model_providers.eval.wire_api="responses"',
-              '-c',
-              'model_providers.eval.base_url="http://127.0.0.1:' + fixture + '/v1"',
-            ]
-          : []),
-        '--model',
-        model,
-        '--json',
-        '-',
-      ];
-      const started = performance.now();
-      const child = spawn('codex', args, { env: clientEnv(), cwd, windowsHide: true, timeout });
-      const done = once(child, 'close');
-      child.stdin.on('error', () => {});
-      child.stdin.end(prompt);
-      child.stderr.resume();
-      const lines = [];
-      for await (const line of createInterface({ input: child.stdout })) {
-        try {
-          const event = JSON.parse(line);
-          lines.push(
-            JSON.stringify({ ...event, observedMs: Math.round(performance.now() - started) }),
-          );
-        } catch {
-          lines.push('invalid-event');
+  const observations = new Map();
+  return withShell(
+    execute,
+    async (url) => {
+      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-controller-'));
+      try {
+        const args = [
+          'exec',
+          '--ignore-user-config',
+          '--ephemeral',
+          '--skip-git-repo-check',
+          '--disable',
+          'apps',
+          '--disable',
+          'plugins',
+          '--disable',
+          'multi_agent',
+          '--disable',
+          'skill_search',
+          '--disable',
+          'shell_snapshot',
+          '--enable',
+          'skip_host_skill_discovery',
+          '-c',
+          'web_search="disabled"',
+          '--sandbox',
+          'read-only',
+          '-c',
+          'mcp_servers.trial.url=' + JSON.stringify(url),
+          '-c',
+          'mcp_servers.trial.required=true',
+          '-c',
+          'mcp_servers.trial.tools.shell.approval_mode="approve"',
+          '-c',
+          'mcp_servers.trial.tool_timeout_sec=110',
+          '-c',
+          'suppress_unstable_features_warning=true',
+          ...(fixture
+            ? [
+                '-c',
+                'model_provider="eval"',
+                '-c',
+                'model_providers.eval.name="Eval"',
+                '-c',
+                'model_providers.eval.wire_api="responses"',
+                '-c',
+                'model_providers.eval.base_url="http://127.0.0.1:' + fixture + '/v1"',
+              ]
+            : []),
+          '--model',
+          model,
+          '--json',
+          '-',
+        ];
+        const started = performance.now();
+        const child = spawn('codex', args, { env: clientEnv(), cwd, windowsHide: true, timeout });
+        const done = once(child, 'close');
+        child.stdin.on('error', () => {});
+        child.stdin.end(prompt);
+        child.stderr.resume();
+        const lines = [];
+        for await (const line of createInterface({ input: child.stdout })) {
+          try {
+            const event = JSON.parse(line);
+            lines.push(
+              JSON.stringify({ ...event, observedMs: Math.round(performance.now() - started) }),
+            );
+          } catch {
+            lines.push('invalid-event');
+          }
         }
+        const [status, signal] = await done;
+        return {
+          observations,
+          stdout: lines.join('\n'),
+          status,
+          error: signal ? { code: 'interrupted' } : null,
+        };
+      } finally {
+        fs.rmSync(cwd, { recursive: true, force: true });
       }
-      const [status, signal] = await done;
-      return { stdout: lines.join('\n'), status, error: signal ? { code: 'interrupted' } : null };
-    } finally {
-      fs.rmSync(cwd, { recursive: true, force: true });
-    }
-  });
+    },
+    observations,
+  );
 }

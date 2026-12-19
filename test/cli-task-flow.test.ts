@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { parseArguments } from '../app/cli/arguments.js';
+import { taskView } from '../app/cli/task-view.js';
 import { hostStep } from '../app/cli/host-step.js';
 import { advanceTasks } from '../app/cli/task-advance.js';
 import { readJsonFile, taskInput } from '../app/cli/task-input.js';
@@ -231,6 +232,9 @@ it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JS
 });
 
 it('lists missing fields together and uses one Shape and never implies passing checks', () => {
+  const ready = hostStep(view('shape'), false, true);
+  expect(ready).not.toHaveProperty('createSpecArgv');
+  expect(ready).toHaveProperty('instruction', expect.stringContaining('result.specification'));
   expect(hostStep(view('shape'))).toMatchObject({
     schema: 'spec-driven',
     createSpecArgv: ['repoctopus', 'spec', 'create', '--change', 'repair', '--json'],
@@ -627,7 +631,11 @@ it('reports the approval baseline after an incidental advance', () => {
     implementationBases: [{ repositoryId: 'web', head: 'approved' }],
     scope: { binding: { repositories: [{ repositoryId: 'web', head: 'before' }] } },
   });
+  expect(taskView(runtime)).not.toHaveProperty('detailsArgv');
+  expect(hostStep(runtime)).toHaveProperty('instruction', expect.stringContaining('No run status'));
   expect(hostStep(runtime)).toMatchObject({
+    kind: 'done',
+
     gitDelivery: { repositories: [{ base: 'approved' }] },
   });
 });

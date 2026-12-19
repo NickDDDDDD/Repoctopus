@@ -46,13 +46,17 @@ export function buildRunner(pkg) {
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.copyFileSync(src, to);
     };
-    for (const name of ['Dockerfile', 'capture.mjs', 'proxy.mjs'])
+    for (const name of ['Dockerfile', 'capture.mjs', 'proxy.mjs', 'steps.bash'])
       copy(path.join(dir, 'container', name), name);
     if (pkg) {
       copy(pkg, 'candidate.tgz');
       for (const name of [
         'skill-trial.mjs',
         'skill-observer.mjs',
+        'shell-diagnostics.mjs',
+        'trace.cjs',
+        'operations.cjs',
+        'timing.cjs',
         'fixtures/page-verify.cjs',
         'container/workspace.mjs',
         'container/offline.mjs',
@@ -162,11 +166,14 @@ export function requireKey() {
     'Set a dedicated CODEX_API_KEY for model Eval. No host login or sandbox fallback.',
   );
 }
-function trialEnv(autonomous) {
+function trialEnv(autonomous, runner = 'eval-' + randomUUID()) {
   const settings = autonomous
     ? {
         RP_TRIAL_ENTRY: '/opt/node_modules/repoctopus/bin/repoctopus.js',
         RP_TRIAL_PROJECT: '/trial',
+        REPOCTOPUS_RUNNER: runner,
+        REPOCTOPUS_HOST_CAPABILITIES:
+          'process.execute,repository.read,evidence.write,specification.read',
         NODE_OPTIONS: '--import=file:///opt/eval/skill-observer.mjs',
         XDG_DATA_HOME: '/trial/.state/data',
         XDG_CONFIG_HOME: '/trial/.state/config',
@@ -181,8 +188,18 @@ export function loginSession({ image, volume, model, prompt, timeout, fixture })
     prompt,
     timeout,
     fixture,
-    execute: (command) =>
-      run(image, ['bash', '-s'], { volume, input: command, timeout: 90000, flags }),
+    execute: (command, shellId) =>
+      run(image, ['bash', '-s'], {
+        volume,
+        input: command,
+        timeout: 90000,
+        flags: [
+          ...flags,
+          ...(volume ? ['-e', 'BASH_ENV=/opt/steps.bash'] : []),
+          '-e',
+          'RP_TRIAL_SHELL_ID=' + shellId,
+        ],
+      }),
   });
 }
 export function codexArgs(model, autonomous) {
@@ -289,6 +306,7 @@ export async function invoke({ runner, volume, role, model, prompt, out }) {
     path.join(out, 'tools' + suffix + '.jsonl'),
     role,
     meta,
+    r.observations,
   );
   fs.writeFileSync(
     path.join(out, 'invocation' + suffix + '.json'),

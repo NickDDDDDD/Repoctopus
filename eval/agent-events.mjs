@@ -1,12 +1,8 @@
-// Project events onto a small diagnostic schema. Never persist command bodies, prompts or raw output.
+import { projectCommand, explain, streamInfo } from './shell-diagnostics.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const label = (s) => (typeof s === 'string' && /^[\w.-]{1,80}$/.test(s) ? s : 'unknown');
-const operation =
-  /\b(?:repoctopus(?:\.js)?['"]?\s+(?:run|project|skill)\s+(?:start|next|locate|decide|status|archive|resume|review|get|preview)|git(?:\.exe)?(?:\s+-C\s+\S+)?\s+(?:add|commit|push|diff|log|show|branch|status|rev-parse|switch|ls-files)|spawnSync|execFileSync|execFile|node|openspec|Get-Content|Set-Content|Get-FileHash|Test-Path|apply_patch|rg|cat)\b/gi;
-const failureCodes =
-  /\b(?:EPERM|EACCES|ENOENT|ENOTFOUND|ETIMEDOUT|EPIPE|ECONNREFUSED|SyntaxError|TypeError|CommandNotFoundException)\b/i;
 const paths = /(?:^|[\\/\s'"])([\w.-]+)[\\/]SKILL\.md\b/gi;
 
 function describe(item) {
@@ -19,14 +15,8 @@ function describe(item) {
       /\b(?:web-front|backend|workspace|settings\.json|proposal\.md|tasks\.md|spec\.md|design\.md|SKILL\.md)\b/gi,
     );
     if (targets) record.targets = [...new Set(targets.map((t) => t.toLowerCase()))];
-    record.operations = [...command.matchAll(operation)].slice(0, 24).map((m) =>
-      m[0]
-        .replace(/repoctopus\.js/i, 'repoctopus')
-        .replace(/\s+-C\s+\S+\s+/i, ' ')
-        .replace(/['"]/g, ''),
-    );
-    if (/\bnpm(?:\.cmd)?\b[^\r\n;&|]*?\brun\s+verify\b/i.test(command))
-      record.operations.push('npm run verify');
+    record.command = projectCommand(command);
+    record.traceSource = 'request-only';
     if (/\b(?:Get-Content|cat|type|readFileSync|readFile|more|ReadAllText)\b/i.test(command)) {
       record.skillReadCandidates = [...command.matchAll(paths)].map((m) => label(m[1]));
     }
@@ -55,7 +45,7 @@ function describe(item) {
   return record;
 }
 
-export function recordAgentEvents(stdout, file, role, invocation = {}) {
+export function recordAgentEvents(stdout, file, role, invocation = {}, observations = new Map()) {
   const calls = new Map();
   const diagnostics = [];
   let usage = null,
@@ -74,11 +64,13 @@ export function recordAgentEvents(stdout, file, role, invocation = {}) {
     if (event?.type === 'turn.completed') usage = event.usage;
     if (event?.type === 'thread.started') thread = event.thread_id;
     const item = event?.item;
+    let observation;
     if (item?.type === 'mcp_tool_call' && item.server === 'trial' && item.tool === 'shell') {
       item.command = item.arguments?.command;
       const output = item.result?.content?.[0]?.text ?? '';
-      const prefix = /^exit=(-?\d+)\n/.exec(output);
+      const prefix = /^exit=(-?\d+)\n(?:eval-shell=([\w-]+)\n)?/.exec(output);
       if (prefix) {
+        observation = observations.get(prefix[2]);
         item.exit_code = Number(prefix[1]);
         item.aggregated_output = output.slice(prefix[0].length);
       }
@@ -87,7 +79,7 @@ export function recordAgentEvents(stdout, file, role, invocation = {}) {
       const message = String(item?.message ?? event?.error?.message ?? event?.message ?? '');
       diagnostics.push({
         source: label(event.type),
-        code: message.match(failureCodes)?.[0] ?? 'unknown',
+        code: streamInfo(message)?.code ?? 'unknown',
       });
       continue;
     }
@@ -125,6 +117,17 @@ export function recordAgentEvents(stdout, file, role, invocation = {}) {
       !!item.error;
     row.status = !complete ? 'incomplete' : failed ? 'failed' : 'completed';
     row.exitCode = code;
+    if (observation) {
+      Object.assign(row, observation, {
+        traceSource: 'bash',
+        operations: observation.steps.map((s) => s.command),
+      });
+      delete row.targets;
+      delete row.skillReadCandidates;
+      const candidates = observation.steps.flatMap((s) => s.skillReadCandidates ?? []);
+      if (candidates.length) row.skillReadCandidates = candidates;
+    } else if (complete && typeof item.aggregated_output === 'string')
+      row.combined = streamInfo(item.aggregated_output);
     if (Number.isFinite(item.duration_ms) && item.duration_ms >= 0) {
       row.durationMs = item.duration_ms;
       row.timeSource = 'agent';
@@ -132,14 +135,17 @@ export function recordAgentEvents(stdout, file, role, invocation = {}) {
     if (
       complete &&
       code === 0 &&
-      row.operations?.includes('npm run verify') &&
+      (observation
+        ? row.steps.some(
+            (s) => s.exitCode === 0 && /^npm (?:--prefix \S+ )?run verify\b/.test(s.command),
+          )
+        : /\bnpm(?:\.cmd)?\b[^\r\n;&|]*?\brun\s+verify\b/i.test(item.command ?? '')) &&
       /(?:^|\n)team-verify: web-front=20 backend=20\r?(?:\n|$)/.test(item.aggregated_output ?? '')
     )
       row.teamVerifyPassed = true;
     if (failed && complete) {
-      const output = String(item.aggregated_output ?? item.error?.message ?? '');
-      row.error = output.match(failureCodes)?.[0] ?? 'unknown';
-      if (/spawnSync git EPERM/i.test(output)) row.error = 'spawnSync git EPERM';
+      if (!row.combined && item.error?.message) row.combined = streamInfo(item.error.message);
+      explain(row);
     }
     calls.set(id, row);
   }
@@ -165,8 +171,21 @@ export function recordSkillEvents(file, tools, invocationId, records = [], provi
       rows.push({ ...link, kind: 'read-candidate', skill });
     if (tool.invokedSkill) rows.push({ ...link, kind: 'invocation', skill: tool.invokedSkill });
   }
-  records.forEach((record, index) =>
-    rows.push({ ...record, kind: 'runtime', invocationId, sequence: index + 1 }),
-  );
+  const links = new Map(tools.filter((t) => t.shellId).map((t) => [t.shellId, t]));
+  const cli = [];
+  records.forEach((record, index) => {
+    const tool = links.get(record.shellId);
+    const link = tool ? { toolId: tool.id, toolSequence: tool.sequence } : {};
+    const { command, request, exitCode, phase } = record;
+    cli.push({ ...link, command, request, phase, exitCode });
+    rows.push({
+      ...record,
+      kind: 'runtime',
+      invocationId,
+      sequence: index + 1,
+      ...link,
+    });
+  });
   fs.writeFileSync(file, rows.map((row) => JSON.stringify(row) + '\n').join(''));
+  return cli;
 }

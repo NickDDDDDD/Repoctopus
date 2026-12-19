@@ -18,6 +18,23 @@ if (process.env.RP_EVAL_TRACE && path.basename(process.argv[1] || '') === 'repoc
     if (name === 'telemetry-cursor.json') count.cursorWrites++;
   };
 
+  watchChildren(recorder, count);
+  process.on('exit', () =>
+    fs.appendFileSync(
+      process.env.RP_EVAL_TRACE,
+      JSON.stringify({
+        command: process.argv[3],
+        operations: recorder.operations.map((x) => ({ ...x, ms: Math.round(x.ms) })),
+        ...count,
+        processMs: Math.round(performance.now()),
+        ...timer.read(),
+      }) + '\n',
+    ),
+  );
+}
+
+module.exports = { watchChildren };
+function watchChildren(recorder, count) {
   function observe(file, args) {
     const name = path
       .basename(file)
@@ -54,16 +71,4 @@ if (process.env.RP_EVAL_TRACE && path.basename(process.argv[1] || '') === 'repoc
     }
   };
   require('node:module').syncBuiltinESMExports();
-  process.on('exit', () =>
-    fs.appendFileSync(
-      process.env.RP_EVAL_TRACE,
-      JSON.stringify({
-        command: process.argv[3],
-        operations: recorder.operations.map((x) => ({ ...x, ms: Math.round(x.ms) })),
-        ...count,
-        processMs: Math.round(performance.now()),
-        ...timer.read(),
-      }) + '\n',
-    ),
-  );
 }

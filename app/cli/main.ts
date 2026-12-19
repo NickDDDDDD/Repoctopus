@@ -1222,7 +1222,7 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         command: 'run start',
         runId: result.value.state.runId,
         result: {
-          ...taskView(result.value),
+          ...taskView(result.value, hostStep(result.value, false, !!specification)),
           ...(auto ? { isolation: isolation?.result, specification } : {}),
         },
         diagnostics: [
@@ -1404,7 +1404,9 @@ async function advanceTaskCommand(
       ? sessionRunner()
       : undefined;
   const inherited =
-    session && stringFlag(parsed, 'runner') === session.runner ? session.capabilities : undefined;
+    session && stringFlag(parsed, 'runner', { fallback: session.runner }) === session.runner
+      ? session
+      : undefined;
   if (
     (parsed.flags.has('host-capabilities') || inherited) &&
     result.value.changeLifecycle?.protocol === 'tasks-v1' &&
@@ -1538,18 +1540,20 @@ async function claimWork(
   workspace: string,
   runId: string,
   attempt: number,
-  inherited?: string[],
+  inherited?: ReturnType<typeof sessionRunner>,
 ): Promise<CliEnvelope<unknown>> {
   const adapter = 'manual';
   const hostCapabilities =
     stringFlag(parsed, 'host-capabilities')
       ?.split(',')
       .map((capability) => capability.trim())
-      .filter(Boolean) ?? inherited;
+      .filter(Boolean) ?? inherited?.capabilities;
   const referenceHost = skillReferenceHost(parsed);
-  const runnerId = referenceHost
-    ? stringFlag(parsed, 'runner', { required: true })!
-    : stringFlag(parsed, 'runner', { fallback: `cli:${process.pid}` })!;
+  const runnerId =
+    inherited?.runner ??
+    (referenceHost
+      ? stringFlag(parsed, 'runner', { required: true })!
+      : stringFlag(parsed, 'runner', { fallback: `cli:${process.pid}` })!);
   const result = await router.execute<unknown, ExternalWorkClaimResult>('run.work.claim', {
     runId,
     adapter,

@@ -14,7 +14,14 @@ COPY candidate.tgz .
 RUN --mount=type=cache,target=/root/.npm npm install --ignore-scripts --no-audit --no-fund --omit=dev --fetch-retries=2 ./candidate.tgz
 
 FROM runtime AS skill
+USER root
+RUN apk add --no-cache python3 jq
 COPY --from=candidate /opt/node_modules /opt/node_modules
+# Login shells reset PATH from /etc/profile. Publish only these two installed bins.
+RUN ln -s /opt/node_modules/.bin/repoctopus /usr/local/bin/repoctopus \
+ && ln -s /opt/node_modules/.bin/openspec /usr/local/bin/openspec
+USER node
+COPY steps.bash /opt/
 COPY eval/ /opt/eval/
 COPY .agents/ /opt/.agents/
 ENV XDG_DATA_HOME=/trial/.state/data XDG_CONFIG_HOME=/trial/.state/config

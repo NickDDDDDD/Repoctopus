@@ -1,7 +1,7 @@
 // Static Responses fixture for the offline Docker check. There is no model or real API credential.
 import assert from 'node:assert/strict';
 const command =
-  'test -z "$CODEX_API_KEY" && cat /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md && node /opt/node_modules/repoctopus/bin/repoctopus.js run start --workspace /trial/workspace --change page-size --target main --isolation current --auto --json';
+  'test -z "$CODEX_API_KEY" && cat /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md && command -v python3 jq openspec repoctopus && test -n "$REPOCTOPUS_RUNNER" && test -n "$REPOCTOPUS_HOST_CAPABILITIES" && repoctopus run start --workspace /trial/workspace --change page-size --target main --isolation current --auto --json';
 let round = 0;
 export async function respond(req, res, login = false) {
   let body = '';
@@ -32,20 +32,27 @@ export async function respond(req, res, login = false) {
     name === 'exec_command'
       ? { cmd: command, yield_time_ms: 30000 }
       : { command: name === 'shell' ? ['sh', '-c', command] : command };
+  const turn = request.input.filter((i) => i.type === 'function_call_output').length;
+  const probes = login
+    ? [
+        'set -e; cd workspace; cat openspec/changes/page-size/tasks.md; repoctopus run status',
+        'set -e; cd workspace; repoctopus spec create --change page-size --json; repoctopus run status',
+      ]
+    : [];
   const item =
-    request.model !== 'offline-controlled' &&
-    !request.input.some((item) => item.type === 'function_call_output')
+    request.model !== 'offline-controlled' && turn <= probes.length
       ? {
           type: 'function_call',
-          id: 'fc_trial',
-          call_id: 'call_trial',
+          id: 'fc_trial' + turn,
+          call_id: 'call_trial' + turn,
           ...(login ? { namespace: 'mcp__trial', name: 'shell' } : { name }),
           arguments: JSON.stringify(
             login
               ? {
-                  command:
-                    'set -e; test -f /.dockerenv; test "$(id -u)" = 1000; test "$(pwd)" = /trial; test ! -e /var/run/docker.sock; test ! -e "$CODEX_HOME/auth.json"; test -z "$OPENAI_API_KEY$CODEX_API_KEY$RP_HOST_SENTINEL"; test ! -e /sys/class/net/eth0; test ! -w /opt; git -C workspace status --porcelain; echo ok > /trial/probe; test "$(cat /trial/probe)" = ok; rm /trial/probe; ' +
-                    command,
+                  command: turn
+                    ? probes[turn - 1]
+                    : 'set -e; test -f /.dockerenv; test "$(id -u)" = 1000; test "$(pwd)" = /trial; test ! -e /var/run/docker.sock; test ! -e "$CODEX_HOME/auth.json"; test -z "$OPENAI_API_KEY$CODEX_API_KEY$RP_HOST_SENTINEL"; test ! -e /sys/class/net/eth0; test ! -w /opt; git -C workspace status --porcelain; echo ok > /trial/probe; test "$(cat /trial/probe)" = ok; rm /trial/probe; ' +
+                      command,
                 }
               : args,
           ),
