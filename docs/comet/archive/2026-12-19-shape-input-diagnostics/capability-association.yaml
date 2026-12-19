@@ -1,0 +1,13 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: workflow-eval
+current_spec: docs/comet/specs/workflow-eval/spec.md
+current_hash: 613ee85cb11c0ad8e425dcd23f703434e1bbe825d9480dc82870f77376105d25
+confidence: high
+query: 使用 comet native 修复 Shape 提交摩擦和 Eval 错误诊断缺失，修复后重新跑一次团队自主 Agent 真实测试，暂不发布。
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/workflow-eval/spec.md
+    kind: native-spec

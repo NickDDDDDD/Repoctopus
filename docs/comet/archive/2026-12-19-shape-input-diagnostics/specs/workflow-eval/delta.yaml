@@ -1,0 +1,11 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: shape-input-diagnostics
+    operation: add
+    title: Shape 空范围和结构化诊断
+    body: |
+      Shape 明确列出可写仓库和非空路径格式，显式空路径列表按只读处理，保留授权、非法路径、额外字段和过期绑定保护。
+      Eval 在 CLI 与工具记录中保留脱敏错误码、字段路径和可操作原因，覆盖 stderr、重定向和未知错误，不持久化原始输出或用户值。
+      工具退出与 CLI 退出分开记录，未匹配错误只报告能验证的信息。相同输出长度不能证明历史原因。
