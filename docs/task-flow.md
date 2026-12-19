@@ -79,7 +79,7 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --runn
 
 ## 3. Verify 逐项验收
 
-Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔的 `REPOCTOPUS_HOST_CAPABILITIES`。此时直接使用返回的 argv 即可。普通候选用 --auto 提交时，省略 --runner 也会复用当前宿主声明的身份。显式指定其他 Runner 时必须单独声明其能力才能同步领取。两者只在当前进程环境匹配时生效，不把权限保存到 Run。显式参数优先，独立复核保持分离。
+Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔的 `REPOCTOPUS_HOST_CAPABILITIES`。此时直接使用返回的 argv 即可。普通候选和 Verify 结果用 `--auto` 提交时，都可以省略 `--runner`，复用当前宿主声明的身份。提交结果时仍校验领取人和动作，不能换一个会话代交。缺少任一环境变量、未指定 `--auto` 或需要独立复核时，提交结果必须显式传入原复核者的 `--runner`。显式指定其他 Runner 时必须单独声明其能力才能同步领取。两者只在当前进程环境匹配时生效，不把权限保存到 Run。显式参数优先，独立复核保持分离。
 
 上一步同时领取 Verify。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
 

@@ -620,7 +620,42 @@ it('keeps details read-only and corrects invalid fields on the original command 
       'run.status',
       'run.work.content',
     ]);
+
+    // Stop at validation to inspect the identity sent to the real authority boundary.
+    const resultArgs = [...next, '--task-result', input];
+    vi.stubEnv('REPOCTOPUS_RUNNER', 'session-host');
+    vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', 'repository.read,process.execute');
+    const expectMissing = async (args: string[]) => {
+      executeCommand.mockClear();
+      expect(await main(args)).toBe(1);
+      expect(last(false)).toMatchObject({
+        diagnostics: [{ message: 'Missing required option: --runner' }],
+      });
+      expect(executeCommand.mock.calls.some(([name]) => name === 'run.work.content')).toBe(false);
+    };
+    await expectMissing([...resultArgs, '--auto']); // Independent review requires explicit identity.
+    active.changeLifecycle!.scope!.requireIndependentReview = false;
+    await expectMissing(resultArgs);
+    await expectMissing([...next, '--details']);
+    for (const runner of [undefined, 'other-host']) {
+      executeCommand.mockClear();
+      const args = [...resultArgs, '--auto', ...(runner ? ['--runner', runner] : [])];
+      expect(await main(args)).toBe(1);
+      expect(last(false)).toMatchObject({
+        result: { status: 'needs-correction', hostStep: { argv: ['repoctopus', ...args] } },
+      });
+      expect(executeCommand.mock.calls.at(-1)).toMatchObject([
+        'run.work.content',
+        { executor: { runnerId: runner ?? 'session-host' } },
+      ]);
+    }
+    vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', '');
+    await expectMissing([...resultArgs, '--auto']);
+    vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', 'repository.read');
+    vi.stubEnv('REPOCTOPUS_RUNNER', ' ');
+    await expectMissing([...resultArgs, '--auto']);
   } finally {
+    vi.unstubAllEnvs();
     stdout.mockRestore();
     stderr.mockRestore();
     process.argv = saved;

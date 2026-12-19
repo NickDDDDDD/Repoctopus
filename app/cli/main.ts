@@ -197,7 +197,7 @@ function renderCliHelp(command: string): string {
   if (command === 'run recover')
     return 'Usage: repoctopus run recover --run <id> --to verify|archive|end [--confirm <preview-digest> --reason <text>] [--json]';
   if (command === 'run next')
-    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file> | --runner <id> --task-result <file>] [--runner <id> --host-capabilities <list>] [--auto] [--json]\nUse run next --run <id> --details [--runner <id>] --json to inspect the current inputSchema without advancing. Fill result.hostStep.resultTemplate as UTF-8 JSON. --auto settles pending tasks-v1 results until new input, review or local Archive is needed.';
+    return 'Usage: repoctopus run next --run <id> [--shape-file <file> | --candidate-file <file> | [--runner <id>] --task-result <file>] [--runner <id> --host-capabilities <list>] [--auto] [--json]\nUse run next --run <id> --details [--runner <id>] --json to inspect the current inputSchema without advancing. Fill result.hostStep.resultTemplate as UTF-8 JSON. With --auto a configured host session can supply the runner for candidate and result submission outside independent review. --auto settles pending tasks-v1 results until new input, review or local Archive is needed.';
   if (command === 'project refresh-guides')
     return 'Usage: repoctopus project refresh-guides [--workspace <directory>] [--preview] [--json]\nPreview managed README, AGENTS and Workspace guide updates without writing. Omit --preview to prepare a project review request when changes are needed.';
   if (command === 'worktree prepare')
@@ -356,7 +356,8 @@ function preflightCli(parsed: ParsedArguments): void {
     command === 'run next' &&
     (parsed.flags.has('host-capabilities') || parsed.flags.has('task-result'))
   ) {
-    stringFlag(parsed, 'runner', { required: true });
+    if (parsed.flags.has('host-capabilities') || !submissionSession(parsed))
+      stringFlag(parsed, 'runner', { required: true });
     if (parsed.flags.has('host-capabilities')) {
       if (parsed.flags.has('shape-file') || !booleanFlag(parsed, 'auto'))
         throw new Error('Use --host-capabilities with run next --auto for an available task');
@@ -1342,6 +1343,26 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   }
 }
 
+// Preflight can check the host declaration only. Recheck the actual Run before use.
+// Never infer identity from the persisted claimant or transfer capabilities to another runner.
+function submissionSession(parsed: ParsedArguments, view?: RunStatusView) {
+  if (!booleanFlag(parsed, 'auto')) return undefined;
+  if (
+    view &&
+    (view.changeLifecycle?.protocol !== 'tasks-v1' ||
+      !view.changeLifecycle.scope ||
+      view.changeLifecycle.scope.requireIndependentReview)
+  )
+    return undefined;
+  const session = sessionRunner();
+  if (
+    parsed.flags.has('runner') &&
+    stringFlag(parsed, 'runner', { required: true }) !== session?.runner
+  )
+    return undefined;
+  return session;
+}
+
 async function advanceTaskCommand(
   router: CommandRouter,
   parsed: ParsedArguments,
@@ -1354,17 +1375,18 @@ async function advanceTaskCommand(
   const auto = booleanFlag(parsed, 'auto');
   const taskFile = stringFlag(parsed, 'task-result');
   const details = booleanFlag(parsed, 'details');
-  const executor = () => ({
+  const executor = (runnerId = stringFlag(parsed, 'runner', { required: true })!) => ({
     actorId: userInfo().username,
-    runnerId: stringFlag(parsed, 'runner', { required: true })!,
+    runnerId,
     source: 'cli' as const,
     authenticated: true,
   });
   if (taskFile) {
+    const view = await readRun(router, runId);
     const outcome = await taskOutcome(
       router,
-      await readRun(router, runId),
-      executor(),
+      view,
+      executor(submissionSession(parsed, view)?.runner),
       await readJsonFile(taskFile),
     );
     return submitWork(router, outcome, auto, 'run next', taskFile);
@@ -1399,14 +1421,7 @@ async function advanceTaskCommand(
   }
   if (auto) result = await advanceTasks(router, result);
   let step = hostStep(result.value, details);
-  const session =
-    candidate && auto && !result.value.changeLifecycle?.scope?.requireIndependentReview
-      ? sessionRunner()
-      : undefined;
-  const inherited =
-    session && stringFlag(parsed, 'runner', { fallback: session.runner }) === session.runner
-      ? session
-      : undefined;
+  const inherited = candidate ? submissionSession(parsed, result.value) : undefined;
   if (
     (parsed.flags.has('host-capabilities') || inherited) &&
     result.value.changeLifecycle?.protocol === 'tasks-v1' &&
