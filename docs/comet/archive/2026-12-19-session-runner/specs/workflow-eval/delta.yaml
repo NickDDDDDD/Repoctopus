@@ -1,0 +1,11 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: verify-session-runner
+    operation: add
+    title: 会话 Runner 一致性
+    body: |
+      普通 tasks-v1 的 --auto 候选与 Verify 结果提交共享当前宿主的 Runner 和能力声明，未传 --runner 时使用该身份，显式身份优先。
+      独立复核、未声明完整会话、其他 Runner 和旧动作不获得额外权限。保留现有执行权、任务绑定及只读详情检查。
+      测试应区分是否显式传参和是否通过验收，不能把显式传参的成功当成继承的证据。
