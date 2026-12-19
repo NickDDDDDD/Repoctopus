@@ -1,0 +1,14 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: single-runtime
+current_spec: docs/comet/specs/single-runtime/spec.md
+current_hash: d5b03f5e386f5dd2e673abc76df5a46bede26cbd88979eed46c2708dce64428d
+confidence: high
+query: 修复 Build 写入范围与 OpenSpec 文档进度冲突，对照 Comet Native 0.6.0 审视强校验。通过 Docker Eval
+  复测普通和团队自主 Agent，保留真实失败，不发布 1.4.0。
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/single-runtime/spec.md
+    kind: native-spec
