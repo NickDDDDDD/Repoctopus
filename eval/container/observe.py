@@ -31,7 +31,7 @@ class Git(socketserver.StreamRequestHandler):
                 while args[:1] == ["-C"] and len(args) > 1:
                     row["directory"] = args[1] if re.fullmatch(r"(?:/trial/|\.\./|\./)?(?:workspace|web-front|backend)|\.", args[1]) else None
                     args = args[2:]
-                if args and args[0] in {"status", "show", "rev-parse", "commit", "add", "diff", "log", "push", "ls-files", "branch", "config", "switch"}:
+                if args and args[0] in {"status", "show", "rev-parse", "commit", "add", "diff", "log", "push", "ls-files", "branch", "config", "switch", "remote", "fetch", "merge-base", "checkout"}:
                     row["operation"] = args[0]
             elif kind == "def_param" and event.get("param") == "RP_TRIAL_STEP":
                 row["step"] = event.get("value")

@@ -149,7 +149,20 @@ await withTrial(async (volume) => {
     const probe = events.tools[8];
     assert(probe.operations.some((op) => op.includes('repoctopus.yaml')));
     const nested = probe.processes.filter((p) => p.tool === 'git');
-    assert.deepEqual(nested.map((p) => p.exitCode).sort(), [0, 0, 128]);
+    assert.deepEqual(nested.map((p) => p.exitCode).sort(), [0, 0, 128, 128]);
+    const errors = summarizeShell([probe]).failures.filter((f) => f.interpreter);
+    assert.deepEqual(
+      errors.map((f) => f.error),
+      ['Error', 'CalledProcessError', 'TypeError'],
+    );
+    assert.match(errors[0].command, /^node verify\.cjs/);
+    assert.deepEqual(errors[1].interpreter, {
+      exception: 'CalledProcessError',
+      child: 'git',
+      childExit: 128,
+      line: 1,
+    });
+    assert(!JSON.stringify(probe).includes('private-diagnostic'));
     assert.equal(nested.find((p) => p.error === 'ENOENT')?.requested, '/trial/workspace/backend');
     assert(probe.processes.some((p) => p.tool === 'openspec' && p.operation === 'list'));
     assert(probe.processes.some((p) => p.tool === 'python' && p.file === 'repoctopus.yaml'));

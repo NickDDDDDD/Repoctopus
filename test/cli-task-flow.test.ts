@@ -256,6 +256,11 @@ it('lists missing fields together and uses one Shape and never implies passing c
   const ready = hostStep(view('shape'), false, true);
   expect(ready).not.toHaveProperty('createSpecArgv');
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.repositories'));
+  expect(ready).toHaveProperty('instruction', expect.stringContaining('one read pass'));
+  expect(hostStep(view('build'))).toHaveProperty(
+    'instruction',
+    expect.stringContaining('rev-parse'),
+  );
   expect(hostStep(view('build'))).toHaveProperty(
     'instruction',
     expect.stringContaining('avoid repeat Git'),
@@ -722,9 +727,13 @@ it('reports the approval baseline after an incidental advance', () => {
   });
   expect(taskView(runtime)).not.toHaveProperty('detailsArgv');
   expect(hostStep(runtime)).toHaveProperty('instruction', expect.stringContaining('No run status'));
+  expect(hostStep(runtime)).toHaveProperty(
+    'instruction',
+    expect.stringContaining('skip Git and remote probes'),
+  );
   expect(hostStep(runtime)).toMatchObject({
     kind: 'done',
 
-    gitDelivery: { repositories: [{ base: 'approved' }] },
+    gitDelivery: { default: 'keep', repositories: [{ base: 'approved' }] },
   });
 });

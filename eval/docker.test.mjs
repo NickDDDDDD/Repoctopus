@@ -16,6 +16,44 @@ import { runArgs, codexArgs } from './docker.mjs';
 import { launch } from './collector.mjs';
 import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
 
+test('interpreter failures keep bounded metadata, never source or private exception details', () => {
+  const read = (item, exit = 1) => {
+    const frame = (status, cmd) => '\x1ex\t' + status + '\t1\t' + status + '\t' + cmd + '\x1f';
+    const stderr =
+      frame(0, 'python3 secret.py') +
+      frame(exit, 'true') +
+      '\x1ex\tprocesses\t' +
+      JSON.stringify([{ step: 1, tool: 'python', ...item }]) +
+      '\x1f';
+    return splitShell({ stderr }, 'x').observation;
+  };
+  const details = {
+    exception: 'CalledProcessError',
+    line: 7,
+    child: 'git',
+    childExit: 128,
+    message: 'secret',
+  };
+  const evidence = read(details);
+  const failure = summarizeShell([{ ...evidence, traceSource: 'bash', sequence: 3 }]).failures[0];
+  assert.equal(failure.error, 'CalledProcessError');
+  assert.deepEqual(failure.interpreter, {
+    exception: 'CalledProcessError',
+    line: 7,
+    child: 'git',
+    childExit: 128,
+  });
+  assert(!JSON.stringify(evidence).includes('secret'));
+  assert(
+    !JSON.stringify(
+      read({ ...details, exception: 'PrivateError', child: 'private', line: 'private' }),
+    ).includes('private'),
+  );
+  assert(!read(details, 0).steps[0].interpreter);
+  assert(!read({ ...details, step: 99 }).steps[0].interpreter);
+  assert(!read({ ...details, tool: 'node' }).steps[0].interpreter);
+});
+
 test('loop headers carry no exit status and git targets use observed arguments only', () => {
   const frame = (status, command) =>
     '\x1ex\t' + status + '\t5\t' + status + '\t@cwd\t/trial/workspace\t' + command + '\x1f';

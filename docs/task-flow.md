@@ -45,6 +45,8 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 
 ## 2. Build 交回提交和检查
 
+提交候选时复用提交输出和已有分支信息。Runtime 会将完整提交号提供给 Verify，无须为填写候选再逐仓运行 `git rev-parse` 或 `git diff`。按实际验收需要核对内容。
+
 安全的当前分支可以保留无关草稿。受保护分支、链接工作树、其他活跃变更和显式隔离请求仍按隔离选项处理。只暂存本次授权的文件。验收会检查候选提交、写入范围以及可能被归档覆盖的文件。
 
 获批后按 `result.changeLifecycle.tasks` 及写入范围实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
@@ -79,6 +81,8 @@ repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --auto
 
 ## 3. Verify 逐项验收
 
+由团队 Skill 定义适用的检查。项目可以使用 `pytest`、`go test ./...` 或人工审阅，Runtime 不要求安装 npm 或存在 `verify` 脚本。对照当前提交说明检查覆盖的条件、实际结果和限制。
+
 Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔的 `REPOCTOPUS_HOST_CAPABILITIES`。此时直接使用返回的 `hostStep.argv`，不要从 `detailsArgv` 复制身份参数。普通候选和 Verify 结果用 `--auto` 提交时，都可以省略 `--runner`，复用当前宿主声明的身份。提交结果时仍校验领取人和动作，不能换一个会话代交。缺少任一环境变量、未指定 `--auto` 或需要独立复核时，提交结果必须显式传入原复核者的 `--runner`。显式指定其他 Runner 时必须单独声明其能力才能同步领取。两者只在当前进程环境匹配时生效，不把权限保存到 Run。显式参数优先，独立复核保持分离。
 
 普通场景在上述会话中同时领取 Verify。未配置会话时，可以单独按 claim 的 argv 领取，也可以在提交候选时显式提供 `--runner` 和 `--host-capabilities`。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
@@ -99,7 +103,7 @@ Verifier 根据批准的验收标准审查当前候选，逐项解释结论。�
 repoctopus.cmd run archive --run $run --agent-host codex --json
 ```
 
-Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认保留工作区。仅按另行授权执行 Git 交付，核对结果后按仓报告。发布失败时单独恢复 Git 操作。详见[交付与恢复](delivery.md)。
+Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认报告归档结果后结束。“可以推送”仅表示授权。没有交付要求时，跳过额外 Git 和远端探测。明确要求交付时只在授权范围内执行，核对结果后按仓报告。缺少目标或交付失败时单独处理，保留已完成的本地归档。详见[交付与恢复](delivery.md)。
 
 ## 团队开发中的远端更新
 

@@ -201,10 +201,13 @@ export function explain(row) {
   const source = [step?.stderr, row.stderr, row.stdout, row.combined].find(
     (info) => info?.code && info.code !== 'team-verify',
   );
-  row.error = source?.code ?? (row.exitCode === 127 ? 'command-not-found' : 'unknown');
+  row.error =
+    step?.interpreter?.exception ??
+    source?.code ??
+    (row.exitCode === 127 ? 'command-not-found' : 'unknown');
   row.errorSummary = [
     step?.command ?? (row.steps ? 'shell' : row.command),
-    source?.excerpt,
+    step?.interpreter?.exception ?? source?.excerpt,
     'exit=' + (row.exitCode ?? 'unknown'),
   ]
     .filter(Boolean)
@@ -316,7 +319,8 @@ export function summarizeShell(tools) {
           cwd: step.cwd,
           target: step.target,
           exitCode: step.exitCode,
-          error: step.stderr?.code ?? 'unknown',
+          error: step.interpreter?.exception ?? step.stderr?.code ?? 'unknown',
+          ...(step.interpreter ? { interpreter: step.interpreter } : {}),
         };
         failures.push(failure);
         if (key) pending.set(key, [...(prior ?? []), failure]);
@@ -337,6 +341,26 @@ export function summarizeShell(tools) {
   };
 }
 
+// Project only bounded facts even if a trial forges a sidecar record.
+function interpreterError(row) {
+  if (!['node', 'python'].includes(row.tool) || typeof row.exception !== 'string') return;
+  const exception =
+    /^(?:AssertionError|CalledProcessError|FileNotFoundError|PermissionError|KeyError|ValueError|TypeError|IndexError|SyntaxError|NameError|TimeoutExpired|ModuleNotFoundError|JSONDecodeError|RuntimeError|AttributeError|OSError|RangeError|ReferenceError|Error)$/.test(
+      row.exception,
+    )
+      ? row.exception
+      : 'other';
+  const info = { exception };
+  if (Number.isSafeInteger(row.line) && row.line > 0 && row.line <= 1000000) info.line = row.line;
+  if (exception === 'CalledProcessError') {
+    if (['git', 'npm', 'node', 'repoctopus', 'openspec', 'python3'].includes(row.child))
+      info.child = row.child;
+    if (Number.isInteger(row.childExit) && row.childExit >= -255 && row.childExit <= 255)
+      info.childExit = row.childExit;
+  }
+  return info;
+}
+
 // Project the sidecar's records again before they reach reports. Never trust fixture output.
 function processEvents(rows, steps) {
   return rows.slice(0, 128).flatMap((row) => {
@@ -344,7 +368,7 @@ function processEvents(rows, steps) {
     const n = Number(row.step);
     const parent = Number.isInteger(n) && n > 0 ? steps[n - 1] : null;
     const operation =
-      /^(?:status|show|rev-parse|commit|add|diff|log|push|ls-files|branch|config|switch|verify-fixture|open-attempt|validate|list|instructions|archive|new)$/.test(
+      /^(?:status|show|rev-parse|commit|add|diff|log|push|ls-files|branch|config|switch|remote|fetch|merge-base|checkout|verify-fixture|open-attempt|validate|list|instructions|archive|new)$/.test(
         row.operation,
       )
         ? row.operation
@@ -363,6 +387,11 @@ function processEvents(rows, steps) {
       exitCode,
       source: direct ? 'outer' : 'child',
     };
+    const interpreter = interpreterError(row);
+    if (interpreter) {
+      entry.interpreter = interpreter;
+      if (direct && parent.exitCode) parent.interpreter = interpreter;
+    }
     if (row.tool === 'git') {
       entry.target = publicPath(row.target);
       if (typeof row.directory === 'string' && (parent?.cwd || row.directory.startsWith('/')))

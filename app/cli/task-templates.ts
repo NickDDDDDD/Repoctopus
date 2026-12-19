@@ -26,7 +26,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
   return {
     instruction:
       (ready
-        ? 'The Change is ready. Use result.specification and result.repositories (paths relative to Workspace, branches at start). Read missing context together, then write the four documents. Skip spec create, list and repeat branch discovery. '
+        ? 'The Change is ready. Use result.specification and result.repositories (paths relative to Workspace, branches at start). Use one read pass for missing project rules and affected files, then write the four documents. Skip spec create, list and repeat branch discovery. '
         : 'Use existing OpenSpec documents or create the Change only if missing. ') +
       'Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Omit read-only repositories and the Workspace for planning or task checkboxes alone. Only list authorized writes in writeScopes, e.g. [{"repositoryId":"<id from repositoryIds>","paths":["<relative file>"]}]. Use [] for no writes. Keep constraints as an array of strings.',
     ...(!ready && {
@@ -62,7 +62,7 @@ export function candidateTemplate(view: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime reads HEADs and binds IDs. Use commit output and the approved scopes to avoid repeat Git probes.' +
+      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Use commit output and approved scopes to avoid repeat Git probes. Skip rev-parse and diff for handoff metadata alone.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : sessionRunner(view)

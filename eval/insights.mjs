@@ -225,7 +225,16 @@ export function autonomous(run, tools, cli, inv) {
   for (const f of measured?.failures ?? [])
     add(
       'inconclusive',
-      'Shell ' + f.sequence + ' / ' + f.step + ' / ' + f.error,
+      [
+        'Shell ' + f.sequence,
+        f.step,
+        f.error,
+        f.interpreter?.line && 'line ' + f.interpreter.line,
+        f.interpreter?.childExit != null &&
+          (f.interpreter.child ?? 'child') + ' exit=' + f.interpreter.childExit,
+      ]
+        .filter(Boolean)
+        .join(' / '),
       f.recoveredBy
         ? '保留该恢复路径作为回归题。'
         : archivedAt && f.sequence > archivedAt

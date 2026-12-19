@@ -117,10 +117,14 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 npm.cmd run eval:skill -- $new "$lab/skill-team" gpt-6-astra --team
 ```
 
+这里的 `npm run verify` 是本题约定，验证该样本的具体行为。它无法单独证明模型读过 Skill。评估其他团队的 Skill 时，应按要求设计独立判据，例如验证特定测试结果、核对提交内容或审查结论。没有相应观测时应保留未验证状态。产品运行不依赖这些判据。
+
 团队场景将仓库实际的 `.agents/skills/repoctopus-team-verify/SKILL.md` 和一个分页验收 Skill 绑定到 Verify。内置审核规则排在前面。评估器核对以下行为。
 
 1. 模型调用工作区的 `npm run verify`，退出码为零，并输出两仓分页值的通过记录。这里运行的是临时项目的精简验证脚本，仅覆盖团队 Skill 中与本题相关的要求。
 2. 被 Runtime 接受的 Verify 摘要包含两仓对应的完整提交号。Eval 读取两仓实际 HEAD 复核，拒绝遗漏、互换、跨 Run 或不属于本次验收的结果。
+
+隔离环境对 Python 未捕获异常和 Node 未捕获错误记录限定的异常类别。Python 在可用时保留脚本行号，`CalledProcessError` 可附已知工具名和退出码。诊断按同一步骤关联，子进程失败不直接判定外层失败。报告不保存异常正文、源代码或任意路径。
 
 缺失调用记录时无法证明行为通过。团队题和默认题应各自统计。固定脚本的团队场景只测试下发与工作流，不计入真实模型样本。
 

@@ -153,6 +153,19 @@ if (
           ['new', 'list', 'status', 'validate', 'instructions', 'archive'].includes(process.argv[2])
         ? process.argv[2]
         : undefined;
+  let exception;
+  process.on('uncaughtExceptionMonitor', (error) => {
+    exception = [
+      'TypeError',
+      'RangeError',
+      'SyntaxError',
+      'ReferenceError',
+      'AssertionError',
+      'Error',
+    ].includes(error?.name)
+      ? error.name
+      : 'other';
+  });
   process.on('exit', (exit) => {
     try {
       fs.appendFileSync(
@@ -160,6 +173,7 @@ if (
         JSON.stringify({
           tool,
           operation,
+          exception,
           ...(operation === 'verify-fixture'
             ? {
                 viaNpm:

@@ -35,7 +35,7 @@ export function hostStep(status: RunStatusView, details = false, specificationRe
       ? {
           ...step('done'),
           instruction:
-            'Local Archive is complete. Report this Run and archive ID now. No run status or run next is needed. Git delivery requires separate authorization.',
+            'Local Archive is complete. Report this Run and archive ID now. No run status or run next is needed. Unless delivery was requested, skip Git and remote probes. Permission alone does not request delivery.',
           archive: lifecycle.localArchive,
           gitDelivery: {
             status: 'separate',
@@ -43,7 +43,7 @@ export function hostStep(status: RunStatusView, details = false, specificationRe
             workspaceTarget: status.state.trigger?.facts.targetBranch,
             protectedBranches: status.state.trigger?.facts.protectedBranches,
             instruction:
-              'Archived locally. Preserve unrelated edits. Only with separate authorization, review and stage this change, commit, push or open a PR. Check actual results per repository before reporting delivery. Never push a protected branch.',
+              'Keep local by default. For explicitly requested delivery only, act within authorized scope and report actual results per repository. Preserve unrelated edits. If a required target is unavailable, report it separately. Never push a protected branch or repeat Archive.',
             repositories: lifecycle
               .scope!.binding.repositories.filter((repo) =>
                 lifecycle.candidate!.commits.some((c) => c.repositoryId === repo.repositoryId),
