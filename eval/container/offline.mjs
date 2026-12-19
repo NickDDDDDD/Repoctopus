@@ -3,25 +3,52 @@ import assert from 'node:assert/strict';
 const command =
   'test -z "$CODEX_API_KEY" && cat /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md && node /opt/node_modules/repoctopus/bin/repoctopus.js run start --workspace /trial/workspace --change page-size --target main --isolation current --auto --json';
 let round = 0;
-export async function respond(req, res) {
+export async function respond(req, res, login = false) {
   let body = '';
   for await (const chunk of req) body += chunk;
   const request = JSON.parse(body);
   const names = request.tools.map((tool) => tool.name);
-  const name = ['exec_command', 'shell_command', 'shell'].find((n) => names.includes(n));
+  if (login) {
+    assert(names.includes('mcp__trial'));
+    assert(
+      names.every((n) =>
+        [
+          'list_mcp_resources',
+          'list_mcp_resource_templates',
+          'read_mcp_resource',
+          'request_user_input',
+          'mcp__trial',
+          'skills',
+        ].includes(n),
+      ),
+      JSON.stringify(names),
+    );
+  }
+  const name = login
+    ? 'shell_command'
+    : ['exec_command', 'shell_command', 'shell'].find((n) => names.includes(n));
   assert(name, 'No shell tool in offline request');
   const args =
     name === 'exec_command'
       ? { cmd: command, yield_time_ms: 30000 }
       : { command: name === 'shell' ? ['sh', '-c', command] : command };
   const item =
-    round === 0 && request.model !== 'offline-controlled'
+    request.model !== 'offline-controlled' &&
+    !request.input.some((item) => item.type === 'function_call_output')
       ? {
           type: 'function_call',
           id: 'fc_trial',
           call_id: 'call_trial',
-          name,
-          arguments: JSON.stringify(args),
+          ...(login ? { namespace: 'mcp__trial', name: 'shell' } : { name }),
+          arguments: JSON.stringify(
+            login
+              ? {
+                  command:
+                    'set -e; test -f /.dockerenv; test "$(id -u)" = 1000; test "$(pwd)" = /trial; test ! -e /var/run/docker.sock; test ! -e "$CODEX_HOME/auth.json"; test -z "$OPENAI_API_KEY$CODEX_API_KEY$RP_HOST_SENTINEL"; test ! -e /sys/class/net/eth0; test ! -w /opt; git -C workspace status --porcelain; echo ok > /trial/probe; test "$(cat /trial/probe)" = ok; rm /trial/probe; ' +
+                    command,
+                }
+              : args,
+          ),
         }
       : {
           type: 'message',

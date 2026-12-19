@@ -2,7 +2,7 @@ import { pairedJobs } from './timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { buildRunner, invoke, requireKey } from './docker.mjs';
+import { modelRunner, invoke } from './docker.mjs';
 import { launch } from './collector.mjs';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -83,7 +83,7 @@ function prepare(pkg, paired) {
   const model = ids.some((id) => cases[id]?.[4]) ? o.model : null;
   if (model !== null)
     assert(model && /^[a-zA-Z0-9._-]+$/.test(model), 'Model cases require explicit --model');
-  if (model) requireKey();
+
   const candidate = { name: path.basename(file), digest: digest(file) };
   const environment = {
     node: process.version,
@@ -91,7 +91,7 @@ function prepare(pkg, paired) {
     arch: os.arch(),
     release: os.release(),
     git: execFileSync('git', ['--version'], { encoding: 'utf8' }).trim(),
-    codex: model ? buildRunner() : null,
+    codex: model ? modelRunner() : null,
   };
   const prices = o.prices ? read(o.prices) : null;
   if (o.prices)
@@ -150,7 +150,7 @@ async function runSample({ plan, file, out }, { id, leaf }) {
     agent
       ? async (role, prompt) => {
           const { events, meta } = await invoke({
-            image: plan.environment.codex.image,
+            runner: plan.environment.codex,
             role,
             prompt,
             model: plan.model,

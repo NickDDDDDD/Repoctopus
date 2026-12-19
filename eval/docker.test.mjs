@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
+import { withShell } from './login.mjs';
 import { runArgs, codexArgs } from './docker.mjs';
 import { launch } from './collector.mjs';
 import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
@@ -120,4 +121,64 @@ test('provisioning, a possible read, explicit use and Runtime responses stay sep
   assert.equal(rows[1].status, 'failed');
   assert.equal(rows[2].toolId, 'c2');
   assert(rows.every((r) => r.invocationId === 'run'));
+});
+test('login shell accepts only its private route and one named tool', async () => {
+  const commands = [];
+  await withShell(
+    (command) => {
+      commands.push(command);
+      return { status: 3, stdout: 'controlled failure' };
+    },
+    async (url) => {
+      const send = (at, name, headers = {}) =>
+        fetch(at, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            method: 'tools/call',
+            id: 1,
+            params: { name, arguments: { command: 'echo example' } },
+          }),
+        });
+      assert.equal((await send(url + 'wrong', 'shell')).status, 403);
+      assert.equal((await send(url, 'shell', { Origin: 'http://localhost' })).status, 403);
+      assert.equal((await (await send(url, 'other')).json()).error.code, -32601);
+      const { result } = await (await send(url, 'shell')).json();
+      assert(result.isError);
+      assert.equal(result.content[0].text, 'exit=3\ncontrolled failure');
+    },
+  );
+  assert.deepEqual(commands, ['echo example']);
+});
+
+test('Docker shell events retain only recognized operations, exit codes and team signals', (t) => {
+  const file = path.join(scratch(t), 'tools.jsonl');
+  const call = (id, command, text) =>
+    JSON.stringify({
+      type: 'item.completed',
+      item: {
+        id,
+        server: 'trial',
+        tool: 'shell',
+        type: 'mcp_tool_call',
+        arguments: { command },
+        result: { content: [{ type: 'text', text }] },
+        status: 'completed',
+      },
+    });
+  const log = [
+    call('first', 'cat /private/entry/SKILL.md', 'exit=1\nEPERM private-output'),
+    call(
+      'second',
+      'npm run verify',
+      'exit=0\nteam-verify: web-front=20 backend=20\nprivate-output',
+    ),
+  ].join('\n');
+  const { tools } = recordAgentEvents(log, file, 'autonomous');
+  assert.equal(tools[0].error, 'EPERM');
+  assert.equal(tools[0].exitCode, 1);
+  assert.deepEqual(tools[0].skillReadCandidates, ['entry']);
+  assert.equal(tools[1].teamVerifyPassed, true);
+  assert(!fs.readFileSync(file, 'utf8').includes('private'));
 });

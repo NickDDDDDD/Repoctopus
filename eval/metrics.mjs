@@ -22,6 +22,7 @@ export function harness() {
     'subject.mjs',
     'agent-events.mjs',
     'docker.mjs',
+    'login.mjs',
     'container/Dockerfile',
     'container/capture.mjs',
     'container/proxy.mjs',

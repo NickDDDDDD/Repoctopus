@@ -1,3 +1,7 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { respond } from './container/offline.mjs';
+import { modelRunner, loginSession } from './docker.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -5,20 +9,55 @@ import path from 'node:path';
 import { withEndpoint, buildRunner, withTrial, runChecked, codexArgs } from './docker.mjs';
 import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
 import { digest, save } from './metrics.mjs';
-const [pkg, dir] = process.argv.slice(2);
+const [pkg, dir, mode] = process.argv.slice(2);
 assert(pkg && dir, 'npm run eval:docker -- candidate.tgz new-directory');
 fs.mkdirSync(dir);
-const runner = buildRunner(pkg);
-const controlled = buildRunner();
+const login = mode === '--login';
+const runner = login ? modelRunner(pkg) : buildRunner(pkg);
+async function probe(volume) {
+  assert.equal(runner.auth, 'login');
+  const server = createServer((req, res) => {
+    if (req.method !== 'POST' || !req.url.endsWith('/responses')) {
+      res.writeHead(404).end();
+      return;
+    }
+    respond(req, res, true).catch((err) => {
+      console.error(err.message);
+      res.writeHead(400).end();
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  process.env.RP_HOST_SENTINEL = randomUUID();
+  try {
+    const result = await loginSession({
+      image: runner.image,
+      volume,
+      model: volume ? 'gpt-5' : 'offline-controlled',
+      prompt: 'Isolation check',
+      timeout: 65000,
+      fixture: server.address().port,
+    });
+    assert.equal(result.status, 0);
+    return result.stdout;
+  } finally {
+    delete process.env.RP_HOST_SENTINEL;
+    server.close();
+    server.closeAllConnections();
+  }
+}
+const controlled = login ? null : buildRunner();
 const threads = new Set();
 for (const role of ['builder', 'reviewer']) {
-  const output = await withEndpoint(runner.image, true, (network) =>
-    runChecked(controlled.image, codexArgs('offline-controlled', false), {
-      network,
-      timeout: 60000,
-      input: 'Offline check for ' + role,
-    }),
-  );
+  const output = login
+    ? await probe()
+    : await withEndpoint(runner.image, true, (network) =>
+        runChecked(controlled.image, codexArgs('offline-controlled', false), {
+          network,
+          timeout: 60000,
+          input: 'Offline check for ' + role,
+        }),
+      );
   const events = recordAgentEvents(output, path.join(dir, 'tools-' + role + '.jsonl'), role, {
     invocationId: randomUUID(),
   });
@@ -37,14 +76,16 @@ await withTrial(async (volume) => {
     });
   const base = JSON.parse(fixture('setup'));
   assert.equal(Object.keys(base).length, 3);
-  const output = await withEndpoint(runner.image, true, (network) =>
-    runChecked(runner.image, codexArgs('gpt-5', true), {
-      volume,
-      network,
-      timeout: 60000,
-      input: 'Run the offline check.',
-    }),
-  );
+  const output = login
+    ? await probe(volume)
+    : await withEndpoint(runner.image, true, (network) =>
+        runChecked(runner.image, codexArgs('gpt-5', true), {
+          volume,
+          network,
+          timeout: 60000,
+          input: 'Run the offline check.',
+        }),
+      );
   const events = recordAgentEvents(output, path.join(dir, 'tools.jsonl'), 'offline', {
     invocationId,
   });

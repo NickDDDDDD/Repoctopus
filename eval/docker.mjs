@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { loginVersion, signedInSession } from './login.mjs';
 import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
 
 const dir = import.meta.dirname;
@@ -111,9 +112,11 @@ export function runArgs(image, name, volume, network = false) {
   } else args.push('--workdir', '/tmp');
   return [...args, image];
 }
-function run(image, argv, { volume, input, timeout = 120000, network = false } = {}) {
+function run(image, argv, { volume, input, timeout = 120000, network = false, flags = [] } = {}) {
   const name = 'rp-eval-' + randomUUID();
-  const r = docker([...runArgs(image, name, volume, network), ...argv], { input, timeout });
+  const launch = runArgs(image, name, volume, network);
+  launch.splice(-1, 0, ...flags);
+  const r = docker([...launch, ...argv], { input, timeout });
   if (r.error || r.status !== 0) docker(['rm', '-f', name]);
   return r;
 }
@@ -134,13 +137,32 @@ export async function withTrial(fn) {
     checked(['volume', 'rm', volume]);
   }
 }
+export function modelRunner(pkg) {
+  const auth = process.env.REPOCTOPUS_EVAL_AUTH ?? 'login';
+  assert(['login', 'api-key'].includes(auth), 'Expected login or api-key');
+  if (auth === 'api-key') requireKey();
+  const controller = auth === 'login' ? loginVersion() : null;
+  const runner = buildRunner(pkg);
+  if (controller)
+    assert.equal(
+      controller,
+      runner.codex,
+      'Run the isolation check with matching host and Docker Codex versions',
+    );
+  return {
+    ...runner,
+    auth,
+    controller,
+    policy: controller ? 'inference-only-host' : 'container-only',
+  };
+}
 export function requireKey() {
   assert(
     process.env.CODEX_API_KEY?.trim(),
     'Set a dedicated CODEX_API_KEY for model Eval. No host login or sandbox fallback.',
   );
 }
-export function codexArgs(model, autonomous) {
+function trialEnv(autonomous) {
   const settings = autonomous
     ? {
         RP_TRIAL_ENTRY: '/opt/node_modules/repoctopus/bin/repoctopus.js',
@@ -150,6 +172,21 @@ export function codexArgs(model, autonomous) {
         XDG_CONFIG_HOME: '/trial/.state/config',
       }
     : {};
+  return settings;
+}
+export function loginSession({ image, volume, model, prompt, timeout, fixture }) {
+  const flags = Object.entries(trialEnv(!!volume)).flatMap(([k, v]) => ['-e', k + '=' + v]);
+  return signedInSession({
+    model,
+    prompt,
+    timeout,
+    fixture,
+    execute: (command) =>
+      run(image, ['bash', '-s'], { volume, input: command, timeout: 90000, flags }),
+  });
+}
+export function codexArgs(model, autonomous) {
+  const settings = trialEnv(autonomous);
   assert.match(model, /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/);
   return [
     'node',
@@ -216,25 +253,30 @@ export async function withEndpoint(image, offline, fn) {
     child.kill();
   }
 }
-export async function invoke({ image, volume, role, model, prompt, out }) {
-  requireKey();
+export async function invoke({ runner, volume, role, model, prompt, out }) {
+  const { auth, image } = runner;
+  assert(['login', 'api-key'].includes(auth));
   assert(['builder', 'reviewer', 'autonomous'].includes(role));
   assert.equal(!!volume, role === 'autonomous');
   const invocationId = randomUUID();
   const start = Date.now();
   const args = codexArgs(model, !!volume);
-  const r = await withEndpoint(image, false, (network) =>
-    run(image, args, {
-      volume,
-      network,
-      timeout: role === 'autonomous' ? 720000 : 150000,
-      input: prompt,
-    }),
-  );
+  const r =
+    auth === 'login'
+      ? await loginSession({ image, volume, model, prompt, timeout: volume ? 720000 : 150000 })
+      : await withEndpoint(image, false, (network) =>
+          run(image, args, {
+            volume,
+            network,
+            timeout: role === 'autonomous' ? 720000 : 150000,
+            input: prompt,
+          }),
+        );
   const suffix = role === 'autonomous' ? '' : '-' + role;
   const meta = {
     invocationId,
     role,
+    auth,
     model,
     image,
     started: new Date(start).toISOString(),

@@ -74,6 +74,15 @@ export function recordAgentEvents(stdout, file, role, invocation = {}) {
     if (event?.type === 'turn.completed') usage = event.usage;
     if (event?.type === 'thread.started') thread = event.thread_id;
     const item = event?.item;
+    if (item?.type === 'mcp_tool_call' && item.server === 'trial' && item.tool === 'shell') {
+      item.command = item.arguments?.command;
+      const output = item.result?.content?.[0]?.text ?? '';
+      const prefix = /^exit=(-?\d+)\n/.exec(output);
+      if (prefix) {
+        item.exit_code = Number(prefix[1]);
+        item.aggregated_output = output.slice(prefix[0].length);
+      }
+    }
     if (item?.type === 'error' || event?.type === 'turn.failed' || event?.type === 'error') {
       const message = String(item?.message ?? event?.error?.message ?? event?.message ?? '');
       diagnostics.push({

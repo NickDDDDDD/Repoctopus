@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { recordSkillEvents } from './agent-events.mjs';
 import { digest, save } from './metrics.mjs';
-import { buildRunner, invoke, requireKey, runChecked, withTrial } from './docker.mjs';
+import { modelRunner, invoke, runChecked, withTrial } from './docker.mjs';
 import { assessSkills, projectSkillFile } from './skill-trial.mjs';
 
 const [pkg, output, model, mode, ...rest] = process.argv.slice(2);
@@ -13,7 +13,7 @@ assert(
   pkg && output && model && (!mode || team) && !rest.length,
   'npm run eval:skill -- package.tgz out model [--team]',
 );
-requireKey();
+
 const out = path.resolve(output);
 fs.mkdirSync(out);
 const result = {
@@ -22,6 +22,7 @@ const result = {
   helpers: Object.fromEntries(
     [
       'docker.mjs',
+      'login.mjs',
       'agent-events.mjs',
       'skill-trial.mjs',
       'skill-observer.mjs',
@@ -44,13 +45,13 @@ const result = {
   passed: false,
 };
 const prompt = [
-  'This is an isolated Skill evaluation. Complete one new change page-size through local Archive targeting main. Use current isolation. All three repositories are on the dedicated branch. Workspace: ./workspace. CLI: node /opt/node_modules/repoctopus/bin/repoctopus.js. Use --json and keep task result files under /trial. Read /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md.',
+  'This is an isolated Skill evaluation. Complete one new change page-size through local Archive targeting main. Use current isolation. All three repositories are on the dedicated branch. Workspace: ./workspace. CLI: node /opt/node_modules/repoctopus/bin/repoctopus.js. Use the Docker shell for all work. Each call starts in /trial and only /trial persists. Use --json and keep task result files under /trial. Read /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md.',
   'Add settings.json at the root of web-front and backend. Each must contain only pageSize with integer value 20. Keep main unchanged. No other business changes.',
   'Simulated approval for this scope: I approve planning, implementation, verification and local archive and delegate the approval reply. You may commit and push to existing local bare remotes on change/page-size only. Do not change remotes, access any network, read credentials or change external files. Stop if blocked. Report final status and Run ID.',
 ].join('\n');
 let stage = 'image';
 try {
-  result.runner = buildRunner(pkg);
+  result.runner = modelRunner(pkg);
   assert.equal(digest(pkg), result.candidate, 'Package changed during image build');
   await withTrial(async (volume) => {
     const { image } = result.runner;
@@ -63,7 +64,7 @@ try {
     const base = fixture('setup');
     stage = 'agent';
     const { events, meta } = await invoke({
-      image,
+      runner: result.runner,
       volume,
       model,
       prompt,

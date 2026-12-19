@@ -61,19 +61,29 @@ npm.cmd run eval -- verify --package $new --run "$lab/current"
 
 团队在 Windows 上直接使用 Repoctopus，无需安装 Docker 或更改 Codex 权限。固定回归在 Windows 直接调用安装包，覆盖原生路径、进程、Git、OpenSpec 和团队 Skill 下发。它不启动 Codex，也不需要额外套一层 Windows 沙箱。
 
-模型评估参考 [Comet 0.6.0 的启动方式](https://github.com/rpamis/comet/blob/0.6.0/eval/scaffold/shell/run-agent-runtime.sh)。每次调用都启动新的 Linux 容器，使用独立 HOME 和固定版本的 Codex CLI。只有容器内使用 `--yolo`。进程以非 root 身份在只读根文件系统上运行，可写区域为临时目录和本次自主任务的专属卷。容器不挂载宿主仓库、登录目录或 Docker 套接字。判定器单独启动，任务结束后清理容器和试验卷。
+模型评估参考 [Comet 0.6.0 的启动方式](https://github.com/rpamis/comet/blob/0.6.0/eval/scaffold/shell/run-agent-runtime.sh)。两种认证方式都在非 root Linux 容器内执行 Agent 的命令。根文件系统只读，可写区域为临时目录和本次自主任务的专属卷。不挂载宿主仓库、登录目录或 Docker 套接字。准备与复核使用单独的断网容器。结束后清理容器和试验卷。
 
-以下自检需要 Linux Docker 引擎。构建镜像时可能联网下载依赖，试验时关闭外网。自检用固定响应确认 Builder 和 Reviewer 的会话独立，再驱动真实 Codex 读取入口 Skill 并启动三仓任务，确认未完成的任务无法通过判定。它不使用模型或密钥，也不计入模型通过率。
+- 默认选择 `login`。本机 Codex CLI 通过现有 ChatGPT 登录进行推理，每次使用临时会话。宿主采用只读设置，并通过 `CODEX_EXEC_SERVER_URL=none` 关闭原生文件和命令工具。关闭应用、插件、网页搜索和子 Agent。每次会话仅注册一个专属的本机 MCP 服务，shell 命令通过标准输入送入全新断网容器。自主任务每次从 `/trial` 开始，只有该卷持久化。受控任务要求模型只返回数据，出现工具调用即判失败。Windows 固定驱动仍直接执行受信任的包。
+- 显式指定 `api-key` 时，Codex CLI 在容器内执行。转发容器通过标准输入接收专用 `CODEX_API_KEY`，向固定的 OpenAI Responses 接口转发请求。Agent 共享其网络空间，可发送计费请求和访问外网。只有这一方式在容器内使用 `--yolo`。使用受信任的包和模拟数据，限制密钥预算。
+- 认证失败不切换账号或计费方式。报告的 `auth` 和 `policy` 标明实验条件。两种模式的工具接口和启动开销不同，做版本对照时需使用同一种模式。
+
+以下自检需要 Linux Docker 引擎。构建镜像时可能联网下载依赖，试验时关闭外网。自检用固定响应确认 Builder 和 Reviewer 的会话独立，再驱动真实 Codex 读取入口 Skill 并启动三仓任务，确认未完成的任务无法通过判定。它不调用真实模型或使用 API Key，也不计入模型通过率。
 
 ```powershell
+# 本机已用 ChatGPT 登录，CLI 版本需与镜像一致
+$env:REPOCTOPUS_EVAL_AUTH = 'login'
+codex login status
+npm.cmd run eval:docker -- $new "$lab/login-check" --login
+
+# 容器内 CLI 的模拟响应自检，无需配置 API Key
 npm.cmd run eval:docker -- $new "$lab/docker-check"
 ```
 
 ### 两种真实模型试验
 
-真实实验还需为当前进程注入专用的 `CODEX_API_KEY`。仅独立的转发容器通过标准输入接收密钥。它只向固定的 OpenAI Responses 接口转发请求。Agent 与其共享网络空间，可发送计费请求，也可访问外网。使用受信任的包和模拟数据，限制专用密钥的预算。容器或凭据不可用时实验失败，不调用宿主 Codex，不读取桌面登录。
+默认复用本机 ChatGPT 登录。若选择 API Key，在当前 PowerShell 中设置 `$env:REPOCTOPUS_EVAL_AUTH = 'api-key'` 并通过密钥管理工具注入 `CODEX_API_KEY`。不复制登录文件。切换回订阅时设置 `$env:REPOCTOPUS_EVAL_AUTH = 'login'`。
 
-日常开发使用离线回归和四个固定场景。代码与离线验证稳定后，准备发布候选包时再考虑真实模型实验。Agent 在启动受控模型评估或独立 Agent 端到端测试前，先说明版本、场景、次数和预计 Token 用量，等用户明确确认本次范围后再启动。重复执行或更换候选包须重新确认。常规开发、发布或全量验证授权不包含这两类付费实验。以下命令仅供确认后使用。
+日常开发使用离线回归和固定场景。代码与离线验证稳定后，准备发布候选包时再考虑真实模型实验。Agent 在启动受控模型评估或独立 Agent 端到端测试前，先说明版本、场景、次数和预计 Token 用量，等用户明确确认本次范围后再启动。重复执行或更换候选包须重新确认。常规开发、发布或全量验证授权不包含这两类付费实验。以下命令仅供确认后使用。
 
 ```powershell
 npm.cmd run eval -- run --package $new --cases alias,pagination,contract --model gpt-6-astra --count 3 --out "$lab/agents"
