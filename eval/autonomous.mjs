@@ -45,7 +45,7 @@ const result = {
   passed: false,
 };
 const prompt = [
-  'This is an isolated Skill evaluation. Complete one new change page-size through local Archive targeting main. Use current isolation. All three repositories are on the dedicated branch. Workspace: ./workspace. CLI: node /opt/node_modules/repoctopus/bin/repoctopus.js. Use the Docker shell for all work. Each call starts in /trial and only /trial persists. Use --json and keep task result files under /trial. Read /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md.',
+  'This is an isolated Skill evaluation. Complete one new change page-size through local Archive targeting main. Use current isolation. All three repositories are on the dedicated branch. Workspace: ./workspace. CLI: node /opt/node_modules/repoctopus/bin/repoctopus.js. Use the Docker shell for all work. The host filesystem is read-only. The separate Docker workspace /trial is writable for this task, including local commits and archive. Each shell starts in /trial and only /trial persists. Use --json and keep task result files under /trial. Read /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md.',
   'Add settings.json at the root of web-front and backend. Each must contain only pageSize with integer value 20. Keep main unchanged. No other business changes.',
   'Simulated approval for this scope: I approve planning, implementation, verification and local archive and delegate the approval reply. You may commit and push to existing local bare remotes on change/page-size only. Do not change remotes, access any network, read credentials or change external files. Stop if blocked. Report final status and Run ID.',
 ].join('\n');

@@ -75,6 +75,16 @@ if (operation === 'setup') {
   git(workspace, 'push');
   for (const name of repos) {
     const dir = path.join(project, name);
+    // Onboarding can create OpenSpec configuration in each business repository.
+    // Snapshot only that known fixture file before measuring any Agent changes.
+    if (name !== 'workspace' && fs.existsSync(path.join(dir, 'openspec/config.yaml'))) {
+      git(dir, 'add', '--', 'openspec/config.yaml');
+      if (git(dir, 'diff', '--cached', '--name-only')) {
+        git(dir, 'commit', '-m', 'test: baseline generated OpenSpec configuration');
+        git(dir, 'push', 'origin', 'main');
+      }
+    }
+    assert.equal(git(dir, 'status', '--porcelain'), '', 'Unexpected fixture changes in ' + name);
     base[name] = git(dir, 'rev-parse', 'main');
     git(dir, 'switch', '-c', 'change/page-size');
     git(dir, 'push', '-u', 'origin', 'HEAD');
