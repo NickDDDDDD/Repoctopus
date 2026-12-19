@@ -4,11 +4,133 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
-import { splitShell, projectCommand, projectCli, streamInfo } from './shell-diagnostics.mjs';
+import {
+  summarizeShell,
+  splitShell,
+  projectCommand,
+  projectCli,
+  streamInfo,
+} from './shell-diagnostics.mjs';
 import { withShell } from './login.mjs';
 import { runArgs, codexArgs } from './docker.mjs';
 import { launch } from './collector.mjs';
 import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
+
+test('loop headers carry no exit status and git targets use observed arguments only', () => {
+  const frame = (status, command) =>
+    '\x1ex\t' + status + '\t5\t' + status + '\t@cwd\t/trial/workspace\t' + command + '\x1f';
+  const git = (dir) => '\x1ex\tgit\t-C\t' + dir + '\tstatus\t--short\x1f';
+  const loop = 'for d in secret-value';
+  const failure =
+    frame(0, loop) +
+    frame(0, 'git -C "$d" status --short') +
+    git('backend') +
+    "fatal: cannot change to 'backend': No such file or directory\n" +
+    frame(128, loop) +
+    frame(128, 'git -C "$d" status --short') +
+    git('../backend') +
+    frame(0, 'true');
+  const {
+    observation: { steps },
+    stderr,
+  } = splitShell({ stderr: failure }, 'x');
+  assert.equal(steps[2].kind, 'loop');
+  assert.equal(steps[2].exitCode, null);
+  assert.equal(steps[1].target, '/trial/workspace/backend');
+  assert.equal(steps[1].stderr.code, 'ENOENT');
+  assert.equal(steps[3].target, '/trial/backend');
+  assert.equal(steps[3].command, 'git -C ../backend status --short');
+  assert(!JSON.stringify(steps).includes('secret-value'));
+  assert.equal(stderr, "fatal: cannot change to 'backend': No such file or directory\n");
+  const report = summarizeShell([{ sequence: 1, steps, status: 'completed', traceSource: 'bash' }]);
+  assert.equal(report.nonzero, 1);
+  assert.equal(report.recovered, 1);
+  assert.equal(report.retries, 1);
+  assert.equal(report.unresolved, 0);
+  assert.equal(report.failures[0].recoveredBy.step, 4);
+});
+test('private paths, unrelated operations and missing trace cannot imply recovery', () => {
+  const frame = (status, command) =>
+    '\x1ex\t' + status + '\t5\t' + status + '\t@cwd\t/trial/secret-value\t' + command + '\x1f';
+  const {
+    observation: { steps },
+  } = splitShell(
+    {
+      stderr:
+        frame(0, 'TOKEN=secret-value') +
+        frame(0, '[[ -f /secret-value ]]') +
+        frame(1, 'git status') +
+        '\x1ex\tgit\t-C\t/secret-value\tstatus\t--short\x1f' +
+        frame(128, 'true'),
+    },
+    'x',
+  );
+  assert.equal(steps[0].kind, 'assignment');
+  assert.equal(steps[1].kind, 'condition');
+  assert.equal(steps[2].cwd, null);
+  assert.equal(steps[2].target, null);
+  assert(!JSON.stringify(steps).includes('secret-value'));
+  const op = {
+    kind: 'command',
+    command: 'git status',
+    operation: 'status',
+    repository: 'backend',
+    target: '/trial/backend',
+    exitCode: 128,
+  };
+  const report = summarizeShell([
+    { sequence: 1, steps: [...steps, op], traceSource: 'bash' },
+    {
+      sequence: 2,
+      traceSource: 'bash',
+      steps: [
+        { ...op, operation: 'diff', exitCode: 0 },
+        { ...op, repository: 'web-front', exitCode: 0 },
+      ],
+    },
+  ]);
+  assert.equal(report.recovered, 0);
+  assert.equal(report.unresolved, 3);
+  assert.equal(summarizeShell([{ sequence: 1, traceSource: 'request-only' }]).observedRequests, 0);
+});
+
+test('recovery matches the same read check across requests and counts actual retries once', () => {
+  const tool = (sequence, exitCode, args, durationMs) => {
+    const start = '\x1ex\t0\t1\t0\t@time\t1.000\t@cwd\t/trial/workspace\tgit ...\x1f';
+    const end =
+      '\x1ex\t' +
+      exitCode +
+      '\t2\t' +
+      exitCode +
+      '\t@time\t1.' +
+      String(durationMs).padStart(3, '0') +
+      '\t@cwd\t/trial/workspace\ttrue\x1f';
+    const stderr = start + '\x1ex\tgit\t' + args.join('\t') + '\x1f' + end;
+    return { sequence, traceSource: 'bash', ...splitShell({ stderr }, 'x').observation };
+  };
+  const correct = ['-C', '../backend', 'rev-parse', 'main'];
+  const mixed = [
+    tool(1, 128, ['-C', 'backend', 'rev-parse', 'main'], 12),
+    tool(2, 0, ['-C', '../web-front', 'rev-parse', 'main'], 22),
+    tool(3, 0, ['-C', '../backend', 'status'], 11),
+    tool(4, 128, correct, 13),
+    tool(5, 0, correct, 17),
+    tool(6, 0, correct, 19),
+    tool(7, 1, ['-C', '../backend', 'commit'], 7),
+    tool(8, 0, ['-C', '../backend', 'commit'], 9),
+  ];
+  const report = summarizeShell(mixed);
+  assert.equal(report.nonzero, 3);
+  assert.equal(report.recovered, 2);
+  assert.equal(report.unresolved, 1);
+  assert.equal(report.retries, 2);
+  assert.equal(report.retryMs, 30);
+  assert.deepEqual(
+    report.failures.map((f) => f.recoveredBy?.sequence),
+    [5, 5, undefined],
+  );
+  assert.equal(report.failures[0].durationMs, 12);
+});
 
 const image = 'sha256:' + 'd'.repeat(64),
   name = 'rp-eval-' + randomUUID();

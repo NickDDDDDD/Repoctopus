@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { withEndpoint, buildRunner, withTrial, runChecked, codexArgs } from './docker.mjs';
 import { recordAgentEvents, recordAutonomousEvents } from './agent-events.mjs';
+import { summarizeShell } from './shell-diagnostics.mjs';
 import { digest, save } from './metrics.mjs';
 const [pkg, dir, mode] = process.argv.slice(2);
 assert(pkg && dir, 'npm run eval:docker -- candidate.tgz new-directory');
@@ -98,7 +99,7 @@ await withTrial(async (volume) => {
     observations,
   );
   assert.equal(events.answer, 'offline-finished');
-  assert.equal(events.tools.length, login ? 5 : 1);
+  assert.equal(events.tools.length, login ? 8 : 1);
   assert.equal(events.tools[0].exitCode, 0);
   assert(events.tools[0].skillReadCandidates.includes('repoctopus'));
   const { checks } = JSON.parse(fixture('judge', JSON.stringify(base)));
@@ -134,9 +135,34 @@ await withTrial(async (volume) => {
     }
     assert(events.tools[3].stderr.bytes > 0);
     assert.equal(events.tools[4].stderr.bytes, 0);
+    const cases = events.tools.slice(5);
+    assert.deepEqual(
+      cases.map((tool) => summarizeShell([tool]).nonzero),
+      [2, 1, 0],
+    );
+    for (const tool of cases) {
+      const report = summarizeShell([tool]);
+      assert.equal(report.controls, 3);
+      assert.equal(report.gitCommands, 3);
+      assert.equal(tool.exitCode, 0);
+    }
+    const recovery = summarizeShell([cases[0], cases[2]]);
+    assert.equal(recovery.recovered, 2);
+    assert.equal(recovery.retries, 2);
+    assert.deepEqual(
+      recovery.failures.map((f) => f.target),
+      ['/trial/workspace/web-front', '/trial/workspace/backend'],
+    );
+    assert(recovery.failures.every((f) => f.error === 'ENOENT' && f.cwd === '/trial/workspace'));
   }
   const result = {
     offline: true,
+    ...(login
+      ? {
+          pathControls: events.tools.slice(5).map((tool) => summarizeShell([tool])),
+          pathRecovery: summarizeShell([events.tools[5], events.tools[7]]),
+        }
+      : {}),
     cli,
     failureControls: events.tools.filter((t) => t.status === 'failed').map((t) => t.errorSummary),
     modelInvocations: 0,

@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 // Only project public verbs, options, fixture paths and known output signatures.
 // Never write raw scripts, heredocs, environment values or arbitrary output to disk.
 const verbs = new Set(
@@ -11,7 +12,7 @@ const words = new Set(
   ),
 );
 const options =
-  /^--?(?:[a-zA-Z]|json|change|target|workspace|isolation|auto|run|runner|host-capabilities|candidate-file|shape-file|response-file|task-result|details|agent-host|prefix|strict|porcelain|help|version|no-edit|short|stat)$/;
+  /^--?(?:[a-zA-Z]|json|change|target|workspace|isolation|auto|run|runner|host-capabilities|candidate-file|shape-file|response-file|task-result|details|agent-host|prefix|strict|porcelain|help|version|no-edit|short|stat|branch)$/;
 const fixture =
   /^(?:\/trial\/|\.{1,2}\/)?(?:(?:workspace|openspec|changes|page-size|web-front|backend|specs)\/)*(?:proposal\.md|spec\.md|tasks\.md|design\.md|SKILL\.md|(?:response|candidate|review|shape|settings|verify|package)\.json|web-front|backend|workspace)$/i;
 
@@ -23,6 +24,7 @@ export function projectCommand(input) {
       .match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? [];
   const clean = tokens.map((t) => t.replace(/^['"]|['"]$/g, ''));
   while (/^\w+=/.test(clean[0])) clean.shift();
+  if (!clean.length && tokens.length) return '<assignment>';
   const name = (s) =>
     String(s)
       .split(/[\\/]/)
@@ -54,7 +56,8 @@ function projectArgs(verb, clean) {
       out.push(arg.split('=')[0] + '=<redacted>');
       continue;
     }
-    const safe = words.has(arg) || options.test(arg) || fixture.test(arg);
+    const safe =
+      (verb === 'git' && arg === '.') || words.has(arg) || options.test(arg) || fixture.test(arg);
     out.push(safe ? arg : '<redacted>');
     if (
       ['-e', '-c', '--eval', '--command'].includes(arg) &&
@@ -202,16 +205,148 @@ export function explain(row) {
     .join(' | ');
 }
 
+// Keep paths only for the sandbox's public fixture. Never use host path semantics here.
+function publicPath(value) {
+  return /^\/trial(?:\/(?:workspace|backend|web-front|openspec|changes|page-size|specs)){0,6}$/.test(
+    value,
+  )
+    ? value
+    : null;
+}
+
+function statementInfo(statement) {
+  const header = /^(for|select|while|until|if|elif|case)\b/.exec(statement)?.[1];
+  if (header) return { kind: /^(if|elif|case)$/.test(header) ? 'branch' : 'loop', command: header };
+  if (/^(?:\[\[? |test )/.test(statement)) return { kind: 'condition', command: 'test' };
+  if (/^\w+=/.test(statement) && projectCommand(statement) === '<assignment>')
+    return { kind: 'assignment', command: '<assignment>' };
+  return { kind: 'command', command: projectCommand(statement) };
+}
+
+const control = (step) => step.kind === 'loop' || step.kind === 'branch';
+function finish(step, code) {
+  if (!control(step)) step.exitCode = code;
+}
+
+function gitArgs(step, args) {
+  if (!step || !/^git(?: |$)/.test(step.command) || step.source) return;
+  step.source = 'argv';
+  step.command = projectArgs('git', args);
+  let target = step.cwd;
+  let i = 0;
+  while (args[i] === '-C') {
+    const dir = args[i + 1];
+    if (!dir || !/^[./\w-]+$/.test(dir)) target = null;
+    else if (target || dir.startsWith('/')) target = publicPath(posix.resolve(target ?? '/', dir));
+    i += 2;
+  }
+  step.target = target ?? null;
+  const operation = args[i];
+  if (
+    !/^(?:status|rev-parse|diff|log|add|commit|show|ls-files|branch|push|switch|worktree|config|fetch|remote|merge-base|checkout)$/.test(
+      operation,
+    )
+  )
+    return;
+  step.operation = operation;
+  const match = /^\/trial\/(?:workspace\/)?(backend|web-front|workspace)$/.exec(target);
+  if (match) step.repository = match[1];
+}
+
+function readCheck(step) {
+  if (!step.repository || step.source !== 'argv' || step.command.includes('<redacted>'))
+    return null;
+  const request = step.command.replace(/^git (?:-C \S+ )*/, '');
+  if (/^status(?: (?:--short|--branch|--porcelain|-[bs]+))*$/.test(request))
+    return step.repository + ':status';
+  if (/^(?:rev-parse main|diff --stat|ls-files)$/.test(request))
+    return step.repository + ':' + request;
+  return null;
+}
+
+// Count observations separately from nonzero exit statuses. A successful tool can contain
+// failed commands; an if-condition returning false does not mean the tool failed.
+export function summarizeShell(tools) {
+  const observed = tools.filter((t) => t.traceSource === 'bash' && t.steps);
+  const failures = [],
+    pending = new Map();
+  let retries = 0,
+    recovered = 0,
+    gitCommands = 0,
+    controls = 0,
+    retryMs = 0,
+    timedRetries = 0;
+  for (const tool of observed) {
+    for (const [index, step] of tool.steps.entries()) {
+      if (control(step)) {
+        controls++;
+        continue;
+      }
+      if (step.source === 'argv') gitCommands++;
+      if (!Number.isInteger(step.exitCode)) continue;
+      const ref = { sequence: tool.sequence, step: index + 1, durationMs: step.durationMs };
+      // Only match observable read-only repository checks, never infer a write was replayed.
+      const key = readCheck(step);
+      const prior = key && pending.get(key);
+      if (prior) {
+        retries++;
+        if (Number.isFinite(step.durationMs)) {
+          timedRetries++;
+          retryMs += step.durationMs;
+        }
+        if (step.exitCode === 0 && step.target === '/trial/' + step.repository) {
+          for (const f of prior) f.recoveredBy = ref;
+          recovered += prior.length;
+          pending.delete(key);
+        }
+      }
+      if (step.exitCode !== 0) {
+        const failure = {
+          ...ref,
+          kind: step.kind,
+          command: step.command,
+          repository: step.repository,
+          operation: step.operation,
+          cwd: step.cwd,
+          target: step.target,
+          exitCode: step.exitCode,
+          error: step.stderr?.code ?? 'unknown',
+        };
+        failures.push(failure);
+        if (key) pending.set(key, [...(prior ?? []), failure]);
+      }
+    }
+  }
+  return {
+    observedRequests: observed.length,
+    truncatedRequests: observed.filter((t) => t.truncated).length,
+    controls,
+    gitCommands,
+    nonzero: failures.length,
+    retries,
+    retryMs: timedRetries === retries ? retryMs : null,
+    recovered,
+    unresolved: failures.length - recovered,
+    failures,
+  };
+}
+
 // Bash DEBUG runs before each simple command. EXIT closes the last interval.
 // Keep the trace on a separate descriptor so command redirections do not swallow it.
 export function splitShell(result, shellId) {
   const steps = [];
   let truncated = false,
-    previousEnd = 0;
+    previousEnd = 0,
+    previousTime = null;
   const stderr = (result.stderr ?? '').replace(
-    /\x1e([\w-]+)\t(\d+)\t(\d+)\t([\d ]*)\t([^\x1f]*)\x1f/g,
+    /\x1e([\w-]+)\t(?:(\d+)\t(\d+)\t([\d ]*)\t|git\b)([^\x1f]*)\x1f/g,
     (frame, id, status, line, pipeline, statement, offset, raw) => {
       if (id !== shellId) return frame;
+      if (status === undefined) {
+        if (!truncated) gitArgs(steps.at(-1), statement.split('\t').slice(1));
+        previousEnd = offset + frame.length;
+        return '';
+      }
       // Bash emits a synthetic DEBUG for the EXIT trap itself, repeating the last command.
       if (!Number(line)) {
         if (!truncated) steps.pop();
@@ -219,25 +354,36 @@ export function splitShell(result, shellId) {
       }
       const diagnostic = raw.slice(previousEnd, offset);
       previousEnd = offset + frame.length;
+      const clock = /^@time\t(\d+\.\d+)\t/.exec(statement);
+      const now = clock ? Number(clock[1]) : null;
+      if (clock) statement = statement.slice(clock[0].length);
       const codes = pipeline.split(' ').map(Number);
       if (!truncated && steps.length) {
         if (codes.length > 1 && codes.length <= steps.length)
           codes.forEach((code, i) => {
-            steps[steps.length - codes.length + i].exitCode = code;
+            finish(steps[steps.length - codes.length + i], code);
           });
         else {
-          steps.at(-1).exitCode = Number(status);
+          const last = steps.at(-1);
+          finish(last, Number(status));
+          if (!control(last) && previousTime !== null && now !== null && now >= previousTime)
+            last.durationMs = Math.round((now - previousTime) * 1000);
           if (diagnostic) steps.at(-1).stderr = streamInfo(diagnostic);
         }
       }
+      previousTime = now;
       if (steps.length >= 129) truncated = true;
       else {
-        const command = projectCommand(statement);
+        const meta = /^@cwd\t([^\t]*)\t/.exec(statement);
+        if (meta) statement = statement.slice(meta[0].length);
+        const { kind, command } = statementInfo(statement);
         const skillReadCandidates = /^(?:cat|more|head|tail|type|node)\b/.test(command)
           ? [...statement.matchAll(/(?:^|[\/\s'"])([\w.-]{1,80})\/SKILL\.md\b/gi)].map((m) => m[1])
           : [];
         steps.push({
           line: Number(line),
+          kind,
+          cwd: publicPath(meta?.[1]),
           command,
           exitCode: null,
           ...(skillReadCandidates.length ? { skillReadCandidates } : {}),

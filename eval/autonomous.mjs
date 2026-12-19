@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { summarizeShell } from './shell-diagnostics.mjs';
 import { recordAutonomousEvents } from './agent-events.mjs';
 import { digest, save } from './metrics.mjs';
 import { modelRunner, invoke, runChecked, withTrial } from './docker.mjs';
@@ -95,6 +96,7 @@ try {
       }
     }
     result.cli = recordAutonomousEvents(out, events.tools, meta.invocationId, records);
+    result.shellDiagnostics = summarizeShell(events.tools);
     result.shellFailures = events.tools
       .filter((t) => t.status === 'failed' && t.command)
       .map(({ sequence, id, exitCode, errorSummary }) => ({

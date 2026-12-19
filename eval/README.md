@@ -101,6 +101,8 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 自主评估会在删除临时仓库之前写出以下记录。
 
 - `tools.jsonl` 按工具启动顺序合并开始和结束事件。记录角色、事件 ID、操作类别、退出码、可识别的错误和未完成调用。受控实验在各自样本下写出 `tools-builder.jsonl` 和 `tools-reviewer.jsonl`，调用工具仍会判失败。默认登录模式的自主任务通过 `shellId` 关联 Bash 观测。按 `steps` 查看行号、脱敏命令、退出码和可归因的错误，`stdout`、`stderr` 分别保留字节数与白名单摘要。失败时先看 `errorSummary`。仅保留公开动词、选项和固定场景路径，其他值隐藏。即使 Shell 成功，早先失败的步骤也能在 steps 中查到。每次最多保留 128 步，超出标记 truncated。
+- 在登录模式下，`steps[].kind` 区分循环头、分支、条件测试、赋值和普通命令。循环头或分支沿用的状态不计入非零命令。条件为假也可能返回非零，不能直接判定任务失败。`cwd` 和 `target` 仅显示固定场景内允许的路径，未知为 null。外层 Bash 直接调用 git 时，未导出的函数在参数展开后采集受限参数（`source=argv`），不拦截 Runtime 子进程、绝对路径或 command git。Git 的目标按 cwd 与连续 -C 参数解析，不推断私有目录。路径诊断不做身份或权限判定。
+- `skill.json` 中的 `shellDiagnostics` 分开汇总可观测请求、截断、非零步骤和恢复。先看覆盖率，再看 `failures` 的请求序号与步骤号（均从 1 开始）。只关联同一场景仓库的可辨认只读检查（status、rev-parse main、diff --stat、ls-files）。恢复需后续在正确目录成功，`recoveredBy` 指向成功步骤。重试次数与被恢复的非零次数可能不同，`retryMs` 为这些重试步骤的 Bash 观测耗时之和，不含模型等待，缺少计时则为 null。未能关联的非零步骤保留为 unresolved，不证明业务未完成。离线登录自检在三个目录组合中核对 2、1、0 个路径错误，再检查两次恢复。不要将这组主动注入的错误混入真实 Agent 结果。
 - Bash 只追踪外层脚本实际到达的简单命令。子 Shell、后台任务、覆盖 trap 的脚本和进程中断可能不完整，缺失的退出码为 null。API Key 模式使用 Codex 原生工具，只有合并输出时标记 `combined` 和 `traceSource=request-only`，不把请求文本当作执行记录。两种模式都不保存原始脚本和输出。
 - `invocation.json` 记录调用 ID、角色、模型、镜像、退出状态、耗时和用量。工具事件优先使用 Agent 报告的耗时，否则按同一进程内收到起止事件的时间差计算，缺失时留空。受控模式的调用和 Skill 文件也按角色加后缀。
 - `skills.jsonl` 通过 `invocationId` 关联同一次执行。区分提示词提供（provided）、可能读取（read-candidate）、显式调用（invocation）和 CLI 观察（runtime）。读取和调用可按 toolSequence 回查对应工具，CLI 事件独立编号，能关联时还写入 toolId 和 toolSequence。request 区分同一 run next 的 Shape、候选、领取和验收参数，children 是该 CLI 直接调用的 Git、OpenSpec 分类次数和累计耗时。不要与 Shell 直接执行的命令混算。CLI 观察也记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。

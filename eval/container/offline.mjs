@@ -40,6 +40,12 @@ export async function respond(req, res, login = false) {
         'set -e; cd workspace; repoctopus spec create --change page-size --json; repoctopus run status',
         badShape,
         badShape + ' 2>/trial/rejected.json',
+        ...['. web-front backend', '. web-front ../backend', '. ../web-front ../backend'].map(
+          (dirs) =>
+            'cd /trial/workspace; for d in ' +
+            dirs +
+            '; do git -C "$d" status --short --branch; done; true',
+        ),
       ]
     : [];
   const item =
