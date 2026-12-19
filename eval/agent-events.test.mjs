@@ -104,6 +104,38 @@ test('contrast requires matched treatments and distinct accepted behavior', (t) 
   assert.equal(contrast(dirs[0], dirs[1], dirs[1]).conclusion, 'inconclusive');
 });
 
+test('late successful team check cannot erase a failed sample or create an efficiency claim', () => {
+  const timing = {
+    assessment: 'out-of-window',
+    end: { seq: 9, step: 5 },
+    seen: [{ seq: 11, step: 3, when: 'after-submit' }],
+  };
+  const run = {
+    scenario: 'team',
+    passed: false,
+    failure: 'judge',
+    checks: { completed: true, archive: true, skills: false },
+    skillEvidence: { timing },
+    usage: { input_tokens: 10, output_tokens: 1 },
+  };
+  const sample = autonomous(
+    run,
+    [],
+    [{ command: 'run next', request: 'run next --task-result review.json', ok: true, exitCode: 0 }],
+    {},
+  );
+  const result = analyze(sample, { ...sample, passed: true });
+  assert.equal(result.passed, false);
+  assert.equal(result.comparison.delta, null);
+  assert.deepEqual(result.coverage.observedOnly, ['verify']);
+  assert(
+    result.findings.some(
+      (f) => f.category === 'skill' && f.evidence.includes('#9.5') && f.evidence.includes('#11.3'),
+    ),
+  );
+  assert.equal(run.failure, 'judge');
+});
+
 function trial(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-events-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
