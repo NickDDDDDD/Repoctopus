@@ -1342,25 +1342,35 @@ export class WorkflowRuns extends Service {
     candidate: TaskCandidate,
     { binding, project }: ReviewedWorkspace,
   ) {
-    const scope = state.changeLifecycle?.scope;
-    if (!scope) throw new Error('No approved Shape');
-    assertCandidateHeads(scope, candidate, binding, specificationRepository(state));
+    const lifecycle = state.changeLifecycle;
+    if (!lifecycle?.scope) throw new Error('No approved Shape');
+    const { scope } = lifecycle;
+    const workspaceId = specificationRepository(state);
+    const taskFile = `openspec/changes/${lifecycle.identity.changeId}/tasks.md`;
+    assertCandidateHeads(scope, candidate, binding, workspaceId);
     await this.assertTaskFiles(state, binding, project);
     const git = this.ctx.executionWorkspace;
     await Promise.all(
-      candidateRepositories(scope, binding, specificationRepository(state)).map(async (repo) => {
+      candidateRepositories(scope, binding, workspaceId).map(async (repo) => {
         const base =
-          state.changeLifecycle?.implementationBases?.find(
-            (c) => c.repositoryId === repo.repositoryId,
-          ) ?? scope.binding.repositories.find((item) => item.repositoryId === repo.repositoryId)!;
+          lifecycle.implementationBases?.find((c) => c.repositoryId === repo.repositoryId) ??
+          scope.binding.repositories.find((item) => item.repositoryId === repo.repositoryId)!;
         if (base.head === repo.head) return;
-        if (
-          !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId) ||
-          !(await git.isAncestor(repo.checkoutPath, base.head, repo.head))
-        )
+        if (!(await git.isAncestor(repo.checkoutPath, base.head, repo.head)))
           throw new Error('Unauthorized candidate HEAD in ' + repo.repositoryId);
         const paths = await git.commitPaths(repo.checkoutPath, base.head, repo.head);
-        assertTaskChanges(scope, repo.repositoryId, paths);
+        // The planning authority checked immediately after this step compares task
+        // semantics independently of checkbox state. Never exempt other paths.
+        if (
+          !paths.length &&
+          !scope.writeScopes.some((item) => item.repositoryId === repo.repositoryId)
+        )
+          throw new Error('Unauthorized candidate HEAD in ' + repo.repositoryId);
+        assertTaskChanges(
+          scope,
+          repo.repositoryId,
+          repo.repositoryId === workspaceId ? paths.filter((file) => file !== taskFile) : paths,
+        );
         const policy = this.ctx.repositoryInputPolicies.current();
         const runtime = paths.filter((file) => isTrackedRuntimeOutput(policy, file));
         if (runtime.length)

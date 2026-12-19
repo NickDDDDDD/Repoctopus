@@ -33,6 +33,10 @@ it.each([
   'current-recovery',
   'approval-advance',
   'verify-advance',
+  'progress-commit',
+  'progress-mixed',
+  'progress-pending',
+  'progress-drift',
 ] as const)(
   'starts %s Shape and binds candidate checks through real approval and Run stores',
   async (scenario) => {
@@ -135,7 +139,7 @@ it.each([
         lifecycleDefinitions: contributors,
         lifecycleExtensions: contributors,
         lifecycleValidators: { ...contributors, optional: () => undefined },
-        repositoryInputPolicies: { current: () => ({}) },
+        repositoryInputPolicies: { current: () => ({ rules: [] }) },
         project: {
           snapshot: vi.fn().mockResolvedValue(projectSnapshot),
           targetBranch: vi.fn().mockResolvedValue(target),
@@ -288,7 +292,10 @@ it.each([
         runId,
         isolation: 'branch' as const,
         requireIndependentReview: independent,
-        writeScopes: !independent ? [{ repositoryId, paths: ['src/**'] }] : [],
+        writeScopes:
+          !independent && scenario !== 'progress-commit'
+            ? [{ repositoryId, paths: ['src/**'] }]
+            : [],
         constraints: ['Read only outside authorized paths'],
       };
       const proposed = await service.prepareShape(shape);
@@ -339,6 +346,65 @@ it.each([
         currentPhase: 'build',
         runParticipation: 'adopted',
       });
+      if (scenario.startsWith('progress-')) {
+        const file = 'openspec/changes/sample/tasks.md';
+        if (scenario === 'progress-pending') {
+          Object.assign(mocks.executionWorkspace, {
+            pendingTaskPaths: vi.fn().mockResolvedValue([file]),
+          });
+          Object.assign(mocks.specification, {
+            matchesApprovedPlan: vi.fn().mockResolvedValue(true),
+          });
+        } else {
+          observedHead = 'b'.repeat(40);
+          mocks.project.snapshot.mockResolvedValue({
+            ...projectSnapshot,
+            repositories: projectSnapshot.repositories.map((repo) => ({
+              ...repo,
+              head: observedHead,
+            })),
+          });
+          mocks.executionWorkspace.commitPaths.mockResolvedValue(
+            scenario === 'progress-mixed' ? [file, 'src/demo.ts'] : [file],
+          );
+        }
+        const submit = () =>
+          service.submitCandidate({
+            ...submission,
+            expectedRevision: 2,
+            candidate: { ...submission.candidate, commits: [{ repositoryId, head: observedHead }] },
+          });
+        if (scenario === 'progress-mixed') {
+          for (const other of [
+            'unapproved.ts',
+            'openspec/changes/other/tasks.md',
+            'openspec/changes/sample/other.md',
+          ]) {
+            mocks.executionWorkspace.commitPaths.mockResolvedValueOnce([file, other]);
+            await expect(submit()).rejects.toThrow(
+              'Change outside approved Shape scope: workspace/' + other,
+            );
+          }
+          mocks.executionWorkspace.isAncestor.mockResolvedValueOnce(false);
+          await expect(submit()).rejects.toThrow(/Unauthorized candidate HEAD/);
+        }
+        if (scenario === 'progress-drift') {
+          vi.spyOn(planning, 'observeAuthority').mockResolvedValueOnce({
+            status: 'invalid',
+            observationKind: 'semantic',
+            invalidationKind: 'semantic',
+            reason: 'Changed task text',
+            reasonCode: 'semantic-drift',
+            planningDigest: digest,
+            evidenceDigests: [],
+            snapshot: null,
+          });
+        }
+        expect((await submit()).value.changeLifecycle?.phase).toBe(
+          scenario === 'progress-drift' ? 'shape' : 'verify',
+        );
+        return;
+      }
       if (scenario === 'approval-advance') {
         expect((await store.loadRun(runId)).changeLifecycle?.implementationBases).toEqual([
           { repositoryId, head: observedHead },
