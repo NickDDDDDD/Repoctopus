@@ -1,0 +1,14 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: workflow-eval
+current_spec: docs/comet/specs/workflow-eval/spec.md
+current_hash: d5f4727d0b917f38ffc0e61ab3d669e8ca91a7cbe573b95fbce6fc3253e1099f
+confidence: high
+query: 好 按上述计划开始吧（七项：脱敏命令参数、分流输出与错误摘要、真实 Shell 步骤、CLI 与工具关联、镜像 PATH、Shape
+  指引、Verify 自动领取及 Archive 终态）
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/workflow-eval/spec.md
+    kind: native-spec
