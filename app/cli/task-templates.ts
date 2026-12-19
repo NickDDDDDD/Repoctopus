@@ -3,8 +3,16 @@ import { criteriaForReview } from '../../domains/change-lifecycle/task-acceptanc
 
 // A host declares its real session in the invoking environment. Never store
 // capabilities in a Run or copy them from a previous claimant.
-export function sessionRunner() {
+export function sessionRunner(view?: RunStatusView, requested?: string) {
+  if (
+    view &&
+    (view.changeLifecycle?.protocol !== 'tasks-v1' ||
+      !view.changeLifecycle.scope ||
+      view.changeLifecycle.scope.requireIndependentReview)
+  )
+    return undefined;
   const runner = process.env.REPOCTOPUS_RUNNER?.trim();
+  if (requested !== undefined && requested !== runner) return undefined;
   const capabilities = process.env.REPOCTOPUS_HOST_CAPABILITIES?.split(',')
     .map((c) => c.trim())
     .filter(Boolean);
@@ -47,7 +55,8 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
   };
 }
 
-export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
+export function candidateTemplate(view: RunStatusView) {
+  const { state, changeLifecycle } = view;
   const { revision, scope, tasks = [], rework } = changeLifecycle!;
   const criteria = criteriaForReview(tasks);
   const current = tasks.find((task) => task.status === 'pending');
@@ -56,8 +65,8 @@ export function candidateTemplate({ state, changeLifecycle }: RunStatusView) {
       'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime reads HEADs and binds IDs.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
-        : sessionRunner()
-          ? ' Run the supplied command in this session to take Verify.'
+        : sessionRunner(view)
+          ? ' Use argv unchanged in this same session to take Verify. The runner is inherited.'
           : ' To claim Verify now, add --runner and --host-capabilities with actual values. Otherwise the next step lists what is needed.'),
     writeScopes: scope?.writeScopes,
     constraints: scope?.constraints,

@@ -122,8 +122,7 @@ function cli(label, argv, expectOk = true) {
 const pull = (action, ...argv) =>
   cli(action + '-' + Date.now(), ['run', action, '--run', state.runId, ...argv]);
 
-// Follow the package's recommendation. Older versions omit the two Host
-// arguments, so keep their measured six-call path and record that gap.
+// Use the returned argv unchanged except for the 1.3 baseline without session support.
 function follow(argv, fileFlag, input, extra = []) {
   assert.equal(argv[0], 'repoctopus');
   assert.equal(argv[1], 'run');
@@ -719,9 +718,11 @@ function resumeTasks() {
   if (unrelated) git(workspaceId, 'add', '--', 'local-notes.txt');
   const candidate = fillCandidate(template);
   const { argv } = read('cold-before');
-  const extra = argv.includes('--runner')
-    ? []
-    : ['--runner', env.REPOCTOPUS_RUNNER, '--host-capabilities', env.REPOCTOPUS_HOST_CAPABILITIES];
+  const { version } = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+  const extra =
+    version.startsWith('1.3.') && !argv.includes('--runner')
+      ? ['--runner', env.REPOCTOPUS_RUNNER, '--host-capabilities', env.REPOCTOPUS_HOST_CAPABILITIES]
+      : [];
   const submitted = follow(
     argv,
     '--candidate-file',

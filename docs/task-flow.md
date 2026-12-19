@@ -73,20 +73,20 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 检查结果的 note 可省略。复核者根据实际行为判断证据是否充分。保留模板其余字段后再提交。
 
 ```powershell
-$runner = Read-Host '实际复核者 ID'
-repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --runner $runner --host-capabilities repository.read,process.execute,evidence.write --auto --json
+# 已配置宿主会话，使用返回的 hostStep.argv
+repoctopus.cmd run next --run $run --candidate-file "$tmp/candidate.json" --auto --json
 ```
 
 ## 3. Verify 逐项验收
 
-Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔的 `REPOCTOPUS_HOST_CAPABILITIES`。此时直接使用返回的 argv 即可。普通候选和 Verify 结果用 `--auto` 提交时，都可以省略 `--runner`，复用当前宿主声明的身份。提交结果时仍校验领取人和动作，不能换一个会话代交。缺少任一环境变量、未指定 `--auto` 或需要独立复核时，提交结果必须显式传入原复核者的 `--runner`。显式指定其他 Runner 时必须单独声明其能力才能同步领取。两者只在当前进程环境匹配时生效，不把权限保存到 Run。显式参数优先，独立复核保持分离。
+Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔的 `REPOCTOPUS_HOST_CAPABILITIES`。此时直接使用返回的 `hostStep.argv`，不要从 `detailsArgv` 复制身份参数。普通候选和 Verify 结果用 `--auto` 提交时，都可以省略 `--runner`，复用当前宿主声明的身份。提交结果时仍校验领取人和动作，不能换一个会话代交。缺少任一环境变量、未指定 `--auto` 或需要独立复核时，提交结果必须显式传入原复核者的 `--runner`。显式指定其他 Runner 时必须单独声明其能力才能同步领取。两者只在当前进程环境匹配时生效，不把权限保存到 Run。显式参数优先，独立复核保持分离。
 
-上一步同时领取 Verify。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
+普通场景在上述会话中同时领取 Verify。未配置会话时，可以单独按 claim 的 argv 领取，也可以在提交候选时显式提供 `--runner` 和 `--host-capabilities`。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
 
 阅读 result.context 里的当前任务和所有必读 Skill，直接提交复核结论，无需另填阅读声明。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。局部失败只填受影响的条目，例如 `{"criterion":2,"status":"failed","reason":"异常输入返回 500"}`。其余任务保留完成状态。全局失败或结果未知时省略 entries 并说明原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
 
 ```powershell
-repoctopus.cmd run next --run $run --runner $runner --task-result "$tmp/review.json" --auto --json
+repoctopus.cmd run next --run $run --task-result "$tmp/review.json" --auto --json
 ```
 
 Verifier 根据批准的验收标准审查当前候选，逐项解释结论。团队可通过 [项目 Skill](skills.md#提供项目-skill) 补充检查方法。Runtime 核对候选、授权、审查身份和逐项结果，合入前必须通过的检查交给 CI。使用 `run next --task-result` 提交验收结果。结果未知先恢复原 Run，禁止重复执行副作用。

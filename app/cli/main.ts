@@ -1347,20 +1347,15 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
 // Never infer identity from the persisted claimant or transfer capabilities to another runner.
 function submissionSession(parsed: ParsedArguments, view?: RunStatusView) {
   if (!booleanFlag(parsed, 'auto')) return undefined;
-  if (
-    view &&
-    (view.changeLifecycle?.protocol !== 'tasks-v1' ||
-      !view.changeLifecycle.scope ||
-      view.changeLifecycle.scope.requireIndependentReview)
-  )
-    return undefined;
-  const session = sessionRunner();
-  if (
-    parsed.flags.has('runner') &&
-    stringFlag(parsed, 'runner', { required: true }) !== session?.runner
-  )
-    return undefined;
-  return session;
+  return sessionRunner(
+    view,
+    parsed.flags.has('runner') ? stringFlag(parsed, 'runner', { required: true }) : undefined,
+  );
+}
+
+// Only the submission argv may omit an identity. The claim and read-only details still bind it.
+function resultRunner(view: RunStatusView, runner: string) {
+  return sessionRunner(view, runner) ? undefined : runner;
 }
 
 async function advanceTaskCommand(
@@ -1405,7 +1400,12 @@ async function advanceTaskCommand(
         result: {
           executionAcquired: false,
           packet,
-          hostStep: resultStep(packet, identity.invocationId, actor.runnerId, true),
+          hostStep: resultStep(
+            packet,
+            identity.invocationId,
+            resultRunner(view, actor.runnerId),
+            true,
+          ),
         },
       });
     }
@@ -1429,7 +1429,7 @@ async function advanceTaskCommand(
     'attempt' in step
   ) {
     const { attempt } = step;
-    return claimWork(router, parsed, workspace, runId, attempt, inherited);
+    return claimWork(router, parsed, workspace, result.value, attempt, inherited);
   }
   let decision =
     (auto || details) &&
@@ -1553,10 +1553,11 @@ async function claimWork(
   router: Pick<CommandRouter, 'execute'>,
   parsed: ParsedArguments,
   workspace: string,
-  runId: string,
+  view: RunStatusView,
   attempt: number,
   inherited?: ReturnType<typeof sessionRunner>,
 ): Promise<CliEnvelope<unknown>> {
+  const { runId } = view.state;
   const adapter = 'manual';
   const hostCapabilities =
     stringFlag(parsed, 'host-capabilities')
@@ -1598,7 +1599,7 @@ async function claimWork(
       ...(result.executionAcquired
         ? {
             context: taskContext(delivery.packet),
-            hostStep: taskResultStep(result, runnerId),
+            hostStep: taskResultStep(result, resultRunner(view, runnerId)),
           }
         : { hostStep: { kind: 'wait', argv: null, reason: result.recovery.reason } }),
     },

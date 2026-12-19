@@ -1,4 +1,3 @@
-import { sessionRunner } from './task-templates.js';
 import { taskInputSchema } from './task-input.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import { candidateTemplate, shapeTemplate } from './task-templates.js';
@@ -96,19 +95,10 @@ export function hostStep(status: RunStatusView, details = false, specificationRe
         ...shapeTemplate(status, specificationReady),
       };
     if (lifecycle.phase === 'build') {
-      const session = !lifecycle.scope?.requireIndependentReview && sessionRunner();
       return {
-        ...step(
-          'candidate',
-          command(
-            'next',
-            '--candidate-file',
-            'candidate.json',
-            '--auto',
-            ...(session ? ['--runner', session.runner] : []),
-          ),
-          [...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : [])],
-        ),
+        ...step('candidate', command('next', '--candidate-file', 'candidate.json', '--auto'), [
+          ...(lifecycle.scope?.requireIndependentReview ? ['implementationRunnerId'] : []),
+        ]),
         ...(details ? { inputSchema: taskInputSchema(status, 'candidate') } : {}),
         ...candidateTemplate(status),
       };

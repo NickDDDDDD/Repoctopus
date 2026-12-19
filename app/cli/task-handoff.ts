@@ -110,7 +110,11 @@ function reportSchema(
   };
 }
 
-export function taskResultStep(claim: ExternalWorkClaimResult, runner: string, details = false) {
+export function taskResultStep(
+  claim: ExternalWorkClaimResult,
+  runner: string | undefined,
+  details = false,
+) {
   if (!claim.executionAcquired) return undefined;
   return resultStep(claim.packet, claim.invocation.invocationId, runner, details);
 }
@@ -118,7 +122,7 @@ export function taskResultStep(claim: ExternalWorkClaimResult, runner: string, d
 export function resultStep(
   packet: WorkExecutionPacket,
   action: string,
-  runner: string,
+  runner: string | undefined,
   details: boolean,
 ) {
   const review = packet.work.kind === 'evidence.verify' ? reviewInput(packet) : undefined;
@@ -142,8 +146,7 @@ export function resultStep(
       'next',
       '--run',
       packet.claim.runId,
-      '--runner',
-      runner,
+      ...(runner === undefined ? [] : ['--runner', runner]),
       '--task-result',
       'result.json',
       '--auto',

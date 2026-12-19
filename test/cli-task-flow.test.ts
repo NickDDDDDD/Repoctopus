@@ -634,9 +634,20 @@ it('keeps details read-only and corrects invalid fields on the original command 
       expect(executeCommand.mock.calls.some(([name]) => name === 'run.work.content')).toBe(false);
     };
     await expectMissing([...resultArgs, '--auto']); // Independent review requires explicit identity.
+    expect(await main([...next, '--details', '--runner', 'session-host'])).toBe(0);
+    expect(last()).toHaveProperty(
+      'result.hostStep.argv',
+      expect.arrayContaining(['--runner', 'session-host']),
+    );
     active.changeLifecycle!.scope!.requireIndependentReview = false;
     await expectMissing(resultArgs);
     await expectMissing([...next, '--details']);
+    for (const runner of ['session-host', 'other-host']) {
+      expect(await main([...next, '--details', '--runner', runner])).toBe(0);
+      const step = last() as { result: { hostStep: { argv: string[] } } };
+      expect(step.result.hostStep.argv.includes('--runner')).toBe(runner !== 'session-host');
+      expect(step.result.hostStep.argv).toContain('--task-result');
+    }
     for (const runner of [undefined, 'other-host']) {
       executeCommand.mockClear();
       const args = [...resultArgs, '--auto', ...(runner ? ['--runner', runner] : [])];
@@ -650,6 +661,11 @@ it('keeps details read-only and corrects invalid fields on the original command 
       ]);
     }
     vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', '');
+    expect(await main([...next, '--details', '--runner', 'session-host'])).toBe(0);
+    expect(last()).toHaveProperty(
+      'result.hostStep.argv',
+      expect.arrayContaining(['--runner', 'session-host']),
+    );
     await expectMissing([...resultArgs, '--auto']);
     vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', 'repository.read');
     vi.stubEnv('REPOCTOPUS_RUNNER', ' ');
@@ -671,7 +687,11 @@ it('only reuses an explicitly configured host for non-independent Build', () => 
     const runtime = view('build');
     expect(hostStep(runtime)?.argv).not.toContain('--runner');
     runtime.changeLifecycle!.scope!.requireIndependentReview = false;
-    expect(hostStep(runtime)?.argv).toContain('real-host');
+    expect(hostStep(runtime)?.argv).not.toContain('--runner');
+    expect(hostStep(runtime)).toHaveProperty(
+      'instruction',
+      expect.stringContaining('same session'),
+    );
     vi.stubEnv('REPOCTOPUS_HOST_CAPABILITIES', '');
     expect(hostStep(runtime)?.argv).not.toContain('--runner');
   } finally {
