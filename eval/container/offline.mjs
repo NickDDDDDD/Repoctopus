@@ -1,7 +1,7 @@
 // Static Responses fixture for the offline Docker check. There is no model or real API credential.
 import assert from 'node:assert/strict';
 const command =
-  'test -z "$CODEX_API_KEY" && cat /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md && command -v python3 jq openspec repoctopus && test -n "$REPOCTOPUS_RUNNER" && test -n "$REPOCTOPUS_HOST_CAPABILITIES" && repoctopus run start --workspace /trial/workspace --change page-size --target main --isolation current --auto --json';
+  'test -z "$CODEX_API_KEY" && cat /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md && command -v python3 jq openspec repoctopus && test -n "$REPOCTOPUS_RUNNER" && test -n "$REPOCTOPUS_HOST_CAPABILITIES" && repoctopus run start --workspace /trial/workspace --change page-size --target main --isolation current --auto --json > /trial/start.json && cat /trial/start.json';
 let round = 0;
 export async function respond(req, res, login = false) {
   let body = '';
@@ -33,10 +33,13 @@ export async function respond(req, res, login = false) {
       ? { cmd: command, yield_time_ms: 30000 }
       : { command: name === 'shell' ? ['sh', '-c', command] : command };
   const turn = request.input.filter((i) => i.type === 'function_call_output').length;
+  const badShape = `set -e; cd workspace; echo '{"writeScopes":[{"repositoryId":"backend","paths":"settings.json"}],"constraints":[]}' >/trial/shape.json; repoctopus run next --workspace /trial/workspace --run "$(jq -r .runId /trial/start.json)" --shape-file /trial/shape.json --auto --json`;
   const probes = login
     ? [
         'set -e; cd workspace; cat openspec/changes/page-size/tasks.md; repoctopus run status',
         'set -e; cd workspace; repoctopus spec create --change page-size --json; repoctopus run status',
+        badShape,
+        badShape + ' 2>/trial/rejected.json',
       ]
     : [];
   const item =

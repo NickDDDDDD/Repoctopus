@@ -22,7 +22,7 @@ $run = Read-Host '上一步返回的 runId'
 
 启动时自动选择可用隔离方式，选择不明确时先返回选项。已授权且准备好的默认路径共调用六次 CLI。启动返回 result.specification 时，Change 已就绪，按返回的指引编写四份文档。不要再次执行 spec create 或额外查询 run next。已有 OpenSpec Change 保留原文。尚需准备 Git 时先用 run isolation 检查选项。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。
 
-按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权在 Workspace 的本地 Change 分支提交规划文件，无需推送。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。纯验证用空的 writeScopes。用户或团队要求独立复核时设 `requireIndependentReview: true`。
+按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权在 Workspace 的本地 Change 分支提交规划文件，无需推送。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。只列出需要写入的仓库和相对路径。Workspace 仅用于规划或勾选任务时省略该仓库。纯验证用空的 writeScopes。CLI 会在提交前移除显式 paths 为空数组的只读项，不会授予任何路径写权限。缺失路径字段、空字符串和非法路径仍会被拒绝。用户或团队要求独立复核时设 `requireIndependentReview: true`。
 
 ```json
 {

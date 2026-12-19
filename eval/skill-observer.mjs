@@ -4,7 +4,7 @@ import path from 'node:path';
 import { watchChildren } from './trace.cjs';
 import { clock } from './timing.cjs';
 import { recorder } from './operations.cjs';
-import { projectCli } from './shell-diagnostics.mjs';
+import { projectCli, cliDiagnostic, readEnvelope } from './shell-diagnostics.mjs';
 
 export function observeResponse(response, submission, code) {
   const result = response?.result;
@@ -66,12 +66,18 @@ if (
   watchChildren(children, { git: 0, openspec: 0, strictValidations: 0 });
   const { request, command } = projectCli(process.argv.slice(2));
   let submission,
-    output = '';
+    output = '',
+    errors = '';
   try {
     submission = submissionIn(root);
   } catch {
     /* the CLI diagnoses unreadable inputs */
   }
+  const writeError = process.stderr.write;
+  process.stderr.write = function (chunk, ...rest) {
+    errors = (errors + String(chunk)).slice(-262144);
+    return writeError.call(this, chunk, ...rest);
+  };
   const write = process.stdout.write;
   process.stdout.write = function (chunk, ...rest) {
     if (output.length < 4 * 1024 * 1024)
@@ -80,16 +86,19 @@ if (
   };
   process.on('exit', (code) => {
     try {
-      let response;
-      try {
-        response = JSON.parse(output);
-      } catch {
-        /* no structured response */
+      let response = code !== 0 ? readEnvelope(errors) : undefined;
+      if (!response) {
+        try {
+          response = JSON.parse(output);
+        } catch {
+          /* no structured response */
+        }
       }
       const row = {
         ...observeResponse(response, submission, code),
         command,
         request,
+        diagnostic: cliDiagnostic(response),
         exitCode: code,
         shellId: /^[a-f\d-]{36}$/.test(process.env.RP_TRIAL_SHELL_ID)
           ? process.env.RP_TRIAL_SHELL_ID

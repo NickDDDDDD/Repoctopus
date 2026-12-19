@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
-import { splitShell, projectCommand, projectCli } from './shell-diagnostics.mjs';
+import { splitShell, projectCommand, projectCli, streamInfo } from './shell-diagnostics.mjs';
 import { withShell } from './login.mjs';
 import { runArgs, codexArgs } from './docker.mjs';
 import { launch } from './collector.mjs';
@@ -272,4 +272,64 @@ test('Bash preserves per-process pipeline status, repeated statements and missin
   const long = splitShell({ stderr: frame(0, 'true').repeat(140) }, 'x').observation;
   assert.equal(long.steps.length, 128);
   assert(long.truncated);
+});
+
+test('project CLI corrections by public field and reason without saving supplied values', () => {
+  const packet = {
+    protocolVersion: 1,
+    command: 'run next',
+    ok: false,
+    diagnostics: [{ level: 'error', code: 'cli.command-failed', message: 'secret value' }],
+    result: {
+      status: 'needs-correction',
+      errors: [
+        { path: 'writeScopes[0].paths', message: 'Too small: expected array to have >=1 items' },
+        {
+          path: 'constraints[1]',
+          code: 'invalid_type',
+          message: 'Invalid input: expected string, received object',
+          allowed: ['secret'],
+        },
+        { path: 'secret-key', code: 'secret', message: 'Unrecognized key: "secret"' },
+      ],
+    },
+  };
+  const info = streamInfo('warning\n' + JSON.stringify(packet) + '\n');
+  assert.equal(info.code, 'needs-correction');
+  assert.equal(info.diagnostic.code, 'cli.command-failed');
+  assert.deepEqual(
+    info.diagnostic.fields.map((f) => f.path),
+    ['writeScopes[0].paths', 'constraints[1]', '$'],
+  );
+  assert.match(info.excerpt, /expected nonempty array/);
+  assert.match(info.excerpt, /expected string, received object/);
+  assert(!JSON.stringify(info).includes('secret'));
+  const other = streamInfo(
+    JSON.stringify({
+      ...packet,
+      result: null,
+      diagnostics: [
+        { level: 'error', code: 'runtime.workspace-binding-conflict', message: 'secret' },
+      ],
+    }),
+  );
+  const missing = (name) =>
+    streamInfo(
+      JSON.stringify({
+        ...packet,
+        result: null,
+        diagnostics: [
+          {
+            level: 'error',
+            code: 'cli.command-failed',
+            message: 'Missing required option: --' + name,
+          },
+        ],
+      }),
+    );
+  assert.equal(missing('runner').excerpt, '--runner required');
+  assert(!JSON.stringify(missing('secret')).includes('secret'));
+  assert.equal(other.code, 'runtime.workspace-binding-conflict');
+  assert(!JSON.stringify(other).includes('secret'));
+  assert(!streamInfo('{"ok":false,"message":"secret"}').diagnostic);
 });

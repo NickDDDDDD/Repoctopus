@@ -20,7 +20,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
       (ready
         ? 'The Change is ready. Use result.specification to write the four documents now. Skip spec create and discovery calls. '
         : 'Use existing OpenSpec documents or create the Change only if missing. ') +
-      'Explain the approach, scope and checks before approval. In shape.json list writeScopes as {repositoryId, paths: [relative-path]} for every authorized repository and record constraints as strings.',
+      'Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Omit read-only repositories and the Workspace for planning or task checkboxes alone. Only list authorized writes in writeScopes, e.g. [{"repositoryId":"<id from repositoryIds>","paths":["<relative file>"]}]. Use [] for no writes. Keep constraints as an array of strings.',
     ...(!ready && {
       createSpecArgv: [
         'repoctopus',

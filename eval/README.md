@@ -105,6 +105,8 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 - `invocation.json` 记录调用 ID、角色、模型、镜像、退出状态、耗时和用量。工具事件优先使用 Agent 报告的耗时，否则按同一进程内收到起止事件的时间差计算，缺失时留空。受控模式的调用和 Skill 文件也按角色加后缀。
 - `skills.jsonl` 通过 `invocationId` 关联同一次执行。区分提示词提供（provided）、可能读取（read-candidate）、显式调用（invocation）和 CLI 观察（runtime）。读取和调用可按 toolSequence 回查对应工具，CLI 事件独立编号，能关联时还写入 toolId 和 toolSequence。request 区分同一 run next 的 Shape、候选、领取和验收参数，children 是该 CLI 直接调用的 Git、OpenSpec 分类次数和累计耗时。不要与 Shell 直接执行的命令混算。CLI 观察也记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。
 - `skill.json` 的 `cli` 逐次列出实际启动的 Repoctopus 命令，包括失败和非 run 命令。按 command 过滤 run 后再比较工作流次数。`shellFailures` 汇总失败工具的编号和原因。Docker 自主场景提供 repoctopus、openspec、git、rg、jq 与 python3，每个会话声明独立 Runner 和实际复核能力。
+- 排查 CLI 拒绝时，先看 `skill.json` 中对应的 `cli[].diagnostic`，再用 `toolId` 回查工具记录。结构化错误优先保留公开错误码、分类和最多 8 个字段问题。例如 `writeScopes[0].paths` 的 `invalid_type` 能区分期望数组和实际字符串。不会复制原始消息、提交值、未识别的字段名或候选枚举。未识别的协议错误只保留通用分类。
+- 即使 Shell 重定向了 stderr，CLI 观察器也能在进程退出时解析协议响应。只有最后一个失败步骤和唯一 CLI 记录明确匹配时，才补充 Shell 的未知诊断。一个 CLI 拒绝可能同时出现在 CLI 和 Shell 表里，统计失败时应按工具编号关联。离线登录自检会故意提交两次不合法的 Shape，分别覆盖直出和重定向。
 - `skill.json` 的 `skillEvidence` 分开列出疑似读取文件的命令、显式 Skill 调用、Runtime 下发和关联到已接受验收的 Skill。每个 Skill 的 `behavior` 表示可核对的结果。入口 Skill 对照最终交付和归档，内置 Verify 对照同一动作的逐项结论和理由，团队 Skill 按下述要求核对。文件读取和显式调用单独统计，行为符合要求也不能证明模型阅读过文件。`repositories` 将前后端的改动范围、工作区、主干引用和已提交内容分别判定。`answer.txt` 仅保存 Agent 的最终答复。
 
 如需测试团队场景，须单独确认本次模型调用。下列命令只运行一次团队场景。

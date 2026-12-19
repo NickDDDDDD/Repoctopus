@@ -176,8 +176,8 @@ export function recordSkillEvents(file, tools, invocationId, records = [], provi
   records.forEach((record, index) => {
     const tool = links.get(record.shellId);
     const link = tool ? { toolId: tool.id, toolSequence: tool.sequence } : {};
-    const { command, request, exitCode, phase } = record;
-    cli.push({ ...link, command, request, phase, exitCode });
+    const { command, request, exitCode, phase, diagnostic } = record;
+    cli.push({ ...link, command, request, phase, exitCode, diagnostic });
     rows.push({
       ...record,
       kind: 'runtime',
@@ -187,5 +187,33 @@ export function recordSkillEvents(file, tools, invocationId, records = [], provi
     });
   });
   fs.writeFileSync(file, rows.map((row) => JSON.stringify(row) + '\n').join(''));
+  return cli;
+}
+
+// The CLI observer still sees the envelope when the tool redirects stderr.
+// Require a unique match before assigning that failure to a Shell step.
+export function recordAutonomousEvents(dir, tools, invocationId, records) {
+  const cli = recordSkillEvents(path.join(dir, 'skills.jsonl'), tools, invocationId, records);
+  for (const tool of tools) {
+    if (!tool.shellId || tool.error !== 'unknown' || tool.truncated) continue;
+    const step = tool.steps?.at(-1);
+    if (!step || step.exitCode !== tool.exitCode) continue;
+    const matches = cli.filter(
+      (c) =>
+        c.toolSequence === tool.sequence &&
+        c.exitCode === step.exitCode &&
+        c.diagnostic &&
+        step.command.startsWith('repoctopus ' + c.command + ' '),
+    );
+    if (matches.length !== 1) continue;
+    const diagnostic = matches[0].diagnostic;
+    step.diagnostic = diagnostic;
+    tool.error = diagnostic.kind;
+    tool.errorSummary = [step.command, diagnostic.excerpt, 'exit=' + tool.exitCode].join(' | ');
+  }
+  fs.writeFileSync(
+    path.join(dir, 'tools.jsonl'),
+    tools.map((t) => JSON.stringify(t) + '\n').join(''),
+  );
   return cli;
 }

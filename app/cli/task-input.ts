@@ -19,7 +19,10 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
     return z.strictObject({
       runId,
       isolation: status.state.trigger?.facts.plannedIsolation ? isolation.optional() : isolation,
-      writeScopes: z.array(z.strictObject({ repositoryId: text, paths: strings })),
+      // An explicit empty list grants nothing. Validate the whole row before omitting it.
+      writeScopes: z
+        .array(z.strictObject({ repositoryId: text, paths: z.array(text) }))
+        .transform((rows) => rows.filter((row) => row.paths.length > 0)),
       constraints: z.array(text),
       requireIndependentReview: z.boolean().optional(),
     });

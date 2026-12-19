@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { recordSkillEvents } from './agent-events.mjs';
+import { recordAutonomousEvents } from './agent-events.mjs';
 import { digest, save } from './metrics.mjs';
 import { modelRunner, invoke, runChecked, withTrial } from './docker.mjs';
 import { assessSkills, projectSkillFile } from './skill-trial.mjs';
@@ -94,12 +94,7 @@ try {
         result.invalidLines++;
       }
     }
-    result.cli = recordSkillEvents(
-      path.join(out, 'skills.jsonl'),
-      events.tools,
-      meta.invocationId,
-      records,
-    );
+    result.cli = recordAutonomousEvents(out, events.tools, meta.invocationId, records);
     result.shellFailures = events.tools
       .filter((t) => t.status === 'failed' && t.command)
       .map(({ sequence, id, exitCode, errorSummary }) => ({

@@ -4,7 +4,9 @@ import { failureEnvelope } from './envelope.js';
 
 // Only local input validation may offer a retry. Never classify a router error by its message.
 export class TaskInputError extends Error {
-  constructor(readonly fields: { path: string; message: string; allowed?: unknown[] }[]) {
+  constructor(
+    readonly fields: { path: string; message: string; code?: string; allowed?: unknown[] }[],
+  ) {
     super(fields.map(({ path, message }) => path + ': ' + message).join('; '));
   }
 }
@@ -34,6 +36,7 @@ export function parseTaskInput<S extends z.ZodType>(schema: S, raw: unknown): z.
             typeof key === 'number' ? '[' + key + ']' : (i ? '.' : '') + String(key),
           )
           .join('') || '$',
+      code: issue.code,
       message: issue.message,
       ...(issue.code === 'invalid_value' ? { allowed: issue.values } : {}),
     })),

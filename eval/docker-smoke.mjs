@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { withEndpoint, buildRunner, withTrial, runChecked, codexArgs } from './docker.mjs';
-import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
+import { recordAgentEvents, recordAutonomousEvents } from './agent-events.mjs';
 import { digest, save } from './metrics.mjs';
 const [pkg, dir, mode] = process.argv.slice(2);
 assert(pkg && dir, 'npm run eval:docker -- candidate.tgz new-directory');
@@ -98,7 +98,7 @@ await withTrial(async (volume) => {
     observations,
   );
   assert.equal(events.answer, 'offline-finished');
-  assert.equal(events.tools.length, login ? 3 : 1);
+  assert.equal(events.tools.length, login ? 5 : 1);
   assert.equal(events.tools[0].exitCode, 0);
   assert(events.tools[0].skillReadCandidates.includes('repoctopus'));
   const { checks } = JSON.parse(fixture('judge', JSON.stringify(base)));
@@ -112,7 +112,7 @@ await withTrial(async (volume) => {
   if (login) {
     assert.deepEqual(
       records.map((r) => r.command),
-      ['run start', 'spec create'],
+      ['run start', 'spec create', 'run next', 'run next'],
     );
     for (const [i, expected] of ['ENOENT', 'change-already-exists'].entries()) {
       const call = events.tools[i + 1];
@@ -123,13 +123,18 @@ await withTrial(async (volume) => {
     }
     assert.equal(records[1].shellId, events.tools[2].shellId);
   }
-  const cli = recordSkillEvents(
-    path.join(dir, 'skills.jsonl'),
-    events.tools,
-    invocationId,
-    records,
-  );
-  if (login) assert.equal(cli[1].toolId, events.tools[2].id);
+  const cli = recordAutonomousEvents(dir, events.tools, invocationId, records);
+  if (login) {
+    assert.equal(cli[1].toolId, events.tools[2].id);
+    for (const i of [3, 4]) {
+      const call = events.tools[i];
+      assert.equal(call.error, 'needs-correction');
+      assert.match(call.errorSummary, /writeScopes\[0\]\.paths.*expected array/);
+      assert.equal(cli[i - 1].diagnostic.fields[0].path, 'writeScopes[0].paths');
+    }
+    assert(events.tools[3].stderr.bytes > 0);
+    assert.equal(events.tools[4].stderr.bytes, 0);
+  }
   const result = {
     offline: true,
     cli,

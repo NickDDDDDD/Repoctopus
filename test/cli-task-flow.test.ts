@@ -231,6 +231,27 @@ it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JS
   }
 });
 
+it('normalizes read-only rows without widening Shape or silently accepting broken scopes', () => {
+  const v = view('shape');
+  const read = { repositoryId: 'workspace', paths: [] };
+  const write = { repositoryId: 'web', paths: ['settings.json'] };
+  const submit = (writeScopes: unknown) => taskInput(v, 'shape', { writeScopes, constraints: [] });
+  expect(submit([read, write])).toEqual(submit([write]));
+  expect(submit([read])).toEqual(submit([]));
+  expect(hostStep(v)).toHaveProperty(
+    'instruction',
+    expect.stringContaining('Omit read-only repositories'),
+  );
+  for (const bad of [
+    { ...read, paths: null },
+    { ...read, paths: [''] },
+    { ...read, paths: '**' },
+    { ...read, mode: 'write' },
+    { repositoryId: 'web' },
+  ])
+    expect(() => submit([bad])).toThrow();
+});
+
 it('lists missing fields together and uses one Shape and never implies passing checks', () => {
   const ready = hostStep(view('shape'), false, true);
   expect(ready).not.toHaveProperty('createSpecArgv');
