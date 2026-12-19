@@ -1,0 +1,12 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: verify-guidance
+    operation: add
+    title: 提交验收前的团队指导及仓库上下文复用
+    body: |
+      Verify 提交前处理内置与团队要求，明确检查顺序和同一候选已有结果的复用，未验证不得声称通过。保留独立复核，不增加 Runtime 校验。
+      Shape 优先使用已有规格及仓库上下文，减少发现往返。Build 与 Verify 使用已有提交、分支和检查信息，减少重复 Git 探测，仍核验实际内容。
+      离线覆盖验收失败后修正、有效结果复用、遗漏团队检查及时序纠正及失败恢复，验证不会把窗口外成功当成本次执行。
+      用同一题目跑一次真实团队自主 Agent，对照上一轮，记录 Skill 判定、调用与成本、改进建议。保留真实结果，不发布 1.4.0。
