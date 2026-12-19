@@ -1,0 +1,12 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: eval-insights
+    operation: add
+    title: 团队 Skill 使用与离线改进建议
+    body: |
+      区分 Skill 配置、内容交付、读取或调用、行为和独立结果。限定当前 Verify 的时间窗，提前检查单独标注。提供无绑定、原规则、变体对照。
+      隔离 Docker 中记录嵌套 Git、OpenSpec 与解释器调用，区分 Runtime 子进程并去重。允许诊断测试项目文件及配置路径，保留敏感数据保护。
+      离线 diagnose、coverage、suggest 支持失败归因、路径及恢复覆盖、对齐比较、样本质量和有证据的优化建议。自动生成报告，不引入 Runtime 校验。
+      离线测试后运行一次真实 Docker 团队自主场景，与上轮比较并说明局限。保持题目不变，暂不发布 1.4.0。

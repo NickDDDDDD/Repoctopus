@@ -1,0 +1,15 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: workflow-eval
+current_spec: docs/comet/specs/workflow-eval/spec.md
+current_hash: 6f3163f27b6aaaa0c13dff2a073c378f6fe3d3eeb55abe4da82456cab550b7db
+confidence: high
+query: 可以，使用 comet native 把这八项都做了，尽量向最新版 Comet 靠拢，保持 Runtime 轻量化，完成后重新跑一次团队自主
+  Agent 场景，包含消耗 token 的测试，和上次的结果对比一下，看看新版 Eval 能给出哪些工作流优化建议，每5分钟汇报一次进度，暂不发布
+  1.4.0。为什么做文件名脱敏，Comet 有做吗？
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/workflow-eval/spec.md
+    kind: native-spec
