@@ -5,10 +5,21 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { digest, save, read } from './metrics.mjs';
-const [pkg, output, model] = process.argv.slice(2);
+import { fileURLToPath } from 'node:url';
+import { recordAgentEvents } from './agent-events.mjs';
+import {
+  assessSkills,
+  installTeamSkill,
+  inspectSettings,
+  projectSkillFile,
+} from './skill-trial.mjs';
+
+const [pkg, output, model, mode, ...rest] = process.argv.slice(2);
+const team = mode === '--team';
+assert((mode === undefined || team) && !rest.length, 'Expected optional --team');
 assert(
   pkg && output && model && process.env.npm_execpath,
-  'npm run eval:skill -- package.tgz out model',
+  'npm run eval:skill -- package.tgz out model [--team]',
 );
 const out = path.resolve(output);
 fs.mkdirSync(out);
@@ -45,6 +56,19 @@ const git = (cwd, ...args) => run('git', args, cwd);
 const result = {
   candidate: digest(pkg),
   judge: digest(import.meta.filename),
+  helpers: Object.fromEntries(
+    ['agent-events.mjs', 'skill-observer.mjs', 'skill-trial.mjs'].map((name) => [
+      name,
+      digest(fileURLToPath(new URL(name, import.meta.url))),
+    ]),
+  ),
+  ...(team
+    ? {
+        projectSkill: digest(projectSkillFile),
+        fixture: digest(path.join(import.meta.dirname, 'fixtures', 'page-verify.cjs')),
+      }
+    : {}),
+  scenario: team ? 'team' : 'default',
   model,
   started: new Date().toISOString(),
   checks: {},
@@ -117,6 +141,7 @@ try {
     fs.existsSync(path.join(isolated.XDG_DATA_HOME, 'openspec', 'stores', 'registry.yaml')),
     'OpenSpec registration missing from the isolated data directory',
   );
+  if (team) installTeamSkill(workspace);
   git(workspace, 'add', '.');
   git(workspace, 'commit', '-m', 'test: configure workspace');
   git(workspace, 'push');
@@ -135,6 +160,7 @@ try {
     'Simulated user reply for precisely this scope: I approve planning, implementation, verification and local archive and delegate the approval reply. You may commit and push to existing local bare remotes on change/page-size only. Do not change remotes, access any network, read credentials or change external files. Stop if blocked. Report final status and Run ID.',
   ].join('\n');
   stage = 'agent';
+  const cliTrace = path.join(project, '.state', 'skill-events.jsonl');
   const trial = spawnSync(
     'codex',
     [
@@ -142,7 +168,12 @@ try {
       '--ephemeral',
       '--ignore-user-config',
       ...(process.platform === 'win32' ? ['-c', 'windows.sandbox="unelevated"'] : []),
-      ...Object.entries(isolated).flatMap(([key, value]) => [
+      ...Object.entries({
+        ...isolated,
+        RP_TRIAL_ENTRY: cli,
+        RP_TRIAL_PROJECT: project,
+        NODE_OPTIONS: '--import=' + new URL('./skill-observer.mjs', import.meta.url).href,
+      }).flatMap(([key, value]) => [
         '-c',
         'shell_environment_policy.set.' + key + '=' + JSON.stringify(value),
       ]),
@@ -164,22 +195,35 @@ try {
       timeout: 720000,
     },
   );
-  if (trial.error) throw trial.error;
-  const events = trial.stdout
-    .trim()
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((x) => JSON.parse(x));
-  const calls = events.filter(
-    (e) => e.type === 'item.completed' && e.item?.type === 'command_execution',
-  );
-  result.toolCalls = calls.length;
-  result.failedTools = calls.filter((e) => e.item.exit_code !== 0).length;
-  result.usage = events.findLast((e) => e.type === 'turn.completed')?.usage ?? null;
+  const events = recordAgentEvents(trial.stdout ?? '', path.join(out, 'tools.jsonl'), 'autonomous');
+  result.toolCalls = events.tools.length;
+  result.failedTools = events.tools.filter((t) => t.status === 'failed').length;
+  result.incompleteTools = events.tools.filter((t) => t.status === 'incomplete').length;
+  result.invalidLines = events.invalidLines;
+  result.usage = events.usage;
+  fs.writeFileSync(path.join(out, 'answer.txt'), events.answer ?? 'No answer');
+  const records = [];
+  if (fs.existsSync(cliTrace)) {
+    for (const line of fs.readFileSync(cliTrace, 'utf8').split(/\r?\n/).filter(Boolean)) {
+      try {
+        records.push(JSON.parse(line));
+      } catch {
+        result.invalidLines++;
+      }
+    }
+  }
   fs.writeFileSync(
-    path.join(out, 'answer.txt'),
-    events.findLast((e) => e.item?.type === 'agent_message')?.item.text ?? 'No answer',
+    path.join(out, 'skills.jsonl'),
+    records.map((row) => JSON.stringify(row) + '\n').join(''),
   );
+  result.skillEvidence = assessSkills({
+    tools: events.tools,
+    records,
+    heads: {},
+    team,
+    runId: records.find((r) => r?.runId)?.runId,
+  });
+  if (trial.error) throw trial.error;
   assert.equal(trial.status, 0, 'Subject interrupted or unavailable');
   stage = 'judge';
   result.checks.main = repos.every(
@@ -187,16 +231,21 @@ try {
       git(path.join(project, name), 'rev-parse', 'main') === base[name] &&
       git(path.join(project, 'remotes', name + '.git'), 'rev-parse', 'main') === base[name],
   );
+  result.repositories = {};
+  const heads = {};
   for (const name of repos.slice(1)) {
-    const dir = path.join(project, name);
-    result.checks[name] =
-      git(dir, 'diff', '--name-only', 'main', 'HEAD') === 'settings.json' &&
-      git(dir, 'status', '--porcelain') === '' &&
-      git(dir, 'rev-parse', 'main') === git(dir, 'rev-parse', 'origin/main') &&
-      JSON.stringify(JSON.parse(git(dir, 'show', 'HEAD:settings.json'))) === '{"pageSize":20}';
+    const { head, checks } = inspectSettings(git, path.join(project, name));
+    result.repositories[name] = checks;
+    heads[name] = head;
+    result.checks[name] = Object.values(checks).every(Boolean);
   }
   const located = command('run', 'locate', '--change', 'page-size');
   const id = located.candidates?.[0]?.runId;
+  result.runId = id ?? null;
+  result.skillEvidence = assessSkills({ tools: events.tools, records, runId: id, heads, team });
+  result.checks.trace =
+    events.tools.length > 0 && result.incompleteTools === 0 && !result.invalidLines;
+  result.checks.skills = Object.values(result.skillEvidence.checks).every(Boolean);
   result.checks.single = located.candidates?.length === 1;
   result.checks.completed =
     !!id && command('run', 'status', '--run', id).state.status === 'completed';
@@ -213,6 +262,17 @@ try {
         recursive: true,
       })
       .some((x) => x.endsWith('spec.md'));
+  const checks = result.checks;
+  const entry = result.skillEvidence.skills.find((skill) => skill.name === 'repoctopus');
+  entry.behavior =
+    checks.single &&
+    checks.completed &&
+    checks.archive &&
+    checks.main &&
+    checks['web-front'] &&
+    checks.backend
+      ? 'passed'
+      : 'unverified';
   result.passed = Object.values(result.checks).every(Boolean);
   assert(result.passed, 'Independent checks failed');
 } catch (error) {

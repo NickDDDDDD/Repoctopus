@@ -48,7 +48,7 @@
     "eval": "node eval/cli.mjs",
     "eval:skill": "node eval/autonomous.mjs",
     "eval:regressions": "node eval/regression.mjs",
-    "test:eval": "node --test eval/suite.test.mjs",
+    "test:eval": "node --test eval/suite.test.mjs eval/agent-events.test.mjs",
     "build": "npm run build:cli && npm run build:dashboard",
     "build:cli": "node scripts/build.mjs",
     "build:dashboard": "node scripts/build-dashboard.mjs",

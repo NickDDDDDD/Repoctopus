@@ -1,5 +1,6 @@
 // The model supplies data only. The fixture owns files, approvals and command execution.
 import assert from 'node:assert/strict';
+import { recordAgentEvents } from './agent-events.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -72,20 +73,21 @@ export function subject(id, { root, evidence, packageRoot }) {
         maxBuffer: 4000000,
       },
     );
+    const events = recordAgentEvents(
+      r.stdout ?? '',
+      path.join(evidence, 'tools-' + role + '.jsonl'),
+      role,
+    );
     assert.equal(r.status, 0, 'Codex ' + role + ' unavailable: ' + (r.error?.code ?? r.status));
-    const events = r.stdout
-      .trim()
-      .split(/\r?\n/)
-      .map((x) => JSON.parse(x));
-    assert(!events.some((e) => e.item?.type === 'command_execution'), 'Unexpected tool use');
-    const usage = events.find((e) => e.type === 'turn.completed')?.usage;
-    const thread = events.find((e) => e.type === 'thread.started')?.thread_id;
+    assert.equal(events.invalidLines, 0, 'Malformed Codex event');
+    assert.equal(events.tools.length, 0, 'Unexpected tool use');
+    const { usage, thread } = events;
     assert(
       thread &&
         Number.isSafeInteger(usage?.input_tokens) &&
         Number.isSafeInteger(usage.output_tokens),
     );
-    const answer = JSON.parse(events.findLast((e) => e.item?.type === 'agent_message')?.item.text);
+    const answer = JSON.parse(events.answer);
     fs.writeFileSync(file(role), JSON.stringify({ answer, usage, thread }));
     return answer;
   }

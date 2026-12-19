@@ -1,0 +1,90 @@
+// Eval-only preload, active only for the fixture's installed CLI.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function observeResponse(response, submission, code) {
+  const result = response?.result;
+  const layers = (result?.context?.layers ?? []).filter(
+    (l) =>
+      ['action-skill', 'augmentation-skill'].includes(l.kind) && /^[\w.-]{1,100}$/.test(l.source),
+  );
+  const action = (s) => (/^sha256:[a-f0-9]{64}$/.test(s) ? s : null);
+  const phase =
+    result?.context?.kind === 'evidence.verify' ? 'verify' : result?.changeLifecycle?.phase;
+  const record = {
+    command: /^run [a-z-]+$/.test(response?.command) ? response.command : null,
+    ok: code === 0 && response?.ok === true,
+    runId: /^change-[\w-]{1,180}$/.test(response?.runId) ? response.runId : null,
+    phase: ['shape', 'build', 'verify', 'archive'].includes(phase) ? phase : null,
+    criterionCount: result?.hostStep?.resultTemplate?.entries?.length ?? 0,
+    offered: layers.map(({ kind, source }) => ({ kind, source })),
+    action: action(result?.hostStep?.resultTemplate?.action),
+  };
+  if (submission) {
+    const summary = String(submission.summary ?? '');
+    record.review = {
+      action: action(submission.action),
+      succeeded: submission.status === 'succeeded',
+      justified: Array.isArray(submission.entries)
+        ? submission.entries.filter(
+            (e) =>
+              e?.status === 'passed' &&
+              typeof e.reason === 'string' &&
+              e.reason.trim() &&
+              !/^<.*>$/.test(e.reason.trim()),
+          ).length
+        : 0,
+      references: summary.match(/\b(?:web-front|backend)@[a-f0-9]{40,64}\b/g) ?? [],
+    };
+  }
+  return record;
+}
+
+function submissionIn(root) {
+  const index = process.argv.indexOf('--task-result');
+  if (index < 0 || !process.argv[index + 1]) return null;
+  const file = fs.realpathSync(process.argv[index + 1]);
+  const relative = path.relative(fs.realpathSync(root), file);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) return null;
+  const stat = fs.statSync(file);
+  if (!stat.isFile() || stat.size > 1024 * 1024) return null;
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+if (
+  process.env.RP_TRIAL_ENTRY &&
+  process.argv[1] === process.env.RP_TRIAL_ENTRY &&
+  process.argv[2] === 'run'
+) {
+  const root = process.env.RP_TRIAL_PROJECT;
+  let submission,
+    output = '';
+  try {
+    submission = submissionIn(root);
+  } catch {
+    /* the CLI diagnoses unreadable inputs */
+  }
+  const write = process.stdout.write;
+  process.stdout.write = function (chunk, ...rest) {
+    if (output.length < 4 * 1024 * 1024)
+      output += String(chunk).slice(0, 4 * 1024 * 1024 - output.length);
+    return write.call(this, chunk, ...rest);
+  };
+  process.on('exit', (code) => {
+    try {
+      let response;
+      try {
+        response = JSON.parse(output);
+      } catch {
+        /* no structured response */
+      }
+      const row = observeResponse(response, submission, code);
+      fs.appendFileSync(
+        path.join(root, '.state', 'skill-events.jsonl'),
+        JSON.stringify(row) + '\n',
+      );
+    } catch {
+      /* missing observations are graded separately, never affect CLI execution */
+    }
+  });
+}

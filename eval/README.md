@@ -85,6 +85,27 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 
 自主模式把同一个小需求直接交给安装 Skill 的 Codex，要求在临时本地仓完成分页配置、验收和归档。只使用 workspace-write 沙箱，独立读取 Git、Run 和归档结果。账号或沙箱阻塞时保留失败结果，不降级成脚本通过。此模式的 skill.json 和 answer.txt 单独报告。
 
+### 查看 Agent 调用和团队 Skill 的执行结果
+
+自主评估会在删除临时仓库之前写出以下记录。
+
+- `tools.jsonl` 按工具启动顺序合并开始和结束事件。记录角色、事件 ID、操作类别、退出码、可识别的错误和未完成调用。受控实验在各自样本下写出 `tools-builder.jsonl` 和 `tools-reviewer.jsonl`，调用工具仍会判失败。命令仅保留可识别操作，空操作列表代表无法分类。工具明细不保存完整命令、参数、输出、凭据或推理内容。
+- `skills.jsonl` 记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。
+- `skill.json` 的 `skillEvidence` 分开列出疑似读取文件的命令、显式 Skill 调用、Runtime 下发和关联到已接受验收的 Skill。每个 Skill 的 `behavior` 表示可核对的结果。入口 Skill 对照最终交付和归档，内置 Verify 对照同一动作的逐项结论和理由，团队 Skill 按下述要求核对。文件读取和显式调用单独统计，行为符合要求也不能证明模型阅读过文件。`repositories` 将前后端的改动范围、工作区、主干引用和已提交内容分别判定。`answer.txt` 仅保存 Agent 的最终答复。
+
+如需测试团队场景，须单独确认本次模型调用。下列命令只运行一次团队场景。
+
+```powershell
+npm.cmd run eval:skill -- $new "$lab/skill-team" gpt-6-astra --team
+```
+
+团队场景将仓库实际的 `.agents/skills/repoctopus-team-verify/SKILL.md` 和一个分页验收 Skill 绑定到 Verify。内置审核规则排在前面。评估器核对以下行为。
+
+1. 模型调用工作区的 `npm run verify`，退出码为零，并输出两仓分页值的通过记录。这里运行的是临时项目的精简验证脚本，仅覆盖团队 Skill 中与本题相关的要求。
+2. 被 Runtime 接受的 Verify 摘要包含两仓对应的完整提交号。Eval 读取两仓实际 HEAD 复核，拒绝遗漏、互换、跨 Run 或不属于本次验收的结果。
+
+缺失调用记录时无法证明行为通过。团队题和默认题应各自统计。固定脚本的团队场景只测试下发与工作流，不计入真实模型样本。
+
 ### 远端主干变动回归
 
 `upstream` 在批准后分别用三个独立克隆向本地测试远端的 main 提交无关文件，并在开发工作区 fetch。检查远端引用已推进、本地 HEAD 不变，并继续执行 Build、Verify 和本地归档。模拟同事操作的耗时包含在样本内，单独执行，避免混入日常性能对比。

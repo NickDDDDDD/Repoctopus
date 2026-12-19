@@ -20,6 +20,7 @@ export function harness() {
     'metrics.mjs',
     'cli.mjs',
     'subject.mjs',
+    'agent-events.mjs',
     'operations.cjs',
     'trace.cjs',
     'timing.cjs',
