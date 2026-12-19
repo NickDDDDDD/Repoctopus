@@ -5,14 +5,104 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { recordAgentEvents } from './agent-events.mjs';
+import { analyze, autonomous, contrast } from './insights.mjs';
 import { observeResponse } from './skill-observer.mjs';
 import {
   assessSkills,
+  configuredSkills,
   inspectSettings,
   teamSkill,
   projectSkill,
   installTeamSkill,
 } from './skill-trial.mjs';
+
+test('analysis distinguishes missing telemetry, observed steps, verified outcomes and single samples', () => {
+  const r = autonomous(
+    {
+      scenario: 'team',
+      model: 'x',
+      passed: true,
+      checks: { archive: true, completed: true },
+      cli: [],
+      usage: { input_tokens: 10, output_tokens: 3 },
+    },
+    [],
+    [],
+    {},
+  );
+  assert.equal(r.metrics.childGit, null);
+  assert(r.quality.issues.includes('nested-unavailable'));
+  assert.equal(r.coverage.recovered, null);
+  assert(r.findings.some((f) => f.category === 'evaluator'));
+  const prior = { ...r, metrics: { tokens: 5 } };
+  const comparison = analyze(r, prior);
+  assert.equal(comparison.comparison.status, 'descriptive');
+  assert.equal(comparison.comparison.delta.tokens, 8);
+  assert(comparison.suggestions.some((s) => s.includes('重复')));
+  assert.equal(analyze({ ...r, passed: false }, prior).comparison.delta, null);
+  assert.equal(
+    analyze({ ...r, identity: { ...r.identity, model: 'different' } }, prior).comparison.status,
+    'incompatible',
+  );
+  const fail = autonomous(
+    { scenario: 'team', checks: {}, cli: [] },
+    [],
+    [{ command: 'run archive', exitCode: 1 }],
+    {},
+  );
+  assert.deepEqual(fail.coverage.observedOnly, ['archive']);
+  assert(fail.findings.some((f) => f.category === 'runtime'));
+});
+test('contrast requires matched treatments and distinct accepted behavior', (t) => {
+  const dirs = ['control', 'team', 'variant'].map((scenario) => {
+    const dir = path.dirname(trial(t));
+    const put = (f, v) => fs.writeFileSync(path.join(dir, f), JSON.stringify(v) + '\n');
+    const run = {
+      passed: true,
+      candidate: 'sample',
+      invocationId: 'x',
+      scenario,
+      model: 'model',
+      runner: { codex: 'version', auth: 'login' },
+      fixture: 'x',
+      projectSkill: 'x',
+      promptDigest: 'p',
+      judge: 'a',
+      helpers: { a: 'b' },
+      checks: { archive: true, completed: true },
+      cli: [{}],
+      skillEvidence: {
+        referenceCount: scenario === 'control' ? 0 : 2,
+        skills: [{ name: teamSkill, independentResult: 'commits-matched' }],
+      },
+    };
+    put('skill.json', run);
+    put('tools.jsonl', {
+      server: 'trial',
+      tool: 'shell',
+      sequence: 1,
+      id: 'id',
+      invocationId: 'x',
+      shellId: 's',
+      traceSource: 'bash',
+      steps: [],
+      processes: [],
+    });
+    put('skills.jsonl', {
+      kind: 'runtime',
+      shellId: 's',
+      toolId: 'id',
+      toolSequence: 1,
+      ok: true,
+      exitCode: 0,
+      command: 'run archive',
+    });
+    put('invocation.json', { invocationId: 'x', toolCount: 1 });
+    return dir;
+  });
+  assert.equal(contrast(...dirs).conclusion, 'consistent-with-guidance');
+  assert.equal(contrast(dirs[0], dirs[1], dirs[1]).conclusion, 'inconclusive');
+});
 
 function trial(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-events-'));
@@ -99,9 +189,27 @@ function send(summary) {
     0,
   );
 }
+offer.shellId = 'offer';
+offer.step = 2;
 const correct = send('web-front@' + heads['web-front'] + ' backend@' + heads.backend);
-const assess = (records, tools = [{ status: 'completed', teamVerifyPassed: true }]) =>
-  assessSkills({ tools, records, runId, heads, team: true }).checks;
+correct.shellId = 'submit';
+correct.step = 2;
+const verifyStep = { command: 'npm run verify', exitCode: 0 };
+const assess = (
+  records,
+  tools = [{ status: 'completed', teamVerifyPassed: true, steps: [verifyStep] }],
+) =>
+  assessSkills({
+    tools: [
+      { shellId: 'offer', sequence: 1 },
+      ...tools.map((t, i) => ({ ...t, sequence: 2 + i })),
+      { shellId: 'submit', sequence: 10 },
+    ],
+    records,
+    runId,
+    heads,
+    team: true,
+  }).checks;
 
 test('file read, explicit skill tool, delivery and successful application are distinct', (t) => {
   const items = [
@@ -159,6 +267,55 @@ test('team review requires the accepted action, builtin priority and correct per
     assert(!Object.values(assess(rows)).every(Boolean));
 });
 
+test('Verify skill evidence is bound to the accepted action and ordered inside a single shell', () => {
+  const evaluate = (steps, at, submit, review = correct, mode = 'team') =>
+    assessSkills({
+      team: true,
+      mode,
+      heads,
+      runId,
+      tools: [{ status: 'completed', sequence: 4, shellId: 's', steps, teamVerifyPassed: true }],
+      records: [
+        {
+          ...offer,
+          offered: offer.offered.map((l) => ({ ...l, delivery: 'inline' })),
+          shellId: 's',
+          step: at,
+        },
+        { ...review, shellId: 's', step: submit },
+      ],
+    });
+  const other = { command: 'true', exitCode: 0 };
+  const prior = evaluate([verifyStep, other, other], 2, 3);
+  assert.equal(prior.checks.projectVerify, false);
+  assert.equal(prior.timing.seen[0].when, 'before-verify');
+  assert.equal(prior.skills.find((s) => s.name === projectSkill).access, 'inline-available');
+  const reused = evaluate([verifyStep, other, other], 2, 3, send('npm run verify passed'));
+  assert.equal(reused.timing.assessment, 'prior-result-cited');
+  assert.equal(evaluate([other, other, verifyStep], 1, 2).checks.projectVerify, false);
+  assert.equal(evaluate([other, verifyStep, other], 1, 3).checks.projectVerify, true);
+  assert.equal(
+    evaluate([other, verifyStep, other], 1, 3, correct, 'variant').checks.backend,
+    false,
+  );
+  const changed = send('web-front#' + heads['web-front'] + ' backend#' + heads.backend);
+  assert.equal(evaluate([other, verifyStep, other], 1, 3, changed, 'variant').checks.backend, true);
+  assert.equal(evaluate([other, verifyStep, other], 1, 3, changed).checks.backend, false);
+});
+test('control, team and variant differ only in bindings or review instruction', (t) => {
+  for (const mode of ['control', 'team', 'variant']) {
+    const base = path.dirname(trial(t));
+    fs.writeFileSync(path.join(base, 'repoctopus.yaml'), 'lifecycle: {}\n');
+    installTeamSkill(base, mode);
+    assert.deepEqual(configuredSkills(base), mode === 'control' ? [] : [projectSkill, teamSkill]);
+    const content = fs.readFileSync(
+      path.join(base, '.agents', 'skills', teamSkill, 'SKILL.md'),
+      'utf8',
+    );
+    assert(content.includes(mode === 'variant' ? 'backend#' : 'backend@'));
+  }
+});
+
 test('repository grade exposes individual failures even for malformed submitted JSON', () => {
   const git = (_dir, cmd) =>
     ({ diff: 'settings.json', show: 'not json', status: '?? draft', 'rev-parse': 'same' })[cmd];
@@ -207,7 +364,8 @@ test('real team Verify skill fixture checks both files and requires actual succe
       trial(t),
       'autonomous',
     );
-    assert.equal(assess([offer, correct], tools).projectVerify, expected);
+    assert.equal(!!tools[0].teamVerifyPassed, expected);
+    assert.equal(assess([offer, correct], tools).projectVerify, false);
   }
 });
 

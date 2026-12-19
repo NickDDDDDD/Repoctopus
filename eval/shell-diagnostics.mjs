@@ -14,8 +14,10 @@ const words = new Set(
 const options =
   /^--?(?:[a-zA-Z]|json|change|target|workspace|isolation|auto|run|runner|host-capabilities|candidate-file|shape-file|response-file|task-result|details|agent-host|prefix|strict|porcelain|help|version|no-edit|short|stat|branch)$/;
 const fixture =
-  /^(?:\/trial\/|\.{1,2}\/)?(?:(?:workspace|openspec|changes|page-size|web-front|backend|specs)\/)*(?:proposal\.md|spec\.md|tasks\.md|design\.md|SKILL\.md|(?:response|candidate|review|shape|settings|verify|package)\.json|web-front|backend|workspace)$/i;
+  /^(?:\/trial\/|\.{1,2}\/)?(?:(?:workspace|openspec|changes|page-size|web-front|backend|specs)\/)*(?:repoctopus\.yaml|verify\.cjs|README\.md|proposal\.md|spec\.md|tasks\.md|design\.md|SKILL\.md|(?:response|candidate|review|shape|settings|verify|package)\.json|web-front|backend|workspace)$/i;
 
+const knownSkill =
+  /^(?:(?:\/trial\/workspace\/|\.\/)?\.agents\/skills\/(?:repoctopus-team-verify|team-page-review)|\/opt\/node_modules\/repoctopus\/skills\/entry\/repoctopus)\/SKILL\.md$/;
 export function projectCommand(input) {
   const tokens =
     input
@@ -57,7 +59,11 @@ function projectArgs(verb, clean) {
       continue;
     }
     const safe =
-      (verb === 'git' && arg === '.') || words.has(arg) || options.test(arg) || fixture.test(arg);
+      (verb === 'git' && arg === '.') ||
+      words.has(arg) ||
+      options.test(arg) ||
+      fixture.test(arg) ||
+      knownSkill.test(arg);
     out.push(safe ? arg : '<redacted>');
     if (
       ['-e', '-c', '--eval', '--command'].includes(arg) &&
@@ -331,6 +337,40 @@ export function summarizeShell(tools) {
   };
 }
 
+// Project the sidecar's records again before they reach reports. Never trust fixture output.
+function processEvents(rows, steps) {
+  return rows.slice(0, 128).flatMap((row) => {
+    if (!['node', 'python', 'openspec', 'git'].includes(row?.tool)) return [];
+    const n = Number(row.step);
+    const parent = Number.isInteger(n) && n > 0 ? steps[n - 1] : null;
+    const operation =
+      /^(?:status|show|rev-parse|commit|add|diff|log|push|ls-files|branch|config|switch|verify-fixture|open-attempt|validate|list|instructions|archive|new)$/.test(
+        row.operation,
+      )
+        ? row.operation
+        : undefined;
+    const file = typeof row.file === 'string' && fixture.test(row.file) ? row.file : undefined;
+    const direct = parent && new RegExp('^' + row.tool + '(?:3)?(?: |$)').test(parent.command);
+    const exitCode = Number.isInteger(row.exit) ? row.exit : null;
+    const entry = {
+      tool: row.tool,
+      step: parent ? n : null,
+      operation,
+      file,
+      exitCode,
+      source: direct ? 'outer' : 'child',
+    };
+    if (row.tool === 'git') {
+      entry.target = publicPath(row.target);
+      if (typeof row.directory === 'string' && (parent?.cwd || row.directory.startsWith('/')))
+        entry.requested = publicPath(posix.resolve(parent?.cwd ?? '/', row.directory));
+      if (row.error === 'ENOENT') entry.error = 'ENOENT';
+      if (Number.isFinite(row.ms)) entry.durationMs = row.ms;
+    }
+    return [entry];
+  });
+}
+
 // Bash DEBUG runs before each simple command. EXIT closes the last interval.
 // Keep the trace on a separate descriptor so command redirections do not swallow it.
 export function splitShell(result, shellId) {
@@ -338,60 +378,74 @@ export function splitShell(result, shellId) {
   let truncated = false,
     previousEnd = 0,
     previousTime = null;
-  const stderr = (result.stderr ?? '').replace(
-    /\x1e([\w-]+)\t(?:(\d+)\t(\d+)\t([\d ]*)\t|git\b)([^\x1f]*)\x1f/g,
-    (frame, id, status, line, pipeline, statement, offset, raw) => {
+  let processes = null;
+  const stderr = (result.stderr ?? '')
+    .replace(/\x1e([\w-]+)\tprocesses\t([^\x1f]*)\x1f/g, (frame, id, data) => {
       if (id !== shellId) return frame;
-      if (status === undefined) {
-        if (!truncated) gitArgs(steps.at(-1), statement.split('\t').slice(1));
-        previousEnd = offset + frame.length;
-        return '';
-      }
-      // Bash emits a synthetic DEBUG for the EXIT trap itself, repeating the last command.
-      if (!Number(line)) {
-        if (!truncated) steps.pop();
-        return '';
-      }
-      const diagnostic = raw.slice(previousEnd, offset);
-      previousEnd = offset + frame.length;
-      const clock = /^@time\t(\d+\.\d+)\t/.exec(statement);
-      const now = clock ? Number(clock[1]) : null;
-      if (clock) statement = statement.slice(clock[0].length);
-      const codes = pipeline.split(' ').map(Number);
-      if (!truncated && steps.length) {
-        if (codes.length > 1 && codes.length <= steps.length)
-          codes.forEach((code, i) => {
-            finish(steps[steps.length - codes.length + i], code);
-          });
-        else {
-          const last = steps.at(-1);
-          finish(last, Number(status));
-          if (!control(last) && previousTime !== null && now !== null && now >= previousTime)
-            last.durationMs = Math.round((now - previousTime) * 1000);
-          if (diagnostic) steps.at(-1).stderr = streamInfo(diagnostic);
-        }
-      }
-      previousTime = now;
-      if (steps.length >= 129) truncated = true;
-      else {
-        const meta = /^@cwd\t([^\t]*)\t/.exec(statement);
-        if (meta) statement = statement.slice(meta[0].length);
-        const { kind, command } = statementInfo(statement);
-        const skillReadCandidates = /^(?:cat|more|head|tail|type|node)\b/.test(command)
-          ? [...statement.matchAll(/(?:^|[\/\s'"])([\w.-]{1,80})\/SKILL\.md\b/gi)].map((m) => m[1])
-          : [];
-        steps.push({
-          line: Number(line),
-          kind,
-          cwd: publicPath(meta?.[1]),
-          command,
-          exitCode: null,
-          ...(skillReadCandidates.length ? { skillReadCandidates } : {}),
-        });
+      try {
+        const rows = JSON.parse(data);
+        if (Array.isArray(rows)) processes = rows;
+      } catch {
+        /* unavailable */
       }
       return '';
-    },
-  );
+    })
+    .replace(
+      /\x1e([\w-]+)\t(?:(\d+)\t(\d+)\t([\d ]*)\t|git\b)([^\x1f]*)\x1f/g,
+      (frame, id, status, line, pipeline, statement, offset, raw) => {
+        if (id !== shellId) return frame;
+        if (status === undefined) {
+          if (!truncated) gitArgs(steps.at(-1), statement.split('\t').slice(1));
+          previousEnd = offset + frame.length;
+          return '';
+        }
+        // Bash emits a synthetic DEBUG for the EXIT trap itself, repeating the last command.
+        if (!Number(line)) {
+          if (!truncated) steps.pop();
+          return '';
+        }
+        const diagnostic = raw.slice(previousEnd, offset);
+        previousEnd = offset + frame.length;
+        const clock = /^@time\t(\d+\.\d+)\t/.exec(statement);
+        const now = clock ? Number(clock[1]) : null;
+        if (clock) statement = statement.slice(clock[0].length);
+        const codes = pipeline.split(' ').map(Number);
+        if (!truncated && steps.length) {
+          if (codes.length > 1 && codes.length <= steps.length)
+            codes.forEach((code, i) => {
+              finish(steps[steps.length - codes.length + i], code);
+            });
+          else {
+            const last = steps.at(-1);
+            finish(last, Number(status));
+            if (!control(last) && previousTime !== null && now !== null && now >= previousTime)
+              last.durationMs = Math.round((now - previousTime) * 1000);
+            if (diagnostic) steps.at(-1).stderr = streamInfo(diagnostic);
+          }
+        }
+        previousTime = now;
+        if (steps.length >= 129) truncated = true;
+        else {
+          const meta = /^@cwd\t([^\t]*)\t/.exec(statement);
+          if (meta) statement = statement.slice(meta[0].length);
+          const { kind, command } = statementInfo(statement);
+          const skillReadCandidates = /^(?:cat|more|head|tail|type|node)\b/.test(command)
+            ? [...statement.matchAll(/(?:^|[\/\s'"])([\w.-]{1,80})\/SKILL\.md\b/gi)].map(
+                (m) => m[1],
+              )
+            : [];
+          steps.push({
+            line: Number(line),
+            kind,
+            cwd: publicPath(meta?.[1]),
+            command,
+            exitCode: null,
+            ...(skillReadCandidates.length ? { skillReadCandidates } : {}),
+          });
+        }
+        return '';
+      },
+    );
   const stdout = streamInfo(result.stdout);
   if (result.status === 0 && stdout && stdout.code !== 'team-verify') {
     delete stdout.code;
@@ -401,6 +455,9 @@ export function splitShell(result, shellId) {
     stderr,
     observation: {
       shellId,
+      ...(processes
+        ? { processes: processEvents(processes, steps), processesTruncated: processes.length > 128 }
+        : {}),
       steps: steps.slice(0, 128),
       truncated: truncated || steps.length > 128,
       stdout,

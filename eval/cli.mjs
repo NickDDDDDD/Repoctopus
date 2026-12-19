@@ -19,6 +19,7 @@ import {
   summarize,
   compare,
 } from './metrics.mjs';
+import { contrast, inspectRun, writeInsights } from './insights.mjs';
 import { report } from './report.mjs';
 const {
   positionals: [command],
@@ -26,7 +27,7 @@ const {
 } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(
-    'package out cases count model baseline previous run issue prices'
+    'package out cases count model baseline previous run issue prices control variant'
       .split(' ')
       .map((k) => [k, { type: 'string' }]),
   ),
@@ -182,6 +183,7 @@ function finish({ plan, file, out }) {
     reportHash: hash(r),
   });
   const checked = verify(out);
+  writeInsights(out, inspectRun(out));
   if (!checked.passed) process.exitCode = 1;
   return checked;
 }
@@ -202,6 +204,25 @@ function compareReports(b, r, out, previous) {
   if (!r.passed || comparison.some((c) => c.verdict === '质量退化')) process.exitCode = 1;
 }
 switch (command) {
+  case 'contrast':
+    assert(o.control && o.run && o.variant, 'Provide --control, --run and --variant directories');
+    console.log(JSON.stringify(contrast(o.control, o.run, o.variant), null, 2));
+    break;
+  case 'diagnose':
+  case 'coverage':
+  case 'suggest': {
+    assert(o.run, 'Provide --run <directory>');
+    const report = inspectRun(o.run, o.baseline);
+    if (o.out) writeInsights(output(), report);
+    const view =
+      command === 'coverage'
+        ? report.coverage
+        : command === 'diagnose'
+          ? { passed: report.passed, quality: report.quality, findings: report.findings }
+          : report;
+    console.log(JSON.stringify(view, null, 2));
+    break;
+  }
   case 'run': {
     assert(!o.baseline && !o.previous, 'use bench for paired runs');
     const run = { ...prepare(o.package, false), out: output() };
@@ -269,6 +290,6 @@ switch (command) {
     break;
   default:
     throw Error(
-      'npm run eval -- list | bench --baseline tgz [--previous tgz] --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
+      'npm run eval -- diagnose|coverage|suggest --run dir [--baseline dir] [--out dir] | list | bench --baseline tgz [--previous tgz] --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
     );
 }

@@ -132,6 +132,23 @@ test('recovery matches the same read check across requests and counts actual ret
   assert.equal(report.failures[0].durationMs, 12);
 });
 
+test('known project files are readable but credentials and unrelated paths remain masked', () => {
+  for (const file of [
+    'repoctopus.yaml',
+    '/trial/workspace/repoctopus.yaml',
+    '.agents/skills/repoctopus-team-verify/SKILL.md',
+    '/trial/workspace/.agents/skills/team-page-review/SKILL.md',
+  ])
+    assert.equal(projectCommand('cat ' + file), 'cat ' + file);
+  for (const file of [
+    '.env',
+    '/home/user/auth.json',
+    '/trial/workspace/.env',
+    '/trial/private-note.md',
+    '../../private-key.pem',
+  ])
+    assert.equal(projectCommand('cat ' + file), 'cat <redacted>');
+});
 const image = 'sha256:' + 'd'.repeat(64),
   name = 'rp-eval-' + randomUUID();
 const volume = 'rp-trial-' + randomUUID();

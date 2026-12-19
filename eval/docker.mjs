@@ -60,6 +60,8 @@ export function buildRunner(pkg) {
         'fixtures/page-verify.cjs',
         'container/workspace.mjs',
         'container/offline.mjs',
+        'container/observe.py',
+        'container/sitecustomize.py',
       ]) {
         copy(path.join(dir, name), 'eval/' + name);
       }
@@ -189,7 +191,7 @@ export function loginSession({ image, volume, model, prompt, timeout, fixture })
     timeout,
     fixture,
     execute: (command, shellId) =>
-      run(image, ['bash', '-s'], {
+      run(image, volume ? ['python3', '-I', '/opt/eval/container/observe.py'] : ['bash', '-s'], {
         volume,
         input: command,
         timeout: 90000,

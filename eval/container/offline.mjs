@@ -46,6 +46,7 @@ export async function respond(req, res, login = false) {
             dirs +
             '; do git -C "$d" status --short --branch; done; true',
         ),
+        `cd workspace; cat repoctopus.yaml >/dev/null; node verify.cjs 2>/dev/null; git status --short; python3 -c 'import subprocess;open("repoctopus.yaml").close();subprocess.run(["git","-C","backend","status"]);subprocess.run(["/usr/bin/git","-C","../backend","status"]);subprocess.run(["openspec","list","--json"])'; node -e 'require("child_process").execFileSync("git",["status"])'`,
       ]
     : [];
   const item =

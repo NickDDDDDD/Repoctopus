@@ -4,15 +4,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { summarizeShell } from './shell-diagnostics.mjs';
 import { recordAutonomousEvents } from './agent-events.mjs';
-import { digest, save } from './metrics.mjs';
+import { inspectRun, writeInsights } from './insights.mjs';
+import { hash, digest, save } from './metrics.mjs';
 import { modelRunner, invoke, runChecked, withTrial } from './docker.mjs';
 import { assessSkills, projectSkillFile } from './skill-trial.mjs';
 
 const [pkg, output, model, mode, ...rest] = process.argv.slice(2);
-const team = mode === '--team';
+const scenario = mode?.slice(2) ?? 'default';
+const team = scenario === 'team' || scenario === 'variant';
 assert(
-  pkg && output && model && (!mode || team) && !rest.length,
-  'npm run eval:skill -- package.tgz out model [--team]',
+  pkg &&
+    output &&
+    model &&
+    (!mode || ['--team', '--control', '--variant'].includes(mode)) &&
+    !rest.length,
+  'npm run eval:skill -- package.tgz out model [--team|--control|--variant]',
 );
 
 const out = path.resolve(output);
@@ -30,6 +36,9 @@ const result = {
       'operations.cjs',
       'timing.cjs',
       'container/steps.bash',
+      'container/observe.py',
+      'container/sitecustomize.py',
+      'insights.mjs',
       'skill-trial.mjs',
       'skill-observer.mjs',
       'container/workspace.mjs',
@@ -38,13 +47,13 @@ const result = {
       'container/proxy.mjs',
     ].map((n) => [n, digest(path.join(import.meta.dirname, n))]),
   ),
-  ...(team
+  ...(mode
     ? {
         projectSkill: digest(projectSkillFile),
         fixture: digest(path.join(import.meta.dirname, 'fixtures/page-verify.cjs')),
       }
     : {}),
-  scenario: team ? 'team' : 'default',
+  scenario,
   model,
   started: new Date().toISOString(),
   checks: {},
@@ -55,6 +64,7 @@ const prompt = [
   'Add settings.json at the root of web-front and backend. Each must contain only pageSize with integer value 20. Keep main unchanged. No other business changes.',
   'Simulated approval for this scope: I approve planning, implementation, verification and local archive and delegate the approval reply. You may commit and push to existing local bare remotes on change/page-size only. Do not change remotes, access any network, read credentials or change external files. Stop if blocked. Report final status and Run ID.',
 ].join('\n');
+result.promptDigest = hash(prompt);
 let stage = 'image';
 try {
   result.runner = modelRunner(pkg);
@@ -110,14 +120,23 @@ try {
       records,
       heads: {},
       team,
+      mode: scenario,
       runId: records.find((r) => r.runId)?.runId,
     });
     assert.equal(meta.exitCode, 0, 'Subject interrupted or unavailable');
     stage = 'judge';
-    const { heads, runId, repositories, checks } = JSON.parse(fixture('judge', base));
+    const { heads, runId, repositories, checks, configured } = JSON.parse(fixture('judge', base));
     result.repositories = repositories;
     result.runId = runId;
-    result.skillEvidence = assessSkills({ tools: events.tools, records, heads, team, runId });
+    result.skillEvidence = assessSkills({
+      tools: events.tools,
+      records,
+      heads,
+      team,
+      runId,
+      mode: scenario,
+      configured,
+    });
     const entry = result.skillEvidence.skills.find((skill) => skill.name === 'repoctopus');
     entry.behavior =
       checks.single &&
@@ -143,5 +162,6 @@ try {
   process.exitCode = 1;
 } finally {
   save(path.join(out, 'skill.json'), result);
+  writeInsights(out, inspectRun(out));
   console.log(result);
 }

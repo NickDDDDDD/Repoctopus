@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { installTeamSkill, inspectSettings } from '../skill-trial.mjs';
+import { configuredSkills, installTeamSkill, inspectSettings } from '../skill-trial.mjs';
 const [operation, mode] = process.argv.slice(2);
-const team = mode === 'team';
+const team = ['team', 'control', 'variant'].includes(mode);
 const project = '/trial',
   workspace = '/trial/workspace',
   cli = '/opt/node_modules/repoctopus/bin/repoctopus.js';
@@ -69,7 +69,7 @@ if (operation === 'setup') {
     fs.existsSync(path.join(env.XDG_DATA_HOME, 'openspec', 'stores', 'registry.yaml')),
     'OpenSpec registration missing from the isolated data directory',
   );
-  if (team) installTeamSkill(workspace);
+  if (team) installTeamSkill(workspace, mode);
   git(workspace, 'add', '.');
   git(workspace, 'commit', '-m', 'test: configure workspace');
   git(workspace, 'push');
@@ -115,6 +115,7 @@ if (operation === 'setup') {
     heads[name] = head;
     result.checks[name] = Object.values(checks).every(Boolean);
   }
+  result.configured = configuredSkills(workspace);
   const located = command('run', 'locate', '--change', 'page-size');
   const id = located.candidates?.[0]?.runId;
   result.runId = id ?? null;

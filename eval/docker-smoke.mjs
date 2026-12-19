@@ -99,7 +99,7 @@ await withTrial(async (volume) => {
     observations,
   );
   assert.equal(events.answer, 'offline-finished');
-  assert.equal(events.tools.length, login ? 8 : 1);
+  assert.equal(events.tools.length, login ? 9 : 1);
   assert.equal(events.tools[0].exitCode, 0);
   assert(events.tools[0].skillReadCandidates.includes('repoctopus'));
   const { checks } = JSON.parse(fixture('judge', JSON.stringify(base)));
@@ -135,7 +135,20 @@ await withTrial(async (volume) => {
     }
     assert(events.tools[3].stderr.bytes > 0);
     assert.equal(events.tools[4].stderr.bytes, 0);
-    const cases = events.tools.slice(5);
+    const cases = events.tools.slice(5, 8);
+    const probe = events.tools[8];
+    assert(probe.operations.some((op) => op.includes('repoctopus.yaml')));
+    const nested = probe.processes.filter((p) => p.tool === 'git');
+    assert.deepEqual(nested.map((p) => p.exitCode).sort(), [0, 0, 128]);
+    assert.equal(nested.find((p) => p.error === 'ENOENT')?.requested, '/trial/workspace/backend');
+    assert(probe.processes.some((p) => p.tool === 'openspec' && p.operation === 'list'));
+    assert(probe.processes.some((p) => p.tool === 'python' && p.file === 'repoctopus.yaml'));
+    assert(
+      probe.processes.some(
+        (p) => p.tool === 'node' && p.operation === 'verify-fixture' && p.exitCode !== 0,
+      ),
+    );
+    assert.equal(events.tools[0].processes.filter((p) => p.tool === 'git').length, 0);
     assert.deepEqual(
       cases.map((tool) => summarizeShell([tool]).nonzero),
       [2, 1, 0],
@@ -159,7 +172,8 @@ await withTrial(async (volume) => {
     offline: true,
     ...(login
       ? {
-          pathControls: events.tools.slice(5).map((tool) => summarizeShell([tool])),
+          processControls: events.tools[8].processes,
+          pathControls: events.tools.slice(5, 8).map((tool) => summarizeShell([tool])),
           pathRecovery: summarizeShell([events.tools[5], events.tools[7]]),
         }
       : {}),

@@ -19,6 +19,7 @@ export function harness() {
     'cases.json',
     'metrics.mjs',
     'cli.mjs',
+    'insights.mjs',
     'subject.mjs',
     'agent-events.mjs',
     'docker.mjs',

@@ -124,6 +124,31 @@ npm.cmd run eval:skill -- $new "$lab/skill-team" gpt-6-astra --team
 
 缺失调用记录时无法证明行为通过。团队题和默认题应各自统计。固定脚本的团队场景只测试下发与工作流，不计入真实模型样本。
 
+### 离线诊断、覆盖和改进建议
+
+固定评估和自主任务结束后会生成 `insights.json` 和 `insights.md`。参考 [Comet 0.6.0 的离线诊断与建议](https://github.com/rpamis/comet/releases/tag/0.6.0)，以下命令只分析已保存的结果，不启动模型，也不推进产品 Run。把目录变量指向各次运行的 `skill.json` 或 `report.json` 所在目录。`--out` 使用新目录。
+
+```powershell
+npm.cmd run eval -- diagnose --run "$lab/skill-team"
+npm.cmd run eval -- coverage --run "$lab/skill-team" --baseline "$lab/previous-team"
+npm.cmd run eval -- suggest --run "$lab/skill-team" --baseline "$lab/previous-team" --out "$lab/insights"
+```
+
+- 自主场景区分执行过的命令和通过的阶段，列出提交审批、返工与 Shell 恢复的可见证据。验收依据包括绑定、优先级、当前动作和核对过的提交。团队任务的 `skillEvidence.timing` 将 CLI 的 `shellId`、工具序号和同一请求内的步骤关联起来。只有交付到提交之间的成功检查可标记为 `observed`。此前的检查在验收明确提及命令时标记为 `prior-result-cited`，表示有引用线索，不能证明 Skill 促成了执行。未提及时标记为窗口外。内联可用、文件阅读候选和显式调用事件分别记录。
+- 登录模式只在 Docker 内增加采集。Git Trace2 通过临时 Unix Socket 接收子进程事件，Node 观察器记录 OpenSpec 和校验脚本，Python 审计钩子记录公开文件的打开尝试。外层 Bash 直接 Git 及 Runtime 子进程使用原有计数。三者应分开看，不能把旧记录缺少的子进程数算作零。环境变量被清理、禁用 Python site 模块、非登录模式或脚本覆盖采集器时可能缺少记录。
+- 允许记录固定场景的 `repoctopus.yaml`、已知 Skill、规格和业务测试文件路径。未识别路径、密钥和任意文件内容不进入命令观测。评估目录可能被分享或上传，仍需妥善管理。采集只供诊断，不能作为授权依据。
+- 固定场景按测试用例列出覆盖与失败阶段。模型、场景等不匹配时不计算效率差值。评估器改变、样本不完整或单次自主任务只能描述观察到的差异。未通过的任务不比较速度。归因与建议需结合原始记录复核，不能自动归咎于模型或改写 Runtime。
+
+### 团队 Skill 对照
+
+同一包、题目和模型可分别选 `--control`（准备文件但不绑定）、`--team`（两仓引用采用 @）、`--variant`（引用改用 #）。三次独立的模型任务均会消耗 Token。取得对应授权后分别运行。已有三组结果可离线检查行为是否随配置变化。
+
+```powershell
+npm.cmd run eval -- contrast --control "$lab/unbound" --run "$lab/skill-team" --variant "$lab/changed-rule"
+```
+
+三组对齐且结果符合预期只能支持行为与指引一致的判断，无法证明模型的内部阅读过程。离线单测会替换合成验收结果检查判定逻辑，不计入真实对照样本。
+
 ### 远端主干变动回归
 
 `upstream` 在批准后分别用三个独立克隆向本地测试远端的 main 提交无关文件，并在开发工作区 fetch。检查远端引用已推进、本地 HEAD 不变，并继续执行 Build、Verify 和本地归档。模拟同事操作的耗时包含在样本内，单独执行，避免混入日常性能对比。

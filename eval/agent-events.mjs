@@ -124,7 +124,9 @@ export function recordAgentEvents(stdout, file, role, invocation = {}, observati
       });
       delete row.targets;
       delete row.skillReadCandidates;
-      const candidates = observation.steps.flatMap((s) => s.skillReadCandidates ?? []);
+      const candidates = observation.steps.flatMap((s) =>
+        s.exitCode === 0 ? (s.skillReadCandidates ?? []) : [],
+      );
       if (candidates.length) row.skillReadCandidates = candidates;
     } else if (complete && typeof item.aggregated_output === 'string')
       row.combined = streamInfo(item.aggregated_output);

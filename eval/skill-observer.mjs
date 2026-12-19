@@ -1,4 +1,4 @@
-// Eval-only preload, active only for the fixture's installed CLI.
+// Eval-only preload. Separate installed CLI child counts from other Node processes.
 import fs from 'node:fs';
 import path from 'node:path';
 import { watchChildren } from './trace.cjs';
@@ -21,7 +21,16 @@ export function observeResponse(response, submission, code) {
     runId: /^change-[\w-]{1,180}$/.test(response?.runId) ? response.runId : null,
     phase: ['shape', 'build', 'verify', 'archive'].includes(phase) ? phase : null,
     criterionCount: result?.hostStep?.resultTemplate?.entries?.length ?? 0,
-    offered: layers.map(({ kind, source }) => ({ kind, source })),
+    offered: layers.map(({ kind, source, content, reference }) => ({
+      kind,
+      source,
+      delivery:
+        typeof content === 'string' && content.trim()
+          ? 'inline'
+          : reference
+            ? 'reference'
+            : 'unknown',
+    })),
     action: action(result?.hostStep?.resultTemplate?.action),
   };
   if (submission) {
@@ -38,7 +47,10 @@ export function observeResponse(response, submission, code) {
               !/^<.*>$/.test(e.reason.trim()),
           ).length
         : 0,
-      references: summary.match(/\b(?:web-front|backend)@[a-f0-9]{40,64}\b/g) ?? [],
+      mentionsVerify: /\bnpm (?:--prefix \S+ )?run verify\b/i.test(
+        summary + ' ' + JSON.stringify(submission.entries ?? []),
+      ),
+      references: summary.match(/\b(?:web-front|backend)[@#][a-f0-9]{40,64}\b/g) ?? [],
     };
   }
   return record;
@@ -61,6 +73,9 @@ if (
   fs.existsSync(process.argv[1]) &&
   fs.realpathSync(process.argv[1]) === process.env.RP_TRIAL_ENTRY
 ) {
+  // Runtime descendants already have their own observer.
+  delete process.env.GIT_TRACE2_EVENT;
+  process.env.RP_EVAL_RUNTIME = '1';
   const root = process.env.RP_TRIAL_PROJECT;
   const children = recorder(clock());
   watchChildren(children, { git: 0, openspec: 0, strictValidations: 0 });
@@ -96,6 +111,7 @@ if (
       }
       const row = {
         ...observeResponse(response, submission, code),
+        step: Number(process.env.RP_TRIAL_STEP) || null,
         command,
         request,
         diagnostic: cliDiagnostic(response),
@@ -112,6 +128,30 @@ if (
       );
     } catch {
       /* missing observations are graded separately, never affect CLI execution */
+    }
+  });
+} else if (process.env.RP_EVAL_LOG && !process.env.RP_EVAL_RUNTIME) {
+  const isSpec =
+    process.argv[1] &&
+    fs.existsSync(process.argv[1]) &&
+    fs.realpathSync(process.argv[1]).includes('/@fission-ai/openspec/');
+  const tool = isSpec ? 'openspec' : 'node';
+  const operation =
+    process.argv[1] === '/trial/workspace/verify.cjs'
+      ? 'verify-fixture'
+      : isSpec &&
+          ['new', 'list', 'status', 'validate', 'instructions', 'archive'].includes(process.argv[2])
+        ? process.argv[2]
+        : undefined;
+  process.on('exit', (exit) => {
+    try {
+      fs.appendFileSync(
+        process.env.RP_EVAL_LOG,
+        JSON.stringify({ tool, operation, step: Number(process.env.RP_TRIAL_STEP) || null, exit }) +
+          '\n',
+      );
+    } catch {
+      /* telemetry is optional */
     }
   });
 }
