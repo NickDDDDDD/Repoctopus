@@ -1,0 +1,12 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: shell-recovery-diagnostics
+    operation: add
+    title: Shell 失败归属与多仓库恢复诊断
+    body: |
+      区分循环、条件、变量赋值及外部命令，控制结构沿用的退出状态不计入命令失败。错误、混合、正确三组路径回归分别为 2、1、0 次失败。
+      记录脱敏步骤工作目录、Git 进程实际参数、目标仓库和错误原因。未知项保留未知，不落盘私有路径、原脚本或任意输出。
+      按仓库和操作关联后续成功，区分工具失败和内部失败，报告重试、恢复和未解决项。入口 Skill 按配置发现仓库，避免重复 Git 检查，保持场景题目不变。
+      通过离线回归并重跑一次真实 Docker 团队自主 Agent，比较上一轮命令、耗时、Token、诊断和行为，不发布 1.4.0。

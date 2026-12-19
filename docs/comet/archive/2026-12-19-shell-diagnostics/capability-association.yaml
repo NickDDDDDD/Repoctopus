@@ -1,0 +1,14 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: workflow-eval
+current_spec: docs/comet/specs/workflow-eval/spec.md
+current_hash: ae96547c10cc9cdda5fe63fda7524b7a8253db85c593e07abc519257c12c4b41
+confidence: high
+query: 可以，使用 comet native 把这七项都做了，修复后重新跑一次团队自主 Agent 场景，包含消耗 token
+  的测试，和上次的结果对比一下，看看 Eval 的诊断能力有没有改善，每5分钟汇报一次进度，暂不发布 1.4.0
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/workflow-eval/spec.md
+    kind: native-spec
