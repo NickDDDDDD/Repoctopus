@@ -69,8 +69,35 @@ export function installTeamSkill(workspace, mode = 'team') {
   fs.writeFileSync(file, yaml.stringify(config));
 }
 
+export function verifySteps(tools) {
+  const points = [];
+  for (const t of tools) {
+    if (t.status !== 'completed' || (!t.teamVerifyPassed && t.stdout?.code !== 'team-verify'))
+      continue;
+    for (const [i, s] of (t.steps ?? []).entries()) {
+      if (s.exitCode !== 0) continue;
+      const direct =
+        t.teamVerifyPassed === true && /^npm (?:--prefix \S+ )?run verify\b/.test(s.command);
+      const fixtures = t.processes?.filter(
+        (p) =>
+          p.tool === 'node' &&
+          p.operation === 'verify-fixture' &&
+          p.step === i + 1 &&
+          p.exitCode === 0,
+      );
+      if (fixtures ? !fixtures.length : !direct) continue;
+      // Older logs lack the lifecycle flag. A wrapper's success alone cannot prove npm ran.
+      const confirmed =
+        fixtures?.some((p) => p.viaNpm === true) ||
+        (direct && (!fixtures || fixtures.some((p) => p.viaNpm === undefined)));
+      points.push({ seq: t.sequence, step: i + 1, confirmed });
+    }
+  }
+  return points;
+}
+
 // Sequence alone cannot order two commands packed into one Shell request.
-function verifyTiming(tools, offer, submission) {
+function verifyTiming(tools, offer, submission, previousReview) {
   const point = (record) => {
     const tool = tools.find((t) => t.shellId && t.shellId === record?.shellId);
     if (!tool) return null;
@@ -84,47 +111,41 @@ function verifyTiming(tools, offer, submission) {
     end = point(submission);
   const before = (a, b) =>
     a && b && (a.seq < b.seq || (a.seq === b.seq && a.step && b.step && a.step < b.step));
+  const previous = point(previousReview);
   const seen = [];
-  for (const t of tools) {
-    if (t.status !== 'completed' || !t.teamVerifyPassed) continue;
-    for (const [i, s] of (t.steps ?? []).entries()) {
-      if (s.exitCode !== 0 || !/^npm (?:--prefix \S+ )?run verify\b/.test(s.command)) continue;
-      if (
-        t.processes &&
-        !t.processes.some(
-          (p) => p.operation === 'verify-fixture' && p.step === i + 1 && p.exitCode === 0,
-        )
-      )
-        continue;
-      const at = { seq: t.sequence, step: i + 1 };
-      const when =
-        before(start, at) && before(at, end)
-          ? 'during-verify'
-          : before(at, start)
-            ? 'before-verify'
-            : before(end, at)
-              ? 'after-submit'
-              : 'unknown';
-      seen.push({ ...at, when });
-    }
+  const scriptOnly = [];
+  for (const { confirmed, ...at } of verifySteps(tools)) {
+    const when =
+      before(start, at) && before(at, end)
+        ? 'during-verify'
+        : before(at, start)
+          ? 'before-verify'
+          : before(end, at)
+            ? 'after-submit'
+            : 'unknown';
+    (confirmed ? seen : scriptOnly).push({ ...at, when });
   }
   const during = seen.some((x) => x.when === 'during-verify');
   const cited =
     !during &&
     before(start, end) &&
+    offer?.candidateVerifyPassed &&
     submission?.review?.mentionsVerify &&
-    seen.some((x) => x.when === 'before-verify');
+    seen.some((x) => x.when === 'before-verify' && (!previousReview || before(previous, x)));
   return {
     start,
     end,
     seen,
+    ...(scriptOnly.length ? { scriptOnly } : {}),
     assessment: during
       ? 'observed'
       : cited
         ? 'prior-result-cited'
         : seen.length
           ? 'out-of-window'
-          : 'unverified',
+          : scriptOnly.length
+            ? 'script-only'
+            : 'unverified',
   };
 }
 
@@ -180,7 +201,8 @@ export function assessSkills({ tools, records, runId, heads, team, mode = 'team'
   }
   for (const row of rows) for (const layer of row.offered) entry(layer.source).delivered = true;
   if (packet) for (const layer of packet.offered) entry(layer.source).acceptedAction = true;
-  const timing = verifyTiming(tools, packet, rows[accepted]);
+  const previousReview = rows.slice(0, rows.indexOf(packet)).findLast((row) => row.review?.action);
+  const timing = verifyTiming(tools, packet, rows[accepted], previousReview);
   for (const skill of evidence.values()) {
     skill.configured =
       configured && [projectSkill, teamSkill].includes(skill.name)

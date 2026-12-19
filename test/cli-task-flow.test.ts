@@ -255,6 +255,11 @@ it('normalizes read-only rows without widening Shape or silently accepting broke
 it('lists missing fields together and uses one Shape and never implies passing checks', () => {
   const ready = hostStep(view('shape'), false, true);
   expect(ready).not.toHaveProperty('createSpecArgv');
+  expect(ready).toHaveProperty('instruction', expect.stringContaining('result.repositories'));
+  expect(hostStep(view('build'))).toHaveProperty(
+    'instruction',
+    expect.stringContaining('avoid repeat Git'),
+  );
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.specification'));
   expect(hostStep(view('shape'))).toMatchObject({
     schema: 'spec-driven',
@@ -601,6 +606,14 @@ it('keeps details read-only and corrects invalid fields on the original command 
         },
       },
     });
+    expect(last()).toHaveProperty(
+      'result.hostStep.instruction',
+      expect.stringContaining('before submitting'),
+    );
+    expect(last()).toHaveProperty(
+      'result.hostStep.resultTemplate.summary',
+      expect.stringContaining('reused'),
+    );
     await writeFile(
       input,
       JSON.stringify({

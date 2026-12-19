@@ -1224,7 +1224,23 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         runId: result.value.state.runId,
         result: {
           ...taskView(result.value, hostStep(result.value, false, !!specification)),
-          ...(auto ? { isolation: isolation?.result, specification } : {}),
+          ...(auto
+            ? {
+                isolation: isolation?.result,
+                specification,
+                ...(specification
+                  ? {
+                      repositories: projectSnapshot.repositories.map(
+                        ({ id, path: checkout, branch }) => ({
+                          id,
+                          path: path.relative(workspace, path.resolve(workspace, checkout)) || '.',
+                          branch,
+                        }),
+                      ),
+                    }
+                  : {}),
+              }
+            : {}),
         },
         diagnostics: [
           ...result.diagnostics,

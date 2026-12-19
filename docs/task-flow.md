@@ -20,7 +20,7 @@ repoctopus.cmd run start --change $change --target main --isolation branch --aut
 $run = Read-Host '上一步返回的 runId'
 ```
 
-启动时自动选择可用隔离方式，选择不明确时先返回选项。已授权且准备好的默认路径共调用六次 CLI。启动返回 result.specification 时，Change 已就绪，按返回的指引编写四份文档。不要再次执行 spec create 或额外查询 run next。已有 OpenSpec Change 保留原文。尚需准备 Git 时先用 run isolation 检查选项。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。
+启动时自动选择可用隔离方式，选择不明确时先返回选项。已授权且准备好的默认路径共调用六次 CLI。启动返回 result.specification 时，Change 已就绪。result.repositories 同时列出仓库 ID、相对 Workspace 的路径和启动时的分支，来自本次启动已有的仓库快照。集中读取仍缺的上下文，按返回的指引编写四份文档。除非分支已变化或验收需要核实，无须重新枚举仓库和分支。不要再次执行 spec create 或额外查询 run next。已有 OpenSpec Change 保留原文。尚需准备 Git 时先用 run isolation 检查选项。功能和修复统一使用 `spec-driven` 的 proposal、规格增量、design 和 tasks。对小修复，简要说明故障和预期行为，在 design 的 Decisions 里写清准备改哪一处、为什么有效、哪些行为保持不变。按官方 Schema 处理没有行为变化的情况。
 
 按创建结果的工件说明填写材料。在每个编号复选框中写明如何验证，已有 `**Acceptance:**` 和 `**Requirements:**` 标注继续生效。按仓库授权在 Workspace 的本地 Change 分支提交规划文件，无需推送。复制启动结果中的 `hostStep.resultTemplate` 填写 Shape。示例中的 web 是已登记的业务仓。只列出需要写入的仓库和相对路径。Workspace 仅用于规划或勾选任务时省略该仓库。纯验证用空的 writeScopes。CLI 会在提交前移除显式 paths 为空数组的只读项，不会授予任何路径写权限。缺失路径字段、空字符串和非法路径仍会被拒绝。用户或团队要求独立复核时设 `requireIndependentReview: true`。
 
@@ -83,7 +83,7 @@ Host 可以在会话环境里声明真实的 `REPOCTOPUS_RUNNER` 和逗号分隔
 
 普通场景在上述会话中同时领取 Verify。未配置会话时，可以单独按 claim 的 argv 领取，也可以在提交候选时显式提供 `--runner` 和 `--host-capabilities`。若需独立复核，提交候选时省略 runner 和 host-capabilities，由另一执行者按 claim 的 argv 领取。仅在 executionAcquired 为 true 时开始。
 
-阅读 result.context 里的当前任务和所有必读 Skill，直接提交复核结论，无需另填阅读声明。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。局部失败只填受影响的条目，例如 `{"criterion":2,"status":"failed","reason":"异常输入返回 500"}`。其余任务保留完成状态。全局失败或结果未知时省略 entries 并说明原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
+先阅读 result.context.layers 中的内置规则、团队指导和引用资源。用 candidate.commits 指定的版本核对实际改动。逐项判断 candidate.checks 中已有的通过结果能否覆盖当前版本与范围，能复用时说明检查名称、结果和依据。缺失或失效的检查在提交结论前执行并查看输出。若无法确认必需的结果，如实报告失败或未知。提交后补跑无法为已提交的结论提供依据。无需另填阅读声明。保留 action，填写真实 status 和 summary。成功时每项填写 passed 和 reason，说明如何核对实际行为，以及失败或缺失的检查是否影响结论。失败用 failed，不确定用 unknown。局部失败只填受影响的条目，例如 `{"criterion":2,"status":"failed","reason":"异常输入返回 500"}`。其余任务保留完成状态。全局失败或结果未知时省略 entries 并说明原因。按要求填写实际 mcpCalls，无调用填空数组。Runtime 用原领取记录核对执行人、输入和 Skill 摘要，自动生成提交标识。失败、未知或漏项都不能通过。
 
 ```powershell
 repoctopus.cmd run next --run $run --task-result "$tmp/review.json" --auto --json

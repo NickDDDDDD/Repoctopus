@@ -1,6 +1,7 @@
 // Read-only analysis of already collected evidence. Never invoke a model or change a Run.
 import fs from 'node:fs';
 import path from 'node:path';
+import { verifySteps } from './skill-trial.mjs';
 import { read, save } from './metrics.mjs';
 
 const phases = ['start', 'shape', 'approval', 'build', 'verify', 'archive'];
@@ -132,6 +133,10 @@ export function autonomous(run, tools, cli, inv) {
       '核对该命令的参数模板与实际错误，再判断是否需要修改 CLI。',
     );
   const timing = skills?.timing;
+  // Diagnose older traces without replacing their recorded verdict.
+  const scriptOnly =
+    timing?.assessment === 'script-only' ||
+    (timing?.assessment === 'unverified' && verifySteps(shell).some((p) => !p.confirmed));
   const projects =
     skills?.skills?.filter(
       (s) => s.name === 'repoctopus-team-verify' || s.name === 'team-page-review',
@@ -139,6 +144,13 @@ export function autonomous(run, tools, cli, inv) {
   if (run.scenario === 'team' || run.scenario === 'variant') {
     if (!timing)
       add('evaluator', 'skill-timing', '旧数据不具备完整的 Skill 时序证据。', 'insufficient');
+    else if (scriptOnly)
+      add(
+        'evaluator',
+        'verify / script-only',
+        '已观测到检查脚本成功，但未确认 npm 入口。核对嵌套进程的 npm 生命周期记录，保留原始判定。',
+        'insufficient',
+      );
     else if (timing.assessment === 'prior-result-cited')
       add(
         'skill',
@@ -172,7 +184,10 @@ export function autonomous(run, tools, cli, inv) {
       if (
         !s.acceptedAction ||
         (s.behavior === 'unverified' &&
-          !(timing?.assessment === 'out-of-window' && s.name === 'repoctopus-team-verify'))
+          !(
+            (timing?.assessment === 'out-of-window' || scriptOnly) &&
+            s.name === 'repoctopus-team-verify'
+          ))
       )
         add(
           'skill',
@@ -204,11 +219,18 @@ export function autonomous(run, tools, cli, inv) {
       '检查 Shape 的分次探索能否合并。优先复用 run start 提供的路径和已有规格信息，再用对照题确认收益。',
       'hypothesis',
     );
+  const archivedAt =
+    checks.archive &&
+    cli.find((c) => phase(c) === 'archive' && c.ok && c.exitCode === 0)?.toolSequence;
   for (const f of measured?.failures ?? [])
     add(
       'inconclusive',
       'Shell ' + f.sequence + ' / ' + f.step + ' / ' + f.error,
-      f.recoveredBy ? '保留该恢复路径作为回归题。' : '核实退出状态是否属于正常条件分支。',
+      f.recoveredBy
+        ? '保留该恢复路径作为回归题。'
+        : archivedAt && f.sequence > archivedAt
+          ? '失败发生在本地归档完成后。检查后续操作的授权和前置条件，单独诊断，避免重复归档。'
+          : '核实退出状态是否属于正常条件分支。',
     );
   for (const p of children.filter((p) => p.exitCode))
     add(

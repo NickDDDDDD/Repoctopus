@@ -53,6 +53,37 @@ test('analysis distinguishes missing telemetry, observed steps, verified outcome
   assert.deepEqual(fail.coverage.observedOnly, ['archive']);
   assert(fail.findings.some((f) => f.category === 'runtime'));
 });
+test('older nested traces retain the verdict and separate post-archive failures', () => {
+  const timing = { assessment: 'unverified', seen: [] };
+  const run = {
+    scenario: 'team',
+    passed: false,
+    cli: [{}],
+    checks: { archive: true },
+    skillEvidence: { timing },
+    shellDiagnostics: { failures: [{ sequence: 11, step: 2, error: 'python-error' }] },
+  };
+  const tool = {
+    server: 'trial',
+    tool: 'shell',
+    sequence: 7,
+    status: 'completed',
+    stdout: { code: 'team-verify' },
+    steps: [{ command: 'python3', exitCode: 0 }],
+    processes: [{ tool: 'node', step: 1, operation: 'verify-fixture', exitCode: 0 }],
+  };
+  const report = autonomous(
+    run,
+    [tool],
+    [{ command: 'run archive', toolSequence: 10, ok: true, exitCode: 0 }],
+    {},
+  );
+  assert.equal(report.passed, false);
+  assert.equal(report.skillTiming.assessment, 'unverified');
+  assert(report.findings.some((f) => f.evidence === 'verify / script-only'));
+  assert(report.findings.some((f) => f.next.includes('归档完成后')));
+});
+
 test('contrast requires matched treatments and distinct accepted behavior', (t) => {
   const dirs = ['control', 'team', 'variant'].map((scenario) => {
     const dir = path.dirname(trial(t));
@@ -300,7 +331,14 @@ test('team review requires the accepted action, builtin priority and correct per
 });
 
 test('Verify skill evidence is bound to the accepted action and ordered inside a single shell', () => {
-  const evaluate = (steps, at, submit, review = correct, mode = 'team') =>
+  const evaluate = (
+    steps,
+    at,
+    submit,
+    review = correct,
+    mode = 'team',
+    candidateVerifyPassed = false,
+  ) =>
     assessSkills({
       team: true,
       mode,
@@ -310,6 +348,7 @@ test('Verify skill evidence is bound to the accepted action and ordered inside a
       records: [
         {
           ...offer,
+          candidateVerifyPassed,
           offered: offer.offered.map((l) => ({ ...l, delivery: 'inline' })),
           shellId: 's',
           step: at,
@@ -322,7 +361,9 @@ test('Verify skill evidence is bound to the accepted action and ordered inside a
   assert.equal(prior.checks.projectVerify, false);
   assert.equal(prior.timing.seen[0].when, 'before-verify');
   assert.equal(prior.skills.find((s) => s.name === projectSkill).access, 'inline-available');
-  const reused = evaluate([verifyStep, other, other], 2, 3, send('npm run verify passed'));
+  const cited = send('npm run verify passed');
+  assert.equal(evaluate([verifyStep, other, other], 2, 3, cited).checks.projectVerify, false);
+  const reused = evaluate([verifyStep, other, other], 2, 3, cited, 'team', true);
   assert.equal(reused.timing.assessment, 'prior-result-cited');
   assert.equal(evaluate([other, other, verifyStep], 1, 2).checks.projectVerify, false);
   assert.equal(evaluate([other, verifyStep, other], 1, 3).checks.projectVerify, true);
@@ -333,6 +374,101 @@ test('Verify skill evidence is bound to the accepted action and ordered inside a
   const changed = send('web-front#' + heads['web-front'] + ' backend#' + heads.backend);
   assert.equal(evaluate([other, verifyStep, other], 1, 3, changed, 'variant').checks.backend, true);
   assert.equal(evaluate([other, verifyStep, other], 1, 3, changed).checks.backend, false);
+});
+test('reuse requires an observed successful check reported on the offered candidate and cited in review', () => {
+  const verify = (result, observed, cited, tool = {}) => {
+    const packet = observeResponse(
+      {
+        runId,
+        ok: true,
+        command: 'run next',
+        result: {
+          context: {
+            kind: 'evidence.verify',
+            layers,
+            candidate: { checks: [{ name: 'npm run verify', result }] },
+          },
+          hostStep: { resultTemplate: { action, entries } },
+        },
+      },
+      null,
+      0,
+    );
+    const tools = [
+      {
+        sequence: 1,
+        status: 'completed',
+        teamVerifyPassed: observed,
+        steps: [verifyStep],
+        ...tool,
+      },
+      { sequence: 2, shellId: 'build' },
+      { sequence: 3, shellId: 'review' },
+    ];
+    return assessSkills({
+      tools,
+      records: [
+        { ...packet, shellId: 'build' },
+        { ...correct, shellId: 'review', review: { ...correct.review, mentionsVerify: cited } },
+      ],
+      runId,
+      heads,
+      team: true,
+    });
+  };
+  const valid = verify('passed', true, true);
+  assert.equal(valid.checks.projectVerify, true);
+  assert.equal(valid.skills.find((s) => s.name === projectSkill).behavior, 'prior-result-cited');
+  assert.equal(verify('failed', true, true).checks.projectVerify, false);
+  assert.equal(verify('passed', false, true).checks.projectVerify, false);
+  assert.equal(verify('passed', true, false).checks.projectVerify, false);
+  const wrapped = (viaNpm, exitCode = 0, step = 1, code = 'team-verify') =>
+    verify('passed', false, true, {
+      stdout: { code },
+      steps: [{ command: 'python3 <redacted>', exitCode: 0 }],
+      processes: [{ tool: 'node', operation: 'verify-fixture', viaNpm, step, exitCode }],
+    });
+  assert.equal(wrapped(true).timing.assessment, 'prior-result-cited');
+  assert.equal(wrapped(true, 1).checks.projectVerify, false);
+  assert.equal(wrapped(true, 0, 2).checks.projectVerify, false);
+  assert.equal(wrapped(true, 0, 1, 'other').checks.projectVerify, false);
+  for (const viaNpm of [undefined, false]) {
+    const evidence = wrapped(viaNpm);
+    assert.equal(evidence.checks.projectVerify, false);
+    assert.equal(evidence.timing.assessment, 'script-only');
+    assert.equal(evidence.timing.scriptOnly[0].when, 'before-verify');
+    const report = autonomous({ scenario: 'team', skillEvidence: evidence, cli: [] }, [], [], {});
+    assert(
+      report.findings.some(
+        (f) => f.category === 'evaluator' && f.evidence === 'verify / script-only',
+      ),
+    );
+  }
+});
+
+test('a rejected attempt cannot lend its successful check to the corrected candidate', () => {
+  const retry = { ...offer, action: 'retry', shellId: 'retry', candidateVerifyPassed: true };
+  const resubmit = {
+    ...correct,
+    review: { ...correct.review, action: 'retry', mentionsVerify: true },
+  };
+  const records = [
+    offer,
+    { ...correct, phase: 'build', review: { ...correct.review, succeeded: false } },
+    retry,
+    resubmit,
+  ];
+  const check = { status: 'completed', teamVerifyPassed: true, steps: [verifyStep] };
+  const tools = [
+    { sequence: 1, shellId: 'offer' },
+    { ...check, sequence: 2 },
+    { sequence: 3, shellId: 'retry' },
+    { sequence: 5, shellId: 'submit' },
+  ];
+  const grade = () => assessSkills({ tools, records, runId, heads, team: true });
+  assert.equal(grade().checks.projectVerify, false);
+  tools.splice(3, 0, { ...check, sequence: 4 });
+  assert.equal(grade().checks.projectVerify, true);
 });
 test('control, team and variant differ only in bindings or review instruction', (t) => {
   for (const mode of ['control', 'team', 'variant']) {

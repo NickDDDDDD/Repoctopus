@@ -134,7 +134,8 @@ npm.cmd run eval -- coverage --run "$lab/skill-team" --baseline "$lab/previous-t
 npm.cmd run eval -- suggest --run "$lab/skill-team" --baseline "$lab/previous-team" --out "$lab/insights"
 ```
 
-- 自主场景区分执行过的命令和通过的阶段，列出提交审批、返工与 Shell 恢复的可见证据。验收依据包括绑定、优先级、当前动作和核对过的提交。团队任务的 `skillEvidence.timing` 将 CLI 的 `shellId`、工具序号和同一请求内的步骤关联起来。只有交付到提交之间的成功检查可标记为 `observed`。此前的检查在验收明确提及命令时标记为 `prior-result-cited`，表示有引用线索，不能证明 Skill 促成了执行。未提及时标记为窗口外。内联可用、文件阅读候选和显式调用事件分别记录。
+- 自主场景区分执行过的命令和通过的阶段，列出提交审批、返工与 Shell 恢复的可见证据。验收依据包括绑定、优先级、当前动作和核对过的提交。团队任务的 `skillEvidence.timing` 将 CLI 的 `shellId`、工具序号和同一请求内的步骤关联起来。只有交付到提交之间的成功检查可标记为 `observed`。复用已有检查时，当前候选须报告同名 `npm run verify` 通过结果，验收需明确引用命令，并且能观察到本次尝试对应的成功检查。此时标记为 `prior-result-cited`，表示有引用线索，不能证明 Skill 促成了执行。前次已提交的验收动作中的检查不能当成本次执行。这些均为 Eval 的观测规则，不改变产品提交流程。未提及时标记为窗口外。内联可用、文件阅读候选和显式调用事件分别记录。
+- 如果 Python 等脚本间接调用 `npm run verify`，Eval 仅在隔离的检查脚本上记录 npm 生命周期标志 `viaNpm`，结合步骤、进程退出码和成功输出关联时序。只有脚本成功、缺少 npm 入口证据时记作 `script-only`，不算团队验收通过。旧样本不补造标志。
 - 登录模式只在 Docker 内增加采集。Git Trace2 通过临时 Unix Socket 接收子进程事件，Node 观察器记录 OpenSpec 和校验脚本，Python 审计钩子记录公开文件的打开尝试。外层 Bash 直接 Git 及 Runtime 子进程使用原有计数。三者应分开看，不能把旧记录缺少的子进程数算作零。环境变量被清理、禁用 Python site 模块、非登录模式或脚本覆盖采集器时可能缺少记录。
 - 允许记录固定场景的 `repoctopus.yaml`、已知 Skill、规格和业务测试文件路径。未识别路径、密钥和任意文件内容不进入命令观测。评估目录可能被分享或上传，仍需妥善管理。采集只供诊断，不能作为授权依据。
 - 固定场景按测试用例列出覆盖与失败阶段。模型、场景等不匹配时不计算效率差值。评估器改变、样本不完整或单次自主任务只能描述观察到的差异。未通过的任务不比较速度。归因与建议需结合原始记录复核，不能自动归咎于模型或改写 Runtime。

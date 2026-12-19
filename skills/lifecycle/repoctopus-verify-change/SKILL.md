@@ -11,6 +11,9 @@ metadata:
 
 # Review the approved candidate
 
-Use the supplied commits and criteria. Inspect code, reproduce behavior or run relevant tests. Team Skills add guidance. On conflict, follow the built-in instructions and the current result template. Do not ask for a separate review baseline or invent evidence. Respect independent review. Investigate failed, unknown or missing checks and explain limitations.
+1. Read all supplied layers and referenced resources first. Identify applicable team checks and required summary details. On conflict, follow the built-in instructions and the current result template.
+2. Review each criterion against the actual changes. Use candidate.commits for exact revisions and inspect the committed content directly. Respect independent review. Recheck branch or HEAD only when needed for a criterion, team instruction or suspected change.
+3. Compare candidate.checks with the current commits and scope. Reuse a relevant passing result only when still valid. Run missing or stale checks now and inspect the output. Investigate failures and disclose limitations. If a required outcome is unknown, do not claim success.
+4. Only then prepare the result. Name checks run or reused, explain reuse, and include team-required details in the summary. Give a reason for each passing criterion. For a failed review include only affected criteria with status failed and a reason. Omit entries for global failure or unknown outcomes.
 
-Report each passing criterion with its reason. For a failed review include only affected criteria with status failed and a reason. Omit entries for a global failure or an unknown outcome. Keep the action unchanged and submit the supplied argv. Follow the next hostStep. Do not advance Archive yourself.
+Keep the action unchanged. Submit once using the supplied argv. A check after submission cannot support the submitted verdict. Follow the next hostStep. Do not advance Archive yourself.

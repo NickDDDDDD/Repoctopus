@@ -20,6 +20,16 @@ export function observeResponse(response, submission, code) {
     ok: code === 0 && response?.ok === true,
     runId: /^change-[\w-]{1,180}$/.test(response?.runId) ? response.runId : null,
     phase: ['shape', 'build', 'verify', 'archive'].includes(phase) ? phase : null,
+    ...(phase === 'verify'
+      ? {
+          candidateVerifyPassed:
+            result?.context?.candidate?.checks?.some(
+              (check) =>
+                check.result === 'passed' &&
+                /\bnpm (?:--prefix \S+ )?run verify\b/i.test(check.name),
+            ) ?? false,
+        }
+      : {}),
     criterionCount: result?.hostStep?.resultTemplate?.entries?.length ?? 0,
     offered: layers.map(({ kind, source, content, reference }) => ({
       kind,
@@ -147,8 +157,19 @@ if (
     try {
       fs.appendFileSync(
         process.env.RP_EVAL_LOG,
-        JSON.stringify({ tool, operation, step: Number(process.env.RP_TRIAL_STEP) || null, exit }) +
-          '\n',
+        JSON.stringify({
+          tool,
+          operation,
+          ...(operation === 'verify-fixture'
+            ? {
+                viaNpm:
+                  process.env.npm_lifecycle_event === 'verify' &&
+                  ['run', 'run-script'].includes(process.env.npm_command),
+              }
+            : {}),
+          step: Number(process.env.RP_TRIAL_STEP) || null,
+          exit,
+        }) + '\n',
       );
     } catch {
       /* telemetry is optional */

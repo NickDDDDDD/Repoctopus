@@ -101,6 +101,16 @@ await withTrial(async (volume) => {
   assert.equal(events.answer, 'offline-finished');
   assert.equal(events.tools.length, login ? 9 : 1);
   assert.equal(events.tools[0].exitCode, 0);
+  const started = JSON.parse(
+    runChecked(runner.image, ['cat', '/trial/start.json'], { volume }),
+  ).result;
+  assert(started.specification);
+  assert.deepEqual(Object.fromEntries(started.repositories.map((r) => [r.id, r.path])), {
+    workspace: '.',
+    'web-front': '../web-front',
+    backend: '../backend',
+  });
+  assert(started.repositories.every((r) => r.branch === 'change/page-size'));
   assert(events.tools[0].skillReadCandidates.includes('repoctopus'));
   const { checks } = JSON.parse(fixture('judge', JSON.stringify(base)));
   assert(checks.single && checks.main && !checks.completed && !checks.archive);
@@ -145,7 +155,21 @@ await withTrial(async (volume) => {
     assert(probe.processes.some((p) => p.tool === 'python' && p.file === 'repoctopus.yaml'));
     assert(
       probe.processes.some(
-        (p) => p.tool === 'node' && p.operation === 'verify-fixture' && p.exitCode !== 0,
+        (p) =>
+          p.tool === 'node' &&
+          p.operation === 'verify-fixture' &&
+          p.exitCode !== 0 &&
+          p.viaNpm === false,
+      ),
+    );
+    assert.equal(probe.stdout.code, 'team-verify');
+    assert(
+      probe.processes.some(
+        (p) =>
+          p.operation === 'verify-fixture' &&
+          p.exitCode === 0 &&
+          p.viaNpm &&
+          probe.steps[p.step - 1].command.startsWith('python3 '),
       ),
     );
     assert.equal(events.tools[0].processes.filter((p) => p.tool === 'git').length, 0);

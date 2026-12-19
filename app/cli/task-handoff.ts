@@ -138,7 +138,7 @@ export function resultStep(
       'Keep action unchanged. Apply the supplied Skill guidance. Report actual status and summary in result.json.' +
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
-        ? ' Judge each criterion against code, observations and relevant checks. Explain why it passes in reason. Address any failed or missing checks. On failure list only affected criteria with status failed and reason. Omit entries for a global failure or unknown outcome.'
+        ? ' Review result.context.layers, including team instructions, before submitting. Use candidate.commits for exact revisions. Reuse applicable checks for this candidate, run missing checks now and inspect results. Explain each pass in reason. On failure list only affected criteria with status failed and reason. Omit entries for a global failure or unknown outcome.'
         : ' Review only.'),
     argv: [
       'repoctopus',
@@ -162,7 +162,9 @@ export function resultStep(
     resultTemplate: {
       action,
       status: '<succeeded|failed|unknown>',
-      summary: '<actual-summary>',
+      summary: review
+        ? '<verdict, checks run or reused and why, limitations, team-required details>'
+        : '<actual-summary>',
       ...(mcp ? { mcpCalls: ['<actual-call-or-remove-entry>'] } : {}),
       ...(review
         ? {

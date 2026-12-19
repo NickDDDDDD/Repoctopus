@@ -356,6 +356,9 @@ function processEvents(rows, steps) {
       tool: row.tool,
       step: parent ? n : null,
       operation,
+      ...(row.tool === 'node' && operation === 'verify-fixture' && typeof row.viaNpm === 'boolean'
+        ? { viaNpm: row.viaNpm }
+        : {}),
       file,
       exitCode,
       source: direct ? 'outer' : 'child',
