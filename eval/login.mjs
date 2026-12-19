@@ -3,7 +3,7 @@
 import { splitShell } from './shell-diagnostics.mjs';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -52,6 +52,8 @@ const shell = {
   },
 };
 export async function withShell(execute, fn, observations) {
+  // Ephemeral equality only. Neither stdout nor its digest goes into the report.
+  const outputs = new Set();
   const endpoint = '/' + randomUUID();
   const server = createServer(async (req, res) => {
     if (
@@ -91,7 +93,16 @@ export async function withShell(execute, fn, observations) {
         const shellId = randomUUID();
         const r = execute(params.arguments.command, shellId);
         const { stderr, observation } = splitShell(r, shellId);
-        observations?.set(shellId, observation);
+        if (observations) {
+          observation.gitAttribution = 1;
+          observation.repeatedOutputBytes = 0;
+          if (r.stdout) {
+            const key = createHash('sha256').update(r.stdout).digest('hex');
+            if (outputs.has(key)) observation.repeatedOutputBytes = Buffer.byteLength(r.stdout);
+            outputs.add(key);
+          }
+          observations.set(shellId, observation);
+        }
         const status = r.status ?? -1;
         const text =
           'exit=' +

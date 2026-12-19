@@ -27,14 +27,23 @@ class Git(socketserver.StreamRequestHandler):
                 parent = re.match(r"step-(\d+)/", event.get("sid", ""))
                 if parent:
                     row["step"] = parent.group(1)
+                    if "/" in event["sid"][parent.end():]:
+                        row["origin"] = "internal"
                 args = event["argv"][1:]
                 while args[:1] == ["-C"] and len(args) > 1:
                     row["directory"] = args[1] if re.fullmatch(r"(?:/trial/|\.\./|\./)?(?:workspace|web-front|backend)|\.", args[1]) else None
                     args = args[2:]
-                if args and args[0] in {"status", "show", "rev-parse", "commit", "add", "diff", "log", "push", "ls-files", "branch", "config", "switch", "remote", "fetch", "merge-base", "checkout"}:
+                if args and args[0] in {"status", "show", "rev-parse", "commit", "add", "diff", "log", "push", "ls-files", "branch", "config", "switch", "remote", "fetch", "merge-base", "checkout", "maintenance", "gc"}:
                     row["operation"] = args[0]
+                    if args[0] == "rev-parse" and args[-1] in ("HEAD", "main", "origin/main"):
+                        row["purpose"] = args[-1]
+                    elif args[0] == "diff":
+                        row["purpose"] = "names" if "--name-only" in args else "diff"
             elif kind == "def_param" and event.get("param") == "RP_TRIAL_STEP":
                 row["step"] = event.get("value")
+            elif kind == "def_param" and row.get("origin") != "internal":
+                if event.get("param") == "npm_lifecycle_event" and event.get("value"):
+                    row["origin"] = "project"
             elif kind == "def_repo":
                 worktree = event.get("worktree", "")
                 if re.fullmatch(r"/trial/(workspace|web-front|backend)", worktree):
@@ -53,7 +62,7 @@ with socketserver.ThreadingUnixStreamServer(socket_path, Git) as server:
     worker.start()
     try:
         env = dict(os.environ, GIT_TRACE2_EVENT="af_unix:stream:" + socket_path,
-                   GIT_TRACE2_ENV_VARS="RP_TRIAL_STEP", RP_EVAL_LOG=log,
+                   GIT_TRACE2_ENV_VARS="RP_TRIAL_STEP,npm_lifecycle_event", RP_EVAL_LOG=log,
                    PYTHONPATH="/opt/eval/container", PYTHONDONTWRITEBYTECODE="1")
         status = subprocess.call(["bash", "-s"], env=env)
     finally:

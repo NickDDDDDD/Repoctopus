@@ -111,6 +111,35 @@ test('workflow coverage keeps controlled cases, real agents and fixed runs disti
   );
 });
 
+test('workflow medians preserve Git origins and uncached inputs without inferring historical splits', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-workflow-git-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  save(path.join(root, 'skill.json'), {
+    candidate: 'build',
+    scenario: 'team',
+    passed: true,
+    usage: { input_tokens: 120, cached_input_tokens: 75, output_tokens: 3 },
+  });
+  const tool = {
+    server: 'trial',
+    tool: 'shell',
+    sequence: 1,
+    steps: [{ command: 'git status', source: 'argv' }],
+    processes: [{ tool: 'git', source: 'internal', operation: 'maintenance', step: 1 }],
+  };
+  for (const version of [1, undefined]) {
+    fs.writeFileSync(
+      path.join(root, 'tools.jsonl'),
+      JSON.stringify({ ...tool, gitAttribution: version }) + '\n',
+    );
+    const row = workflowReport([root]).rows.find((r) => r.key === 'autonomous/team').after;
+    assert.equal(row.metrics.agentGit, version ?? null);
+    assert.equal(row.metrics.internalGit, version ?? null);
+    assert.equal(row.metrics.observedGit, 2);
+    assert.equal(row.metrics.uncachedTokens, 45);
+  }
+});
+
 test('a repair can fail before measurement without breaking receipt replay', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-workflow-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -141,6 +170,25 @@ test('autonomous repair requires the same Run, affected criterion and a fresh ac
   const done = { ...retry, phase: 'archive', review: { action: second, succeeded: true } };
   const pass = (rows) => reviewedAgain(rows, 'change-test');
   assert(pass([packet, review, retry, done]));
+  const third = 'sha256:' + 'c'.repeat(64);
+  const again = { ...review, review: { ...review.review, action: second } };
+  const offered = { ...packet, action: third };
+  const accepted = { ...done, review: { ...done.review, action: third } };
+  const twice = [packet, review, retry, again];
+  assert(pass([...twice, offered, accepted]));
+  assert(!pass([...twice, offered, done]));
+  assert(!pass([...twice, retry, done]));
+  assert(!pass([...twice, accepted]));
+  assert(
+    !pass([
+      packet,
+      review,
+      retry,
+      { ...again, review: { ...again.review, rejectedCriteria: [1] } },
+      offered,
+      accepted,
+    ]),
+  );
   assert(!pass([packet, retry, done]));
   assert(!pass([packet, review, done]));
   assert(!pass([packet, { ...review, runId: 'other' }, retry, done]));

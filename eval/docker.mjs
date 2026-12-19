@@ -318,6 +318,7 @@ export async function invoke({ runner, volume, role, model, prompt, out }) {
         toolCount: events.tools.length,
         diagnostics: events.diagnostics,
         usage: events.usage,
+        turns: events.turns,
         invalidLines: events.invalidLines,
       },
       null,

@@ -50,6 +50,7 @@ const result = {
       'container/observe.py',
       'container/sitecustomize.py',
       'insights.mjs',
+      'agent-costs.mjs',
       'skill-trial.mjs',
       'skill-observer.mjs',
       'container/workspace.mjs',

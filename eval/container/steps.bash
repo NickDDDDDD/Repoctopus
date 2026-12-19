@@ -19,7 +19,7 @@ git() {
     fi
   done
   printf '\036%s\tgit%s\037' "$RP_TRIAL_SHELL_ID" "$frame" >&9 || :
-  GIT_TRACE2_EVENT=0 command git "$@"
+  command git "$@"
 }
 trap '__rp_step "$?" 0 "${PIPESTATUS[*]}" ""' EXIT
 trap '__rp_step "$?" "$LINENO" "${PIPESTATUS[*]}" "$BASH_COMMAND"' DEBUG

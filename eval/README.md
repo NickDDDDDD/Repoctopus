@@ -269,3 +269,11 @@ npm.cmd run eval -- compare --baseline "$lab/v130" --run "$lab/current" --out "$
 固定驱动沿用每一步返回的命令、模板和真实文件路径。仅对缺少会话继承的 1.3.x 基线补上 Runner 和能力，额外参数单独计数。当前包直接使用 hostStep.argv，不再因省略 --runner 而补参。命令匹配比较动作、选项与 Run、Runner，排除工作目录、JSON 格式与可选遥测。报告保留每次响应、模板和 Skill 层的紧凑 UTF-8 字节数，不推算 Token。模板字段含审批、预填项及嵌套字段，占位符只计需替换的尖括号字符串，不含自行填写的数组。纠错按响应语义计数，连续纠错按相邻次数计数。正常路径没有纠错不能证明异常恢复已覆盖。
 
 单独运行 `--cases repair` 可验证漏项、重复项和虚假检查引用均能纠正，第二项失败时仅重开该任务，并在同一 Run 重新验收后归档。该用例有意提交三次错误，其中两次 CLI 非零退出。不要将其与正常路径的六次调用混合计时。
+
+### 自主 Agent 的 Git 和 Token 归因
+
+在登录模式查看每个场景的 `insights.json` 与 `insights.md`。`breakdown.git` 以工具序号和 Bash 步骤关联 Git 操作，记录仓库与白名单用途。直接命令按 Bash 参数计一次，脚本启动的 Git 由 Trace2 观察。Git 的子进程按嵌套 SID 归入 internal，npm 生命周期中的 Git 归入 project。Agent Git 只相加 direct 与 script。Runtime 的 Git 独立观测。普通脚本缺少 npm 标记时不能推断团队归属。原有 preGit 只统计启动前的外层 Bash 命令，完整的启动前调用见 breakdown.git 中的 setup 阶段。历史报告仅能还原观测总数，缺失归因或截断时不填零。
+
+`breakdown.output` 以 Shell 提交命令归组，混合提交单列。`envelopes` 记录 CLI 结构化响应与各部分字节，内联 Skill 已计入上下文。重定向、截断和编码会导致 Shell 输出与响应大小不同，不应相加。重复输出只认同一调用会话内完全相同的非空标准输出，不存原文或摘要，不证明 Agent 重读了文件。
+
+`invocation.json` 保留 Codex 报告的各个 turn 用量，缓存命中率按缓存输入除以总输入计算。总 Token 为输入加输出，未缓存输入为输入减缓存输入。只有一次 turn 时不能拆分各步推理成本。比较先核对验收及采集器版本，再看调用与用量，单轮差异不足以推断因果。返工场景可经历多次驳回，每次必须匹配同一 Run 当前分配的复核动作、只驳回目标条目，并在新动作完成后归档。

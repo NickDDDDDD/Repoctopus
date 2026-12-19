@@ -39,6 +39,18 @@ const proxies = Object.assign({}, ...groups.slice(2).map(([, fields]) => fields)
 const metrics = [
   ...lowerIsBetter,
   'agentGit',
+  'internalGit',
+  'projectGit',
+  'observedGit',
+  'inputTokens',
+  'cachedTokens',
+  'uncachedTokens',
+  'outputTokens',
+  'cacheHitPercent',
+  'toolOutputBytes',
+  'repeatedOutputBytes',
+  'responseBytes',
+  'inlineSkillBytes',
   'runtimeGit',
   'runtimeOpenSpec',
   ...Object.keys(proxies),
@@ -83,14 +95,13 @@ function collect(dirs) {
         gaps.push('incomplete-judgement');
       if (raw.checks?.skills === false)
         failures.push(...failedKeys(raw.skillEvidence?.checks).map((k) => 'verify.' + k));
-      const agentGit = Number.isFinite(m.childGit) ? m.childGit + m.outerGit : null;
       add(raw.candidate, 'autonomous/' + raw.scenario, run.identity, [
         {
           passed: raw.passed && !failures.length,
           gaps,
           stage: raw.failure ?? (failures.length ? 'judge' : 'complete'),
           failures,
-          metrics: { ...m, agentGit },
+          metrics: m,
         },
       ]);
       continue;
@@ -322,8 +333,10 @@ export function writeWorkflow(out, report) {
     '各列按基线 → 当前排列。单轮只观察成本，不判定提速。不同运行方式的耗时范围不同。',
     'bench 的成本判断包含响应大小等维护指标。这里单列这些指标，避免把文案增减直接判为工作流正负优化。',
     '',
-    '| 场景 | CLI | Shell | Shell 失败 | Agent Git | Runtime Git | OpenSpec | 毫秒 | Token |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    'Agent Git 包含直接调用和普通脚本。观测 Git 还包括内部维护和项目脚本，不含 Runtime。旧版记录的观测范围不同，不能直接推算主动调用降幅。',
+    '',
+    '| 场景 | CLI | Shell | Shell 失败 | Agent Git | 内部 Git | 项目脚本 Git | 观测 Git | Runtime Git | OpenSpec | 毫秒 | Token | 未缓存输入 |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const { key, before, after } of report.rows) {
     if (!before && !after) continue;
@@ -338,10 +351,14 @@ export function writeWorkflow(out, report) {
           'shell',
           'shellFailures',
           'agentGit',
+          'internalGit',
+          'projectGit',
+          'observedGit',
           'runtimeGit',
           'runtimeOpenSpec',
           'durationMs',
           'tokens',
+          'uncachedTokens',
         ]
           .map((k) => [value(before, k), value(after, k)].join(' → '))
           .join(' | ') +

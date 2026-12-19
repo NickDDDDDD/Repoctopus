@@ -131,6 +131,28 @@ if (
       }
       const row = {
         ...observeResponse(response, submission, code),
+        ...(response && {
+          responseBytes: {
+            envelope: Buffer.byteLength(JSON.stringify(response)),
+            ...Object.fromEntries(
+              ['specification', 'context', 'hostStep', 'decision'].map((k) => [
+                k,
+                response.result?.[k] == null
+                  ? 0
+                  : Buffer.byteLength(JSON.stringify(response.result[k])),
+              ]),
+            ),
+            inlineSkills: (response.result?.context?.layers ?? []).reduce(
+              (n, l) =>
+                n +
+                (['action-skill', 'augmentation-skill'].includes(l.kind) &&
+                typeof l.content === 'string'
+                  ? Buffer.byteLength(l.content)
+                  : 0),
+              0,
+            ),
+          },
+        }),
         step: Number(process.env.RP_TRIAL_STEP) || null,
         command,
         request,

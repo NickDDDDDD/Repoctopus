@@ -585,3 +585,97 @@ test('CLI observation is scoped to the installed entry and projects only approve
     undefined,
   );
 });
+
+test('projects Git attribution separately from legacy counts and missing coverage', () => {
+  const step = {
+    command: 'git rev-parse HEAD',
+    source: 'argv',
+    operation: 'rev-parse',
+    purpose: 'HEAD',
+  };
+  const tool = {
+    sequence: 1,
+    tool: 'shell',
+    server: 'trial',
+    gitAttribution: 1,
+    steps: [step, { command: 'python3' }],
+    stdout: { bytes: 20 },
+    stderr: { bytes: 0 },
+    repeatedOutputBytes: 20,
+    processes: ['child', 'project', 'internal'].map((source, i) => ({
+      source,
+      step: 2,
+      operation: ['diff', 'show', 'maintenance'][i],
+      tool: 'git',
+    })),
+  };
+  const run = { usage: { input_tokens: 100, cached_input_tokens: 80, output_tokens: 11 } };
+  const cli = [
+    {
+      toolSequence: 1,
+      step: 1,
+      command: 'run decide',
+      phase: 'build',
+      ok: true,
+      responseBytes: { envelope: 500, inlineSkills: 100 },
+    },
+  ];
+  const r = autonomous(run, [tool], cli, {});
+  assert.equal(r.metrics.agentGit, 2);
+  assert.equal(r.metrics.observedGit, 4);
+  assert.equal(r.metrics.internalGit, 1);
+  assert.equal(r.metrics.projectGit, 1);
+  assert.equal(r.breakdown.git[1].phase, 'build');
+  assert.equal(r.breakdown.git[0].purpose, 'HEAD');
+  assert.equal(r.metrics.uncachedTokens, 20);
+  assert.equal(r.metrics.cacheHitPercent, 80);
+  assert.equal(r.metrics.tokens, 111);
+  assert.equal(r.metrics.toolOutputBytes, 20);
+  assert.equal(r.metrics.repeatedOutputBytes, 20);
+  assert.equal(r.metrics.inlineSkillBytes, 100);
+  assert.equal(r.metrics.responseBytes, 500);
+  assert.equal(
+    autonomous(run, [{ ...tool, processesTruncated: true }], cli, {}).metrics.agentGit,
+    null,
+  );
+  const old = autonomous(
+    {},
+    [{ ...tool, gitAttribution: undefined, repeatedOutputBytes: undefined }],
+    [],
+    {},
+  );
+  for (const k of [
+    'internalGit',
+    'projectGit',
+    'agentGit',
+    'uncachedTokens',
+    'repeatedOutputBytes',
+    'inlineSkillBytes',
+  ])
+    assert.equal(old.metrics[k], null);
+});
+
+test('counts reported Codex turns without attributing tokens to individual tool steps', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-turns-'));
+  try {
+    const raw = [1, 2]
+      .map((n) =>
+        JSON.stringify({
+          type: 'turn.completed',
+          usage: {
+            input_tokens: n * 100,
+            output_tokens: n,
+            secret: 'omit',
+            ...(n === 1 ? { cached_input_tokens: 4 } : {}),
+          },
+        }),
+      )
+      .join('\n');
+    const events = recordAgentEvents(raw, path.join(dir, 'events.jsonl'), 'agent');
+    assert.deepEqual(events.usage, { input_tokens: 300, output_tokens: 3 });
+    assert.equal(events.turns.length, 2);
+    assert(!JSON.stringify(events.turns).includes('omit'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

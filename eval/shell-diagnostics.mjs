@@ -258,6 +258,9 @@ function gitArgs(step, args) {
   )
     return;
   step.operation = operation;
+  if (operation === 'rev-parse' && ['HEAD', 'main', 'origin/main'].includes(args.at(-1)))
+    step.purpose = args.at(-1);
+  if (operation === 'diff') step.purpose = args.includes('--name-only') ? 'names' : 'diff';
   const match = /^\/trial\/(?:workspace\/)?(backend|web-front|workspace)$/.exec(target);
   if (match) step.repository = match[1];
 }
@@ -368,7 +371,7 @@ function processEvents(rows, steps) {
     const n = Number(row.step);
     const parent = Number.isInteger(n) && n > 0 ? steps[n - 1] : null;
     const operation =
-      /^(?:status|show|rev-parse|commit|add|diff|log|push|ls-files|branch|config|switch|remote|fetch|merge-base|checkout|verify-fixture|open-attempt|validate|list|instructions|archive|new)$/.test(
+      /^(?:status|show|rev-parse|commit|add|diff|log|push|ls-files|branch|config|switch|remote|fetch|merge-base|checkout|maintenance|gc|verify-fixture|open-attempt|validate|list|instructions|archive|new)$/.test(
         row.operation,
       )
         ? row.operation
@@ -393,6 +396,13 @@ function processEvents(rows, steps) {
       if (direct && parent.exitCode) parent.interpreter = interpreter;
     }
     if (row.tool === 'git') {
+      // Bash already projected the argv of this process. Its Git descendants
+      // get their own nested Trace2 SID, even when the wrapper flag is inherited.
+      // Early Git errors may precede def_param, but the wrapper step is still known.
+      if (parent?.source === 'argv' && row.origin !== 'internal') return [];
+      entry.source = ['internal', 'project'].includes(row.origin) ? row.origin : 'child';
+      if (['HEAD', 'main', 'origin/main', 'names', 'diff'].includes(row.purpose))
+        entry.purpose = row.purpose;
       entry.target = publicPath(row.target);
       if (typeof row.directory === 'string' && (parent?.cwd || row.directory.startsWith('/')))
         entry.requested = publicPath(posix.resolve(parent?.cwd ?? '/', row.directory));

@@ -194,6 +194,7 @@ await withTrial(async (volume) => {
       const report = summarizeShell([tool]);
       assert.equal(report.controls, 3);
       assert.equal(report.gitCommands, 3);
+      assert.equal(tool.processes.filter((p) => p.tool === 'git').length, 0);
       assert.equal(tool.exitCode, 0);
     }
     const recovery = summarizeShell([cases[0], cases[2]]);

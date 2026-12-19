@@ -510,3 +510,35 @@ test('project CLI corrections by public field and reason without saving supplied
   assert(!JSON.stringify(other).includes('secret'));
   assert(!streamInfo('{"ok":false,"message":"secret"}').diagnostic);
 });
+
+test('deduplicates direct argv even on early Git failures and preserves safe nested purposes', () => {
+  const rows = [
+    { step: 1, tool: 'git', exit: 128 },
+    {
+      step: 1,
+      tool: 'git',
+      origin: 'internal',
+      operation: 'maintenance',
+      purpose: 'private-value',
+    },
+    { step: 2, tool: 'git', origin: 'project', operation: 'rev-parse', purpose: 'HEAD' },
+  ];
+  const frame = (cmd) => '\x1ex\t0\t1\t0\t' + cmd + '\x1f';
+  const stderr =
+    frame('git diff --name-only') +
+    '\x1ex\tgit\tdiff\t--name-only\x1f' +
+    frame('npm run verify') +
+    '\x1ex\tprocesses\t' +
+    JSON.stringify(rows) +
+    '\x1f';
+  const r = splitShell({ stderr }, 'x').observation;
+  assert.equal(r.steps[0].purpose, 'names');
+  assert.deepEqual(
+    r.processes.map((p) => [p.source, p.operation, p.purpose]),
+    [
+      ['internal', 'maintenance', undefined],
+      ['project', 'rev-parse', 'HEAD'],
+    ],
+  );
+  assert(!JSON.stringify(r).includes('private-value'));
+});

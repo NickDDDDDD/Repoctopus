@@ -281,30 +281,32 @@ export const workflowScenarios = {
 };
 
 export function reviewedAgain(records, runId) {
-  const rows = records.filter((r) => runId && r.runId === runId && r.ok);
-  const rejected = rows.findIndex(
-    (r, i) =>
-      r.review?.failed &&
-      r.review.rejectedCriteria?.length === 1 &&
-      r.review.rejectedCriteria[0] === 2 &&
-      r.phase === 'build' &&
-      r.review.action &&
-      rows
-        .slice(0, i)
-        .some(
-          (p) => p.phase === 'verify' && p.criterionCount === 2 && p.action === r.review.action,
-        ),
-  );
-  if (rejected < 0) return false;
-  const retry = rows
-    .slice(rejected + 1)
-    .find((r) => r.phase === 'verify' && r.action && r.action !== rows[rejected].review.action);
-  return (
-    !!retry &&
-    rows
-      .slice(rows.indexOf(retry) + 1)
-      .some((r) => r.phase === 'archive' && r.review?.succeeded && r.review.action === retry.action)
-  );
+  // A repair may itself be rejected. Each verdict must close its own offer.
+  const rejected = new Set();
+  let active;
+  for (const row of records) {
+    if (!runId || row.runId !== runId || !row.ok) continue;
+    const review = row.review;
+    if (review) {
+      if (!active || review.action !== active) return false;
+      if (review.succeeded) return row.phase === 'archive' && rejected.size > 0;
+      if (
+        !review.failed ||
+        row.phase !== 'build' ||
+        review.rejectedCriteria?.length !== 1 ||
+        review.rejectedCriteria[0] !== 2
+      )
+        return false;
+      rejected.add(active);
+      active = undefined;
+    }
+    if (row.phase === 'verify' && row.action) {
+      if (row.criterionCount !== 2 || rejected.has(row.action) || (active && active !== row.action))
+        return false;
+      active = row.action;
+    }
+  }
+  return false;
 }
 
 export function inspectSettings(git, dir, { unchanged = false, dirty = false, main, peer } = {}) {

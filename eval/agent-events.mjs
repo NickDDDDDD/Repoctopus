@@ -48,6 +48,7 @@ function describe(item) {
 export function recordAgentEvents(stdout, file, role, invocation = {}, observations = new Map()) {
   const calls = new Map();
   const diagnostics = [];
+  const turns = [];
   let usage = null,
     answer,
     thread,
@@ -61,7 +62,20 @@ export function recordAgentEvents(stdout, file, role, invocation = {}, observati
       invalidLines++;
       continue;
     }
-    if (event?.type === 'turn.completed') usage = event.usage;
+    if (event?.type === 'turn.completed' && event.usage) {
+      turns.push(
+        Object.fromEntries(
+          ['input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_output_tokens']
+            .filter((k) => Number.isSafeInteger(event.usage[k]) && event.usage[k] >= 0)
+            .map((k) => [k, event.usage[k]]),
+        ),
+      );
+      usage = Object.fromEntries(
+        Object.keys(turns[0])
+          .filter((k) => turns.every((t) => k in t))
+          .map((k) => [k, turns.reduce((sum, t) => sum + t[k], 0)]),
+      );
+    }
     if (event?.type === 'thread.started') thread = event.thread_id;
     const item = event?.item;
     let observation;
@@ -156,7 +170,7 @@ export function recordAgentEvents(stdout, file, role, invocation = {}, observati
     for (const row of tools) if (row.status === 'incomplete') row.status = 'interrupted';
   }
   fs.writeFileSync(file, tools.map((row) => JSON.stringify(row) + '\n').join(''));
-  return { tools, usage, answer, thread, invalidLines, diagnostics };
+  return { tools, usage, turns, answer, thread, invalidLines, diagnostics };
 }
 
 export function recordSkillEvents(file, tools, invocationId, records = [], provided = []) {

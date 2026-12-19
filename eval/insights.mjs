@@ -1,5 +1,6 @@
 // Read-only analysis of already collected evidence. Never invoke a model or change a Run.
 import fs from 'node:fs';
+import { agentCosts } from './agent-costs.mjs';
 import path from 'node:path';
 import { verifySteps } from './skill-trial.mjs';
 import { read, save } from './metrics.mjs';
@@ -280,6 +281,14 @@ export function autonomous(run, tools, cli, inv) {
       '对照 Build 和 Verify 已有的仓库信息，核实重复查询的参数和目的。保留独立内容核验，先在固定用例中测量可合并的查询。',
       'hypothesis',
     );
+  const costs = agentCosts(shell, cli, phase, run.usage, issues);
+  if (costs.metrics.repeatedOutputBytes >= 1024)
+    add(
+      'skill',
+      '重复标准输出 ' + costs.metrics.repeatedOutputBytes + ' B',
+      '检查重复读取或完整响应回显，保留确有必要的复核。',
+      'hypothesis',
+    );
   const coveredRecovery = measured?.recovered ?? null;
   const decisions = cli.filter((c) => c.ok && c.command === 'run decide').length;
   return {
@@ -321,7 +330,9 @@ export function autonomous(run, tools, cli, inv) {
     skills: projects,
     referenceCount: skills?.referenceCount,
     skillTiming: timing,
+    breakdown: costs.breakdown,
     metrics: {
+      ...costs.metrics,
       cli: cli.length,
       shell: shell.length,
       shellFailures: shell.filter((t) => t.status === 'failed').length,
@@ -495,6 +506,48 @@ export function writeInsights(out, report) {
         ' |',
     ),
     '',
+    ...(report.breakdown
+      ? [
+          '## Agent 调用与上下文',
+          '',
+          '按提交命令归组 Shell 输出。CLI 响应可能被重定向，字节数不能换算为逐阶段 Token。重复输出按整次 stdout 相等计，不能证明多余读取。',
+          '',
+          ...Object.entries(report.breakdown.output).map(
+            ([name, r]) =>
+              '- ' +
+              name +
+              ' · ' +
+              r.tools +
+              ' 次 · ' +
+              (r.outputBytes ?? '—') +
+              ' B · 重复 ' +
+              (r.repeatedOutputBytes ?? '—') +
+              ' B',
+          ),
+          '',
+          ...report.breakdown.envelopes
+            .filter((c) => c.bytes)
+            .map(
+              (c) =>
+                '- CLI #' +
+                c.tool +
+                ' ' +
+                (c.phase ?? 'other') +
+                ' · ' +
+                c.bytes.envelope +
+                ' B · 上下文 ' +
+                c.bytes.context +
+                ' B · 内联 Skill ' +
+                c.bytes.inlineSkills +
+                ' B',
+            ),
+          '',
+          'Git 归因 ' +
+            report.breakdown.gitAttribution +
+            '。旧记录无法区分内部进程。详细调用见 insights.json。',
+          '',
+        ]
+      : []),
     '## 团队 Skill',
     '',
     ...(report.skills ?? []).map(
