@@ -22,6 +22,10 @@ const registry = {
     'cli-task-flow',
     'keeps details read-only and corrects invalid fields on the original command without writing',
   ],
+  175: [
+    'worktree-cleanup',
+    'preflights distinct repository branches and persists checkout identities',
+  ],
   170: [
     'task-flow-service',
     'starts end Shape and binds candidate checks through real approval and Run stores',

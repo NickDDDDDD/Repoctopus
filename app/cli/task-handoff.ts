@@ -138,7 +138,7 @@ export function resultStep(
       'Keep action unchanged. Apply the supplied Skill guidance. Report actual status and summary in result.json.' +
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
-        ? ' Review result.context.layers, including team instructions, before submitting. Use candidate.commits for exact revisions. Reuse applicable checks for this candidate, run missing checks now and inspect results. Explain each pass in reason. On failure list only affected criteria with status failed and reason. Omit entries for a global failure or unknown outcome.'
+        ? ' Review result.context.layers, including team instructions, before submitting. Check the net changes against reviewScope and candidate.commits. Distinguish upstream sync from unauthorized changes. Reuse applicable checks for this candidate, run missing checks now and inspect results. Explain each pass in reason. On failure list only affected criteria with status failed and reason. Omit entries for a global failure or unknown outcome.'
         : ' Review only.'),
     argv: [
       'repoctopus',

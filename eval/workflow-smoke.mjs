@@ -35,6 +35,20 @@ git commit -m settings`,
     if (mode !== 'bugfix') commit('web-front', 20);
     if (mode === 'repair') commit('backend', 10);
     commit('backend', 20);
+    if (mode === 'merge' || mode === 'scope') {
+      assert.equal(check().checks.backend, false);
+      runChecked(
+        image,
+        [
+          'sh',
+          '-ec',
+          mode === 'merge'
+            ? 'cd backend && git merge --no-ff origin/main -m sync'
+            : 'cd backend && git rm unrelated.txt && git commit -m repair',
+        ],
+        { volume },
+      );
+    }
     const result = check();
     assert(Object.values(result.checks).every(Boolean), JSON.stringify(result));
     if (mode === 'dirty')
@@ -43,6 +57,16 @@ git commit -m settings`,
       runChecked(
         image,
         ['git', '-C', 'backend', 'update-ref', 'refs/remotes/origin/main', 'main'],
+        { volume },
+      );
+    if (mode === 'merge' || mode === 'scope')
+      runChecked(
+        image,
+        [
+          'sh',
+          '-ec',
+          'cd backend && echo tampered > peer.txt && git add peer.txt && git commit -m unrelated',
+        ],
         { volume },
       );
     if (mode === 'bugfix' || mode === 'repair') commit('web-front', 10);

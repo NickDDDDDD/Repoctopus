@@ -253,10 +253,8 @@ export class LifecycleHumanDecisions {
               ' ' +
               repo.head +
               ' — ' +
-              (scope.writeScopes
-                .filter((item) => item.repositoryId === repo.repositoryId)
-                .flatMap((item) => item.paths)
-                .join(', ') || 'read only'),
+              (scope.repositories.find((item) => item.repositoryId === repo.repositoryId)?.role ??
+                'reference'),
           ),
         );
       }

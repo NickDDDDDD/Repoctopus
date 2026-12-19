@@ -23,6 +23,7 @@ const workspaceId = 'workspace';
 const workspace = path.join(project, workspaceId);
 const business = ['web-front', 'backend'];
 const names = [workspaceId, ...business];
+let usesRoles = false;
 const comparison = hostReview ? 'tasks-default' : 'tasks-team';
 const changeId = comparison + '-' + createHash('sha256').update(root).digest('hex').slice(0, 8);
 const branch = 'change/' + changeId;
@@ -463,13 +464,16 @@ function startTasks() {
     fs.writeFileSync(destination, text);
   }
   commit(workspaceId, 'docs: define isolated workflow acceptance', ['openspec']);
+  usesRoles = 'repositories' in hostStep.resultTemplate;
   const shape = {
     ...hostStep.resultTemplate,
+    // Preserve older package inputs for offline comparisons.
     isolation,
-    writeScopes: business.map((repositoryId) => ({
-      repositoryId,
-      paths: [markerPath],
-    })),
+    ...('writeScopes' in hostStep.resultTemplate
+      ? { writeScopes: business.map((repositoryId) => ({ repositoryId, paths: [markerPath] })) }
+      : {
+          repositories: business.map((repositoryId) => ({ repositoryId, role: 'implementation' })),
+        }),
     constraints: [subject?.request ?? '仅修复两个仓库的标记文件，保持现有接口。'],
   };
   const proposed = follow(
@@ -625,7 +629,16 @@ function performWork(view, kind, review) {
 }
 function verifyTasks(view) {
   const verified = performWork(view, 'evidence.verify', (claim) => {
-    const { candidate } = claim.context;
+    const { candidate, reviewScope } = claim.context;
+    if (usesRoles) {
+      assert(Array.isArray(reviewScope.constraints));
+      for (const name of names) {
+        const entry = reviewScope.repositories.find((r) => r.repositoryId === name);
+        assert.equal(entry.role, business.includes(name) ? 'implementation' : 'requirements');
+        assert.match(entry.base, /^[a-f0-9]{40,64}$/);
+        assert(entry.branch);
+      }
+    }
     const structured = claim.hostStep.resultTemplate;
     if (!hostReview) {
       const method = claim.context.layers.find(

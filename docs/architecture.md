@@ -74,9 +74,9 @@ Engine 只根据 Workflow、Run State 和已经核对的事实计算下一状态
 
 Change Run 的 checkout 准备属于 Runner：Runner 先建立并公开 source branch 或 worktree，Project adapter 只观察 Git，Runtime 再以 `ChangeStartBinding` 校验 Workspace Repository、attached source branch、target branch、remote identity 和多仓 topology。该校验发生在 RunStore initialize、Skill/Work 记录和 Desktop activation 之前；Runtime 不执行 `git switch`、创建 branch 或创建 worktree。绑定身份刻意排除本机 path、HEAD、dirty/worktree digest 和观察时间，因此正常开发不会伪装成新 Run；source、target、remote 或 topology 漂移则 fail closed。
 
-多仓业务写权限在 Build Plan 后再收紧：Runtime 从全部 package write scopes 求精确可写仓集合，用 Run 启动时冻结的 protected branch patterns 和 target branch 核对当前 Execution Binding。只读仓可以停留在 target branch；任一可写仓匹配受保护模式时，Plan 以通用 `outcome-rejected` 保持可纠正且不创建 Execute Work。Runner 将 finding 中的相关仓切到并公开合法 source branch/worktree 后，`run next` 或进程重启后的 `run resume` 都从 rejected candidate、旧 Binding、保护策略和当前 snapshot 生成同一个 typed authorized-rebind evidence，原子退役旧 Plan checkpoint并回到 Configure。Runtime 不执行 Git 副作用；超出精确 write-set 的 branch、path、remote、topology、Host 或 capability 变化仍进入通用 reconciliation。Build 前置校验与 Delivery checkpoint 共用 `domains/delivery/branch-policy.ts`，避免开发授权和提交保护产生两套 glob 语义。
+在 tasks-v1 中，Shape 批准各仓角色、约束和隔离。单仓默认负责实施，多仓未授权的业务仓为只读参考。具体文件属于实现细节。受管 Work 的操作权限和受保护分支策略仍然生效。
 
-Execution Binding 只回答“哪个 Host 可以在哪些 checkout/branch 上执行”，初始 HEAD 是授权基线而不是永远不变的完成版本。Build Protocol 以 Runtime-owned workspace checkpoint 记录实际进度：每个 Package 只能让其 write scope 对应仓库保持不变或 fast-forward，其他仓库必须保持精确 HEAD；合法进度不会触发 Configure，也不会清空 Plan。Build Check 冻结最新 checkpoint，并在接收审查结果前重新观察所有仓库。这样既允许正常 commit/push，又不会把并发修改或历史重写吸收到 Package Evidence。
+审批时记录各仓起点。Build 提交绑定实施仓和规划仓的实际提交。Runtime 只按净差异保护生成内容，归档保护受影响的 OpenSpec 输入。Verify 对照计划和实际提交判断改动归属，区分上游同步、用户草稿、必要关联修改及越权变更。已验收的候选若改变，不复用原结论。
 
 Build Configure 在冻结 Binding 前按仓库输入策略检查所有登记 checkout 的 Git index 和 HEAD。已绑定的 Run 可以在两个包之间接纳同一 Workspace 的一笔纯运行时输出清理提交。Runtime 从 Git 对象确认直接前驱与删除范围，并复核当前执行、已批准规划和各仓 checkout。若工作树还留有已接受包生成的 Tasks 勾选，Runtime 用 Provider 指定的文件和受管完成事实核对字节。受保护事务一次写入 checkpoint、同包的新 Work 和接受记录，并只清理由同一 Git 冲突产生的 blocker。
 

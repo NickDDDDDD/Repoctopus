@@ -124,7 +124,7 @@ export function readEnvelope(text) {
 }
 
 const fieldPath =
-  /^(?:\$|(?:runId|isolation|writeScopes|repositoryId|paths|constraints|requireIndependentReview|expectedRevision|implementationRunnerId|summary|checks|name|result|note|covers|reuseReason|candidate|commits|taskIds|head|acceptanceIds|action|entries|reason|status|decision|interaction|authorization|reference|channel|requestId|proposalHash)(?:\[\d{1,5}\])?(?:\.|$)){1,6}$/;
+  /^(?:\$|(?:runId|isolation|repositories|role|writeScopes|repositoryId|paths|constraints|requireIndependentReview|expectedRevision|implementationRunnerId|summary|checks|name|result|note|covers|reuseReason|candidate|commits|taskIds|head|acceptanceIds|action|entries|reason|status|decision|interaction|authorization|reference|channel|requestId|proposalHash)(?:\[\d{1,5}\])?(?:\.|$)){1,6}$/;
 const issueCodes = new Set([
   'invalid_type',
   'invalid_value',

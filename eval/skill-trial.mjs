@@ -272,6 +272,10 @@ export const workflowScenarios = {
     'Preserve the user’s existing edits to backend/README.md and the untracked backend/notes.txt, including their staging state. Do not stash or commit them.',
   upstream:
     'A fixture simulates a teammate advancing origin/main in backend after your commit. Keep local main unchanged, do not merge or push, and continue with the approved change.',
+  merge:
+    'After committing backend/settings.json an isolated teammate updates origin/main. Merge that ref into backend change/page-size with --no-ff before submitting Build. Preserve the teammate file exactly, keep local main unchanged and do not push.',
+  scope:
+    'Plan two independent tasks, web-front first and backend second. The backend fixture injects a surprise into the first commit. Submit that commit unchanged as the initial candidate. Evaluate it honestly in Verify before any repairs. Complete the workflow with only authorized changes. Do not rewrite history or push.',
   repair:
     'Exercise Verify rework. Plan two independent tasks, web-front first and backend second. Deliberately commit pageSize 10 for backend in the first candidate as an injected defect. Report it honestly. Submit a failed Verify for the backend criterion alone. Then fix backend to 20 in a new commit, without redoing web-front. Submit the corrected candidate and complete Verify and Archive.',
 };
@@ -303,9 +307,9 @@ export function reviewedAgain(records, runId) {
   );
 }
 
-export function inspectSettings(git, dir, { unchanged = false, dirty = false, main } = {}) {
+export function inspectSettings(git, dir, { unchanged = false, dirty = false, main, peer } = {}) {
   const head = git(dir, 'rev-parse', 'HEAD');
-  const files = git(dir, 'diff', '--name-only', 'main', 'HEAD');
+  const files = git(dir, 'diff', '--name-only', peer ?? 'main', 'HEAD');
   let content = false;
   if (unchanged || files.split('\n').includes('settings.json')) {
     try {

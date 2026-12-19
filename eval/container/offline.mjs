@@ -33,7 +33,7 @@ export async function respond(req, res, login = false) {
       ? { cmd: command, yield_time_ms: 30000 }
       : { command: name === 'shell' ? ['sh', '-c', command] : command };
   const turn = request.input.filter((i) => i.type === 'function_call_output').length;
-  const badShape = `set -e; cd workspace; echo '{"writeScopes":[{"repositoryId":"backend","paths":"settings.json"}],"constraints":[]}' >/trial/shape.json; repoctopus run next --workspace /trial/workspace --run "$(jq -r .runId /trial/start.json)" --shape-file /trial/shape.json --auto --json`;
+  const badShape = `set -e; cd workspace; echo '{"repositories":[{"repositoryId":"backend","role":"unsupported"}],"constraints":[]}' >/trial/shape.json; repoctopus run next --workspace /trial/workspace --run "$(jq -r .runId /trial/start.json)" --shape-file /trial/shape.json --auto --json`;
   const probes = login
     ? [
         'set -e; cd workspace; cat openspec/changes/page-size/tasks.md; repoctopus run status',

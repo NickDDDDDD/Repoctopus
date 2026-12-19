@@ -108,12 +108,13 @@ export function taskContext({ work, context }: Packet) {
   const input = JSON.parse(layer && 'content' in layer ? layer.content : '{}') as {
     change?: { changeId: string };
     candidate?: TaskCandidate;
+    reviewScope?: unknown;
     tasks?: SpecificationTask[];
     requireIndependentReview?: boolean;
   };
   const common = {
     kind,
-    writeScopes,
+    ...(writeScopes?.length ? { writeScopes } : {}),
     capabilities,
     sideEffectClass,
     layers,
@@ -125,6 +126,7 @@ export function taskContext({ work, context }: Packet) {
     return {
       ...common,
       requireIndependentReview: input.requireIndependentReview,
+      reviewScope: input.reviewScope,
       candidate: {
         commits,
         summary,

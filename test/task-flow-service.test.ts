@@ -128,7 +128,6 @@ it.each([
       const recordWorkCreated = vi.fn();
       const store = new FileRuntimeStore(root);
       const machinePlan = vi.fn();
-      const checkClean = vi.fn().mockResolvedValue(true);
       const mocks = {
         runStore: store,
         evidenceAdapters: { create: () => ({}) },
@@ -160,8 +159,6 @@ it.each([
                 },
               ],
             }),
-          isCheckoutClean: checkClean,
-          isAncestor: vi.fn().mockResolvedValue(true),
           commitPaths: vi.fn().mockResolvedValue(['src/demo.ts']),
           readTrackedInputs: vi.fn().mockResolvedValue([]),
         },
@@ -292,10 +289,15 @@ it.each([
         runId,
         isolation: 'branch' as const,
         requireIndependentReview: independent,
-        writeScopes:
-          !independent && scenario !== 'progress-commit'
-            ? [{ repositoryId, paths: ['src/**'] }]
-            : [],
+        repositories: [
+          {
+            repositoryId,
+            role:
+              independent || scenario === 'progress-commit'
+                ? ('requirements' as const)
+                : ('implementation' as const),
+          },
+        ],
         constraints: ['Read only outside authorized paths'],
       };
       const proposed = await service.prepareShape(shape);
@@ -332,11 +334,6 @@ it.each([
           })),
         };
         mocks.project.snapshot.mockResolvedValue(fresh);
-        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['src/demo.ts']);
-        await expect(service.submitHumanDecision(decision)).rejects.toThrow(/Reconfirm Shape/);
-        mocks.executionWorkspace.isAncestor.mockResolvedValueOnce(false);
-        await expect(service.submitHumanDecision(decision)).rejects.toThrow(/Reconfirm Shape/);
-        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['docs/guide.md']);
       }
       const reviewReads = vi.spyOn(planning, 'reviewDocuments');
       const proposalChecks = vi.spyOn(planning, 'assertCurrentProposal');
@@ -375,18 +372,11 @@ it.each([
             candidate: { ...submission.candidate, commits: [{ repositoryId, head: observedHead }] },
           });
         if (scenario === 'progress-mixed') {
-          for (const other of [
-            'unapproved.ts',
-            'openspec/changes/other/tasks.md',
-            'openspec/changes/sample/other.md',
-          ]) {
-            mocks.executionWorkspace.commitPaths.mockResolvedValueOnce([file, other]);
-            await expect(submit()).rejects.toThrow(
-              'Change outside approved Shape scope: workspace/' + other,
-            );
-          }
-          mocks.executionWorkspace.isAncestor.mockResolvedValueOnce(false);
-          await expect(submit()).rejects.toThrow(/Unauthorized candidate HEAD/);
+          mocks.executionWorkspace.commitPaths.mockResolvedValueOnce([
+            file,
+            'src/helper.ts',
+            'peer/historical.txt',
+          ]);
         }
         if (scenario === 'progress-drift') {
           vi.spyOn(planning, 'observeAuthority').mockResolvedValueOnce({
@@ -514,10 +504,8 @@ it.each([
       ).rejects.toThrow(/Stale/);
 
       const planningReads = vi.spyOn(planning, 'observeAuthority');
-      checkClean.mockClear();
       const result = await service.submitCandidate(candidateReport);
       expect(planningReads).toHaveBeenCalledTimes(1);
-      expect(checkClean).toHaveBeenCalledTimes(1);
       expect(mocks.executionWorkspace.commitPaths).not.toHaveBeenCalled();
       expect(mocks.executionWorkspace.readTrackedInputs).not.toHaveBeenCalled();
       planningReads.mockRestore();
@@ -678,10 +666,8 @@ it.each([
       const observe = vi.spyOn(planning, 'observeAuthority');
       if (scenario === 'verify-advance') {
         observedHead = 'b'.repeat(40);
-        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['src/demo.ts']);
         await expect(service.verifyChange({ runId })).rejects.toThrow(/HEAD/);
-        mocks.executionWorkspace.commitPaths.mockResolvedValueOnce(['README.md']);
-        expect((await service.verifyChange({ runId })).value.gate).toBe('satisfied');
+        expect(mocks.executionWorkspace.commitPaths).not.toHaveBeenCalled();
         return;
       }
       if (scenario === 'drift') {
@@ -722,20 +708,13 @@ it.each([
       expect(saved.acceptedEvidenceBundleIds).toEqual([]);
       expect(saved.changeLifecycle?.verificationInput?.schemaVersion).toBe('host-review-v1');
       expect(saved.changeLifecycle?.localArchive).toEqual({ status: 'pending' });
-      checkClean.mockResolvedValue(false);
-      await expect(service.archiveLocal({ runId })).rejects.toThrow(/clean candidate/);
       const pendingTaskPaths = vi.fn().mockResolvedValue(['notes.txt']);
       Object.assign(mocks.executionWorkspace, { pendingTaskPaths });
       for (const file of ['openspec/changes/sample/tasks.md', 'openspec/config.yaml']) {
         pendingTaskPaths.mockResolvedValueOnce([file]);
         await expect(service.archiveLocal({ runId })).rejects.toThrow(/pending candidate/);
       }
-      if (!independent) {
-        pendingTaskPaths.mockResolvedValueOnce(['src/demo.ts', 'src/pending.ts']);
-        await expect(service.archiveLocal({ runId })).rejects.toThrow(
-          /src\/demo.ts, src\/pending.ts/,
-        );
-      }
+      pendingTaskPaths.mockResolvedValueOnce(['src/demo.ts', 'src/pending.ts']);
       const archived = await service.archiveLocal({ runId });
       expect(archived.value.state.status).toBe('completed');
       expect(archived.value.changeLifecycle?.publicationReceipt).toBeUndefined();
@@ -745,7 +724,7 @@ it.each([
         gitDelivery: { status: 'separate' },
       });
       await service.archiveLocal({ runId });
-      expect(mocks.specification.archiveLocal).toHaveBeenCalledTimes(independent ? 4 : 5);
+      expect(mocks.specification.archiveLocal).toHaveBeenCalledTimes(3);
       expect(mocks.delivery.validateArchiveIntent).not.toHaveBeenCalled();
     } finally {
       await context.fiber.dispose();

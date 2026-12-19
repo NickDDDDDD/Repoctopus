@@ -56,6 +56,50 @@ afterEach(async () => {
   await removeTemporaryDirectory(parent);
 });
 
+it('preflights distinct repository branches and persists checkout identities', async () => {
+  const api = await createGitRepository(parent, 'api', '../origin.git');
+  const config = path.join(primary, 'repoctopus.yaml');
+  const data = JSON.parse(await readFile(config, 'utf8')) as {
+    repositories: { id: string; path: string }[];
+  };
+  data.repositories.push({ id: 'api', path: '../api' });
+  await writeFile(config, JSON.stringify(data));
+  await commitGitRepository(primary, 'add sibling');
+  await expect(
+    prepareWorktrees(primary, 'multi', 'plan/demo', { unknown: 'feat/demo' }),
+  ).rejects.toThrow(/Invalid worktree/);
+  await expect(prepareWorktrees(primary, 'multi', 'plan/demo', { api: 'main' })).rejects.toThrow(
+    'branch-already-exists',
+  );
+  expect(await git(primary, 'branch', '--list', 'plan/demo')).toBe('');
+  const file = path.join(parent, 'branches.json');
+  await writeFile(file, JSON.stringify({ api: 'feature/BE-175' }));
+  const args = parseArguments([
+    'worktree',
+    'prepare',
+    '--workspace',
+    primary,
+    '--change',
+    'multi',
+    '--branch',
+    'plan/demo',
+    '--branches-file',
+    file,
+  ]);
+  await withManagedWorkspace(args, () => {
+    throw new Error('Unexpected dispatch');
+  });
+  const [record] = await managedRecords();
+  expect(record?.branch).toBe('plan/demo');
+  for (const checkout of record!.checkouts) {
+    const expected = checkout.id === 'api' ? 'feature/BE-175' : 'plan/demo';
+    expect(checkout.branch).toBe(expected);
+    expect(await git(checkout.root, 'branch', '--show-current')).toBe(expected);
+  }
+  expect(record?.checkouts).toHaveLength(2);
+  expect(await git(api, 'branch', '--show-current')).toBe('main');
+}, 60000);
+
 async function setup() {
   const { runId, workspace } = await prepareWorktrees(primary, 'safe', branch);
   const r = (await managedRecords())[0]!;

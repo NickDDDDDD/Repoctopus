@@ -88,7 +88,9 @@ export function hostStep(status: RunStatusView, details = false, specificationRe
       return {
         ...step('shape', command('next', '--shape-file', 'shape.json', '--auto'), [
           'isolation',
-          'writeScopes',
+          ...((status.state.trigger?.facts.repositoryIds as string[] | undefined)?.length === 1
+            ? []
+            : ['repositories']),
           'constraints',
         ]),
         ...(details ? { inputSchema: taskInputSchema(status, 'shape') } : {}),

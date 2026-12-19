@@ -20,6 +20,9 @@ export function sessionRunner(view?: RunStatusView, requested?: string) {
 }
 
 export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready = false) {
+  const ids = state.trigger?.facts.repositoryIds as string[] | undefined;
+  const root = (state.trigger?.facts.specificationRoot as { repositoryId?: string } | undefined)
+    ?.repositoryId;
   const preferences = state.trigger?.facts.buildStrategyPreference as
     | { executionMode?: string; tddMode?: string }
     | undefined;
@@ -28,7 +31,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
       (ready
         ? 'The Change is ready. Use result.specification and result.repositories (paths relative to Workspace, branches at start). Use one read pass for missing project rules and affected files, then write the four documents. Skip spec create, list and repeat branch discovery. '
         : 'Use existing OpenSpec documents or create the Change only if missing. ') +
-      'Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Omit read-only repositories and the Workspace for planning or task checkboxes alone. Only list authorized writes in writeScopes, e.g. [{"repositoryId":"<id from repositoryIds>","paths":["<relative file>"]}]. Use [] for no writes. Keep constraints as an array of strings.',
+      'Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
     ...(!ready && {
       createSpecArgv: [
         'repoctopus',
@@ -45,7 +48,14 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
     resultTemplate: {
       runId: state.runId,
       isolation: state.trigger?.facts.plannedIsolation ?? '<current|branch|worktree>',
-      writeScopes: [],
+      ...(ids?.length === 1
+        ? {}
+        : {
+            repositories: (ids ?? []).map((repositoryId) => ({
+              repositoryId,
+              role: repositoryId === root ? 'requirements' : 'reference',
+            })),
+          }),
       constraints: [
         ...(preferences?.executionMode ? ['executionMode=' + preferences.executionMode] : []),
         ...(preferences?.tddMode ? ['tddMode=' + preferences.tddMode] : []),
@@ -62,13 +72,13 @@ export function candidateTemplate(view: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Use commit output and approved scopes to avoid repeat Git probes. Skip rev-parse and diff for handoff metadata alone.' +
+      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Use commit output and approved requirements to avoid repeat Git probes. Skip rev-parse and diff for handoff metadata alone.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : sessionRunner(view)
           ? ' Use argv unchanged in this same session to take Verify. The runner is inherited.'
           : ' To claim Verify now, add --runner and --host-capabilities with actual values. Otherwise the next step lists what is needed.'),
-    writeScopes: scope?.writeScopes,
+    repositories: scope?.repositories,
     constraints: scope?.constraints,
     currentTask: current
       ? { taskId: current.taskId, title: current.title, blockedBy: current.blockedBy }

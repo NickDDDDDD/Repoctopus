@@ -119,6 +119,21 @@ function createChangeInputs(input: {
     ...(input.lifecycle.candidate && input.work.kind === 'evidence.verify'
       ? {
           candidate: input.lifecycle.candidate,
+          reviewScope: {
+            constraints: input.lifecycle.scope?.constraints,
+            repositories: input.lifecycle.scope?.binding.repositories.map(
+              ({ repositoryId, branch, head }) => ({
+                repositoryId,
+                branch,
+                role: input.lifecycle.scope?.repositories.find(
+                  (r) => r.repositoryId === repositoryId,
+                )?.role,
+                base:
+                  input.lifecycle.implementationBases?.find((r) => r.repositoryId === repositoryId)
+                    ?.head ?? head,
+              }),
+            ),
+          },
           requireIndependentReview: !!input.lifecycle.scope?.requireIndependentReview,
         }
       : {}),

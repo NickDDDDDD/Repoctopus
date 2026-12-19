@@ -36,7 +36,12 @@ import {
 } from '../platform/runtime/worktree-record.js';
 import { runPaths } from '../platform/runtime/paths.js';
 
-export async function prepareWorktrees(primary: string, changeId: string, branch: string) {
+export async function prepareWorktrees(
+  primary: string,
+  changeId: string,
+  branch: string,
+  branches: Readonly<Record<string, string>> = {},
+) {
   primary = await realpath(primary);
   const config = await loadProjectConfig(primary);
   validateManagedLayout(config);
@@ -67,7 +72,14 @@ export async function prepareWorktrees(primary: string, changeId: string, branch
         throw new Error('Managed worktrees require sibling repositories and relative paths');
       if (!roots.has(from) || repo.id === workspaceRepositoryId) roots.set(from, repo.id);
     }
-    for (const from of roots.keys()) await checkPrimary(from, branch, remote);
+    const selected = new Map(Object.entries(branches));
+    for (const [id, name] of selected) {
+      if (![...roots.values()].includes(id) || !name || name.startsWith('-') || name.includes('\0'))
+        throw new Error('Invalid worktree repository or branch: ' + id);
+    }
+    const branchFor = (id: string) => selected.get(id) ?? branch;
+    // Preflight every checkout before creating the first worktree.
+    for (const [from, id] of roots) await checkPrimary(from, branchFor(id), remote);
     const parent = await mkdtemp(path.join(path.dirname(primary), 'repoctopus-'));
     const record: WorktreeRecord = {
       version: 1,
@@ -77,12 +89,18 @@ export async function prepareWorktrees(primary: string, changeId: string, branch
       runId,
       changeId,
       remote,
-      branch,
+      branch: branchFor(workspaceRepositoryId),
       checkouts: [],
     };
     for (const [from, id] of roots) {
       record.checkouts.push(
-        await createCheckout(from, path.join(parent, path.basename(from)), id, branch, remote),
+        await createCheckout(
+          from,
+          path.join(parent, path.basename(from)),
+          id,
+          branchFor(id),
+          remote,
+        ),
       );
     }
     const ws = linkedRoot(record);
@@ -113,8 +131,8 @@ export async function prepareWorktrees(primary: string, changeId: string, branch
     return {
       runId,
       workspace: ws,
-      branch,
-      checkouts: record.checkouts.map(({ id, root }) => ({ id, root })),
+      branch: record.branch,
+      checkouts: record.checkouts.map(({ id, root, branch }) => ({ id, root, branch })),
     };
   });
 }

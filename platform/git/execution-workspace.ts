@@ -53,17 +53,17 @@ export async function executionCommitPaths(
 ): Promise<string[]> {
   assertObjectId(previousHead);
   assertObjectId(head);
-  // Walk the whole range, including reverted paths. Show merge changes
-  // against the first parent without limiting traversal to that parent.
+  // Only the final tree can introduce tracked Runtime outputs. History is not ownership.
   const paths = await readGitRecords(checkoutPath, [
-    'log',
-    '--format=',
+    'diff',
+    '--no-ext-diff',
+    '--no-textconv',
     '--name-only',
     '--no-renames',
-    '--diff-merges=first-parent',
     '--ignore-submodules=none',
     '-z',
-    `${previousHead}..${head}`,
+    previousHead,
+    head,
     '--',
   ]);
   if (paths.some((file) => !file || file.includes('�') || file.includes('\\'))) {

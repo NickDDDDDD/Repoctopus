@@ -201,7 +201,7 @@ function renderCliHelp(command: string): string {
   if (command === 'project refresh-guides')
     return 'Usage: repoctopus project refresh-guides [--workspace <directory>] [--preview] [--json]\nPreview managed README, AGENTS and Workspace guide updates without writing. Omit --preview to prepare a project review request when changes are needed.';
   if (command === 'worktree prepare')
-    return 'Usage: repoctopus worktree prepare --change <id> [--branch <new-branch>] [--workspace <primary>] [--json]';
+    return 'Usage: repoctopus worktree prepare --change <id> [--branch <new-branch>] [--branches-file <json>] [--workspace <primary>] [--json]';
   if (command === 'worktree cleanup')
     return 'Usage: repoctopus worktree cleanup [--run <id> [--repository-id <id>] [--apply]] [--workspace <primary>] [--json]\nPreview by default. Apply requires a Run ID and the primary Workspace.';
   if (command === 'run diagnose')
@@ -272,6 +272,7 @@ const CLI_FLAGS = new Set([
   'repository-id',
   'candidate',
   'branch',
+  'branches-file',
   'draft',
   'audience',
   'name',

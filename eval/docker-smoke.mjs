@@ -140,8 +140,8 @@ await withTrial(async (volume) => {
     for (const i of [3, 4]) {
       const call = events.tools[i];
       assert.equal(call.error, 'needs-correction');
-      assert.match(call.errorSummary, /writeScopes\[0\]\.paths.*expected array/);
-      assert.equal(cli[i - 1].diagnostic.fields[0].path, 'writeScopes[0].paths');
+      assert.match(call.errorSummary, /repositories\[0\]\.role/);
+      assert.equal(cli[i - 1].diagnostic.fields[0].path, 'repositories[0].role');
     }
     assert(events.tools[3].stderr.bytes > 0);
     assert.equal(events.tools[4].stderr.bytes, 0);

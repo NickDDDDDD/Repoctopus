@@ -1,3 +1,5 @@
+import { readJsonFile } from './task-input.js';
+import { z } from 'zod';
 import path from 'node:path';
 import { realpath } from 'node:fs/promises';
 import {
@@ -25,7 +27,7 @@ export async function withManagedWorkspace(
     const allowed = new Set([
       'workspace',
       'json',
-      ...(prepare ? ['change', 'branch'] : ['run', 'apply', 'repository-id']),
+      ...(prepare ? ['change', 'branch', 'branches-file'] : ['run', 'apply', 'repository-id']),
     ]);
     for (const flag of parsed.flags.keys())
       if (!allowed.has(flag)) throw new Error('Unexpected worktree option --' + flag);
@@ -35,10 +37,15 @@ export async function withManagedWorkspace(
     if (parsed.checkoutPaths.length) throw new Error('Unexpected checkout path');
     if (prepare) {
       const change = stringFlag(parsed, 'change', { required: true })!;
+      const file = stringFlag(parsed, 'branches-file');
+      const branches = file
+        ? z.record(z.string().min(1), z.string().min(1)).parse(await readJsonFile(file))
+        : {};
       const result = await prepareWorktrees(
         workspace,
         change,
         stringFlag(parsed, 'branch') ?? 'change/' + change,
+        branches,
       );
       return successEnvelope({ command, result, runId: result.runId });
     }

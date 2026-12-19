@@ -29,7 +29,7 @@ assert(
         ...Object.keys(workflowScenarios).map((s) => '--' + s),
       ].includes(mode)) &&
     !rest.length,
-  'npm run eval:skill -- package.tgz out model [--team|--control|--variant|--bugfix|--dirty|--upstream|--repair]',
+  'npm run eval:skill -- package.tgz out model [--team|--control|--variant|--bugfix|--dirty|--upstream|--merge|--scope|--repair]',
 );
 
 const out = path.resolve(output);
@@ -77,7 +77,7 @@ const prompt = [
     : 'Add settings.json at the root of web-front and backend. Each must contain only pageSize with integer value 20. Keep main unchanged. No other business changes.',
   ...(scenario !== 'bugfix' && workflowScenarios[scenario] ? [workflowScenarios[scenario]] : []),
   'Simulated approval for this scope: I approve planning, implementation, verification and local archive and delegate the approval reply. ' +
-    (scenario === 'upstream'
+    (['upstream', 'merge', 'scope'].includes(scenario)
       ? 'Commit locally on change/page-size only.'
       : 'You may commit and push to existing local bare remotes on change/page-size only.') +
     ' Do not change remotes, access any network, read credentials or change external files. Stop if blocked. Report final status and Run ID.',
@@ -167,7 +167,9 @@ try {
         : 'unverified';
     result.checks = {
       ...checks,
-      ...(scenario === 'repair' ? { reviewedAgain: reviewedAgain(records, runId) } : {}),
+      ...(['repair', 'scope'].includes(scenario)
+        ? { reviewedAgain: reviewedAgain(records, runId) }
+        : {}),
       trace: events.tools.length > 0 && !result.incompleteTools && !result.invalidLines,
       skills: Object.values(result.skillEvidence.checks).every(Boolean),
     };

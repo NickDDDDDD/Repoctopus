@@ -31,7 +31,7 @@ import {
   createExecutionWorkspaceBinding,
   createExecutionWorkspaceIntent,
 } from '../domains/change-lifecycle/build-protocol.js';
-import { createShapeScope, assertTaskChanges } from '../domains/change-lifecycle/task-flow.js';
+import { createShapeScope } from '../domains/change-lifecycle/task-flow.js';
 import { parseSpecificationTasks } from '../domains/specification/tasks.js';
 
 const identity = { workspaceId: 'workspace', changeId: 'sample', runId: 'run-tasks' };
@@ -70,7 +70,7 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
   const initial = createChangeLifecycleSnapshot({ identity, protocol: 'tasks-v1' });
   expect(initial.phase).toBe('shape');
   const scope = createShapeScope(
-    { intent, binding, writeScopes: [], constraints: ['only inspect'] },
+    { intent, binding, repositories: [], constraints: ['only inspect'] },
     ['main'],
   );
   const pending = advance(initial, {
@@ -96,7 +96,12 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
     status: 'running',
     tasks,
     currentWork: null,
-    scope: { writeScopes: [] },
+    scope: {
+      repositories: [
+        { repositoryId: 'app', role: 'reference' },
+        { repositoryId: 'lib', role: 'reference' },
+      ],
+    },
   });
   expect(build.buildProtocol).toBeUndefined();
   expect(createChangeLifecycleSnapshot({ identity })).toMatchObject({
@@ -113,7 +118,12 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
 });
 it('allows a read-only peer to advance but binds the actual candidate and rejects undeclared submissions', () => {
   const scope = createShapeScope(
-    { intent, binding, writeScopes: [{ repositoryId: 'app', paths: ['src/**'] }], constraints: [] },
+    {
+      intent,
+      binding,
+      repositories: [{ repositoryId: 'app', role: 'implementation' }],
+      constraints: [],
+    },
     ['main'],
   );
   const current = structuredClone(binding);
@@ -150,19 +160,34 @@ it('allows a read-only peer to advance but binds the actual candidate and reject
   ).toThrow();
 });
 
-it('restricts writes to the approved repository, branch and nonempty paths', () => {
-  const scope = (repositoryId: string, paths: string[]) =>
-    createShapeScope({ intent, binding, writeScopes: [{ repositoryId, paths }], constraints: [] }, [
-      'main',
-    ]);
-  expect(() => scope('lib', ['src/**'])).toThrow(/protected/i);
-  expect(() => scope('missing', ['src/**'])).toThrow();
-  for (const paths of [[], [''], ['../app'], ['a//b'], ['/abs']])
-    expect(() => scope('app', paths)).toThrow();
-  const approved = scope('app', ['src/**']);
-  assertTaskChanges(approved, 'app', ['src/main.ts']);
-  expect(() => assertTaskChanges(approved, 'app', ['docs/main.ts'])).toThrow();
-  expect(() => assertTaskChanges(approved, 'lib', ['src/main.ts'])).toThrow();
+it('resolves roles once, rejecting ambiguous grants and protected branches', () => {
+  const role = (repositoryId: string) => ({ repositoryId, role: 'implementation' as const });
+  const scope = (...ids: string[]) =>
+    createShapeScope(
+      { intent, binding, repositories: ids.map(role), constraints: [] },
+      ['main'],
+      'app',
+    );
+  expect(() => scope('lib')).toThrow(/protected/);
+  expect(() => scope('unknown')).toThrow(/registered/);
+  expect(() => scope('app', 'app')).toThrow(/unique/);
+  expect(scope().repositories).toEqual([
+    { repositoryId: 'app', role: 'requirements' },
+    { repositoryId: 'lib', role: 'reference' },
+  ]);
+  expect(() => createShapeScope({ intent, binding, constraints: [] }, [])).toThrow(
+    /multi-repository/,
+  );
+  expect(
+    createShapeScope(
+      {
+        intent,
+        binding: { ...binding, repositories: binding.repositories.slice(0, 1) },
+        constraints: [],
+      },
+      [],
+    ).repositories,
+  ).toEqual([role('app')]);
 });
 
 it.each(['full', 'hotfix'])(
@@ -186,9 +211,15 @@ it.each(['full', 'hotfix'])(
         changeLifecycle: initial,
       };
       await runtime().start(options);
-      const scope = createShapeScope({ intent, binding, writeScopes: [], constraints: [] }, [
-        'main',
-      ]);
+      const scope = createShapeScope(
+        {
+          intent,
+          binding,
+          repositories: [{ repositoryId: 'app', role: 'implementation' }],
+          constraints: [],
+        },
+        ['main'],
+      );
       expect(JSON.stringify(scope)).not.toContain('checkoutPath');
       const proposed = await runtime().acceptChangeObservation(runId, {
         kind: 'shape-proposed',
@@ -231,7 +262,9 @@ it.each(['full', 'hotfix'])(
           },
         ],
         taskIds: ['1.1'],
-        commits: binding.repositories.map(({ repositoryId, head }) => ({ repositoryId, head })),
+        commits: binding.repositories
+          .slice(0, 1)
+          .map(({ repositoryId, head }) => ({ repositoryId, head })),
       };
       assertCandidateHeads(scope, candidate, binding);
       expect(() => assertCandidateHeads(scope, { ...candidate, commits: [] }, binding)).toThrow();

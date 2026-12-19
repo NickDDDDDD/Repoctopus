@@ -105,6 +105,7 @@ export async function createCheckout(
     primary,
     root,
     id,
+    branch,
     registration,
     directoryId: await directoryId(root),
     commonDirectoryId: await directoryId(path.join(primary, '.git')),
@@ -158,7 +159,7 @@ async function checkIdentity(c: ManagedCheckout, branch: string) {
 
 export async function checkLocal(c: ManagedCheckout, owner: WorktreeRecord) {
   if (inside(c.root, await realpath(process.cwd()))) throw new Error('current-directory');
-  await checkIdentity(c, owner.branch);
+  await checkIdentity(c, c.branch ?? owner.branch);
   const status = await git(
     c.root,
     'status',
@@ -181,7 +182,7 @@ export async function checkLocal(c: ManagedCheckout, owner: WorktreeRecord) {
   )
     throw new Error('nested-checkout');
   const common = path.join(c.primary, '.git');
-  const branchLock = path.join(common, 'refs', 'heads', owner.branch + '.lock');
+  const branchLock = path.join(common, 'refs', 'heads', (c.branch ?? owner.branch) + '.lock');
   const locked = await lstat(branchLock).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error;
     return null;
@@ -213,7 +214,9 @@ export async function checkPublication(
     throw new Error('remote-changed');
   if (remote.hash !== c.remoteHash || items.some((i) => i.remoteIdentity !== remote.identity))
     throw new Error('remote-changed');
-  const branches = [...new Set([owner.branch, ...items.map((item) => item.sourceBranch)])];
+  const branches = [
+    ...new Set([c.branch ?? owner.branch, ...items.map((item) => item.sourceBranch)]),
+  ];
   const refs = new Map(
     (
       await git(
@@ -230,7 +233,8 @@ export async function checkPublication(
         return [ref, oid] as const;
       }),
   );
-  if (refs.get('refs/heads/' + owner.branch) !== head) throw new Error('unpublished-head');
+  if (refs.get('refs/heads/' + (c.branch ?? owner.branch)) !== head)
+    throw new Error('unpublished-head');
   for (const item of items) {
     if (
       refs.get('refs/heads/' + item.sourceBranch) !== item.publishedOid ||

@@ -84,7 +84,7 @@ it('reads only relevant hidden entries and refuses a detached checkout', async (
   }
 });
 
-it('observes source-only commit paths even if a later commit reverts the extra content', async () => {
+it('checks net paths for Runtime outputs without counting reverted intermediate files', async () => {
   const root = await temporaryDirectory('repoctopus-git-scope-');
   const git = (...argv: string[]) =>
     execFileSync('git', argv, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -116,10 +116,7 @@ it('observes source-only commit paths even if a later commit reverts the extra c
     const implementation = git('rev-parse', 'HEAD');
 
     expect(git('diff', '--name-only', base, implementation)).toBe('README.md');
-    await expect(executionCommitPaths(root, base, implementation)).resolves.toEqual([
-      'README.md',
-      'unrelated.txt',
-    ]);
+    await expect(executionCommitPaths(root, base, implementation)).resolves.toEqual(['README.md']);
     await expect(executionCommitPaths(root, external, external)).resolves.toEqual([]);
     // A merge can introduce a new path that was not in either parent's commits.
     git('switch', '-c', 'peer');
@@ -144,6 +141,26 @@ it('observes source-only commit paths even if a later commit reverts the extra c
       'merge-only.txt',
       'peer.txt',
     ]);
+    // Replaying a feature commit onto a peer branch rewrites the old approval HEAD.
+    git('switch', '-c', 'rebased', base);
+    await writeFile(path.join(root, 'peer.txt'), 'upstream\n');
+    git('add', 'peer.txt');
+    commit('peer baseline');
+    const onto = git('rev-parse', 'HEAD');
+    git('switch', '-c', 'feature', implementation);
+    git(
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=scope@example.invalid',
+      'rebase',
+      '--onto',
+      onto,
+      base,
+    );
+    const rewritten = git('rev-parse', 'HEAD');
+    expect(git('merge-base', implementation, rewritten)).toBe(base);
+    expect(await executionCommitPaths(root, implementation, rewritten)).toEqual(['peer.txt']);
   } finally {
     await removeTemporaryDirectory(root);
   }

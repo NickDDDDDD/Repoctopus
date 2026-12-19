@@ -1,7 +1,6 @@
 import { FileRuntimeStore } from '../platform/runtime/file-runtime-store.js';
 import { atomicWriteJson } from '../platform/filesystem/atomic-write.js';
 import { temporaryDirectory, removeTemporaryDirectory } from './helpers/fixtures.js';
-import { isIncidentalAdvance } from '../domains/change-lifecycle/task-flow.js';
 import { selectExecutionIsolation } from '../domains/change-lifecycle/isolation-selection.js';
 import { expect, it, vi } from 'vitest';
 import {
@@ -149,21 +148,4 @@ it('rechecks runner, review and criteria if they change in a managed handoff', a
     expect(() => checkReview(input)).toThrow();
     await Promise.resolve();
   });
-});
-
-it('limits incidental advances to documents outside approved paths', () => {
-  const scope = {
-    writeScopes: [{ repositoryId: 'web', paths: ['docs/api/**', 'README.md'] }],
-    constraints: [],
-  };
-  expect(isIncidentalAdvance(scope, 'web', ['docs/usage.md'])).toBe(true);
-  for (const file of [
-    'README.md',
-    'docs/api/demo.md',
-    'docs/build.ts',
-    'src/index.ts',
-    'openspec/specs/x/spec.md',
-    'docs/../a.md',
-  ])
-    expect(isIncidentalAdvance(scope, 'web', [file])).toBe(false);
 });

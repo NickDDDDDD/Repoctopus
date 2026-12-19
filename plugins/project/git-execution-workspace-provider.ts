@@ -9,9 +9,6 @@ import {
   executionCommitPaths,
   observeExecutionRepository,
   inspectExecutionCheckout,
-  isExecutionCheckoutClean,
-  hasVisibleIndex,
-  isExecutionRevisionAncestor,
   observeExecutionCleanupCommit,
 } from '../../platform/git/execution-workspace.js';
 import {
@@ -122,22 +119,8 @@ export class GitExecutionWorkspaceProvider extends ExecutionWorkspaceService {
     return inspectExecutionCheckout(checkoutPath);
   }
 
-  protected revisionIsAncestor(
-    checkoutPath: string,
-    ancestor: string,
-    descendant: string,
-  ): Promise<boolean> {
-    return isExecutionRevisionAncestor(checkoutPath, ancestor, descendant);
-  }
-
   override pendingTaskPaths(checkoutPath: string, dirty?: boolean, paths?: readonly string[]) {
     return pendingTaskPaths(checkoutPath, dirty, paths);
-  }
-
-  async isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean> {
-    const current = observed?.repositories.find((r) => r.path === checkoutPath);
-    if (current) return !current.worktree.dirty && hasVisibleIndex(checkoutPath);
-    return isExecutionCheckoutClean(checkoutPath);
   }
 
   commitPaths(

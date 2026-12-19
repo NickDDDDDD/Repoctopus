@@ -9,6 +9,12 @@ export async function readJsonFile(file: string): Promise<unknown> {
 }
 
 const strings = z.array(text).min(1);
+const repositoryRoles = z.array(
+  z.strictObject({
+    repositoryId: text,
+    role: z.enum(['implementation', 'requirements', 'reference']),
+  }),
+);
 
 function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'explicit') {
   const lifecycle = status.changeLifecycle;
@@ -19,10 +25,10 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
     return z.strictObject({
       runId,
       isolation: status.state.trigger?.facts.plannedIsolation ? isolation.optional() : isolation,
-      // An explicit empty list grants nothing. Validate the whole row before omitting it.
-      writeScopes: z
-        .array(z.strictObject({ repositoryId: text, paths: z.array(text) }))
-        .transform((rows) => rows.filter((row) => row.paths.length > 0)),
+      repositories:
+        (status.state.trigger?.facts.repositoryIds as string[] | undefined)?.length === 1
+          ? repositoryRoles.optional()
+          : repositoryRoles,
       constraints: z.array(text),
       requireIndependentReview: z.boolean().optional(),
     });

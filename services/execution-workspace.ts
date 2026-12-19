@@ -150,12 +150,6 @@ export abstract class ExecutionWorkspaceService extends Service {
     localRegistration?: ProjectSnapshot,
   ): Promise<{ project: ProjectSnapshot; binding: ExecutionWorkspaceBinding }>;
   protected abstract inspect(checkoutPath: string): Promise<ExecutionCheckoutFacts>;
-  protected abstract revisionIsAncestor(
-    checkoutPath: string,
-    ancestor: string,
-    descendant: string,
-  ): Promise<boolean>;
-
   bindShape?(
     workspace: WorkspaceSnapshotInput,
     input: BindExecutionWorkspaceInput,
@@ -166,7 +160,6 @@ export abstract class ExecutionWorkspaceService extends Service {
     dirty?: boolean,
     paths?: readonly string[],
   ): Promise<string[]>;
-  abstract isCheckoutClean(checkoutPath: string, observed?: ProjectSnapshot): Promise<boolean>;
   abstract commitPaths(
     checkoutPath: string,
     previousHead: string,
@@ -198,10 +191,6 @@ export abstract class ExecutionWorkspaceService extends Service {
       throw new Error(
         'Archive Business checkout changed before publication: ' + expected.repositoryId,
       );
-  }
-
-  async isAncestor(checkoutPath: string, ancestor: string, descendant: string): Promise<boolean> {
-    return this.revisionIsAncestor(checkoutPath, ancestor, descendant);
   }
 }
 

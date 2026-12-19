@@ -39,7 +39,7 @@ export function parseArchiveNumstat(output: string): ArchiveCodeLines {
 export async function measureArchiveCodeLines(
   project: ProjectSnapshot,
   deliveries: readonly Pick<BusinessDeliveryFactsV3, 'repositoryId' | 'head' | 'remoteTargetOid'>[],
-  comparison: 'merge-base' | 'verified-ancestor' = 'merge-base',
+  comparison: 'merge-base' | 'endpoints' = 'merge-base',
 ): Promise<ArchiveCodeLines | null> {
   const seen = new Set<string>();
   let added = 0;
@@ -50,7 +50,7 @@ export async function measureArchiveCodeLines(
         const repository = project.repositories.find(({ id }) => id === repositoryId);
         if (!repository || !COMMIT.test(head) || !COMMIT.test(remoteTargetOid)) return null;
         const base =
-          comparison === 'verified-ancestor'
+          comparison === 'endpoints'
             ? remoteTargetOid
             : (
                 await executeArchiveGit(repository.path, ['merge-base', remoteTargetOid, head])

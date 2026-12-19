@@ -4,6 +4,7 @@ import { changeRunId } from '../change-lifecycle/host-workflow.js';
 
 export interface ManagedCheckout {
   id: string;
+  branch?: string;
   primary: string;
   root: string;
   registration: string;
@@ -59,7 +60,7 @@ export function publicationFor(record: WorktreeRecord, checkout: ManagedCheckout
   if (
     !binding ||
     binding.isolation !== 'worktree' ||
-    binding.branchRef !== record.branch ||
+    binding.branchRef !== (checkout.branch ?? record.branch) ||
     binding.worktreeId !== checkout.registration
   )
     throw new Error('execution-binding-changed');
@@ -68,7 +69,7 @@ export function publicationFor(record: WorktreeRecord, checkout: ManagedCheckout
     items.some(
       (item) =>
         item.remote !== record.remote ||
-        (item.role === 'business' && item.sourceBranch !== record.branch),
+        (item.role === 'business' && item.sourceBranch !== (checkout.branch ?? record.branch)),
     )
   ) {
     throw new Error('published-branch-changed');

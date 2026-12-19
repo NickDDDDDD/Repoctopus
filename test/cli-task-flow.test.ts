@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { parseArguments } from '../app/cli/arguments.js';
-import { taskView } from '../app/cli/task-view.js';
+import { taskContext, taskView } from '../app/cli/task-view.js';
 import { hostStep } from '../app/cli/host-step.js';
 import { advanceTasks } from '../app/cli/task-advance.js';
 import { readJsonFile, taskInput } from '../app/cli/task-input.js';
@@ -77,7 +77,7 @@ function view(phase: string, status?: string, outcome = 'succeeded') {
     scope: {
       requireIndependentReview: true,
       binding: { repositories: [{ repositoryId: 'web', branch: 'fix' }] },
-      writeScopes: [],
+      repositories: [],
     },
     evidence: { latestAttemptId: 'evidence-1' },
     nextActions: phase === 'archive' && !currentWork ? [{ id: 'archive.local' }] : [],
@@ -231,25 +231,22 @@ it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JS
   }
 });
 
-it('normalizes read-only rows without widening Shape or silently accepting broken scopes', () => {
+it('infers single repository and requires roles for multiple checkouts', () => {
   const v = view('shape');
-  const read = { repositoryId: 'workspace', paths: [] };
-  const write = { repositoryId: 'web', paths: ['settings.json'] };
-  const submit = (writeScopes: unknown) => taskInput(v, 'shape', { writeScopes, constraints: [] });
-  expect(submit([read, write])).toEqual(submit([write]));
-  expect(submit([read])).toEqual(submit([]));
-  expect(hostStep(v)).toHaveProperty(
-    'instruction',
-    expect.stringContaining('Omit read-only repositories'),
-  );
-  for (const bad of [
-    { ...read, paths: null },
-    { ...read, paths: [''] },
-    { ...read, paths: '**' },
-    { ...read, mode: 'write' },
-    { repositoryId: 'web' },
-  ])
-    expect(() => submit([bad])).toThrow();
+  expect(taskInput(v, 'shape', { constraints: [] })).not.toHaveProperty('repositories');
+  expect(() => taskInput(v, 'shape', { constraints: [], writeScopes: [] })).toThrow();
+  v.state.trigger!.facts.repositoryIds = ['web', 'api'];
+  expect(() => taskInput(v, 'shape', { constraints: [] })).toThrow(/repositories/);
+  expect(() =>
+    taskInput(v, 'shape', {
+      constraints: [],
+      repositories: [{ repositoryId: 'api', role: 'writer' }],
+    }),
+  ).toThrow();
+  expect(hostStep(v)).toHaveProperty('resultTemplate.repositories', [
+    { repositoryId: 'web', role: 'reference' },
+    { repositoryId: 'api', role: 'reference' },
+  ]);
 });
 
 it('lists missing fields together and uses one Shape and never implies passing checks', () => {
@@ -269,12 +266,12 @@ it('lists missing fields together and uses one Shape and never implies passing c
   expect(hostStep(view('shape'))).toMatchObject({
     schema: 'spec-driven',
     createSpecArgv: ['repoctopus', 'spec', 'create', '--change', 'repair', '--json'],
-    resultTemplate: { isolation: 'branch', writeScopes: [] },
+    resultTemplate: { isolation: 'branch' },
   });
-  expect(() => taskInput(view('shape'), 'shape', {})).toThrow(/writeScopes.*constraints/);
+  expect(() => taskInput(view('shape'), 'shape', {})).toThrow(/constraints/);
   expect(hostStep(view('shape'))).not.toHaveProperty('resultTemplate.specBehaviorChanged');
   expect(hostStep(view('shape'), true)).toMatchObject({
-    inputSchema: { required: ['writeScopes', 'constraints'] },
+    inputSchema: { required: ['constraints'] },
   });
   expect(hostStep(view('build'), true)).toMatchObject({
     inputSchema: {
@@ -397,13 +394,19 @@ it('binds compact reports to the actual runner, active task, skills and review e
     host: { id: 'external:cli:reviewer' },
     packet: { packetDigest: inputDigest },
   };
+  const reviewScope = {
+    constraints: ['No API change'],
+    repositories: [
+      { repositoryId: 'web', role: 'implementation', branch: 'fix', base: 'a'.repeat(40) },
+    ],
+  };
   const packet = {
     claim: { runId: 'r' },
     work: { kind: 'evidence.verify', inputDigest },
     hostRequirement: { capabilities: [] },
     context: {
       layers: [
-        { kind: 'change-inputs', content: JSON.stringify({ tasks, candidate }) },
+        { kind: 'change-inputs', content: JSON.stringify({ tasks, candidate, reviewScope }) },
         { kind: 'action-skill', digest: inputDigest },
       ],
     },
@@ -413,6 +416,7 @@ it('binds compact reports to the actual runner, active task, skills and review e
     invocation,
     executionAcquired: true,
   } as unknown as ExternalWorkClaimResult;
+  expect(taskContext(claim.packet)).toMatchObject({ reviewScope });
   const step = taskResultStep(claim, 'reviewer')!;
   expect(step.argv).not.toContain('--packet-digest');
   expect(step.resultTemplate).not.toHaveProperty('skillsRead');

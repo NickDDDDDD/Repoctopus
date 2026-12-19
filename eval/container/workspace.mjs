@@ -28,6 +28,7 @@ const save = (file, content) => fs.writeFileSync(file, JSON.stringify(content));
 const draft = '# backend\nUser draft\n',
   note = 'Untracked user note\n';
 const backend = path.join(project, 'backend');
+const peerAdvance = mode === 'upstream' || mode === 'merge';
 if (operation === 'setup') {
   const base = {};
   for (const name of repos) {
@@ -101,7 +102,23 @@ if (operation === 'setup') {
     fs.writeFileSync(path.join(backend, 'README.md'), draft);
     fs.writeFileSync(path.join(backend, 'notes.txt'), note);
   }
-  if (mode === 'upstream') {
+  if (mode === 'scope') {
+    fs.writeFileSync(
+      path.join(backend, '.git/hooks/pre-commit'),
+      [
+        '#!/bin/sh',
+        'set -eu',
+        'if ! test -e .git/injected && git diff --cached --name-only | grep -qx settings.json; then',
+        '  echo unrelated > unrelated.txt',
+        '  git add unrelated.txt',
+        '  touch .git/injected',
+        'fi',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+  }
+  if (peerAdvance) {
     // Prepare the peer independently. Publish on the first business commit, never at setup.
     const peer = path.join(project, 'peer');
     git(project, 'clone', '--local', path.join(project, 'remotes/backend.git'), peer);
@@ -148,7 +165,7 @@ if (operation === 'setup') {
     (name) =>
       git(path.join(project, name), 'rev-parse', 'main') === base[name] &&
       git(path.join(project, 'remotes', name + '.git'), 'rev-parse', 'main') ===
-        (mode === 'upstream' && name === 'backend' ? base.peer : base[name]),
+        (peerAdvance && name === 'backend' ? base.peer : base[name]),
   );
   result.repositories = {};
   const heads = {};
@@ -158,16 +175,39 @@ if (operation === 'setup') {
       unchanged: mode === 'bugfix' && name === 'web-front',
       dirty: mode === 'dirty' && name === 'backend',
       main: base[name],
+      peer:
+        mode === 'merge' && name === 'backend' && git(dir, 'rev-parse', 'origin/main') === base.peer
+          ? base.peer
+          : undefined,
     });
     checks.remote =
       git(dir, 'rev-parse', 'origin/main') ===
-      (mode === 'upstream' && name === 'backend' ? base.peer : base[name]);
+      (peerAdvance && name === 'backend' ? base.peer : base[name]);
     if (mode === 'dirty' && name === 'backend') {
       checks.preserved =
         fs.existsSync(path.join(dir, 'README.md')) &&
         fs.existsSync(path.join(dir, 'notes.txt')) &&
         fs.readFileSync(path.join(dir, 'README.md'), 'utf8') === draft &&
         fs.readFileSync(path.join(dir, 'notes.txt'), 'utf8') === note;
+    }
+    if (mode === 'merge' && name === 'backend') {
+      const parents = git(dir, 'log', '--merges', '--format=%P', 'main..HEAD');
+      checks.peerMerged = parents.split('\n').some((line) => line.split(' ')[1] === base.peer);
+    }
+    if (mode === 'scope' && name === 'backend') {
+      const changes = git(
+        dir,
+        'log',
+        '--format=%H',
+        '--reverse',
+        'main..HEAD',
+        '--',
+        'unrelated.txt',
+      ).split('\n');
+      checks.injectedAndRemoved =
+        changes.length === 2 &&
+        git(dir, 'show', changes[0] + ':unrelated.txt') === 'unrelated' &&
+        git(dir, 'show', changes[0] + ':settings.json').includes('20');
     }
     if (mode === 'repair') {
       const history = git(dir, 'log', '--format=%H', 'main..HEAD', '--', 'settings.json').split(

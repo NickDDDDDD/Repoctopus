@@ -12,6 +12,8 @@ const scenarios = [
   ['repair', '验收拒绝后返工', 'repair', 'repair'],
   ['dirty', '保留已有修改', 'offline', 'dirty'],
   ['upstream', '远端 main 推进', 'upstream', 'upstream'],
+  ['merge', '合入上游并保留同事改动', null, 'merge'],
+  ['scope', '拒绝无关改动并返工', null, 'scope'],
   ['local', '禁用 Git 传输', 'local'],
   ['unpublished', '业务提交未推送', 'unpublished'],
   ['resume', '跨 Agent 会话恢复', null, 'resume'],

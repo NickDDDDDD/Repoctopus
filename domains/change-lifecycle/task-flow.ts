@@ -16,12 +16,15 @@ import type {
   ChangePhase,
 } from './transition.js';
 import { assertVerificationBinding, type HostReviewInput } from './verification-input.js';
-import { runtimeWritePathMatches } from './work-guard.js';
 
 type Digest = `sha256:${string}`;
+export interface RepositoryRole {
+  repositoryId: string;
+  role: 'implementation' | 'requirements' | 'reference';
+}
 export interface TaskScope {
   requireIndependentReview?: boolean;
-  writeScopes: readonly { repositoryId: string; paths: readonly string[] }[];
+  repositories: readonly RepositoryRole[];
   constraints: readonly string[];
 }
 export interface ShapeScope extends TaskScope {
@@ -33,42 +36,48 @@ export interface ShapeScope extends TaskScope {
 }
 
 export function createShapeScope(
-  input: Omit<ShapeScope, 'digest'>,
+  input: Omit<ShapeScope, 'digest' | 'repositories'> & { repositories?: readonly RepositoryRole[] },
   protectedBranches: readonly string[],
+  workspaceId?: string,
 ): ShapeScope {
-  const { intent, binding, writeScopes, constraints } = input;
+  const { intent, binding, constraints } = input;
   if (
     (input.requireIndependentReview !== undefined &&
       typeof input.requireIndependentReview !== 'boolean') ||
     binding.intentDigest !== intent.semanticDigest ||
-    !Array.isArray(input.writeScopes) ||
     !Array.isArray(input.constraints) ||
     constraints.some((value) => typeof value !== 'string' || !value.trim())
   )
     throw new Error('Invalid Shape isolation or constraints');
-  for (const scope of writeScopes) {
-    const repo = binding.repositories.find((entry) => entry.repositoryId === scope.repositoryId);
-    if (!repo) throw new Error('Shape writes require a registered repository');
-    if (isProtectedBranch(repo.branch, protectedBranches))
-      throw new Error('Shape cannot authorize writes on protected branch ' + repo.branch);
-    if (!Array.isArray(scope.paths) || !scope.paths.length)
-      throw new Error('Shape write scopes require nonempty paths');
-    for (const path of scope.paths) {
-      if (
-        typeof path !== 'string' ||
-        !path.trim() ||
-        path.trim() !== path ||
-        /[\\:\0]/u.test(path) ||
-        path
-          .split('/')
-          .some(
-            (segment) =>
-              !segment || segment === '.' || segment === '..' || segment.toLowerCase() === '.git',
-          )
-      )
-        throw new Error('Invalid Shape write path in ' + scope.repositoryId);
-    }
+  const roles = new Map<string, RepositoryRole['role']>();
+  if (input.repositories === undefined && binding.repositories.length !== 1)
+    throw new Error('Specify repository roles for a multi-repository Shape');
+  for (const { repositoryId, role } of input.repositories ?? []) {
+    if (
+      roles.has(repositoryId) ||
+      !binding.repositories.some((r) => r.repositoryId === repositoryId)
+    )
+      throw new Error('Expected a unique registered repository: ' + repositoryId);
+    if (
+      !['implementation', 'requirements', 'reference'].includes(role) ||
+      (role === 'requirements' && workspaceId !== undefined && repositoryId !== workspaceId) ||
+      (role === 'reference' && repositoryId === workspaceId)
+    )
+      throw new Error('Invalid repository role for ' + repositoryId);
+    roles.set(repositoryId, role);
   }
+  const repositories = binding.repositories.map(({ repositoryId, branch }): RepositoryRole => {
+    const role =
+      roles.get(repositoryId) ??
+      (input.repositories === undefined
+        ? 'implementation'
+        : repositoryId === workspaceId
+          ? 'requirements'
+          : 'reference');
+    if (role !== 'reference' && isProtectedBranch(branch, protectedBranches))
+      throw new Error('Shape cannot authorize writes on protected branch ' + branch);
+    return { repositoryId, role };
+  });
   // Keep local checkout paths out of the portable lifecycle and trajectory.
   const stable = {
     intent,
@@ -81,28 +90,12 @@ export function createShapeScope(
         head,
       })),
     },
-    writeScopes: writeScopes.map(({ repositoryId, paths }) => ({ repositoryId, paths })),
+    repositories,
     constraints,
     ...(input.requireIndependentReview ? { requireIndependentReview: true } : {}),
   };
   const digest: Digest = `sha256:${createHash('sha256').update(canonicalJson(stable)).digest('hex')}`;
   return structuredClone({ ...stable, digest });
-}
-
-export function assertTaskChanges(
-  scope: ShapeScope,
-  repositoryId: string,
-  files: readonly string[],
-) {
-  for (const file of files)
-    if (
-      !scope.writeScopes.some(
-        (entry) =>
-          entry.repositoryId === repositoryId &&
-          entry.paths.some((pattern) => runtimeWritePathMatches(pattern, file)),
-      )
-    )
-      throw new Error('Change outside approved Shape scope: ' + repositoryId + '/' + file);
 }
 
 interface Proposal {
@@ -208,25 +201,10 @@ export function candidateRepositories(
 ) {
   return binding.repositories.filter(
     (repo) =>
-      !workspaceId ||
       repo.repositoryId === workspaceId ||
-      scope.writeScopes.some((w) => w.repositoryId === repo.repositoryId),
-  );
-}
-
-// Only an additive history advance with no executable or declared change
-// may retain approval. Unknown paths and rewrites always require review.
-export function isIncidentalAdvance(
-  scope: TaskScope,
-  repositoryId: string,
-  files: readonly string[],
-) {
-  const scopes = scope.writeScopes.filter((w) => w.repositoryId === repositoryId);
-  return files.every(
-    (file) =>
-      /^(?:README(?:[.-][a-zA-Z0-9_-]+)?|docs\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+)\.md$/u.test(
-        file,
-      ) && !scopes.some((w) => w.paths.some((pattern) => runtimeWritePathMatches(pattern, file))),
+      scope.repositories.some(
+        (w) => w.repositoryId === repo.repositoryId && w.role !== 'reference',
+      ),
   );
 }
 
@@ -235,7 +213,6 @@ export function assertCandidateHeads(
   candidate: TaskCandidate,
   binding: ExecutionWorkspaceBinding,
   workspaceId?: string,
-  incidental: ReadonlySet<string> = new Set(),
 ) {
   if (binding.localDigest !== scope.binding.localDigest)
     throw new Error('Candidate changed the approved checkout, branch or isolation');
@@ -247,20 +224,9 @@ export function assertCandidateHeads(
     !Array.isArray(candidate.commits) ||
     new Set(commits.map((c) => c.repositoryId)).size !== commits.length ||
     relevant.some(
-      (repo) =>
-        !commits.some(
-          (c) =>
-            c.repositoryId === repo.repositoryId &&
-            (c.head === repo.head || incidental.has(repo.repositoryId)),
-        ),
+      (repo) => !commits.some((c) => c.repositoryId === repo.repositoryId && c.head === repo.head),
     ) ||
-    commits.some(
-      (c) =>
-        !relevant.some((r) => r.repositoryId === c.repositoryId) &&
-        !scope.binding.repositories.some(
-          (r) => r.repositoryId === c.repositoryId && r.head === c.head,
-        ),
-    )
+    commits.length !== relevant.length
   )
     throw new Error('Candidate must identify each approved repository HEAD exactly once');
 }
