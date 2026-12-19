@@ -250,7 +250,8 @@ export function sample(plan, id, dir) {
       : null;
   const control = controls({ id, ok, raw, file, m, trace, grade, plan, r });
   const cliMs =
-    control.timing?.reduce((n, t) => n + t.cliMs, 0) ?? (id === 'repair' ? m?.cliMs : null);
+    control.timing?.reduce((n, t) => n + t.cliMs, 0) ??
+    (id === 'repair' ? (m?.cliMs ?? null) : null);
   const processMs = sum('processMs'),
     childMs = sum('childMs');
   const passed = ok && Object.values(grade).every(Boolean);

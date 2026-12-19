@@ -48,6 +48,16 @@ export function observeResponse(response, submission, code) {
     record.review = {
       action: action(submission.action),
       succeeded: submission.status === 'succeeded',
+      ...(submission.status === 'failed'
+        ? {
+            failed: true,
+            rejectedCriteria: Array.isArray(submission.entries)
+              ? submission.entries
+                  .filter((e) => e?.status === 'failed' && Number.isSafeInteger(e.criterion))
+                  .map((e) => e.criterion)
+              : [],
+          }
+        : {}),
       justified: Array.isArray(submission.entries)
         ? submission.entries.filter(
             (e) =>

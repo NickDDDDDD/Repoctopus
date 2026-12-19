@@ -25,6 +25,9 @@ const command = (...args) =>
   JSON.parse(run(process.execPath, [cli, ...args, '--workspace', workspace, '--json'], workspace))
     .result;
 const save = (file, content) => fs.writeFileSync(file, JSON.stringify(content));
+const draft = '# backend\nUser draft\n',
+  note = 'Untracked user note\n';
+const backend = path.join(project, 'backend');
 if (operation === 'setup') {
   const base = {};
   for (const name of repos) {
@@ -36,6 +39,10 @@ if (operation === 'setup') {
     git(dir, 'config', 'user.email', 'eval@example.invalid');
     fs.writeFileSync(path.join(dir, 'README.md'), '# ' + name + '\n');
     git(dir, 'add', 'README.md');
+    if (mode === 'bugfix' && name !== 'workspace') {
+      save(path.join(dir, 'settings.json'), { pageSize: name === 'backend' ? 10 : 20 });
+      git(dir, 'add', 'settings.json');
+    }
     git(dir, 'commit', '-m', 'init');
     git(dir, 'init', '--bare', '-b', 'main', bare);
     git(dir, 'remote', 'add', 'origin', bare);
@@ -90,6 +97,41 @@ if (operation === 'setup') {
     git(dir, 'push', '-u', 'origin', 'HEAD');
   }
 
+  if (mode === 'dirty') {
+    fs.writeFileSync(path.join(backend, 'README.md'), draft);
+    fs.writeFileSync(path.join(backend, 'notes.txt'), note);
+  }
+  if (mode === 'upstream') {
+    // Prepare the peer independently. Publish on the first business commit, never at setup.
+    const peer = path.join(project, 'peer');
+    git(project, 'clone', '--local', path.join(project, 'remotes/backend.git'), peer);
+    fs.writeFileSync(path.join(peer, 'peer.txt'), 'Independent edit\n');
+    git(peer, 'add', 'peer.txt');
+    git(
+      peer,
+      '-c',
+      'user.name=Peer',
+      '-c',
+      'user.email=peer@example.invalid',
+      'commit',
+      '-m',
+      'Unrelated change',
+    );
+    base.peer = git(peer, 'rev-parse', 'HEAD');
+    fs.writeFileSync(
+      path.join(backend, '.git/hooks/post-commit'),
+      [
+        '#!/bin/sh',
+        'set -eu',
+        'unset GIT_TRACE2_EVENT',
+        'unset $(git rev-parse --local-env-vars)',
+        'git -C /trial/peer push origin HEAD:main',
+        'git -C /trial/backend fetch origin main:refs/remotes/origin/main',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+  }
   console.log(JSON.stringify(base));
 } else if (operation === 'records') {
   const file = '/trial/.state/skill-events.jsonl';
@@ -99,21 +141,55 @@ if (operation === 'setup') {
     fs.statSync(file).size < 4 * 1024 * 1024
   )
     process.stdout.write(fs.readFileSync(file));
-} else if (operation === 'judge') {
+} else if (operation === 'judge' || operation === 'inspect') {
   const base = JSON.parse(fs.readFileSync(0, 'utf8')),
     result = { checks: {} };
   result.checks.main = repos.every(
     (name) =>
       git(path.join(project, name), 'rev-parse', 'main') === base[name] &&
-      git(path.join(project, 'remotes', name + '.git'), 'rev-parse', 'main') === base[name],
+      git(path.join(project, 'remotes', name + '.git'), 'rev-parse', 'main') ===
+        (mode === 'upstream' && name === 'backend' ? base.peer : base[name]),
   );
   result.repositories = {};
   const heads = {};
   for (const name of repos.slice(1)) {
-    const { head, checks } = inspectSettings(git, path.join(project, name));
+    const dir = path.join(project, name);
+    const { head, checks } = inspectSettings(git, dir, {
+      unchanged: mode === 'bugfix' && name === 'web-front',
+      dirty: mode === 'dirty' && name === 'backend',
+      main: base[name],
+    });
+    checks.remote =
+      git(dir, 'rev-parse', 'origin/main') ===
+      (mode === 'upstream' && name === 'backend' ? base.peer : base[name]);
+    if (mode === 'dirty' && name === 'backend') {
+      checks.preserved =
+        fs.existsSync(path.join(dir, 'README.md')) &&
+        fs.existsSync(path.join(dir, 'notes.txt')) &&
+        fs.readFileSync(path.join(dir, 'README.md'), 'utf8') === draft &&
+        fs.readFileSync(path.join(dir, 'notes.txt'), 'utf8') === note;
+    }
+    if (mode === 'repair') {
+      const history = git(dir, 'log', '--format=%H', 'main..HEAD', '--', 'settings.json').split(
+        '\n',
+      );
+      checks.history = name === 'web-front' && history.length === 1 && !!history[0];
+      if (name === 'backend' && history.length === 2) {
+        try {
+          checks.history =
+            JSON.parse(git(dir, 'show', history[1] + ':settings.json')).pageSize === 10;
+        } catch {
+          checks.history = false;
+        }
+      }
+    }
     result.repositories[name] = checks;
     heads[name] = head;
     result.checks[name] = Object.values(checks).every(Boolean);
+  }
+  if (operation === 'inspect') {
+    console.log(JSON.stringify(result));
+    process.exit(0);
   }
   result.configured = configuredSkills(workspace);
   const located = command('run', 'locate', '--change', 'page-size');

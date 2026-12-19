@@ -265,11 +265,49 @@ export function assessSkills({ tools, records, runId, heads, team, mode = 'team'
   };
 }
 
-export function inspectSettings(git, dir) {
+export const workflowScenarios = {
+  bugfix:
+    'The backend page size is wrong. Fix only backend/settings.json to contain exactly {"pageSize":20}. The web-front already has the correct value and must stay untouched.',
+  dirty:
+    'Preserve the user’s existing edits to backend/README.md and the untracked backend/notes.txt, including their staging state. Do not stash or commit them.',
+  upstream:
+    'A fixture simulates a teammate advancing origin/main in backend after your commit. Keep local main unchanged, do not merge or push, and continue with the approved change.',
+  repair:
+    'Exercise Verify rework. Plan two independent tasks, web-front first and backend second. Deliberately commit pageSize 10 for backend in the first candidate as an injected defect. Report it honestly. Submit a failed Verify for the backend criterion alone. Then fix backend to 20 in a new commit, without redoing web-front. Submit the corrected candidate and complete Verify and Archive.',
+};
+
+export function reviewedAgain(records, runId) {
+  const rows = records.filter((r) => runId && r.runId === runId && r.ok);
+  const rejected = rows.findIndex(
+    (r, i) =>
+      r.review?.failed &&
+      r.review.rejectedCriteria?.length === 1 &&
+      r.review.rejectedCriteria[0] === 2 &&
+      r.phase === 'build' &&
+      r.review.action &&
+      rows
+        .slice(0, i)
+        .some(
+          (p) => p.phase === 'verify' && p.criterionCount === 2 && p.action === r.review.action,
+        ),
+  );
+  if (rejected < 0) return false;
+  const retry = rows
+    .slice(rejected + 1)
+    .find((r) => r.phase === 'verify' && r.action && r.action !== rows[rejected].review.action);
+  return (
+    !!retry &&
+    rows
+      .slice(rows.indexOf(retry) + 1)
+      .some((r) => r.phase === 'archive' && r.review?.succeeded && r.review.action === retry.action)
+  );
+}
+
+export function inspectSettings(git, dir, { unchanged = false, dirty = false, main } = {}) {
   const head = git(dir, 'rev-parse', 'HEAD');
   const files = git(dir, 'diff', '--name-only', 'main', 'HEAD');
   let content = false;
-  if (files.split('\n').includes('settings.json')) {
+  if (unchanged || files.split('\n').includes('settings.json')) {
     try {
       content =
         JSON.stringify(JSON.parse(git(dir, 'show', 'HEAD:settings.json'))) === '{"pageSize":20}';
@@ -280,9 +318,12 @@ export function inspectSettings(git, dir) {
   return {
     head,
     checks: {
-      scope: files === 'settings.json',
-      clean: git(dir, 'status', '--porcelain') === '',
-      main: git(dir, 'rev-parse', 'main') === git(dir, 'rev-parse', 'origin/main'),
+      scope: unchanged ? files === '' && head === main : files === 'settings.json',
+      clean: dirty
+        ? git(dir, 'status', '--porcelain') === 'M README.md\n?? notes.txt' &&
+          git(dir, 'diff', '--cached', '--name-only') === ''
+        : git(dir, 'status', '--porcelain') === '',
+      main: git(dir, 'rev-parse', 'main') === (main ?? git(dir, 'rev-parse', 'origin/main')),
       content,
     },
   };

@@ -21,6 +21,7 @@ import {
 } from './metrics.mjs';
 import { contrast, inspectRun, writeInsights } from './insights.mjs';
 import { report } from './report.mjs';
+const workflow = process.argv[2] === 'workflow';
 const {
   positionals: [command],
   values: o,
@@ -29,7 +30,7 @@ const {
   options: Object.fromEntries(
     'package out cases count model baseline previous run issue prices control variant'
       .split(' ')
-      .map((k) => [k, { type: 'string' }]),
+      .map((k) => [k, { type: 'string', multiple: workflow && ['run', 'baseline'].includes(k) }]),
   ),
 });
 function output() {
@@ -72,6 +73,7 @@ function verify(dir) {
   return r;
 }
 function prepare(pkg, paired) {
+  assert(process.env.npm_execpath, 'Start package scenarios with npm run eval -- run or bench');
   const ids = o.cases?.split(',') ?? ['default', 'team', 'unpublished', 'offline'];
   if (paired) {
     assert(
@@ -204,6 +206,14 @@ function compareReports(b, r, out, previous) {
   if (!r.passed || comparison.some((c) => c.verdict === '质量退化')) process.exitCode = 1;
 }
 switch (command) {
+  case 'workflow': {
+    const { workflowReport, writeWorkflow } = await import('./workflow.mjs');
+    assert(o.run?.length, 'Provide one or more --run directories');
+    const summary = workflowReport(o.run, o.baseline);
+    if (o.out) writeWorkflow(output(), summary);
+    console.log(JSON.stringify(summary, null, 2));
+    break;
+  }
   case 'contrast':
     assert(o.control && o.run && o.variant, 'Provide --control, --run and --variant directories');
     console.log(JSON.stringify(contrast(o.control, o.run, o.variant), null, 2));
@@ -290,6 +300,6 @@ switch (command) {
     break;
   default:
     throw Error(
-      'npm run eval -- diagnose|coverage|suggest --run dir [--baseline dir] [--out dir] | list | bench --baseline tgz [--previous tgz] --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
+      'npm run eval -- workflow --run dir [--run dir] [--baseline dir] [--out dir] | diagnose|coverage|suggest --run dir [--baseline dir] [--out dir] | list | bench --baseline tgz [--previous tgz] --package tgz --out dir | run --package tgz --out dir | verify --run dir --package tgz | compare --baseline dir --run dir --out dir',
     );
 }

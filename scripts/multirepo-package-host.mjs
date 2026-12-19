@@ -508,7 +508,6 @@ function startTasks() {
   assert.equal(approved.hostStep.kind, 'candidate');
   assert(!approved.hostStep.inputSchema);
   assert.deepEqual(approved.hostStep.resultTemplate.checks, []);
-  assert.match(approved.hostStep.instruction, /Runtime reads HEADs/);
   assert.equal(approved.changeLifecycle.phase, 'build');
   assert(!approved.changeLifecycle.buildProtocol);
   log('decisions.jsonl', {
@@ -637,6 +636,14 @@ function verifyTasks(view) {
         run(process.execPath, ['-e', plannedCheck(name, true)], repository(name));
     }
     const inspected = inspectMarkers(records('package-executions.jsonl'));
+    // Test the handoff contract independently of how the CLI explains it.
+    for (const { name, head } of inspected) {
+      assert.equal(
+        candidate.commits.find((commit) => commit.repositoryId === name)?.head,
+        head,
+        'Verify must receive the committed HEAD for ' + name,
+      );
+    }
     if (subject)
       subject.review(
         structured,

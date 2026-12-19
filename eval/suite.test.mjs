@@ -1,3 +1,6 @@
+import { assessChange, workflowReport, writeWorkflow } from './workflow.mjs';
+import { reviewedAgain } from './skill-trial.mjs';
+import { observeResponse } from './skill-observer.mjs';
 import { friction } from './controls.mjs';
 import { classify, recorder } from './operations.cjs';
 import { clock } from './timing.cjs';
@@ -44,6 +47,114 @@ function experiment(passes, time, cli = 6) {
     })),
   );
 }
+test('workflow decisions never trade quality for cost or infer a speedup from one trial', () => {
+  const base = {
+    identity: { harness: 'v1' },
+    n: 3,
+    passed: 3,
+    gaps: [],
+    metrics: { durationMs: 100, cli: 6 },
+  };
+  const verdict = (metrics, extra = {}) =>
+    assessChange(base, { ...base, metrics: { ...base.metrics, ...metrics }, ...extra }).verdict;
+  assert.equal(verdict({ durationMs: 30, cli: null }), '证据不足');
+  assert.equal(verdict({ durationMs: 30 }, { passed: 2 }), '质量退化');
+  assert.equal(verdict({ durationMs: 50, cli: 7 }), '有取舍');
+  assert.equal(verdict({ durationMs: 50 }), '正优化');
+  assert.equal(verdict({ durationMs: 140 }), '负优化');
+  assert.equal(verdict({ durationMs: 105 }), '未见明显变化');
+  assert.equal(verdict({ durationMs: 50 }, { gaps: ['partial-events'] }), '证据不足');
+  assert.equal(verdict({ durationMs: 50 }, { identity: { harness: 'v2' } }), '证据不足');
+  const one = { ...base, n: 1, passed: 1 };
+  assert.equal(
+    assessChange(one, { ...one, metrics: { durationMs: 40, cli: 6 } }).verdict,
+    '单轮观察',
+  );
+  assert.equal(assessChange(base, null).verdict, '缺少复测');
+  const wording = assessChange(
+    { ...base, metrics: { cli: 6, responseBytes: 36467 } },
+    { ...base, metrics: { cli: 6, responseBytes: 36647 } },
+  );
+  assert.equal(wording.verdict, '未见明显变化');
+  assert.deepEqual(wording.maintenance, ['响应 B +180']);
+  assert.equal(assessChange({ ...base, passed: 2 }, base).verdict, '质量改善');
+});
+
+test('workflow coverage keeps controlled cases, real agents and fixed runs distinct', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-workflow-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fixture = (id, digest) => {
+    const dir = path.join(root, id);
+    fs.mkdirSync(dir);
+    const result = summarize(
+      { ...plan, ids: [id], harness: 'same', count: 1, candidate: { digest } },
+      [{ id, passed: true, grade: {}, metrics: { cli: 6 } }],
+    );
+    save(path.join(dir, 'report.json'), result);
+    save(path.join(dir, 'receipt.json'), { reportHash: hash(result) });
+    return dir;
+  };
+  const a = fixture('default', 'a'),
+    b = fixture('alias', 'a'),
+    c = fixture('team', 'b');
+  const r = workflowReport([a, b], [c]);
+  assert(r.missing.includes('autonomous/default'));
+  assert(r.missing.includes('autonomous/resume'));
+  assert.equal(r.rows.find((row) => row.key === 'codex/alias').after.passed, 1);
+  assert.equal(r.rows.find((row) => row.key === 'fixture/team').change.verdict, '缺少复测');
+  assert.throws(() => workflowReport([a, c]), /different packages/);
+  assert.throws(() => workflowReport([a, a]), /Duplicate/);
+  writeWorkflow(root, r);
+  assert.match(
+    fs.readFileSync(path.join(root, 'workflow.md'), 'utf8'),
+    /多仓功能 .*通过 1\/1 .*未测/,
+  );
+});
+
+test('a repair can fail before measurement without breaking receipt replay', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-workflow-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  save(path.join(dir, 'execution.json'), { exit: 1 });
+  save(path.join(dir, 'receipt.json'), { failure: { stage: 'candidate-input' } });
+  const failed = sample(plan, 'repair', dir);
+  assert.equal(failed.stage, 'candidate-input');
+  assert.equal(failed.metrics.cliMs, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(failed)), failed);
+});
+
+test('autonomous repair requires the same Run, affected criterion and a fresh accepted action', () => {
+  const first = 'sha256:' + 'a'.repeat(64),
+    second = 'sha256:' + 'b'.repeat(64);
+  const review = observeResponse(
+    { ok: true, runId: 'change-test', result: { changeLifecycle: { phase: 'build' } } },
+    { action: first, status: 'failed', entries: [{ criterion: 2, status: 'failed' }] },
+    0,
+  );
+  const packet = {
+    runId: 'change-test',
+    ok: true,
+    phase: 'verify',
+    action: first,
+    criterionCount: 2,
+  };
+  const retry = { ...packet, action: second };
+  const done = { ...retry, phase: 'archive', review: { action: second, succeeded: true } };
+  const pass = (rows) => reviewedAgain(rows, 'change-test');
+  assert(pass([packet, review, retry, done]));
+  assert(!pass([packet, retry, done]));
+  assert(!pass([packet, review, done]));
+  assert(!pass([packet, { ...review, runId: 'other' }, retry, done]));
+  assert(
+    !pass([
+      packet,
+      { ...review, review: { ...review.review, rejectedCriteria: [1, 2] } },
+      retry,
+      done,
+    ]),
+  );
+  assert(!pass([packet, review, retry, { ...done, review: { action: first, succeeded: true } }]));
+});
+
 test('capability and consistency diverge', () => {
   assert.equal(score(3, 2).passAtK, 1);
   assert.equal(score(3, 2).passAll, 0);
