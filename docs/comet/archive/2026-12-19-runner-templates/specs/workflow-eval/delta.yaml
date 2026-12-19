@@ -1,0 +1,11 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: session-command-templates
+    operation: add
+    title: 推荐命令遵循 Runner 继承规则
+    body: |
+      同一宿主已完整声明会话且允许继承时，Build 和 Verify 的 hostStep.argv 均省略 --runner；Skill 按返回模板执行，不自行追加身份。
+      跨 Runner、独立复核、会话配置不完整仍保留显式身份交接及原有权限边界。固定驱动不再给当前包补参。
+      离线核验模板和真实命令，再跑一次团队自主 Agent，按两条实际 CLI 逐一确认是否省略 Runner，与上一轮同口径对比。
