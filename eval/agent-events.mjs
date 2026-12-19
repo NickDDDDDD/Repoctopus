@@ -55,8 +55,9 @@ function describe(item) {
   return record;
 }
 
-export function recordAgentEvents(stdout, file, role) {
+export function recordAgentEvents(stdout, file, role, invocation = {}) {
   const calls = new Map();
+  const diagnostics = [];
   let usage = null,
     answer,
     thread,
@@ -73,6 +74,14 @@ export function recordAgentEvents(stdout, file, role) {
     if (event?.type === 'turn.completed') usage = event.usage;
     if (event?.type === 'thread.started') thread = event.thread_id;
     const item = event?.item;
+    if (item?.type === 'error' || event?.type === 'turn.failed' || event?.type === 'error') {
+      const message = String(item?.message ?? event?.error?.message ?? event?.message ?? '');
+      diagnostics.push({
+        source: label(event.type),
+        code: message.match(failureCodes)?.[0] ?? 'unknown',
+      });
+      continue;
+    }
     if (!item || typeof item.type !== 'string') continue;
     if (item.type === 'agent_message') {
       if (event.type === 'item.completed') answer = item.text;
@@ -83,9 +92,22 @@ export function recordAgentEvents(stdout, file, role) {
       ['reasoning', 'todo_list', 'plan'].includes(item.type)
     )
       continue;
-    const id = item.id ?? Symbol();
+    const id = item.id ?? item.call_id ?? item.tool_call_id ?? Symbol();
     const prev = calls.get(id);
     const row = { sequence: prev?.sequence ?? calls.size + 1, role, ...prev, ...describe(item) };
+    if (invocation.invocationId) row.invocationId = invocation.invocationId;
+    if (typeof id === 'string') row.id = label(id);
+    const observed = event.observedMs;
+    if (Number.isFinite(observed) && observed >= 0) {
+      if (event.type === 'item.started') row.startMs = observed;
+      else {
+        row.endMs = observed;
+        if (row.startMs != null && observed >= row.startMs) {
+          row.durationMs = observed - row.startMs;
+          row.timeSource = 'capture';
+        }
+      }
+    }
     const complete = event.type === 'item.completed';
     const code = Number.isInteger(item.exit_code) ? item.exit_code : null;
     const failed =
@@ -94,7 +116,10 @@ export function recordAgentEvents(stdout, file, role) {
       !!item.error;
     row.status = !complete ? 'incomplete' : failed ? 'failed' : 'completed';
     row.exitCode = code;
-    if (Number.isFinite(item.duration_ms)) row.durationMs = item.duration_ms;
+    if (Number.isFinite(item.duration_ms) && item.duration_ms >= 0) {
+      row.durationMs = item.duration_ms;
+      row.timeSource = 'agent';
+    }
     if (
       complete &&
       code === 0 &&
@@ -110,6 +135,29 @@ export function recordAgentEvents(stdout, file, role) {
     calls.set(id, row);
   }
   const tools = [...calls.values()];
+  if (invocation.error || (invocation.exitCode != null && invocation.exitCode !== 0)) {
+    for (const row of tools) if (row.status === 'incomplete') row.status = 'interrupted';
+  }
   fs.writeFileSync(file, tools.map((row) => JSON.stringify(row) + '\n').join(''));
-  return { tools, usage, answer, thread, invalidLines };
+  return { tools, usage, answer, thread, invalidLines, diagnostics };
+}
+
+export function recordSkillEvents(file, tools, invocationId, records = [], provided = []) {
+  // Tool sequence and Runtime observations are different clocks. Do not infer their interleaving.
+  const rows = provided.map((skill) => ({ kind: 'provided', skill, invocationId }));
+  for (const tool of tools) {
+    const link = {
+      invocationId,
+      toolSequence: tool.sequence,
+      toolId: tool.id,
+      status: tool.status,
+    };
+    for (const skill of tool.skillReadCandidates ?? [])
+      rows.push({ ...link, kind: 'read-candidate', skill });
+    if (tool.invokedSkill) rows.push({ ...link, kind: 'invocation', skill: tool.invokedSkill });
+  }
+  records.forEach((record, index) =>
+    rows.push({ ...record, kind: 'runtime', invocationId, sequence: index + 1 }),
+  );
+  fs.writeFileSync(file, rows.map((row) => JSON.stringify(row) + '\n').join(''));
 }

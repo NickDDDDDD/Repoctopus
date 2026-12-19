@@ -78,7 +78,10 @@ if (
       } catch {
         /* no structured response */
       }
-      const row = observeResponse(response, submission, code);
+      const row = {
+        ...observeResponse(response, submission, code),
+        observedAt: new Date().toISOString(),
+      };
       fs.appendFileSync(
         path.join(root, '.state', 'skill-events.jsonl'),
         JSON.stringify(row) + '\n',

@@ -1,6 +1,5 @@
 // The model supplies data only. The fixture owns files, approvals and command execution.
 import assert from 'node:assert/strict';
-import { recordAgentEvents } from './agent-events.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -50,37 +49,33 @@ export function subject(id, { root, evidence, packageRoot }) {
       request,
       JSON.stringify(payload),
     ].join('\n');
+    // Only the parent runner has the model credential. The Windows fixture sends data.
     const r = spawnSync(
-      'codex',
+      process.execPath,
       [
-        'exec',
-        '--ephemeral',
-        '--ignore-user-config',
-        '--sandbox',
-        'read-only',
-        '--skip-git-repo-check',
-        '--model',
-        process.env.RP_EVAL_MODEL,
-        '--json',
-        '-',
+        '--input-type=module',
+        '-e',
+        `
+      import fs from 'node:fs';
+      const r=await fetch(process.env.FIXTURE_COLLECTOR+'/agent',{
+        method:'POST',headers:{'x-fixture':process.env.FIXTURE_HEADER,'x-agent':process.env.RP_AGENT_HEADER},
+        body:fs.readFileSync(0)
+      });
+      if(!r.ok)process.exit(1);
+      process.stdout.write(await r.text());
+    `,
       ],
       {
-        input,
         cwd,
+        input: JSON.stringify({ role, prompt: input }),
         encoding: 'utf8',
-        timeout: 150000,
         windowsHide: true,
+        timeout: 170000,
         maxBuffer: 4000000,
       },
     );
-    const events = recordAgentEvents(
-      r.stdout ?? '',
-      path.join(evidence, 'tools-' + role + '.jsonl'),
-      role,
-    );
-    assert.equal(r.status, 0, 'Codex ' + role + ' unavailable: ' + (r.error?.code ?? r.status));
-    assert.equal(events.invalidLines, 0, 'Malformed Codex event');
-    assert.equal(events.tools.length, 0, 'Unexpected tool use');
+    assert.equal(r.status, 0, 'Container invocation failed for ' + role);
+    const events = JSON.parse(r.stdout);
     const { usage, thread } = events;
     assert(
       thread &&

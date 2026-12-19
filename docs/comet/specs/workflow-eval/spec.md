@@ -23,6 +23,15 @@
 - **WHEN** 维护者运行对应评估入口
 - **THEN** 在隔离业务任务中支持真实 Agent、模拟用户和外部判定，区分受控交互、脚本、完整 Skill 评估和未执行。
 
+### Scenario: Windows 产品回归与模型执行隔离
+
+- **WHEN** 运行固定的 Windows 三仓场景
+- **THEN** 直接执行候选包，不依赖 Codex、模型凭据、Docker 或特定 Windows 沙箱。
+- **WHEN** 运行受控 Builder、Reviewer 或自主 Skill 实验
+- **THEN** 每次 Codex 调用使用独立的非 root Linux 容器，无宿主工作区和登录挂载。专用 API 密钥只交给独立转发容器。依赖缺失时禁止回退到宿主执行。报告按调用 ID 关联工具、耗时来源、退出状态与 Skill 事件，区分提示词提供和实际调用。
+- **WHEN** 仅使用断网模拟响应自检
+- **THEN** 验证工具记录和未完成任务的拒绝路径，不计为真实模型通过。
+
 ### Scenario: 复核主 Agent 的工具调用与团队 Skill
 
 - **WHEN** 主 Agent 或受控模型执行工具，或者任务提前中断

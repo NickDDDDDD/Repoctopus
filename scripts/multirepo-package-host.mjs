@@ -56,6 +56,7 @@ const env = {
   REPOCTOPUS_DASHBOARD: 'off',
   REPOCTOPUS_DESKTOP_OTLP_MODE: 'removed',
 };
+delete env.RP_AGENT_HEADER;
 for (const key of Object.keys(env)) {
   if (key.startsWith('OTEL_')) delete env[key];
 }
@@ -79,23 +80,8 @@ const repository = (name) => path.join(project, name);
 
 function run(command, argv, cwd, expected = [0]) {
   const startedAt = Date.now();
-  // Keep fixture setup and grading outside the sandbox. Run the installed CLI as the Agent would.
-  const sandbox = env.RP_TEST_CODEX_SANDBOX === '1' && argv[0] === entry && argv[1] === 'run';
-  const launch = sandbox
-    ? [
-        'codex',
-        'sandbox',
-        '-c',
-        'windows.sandbox="unelevated"',
-        '-c',
-        'sandbox_mode="workspace-write"',
-        '--',
-        command,
-        ...argv,
-      ]
-    : [command, ...argv];
-  const result = spawnSync(process.execPath, [supervisor, '90000', ...launch], {
-    cwd: sandbox ? root : cwd,
+  const result = spawnSync(process.execPath, [supervisor, '90000', command, ...argv], {
+    cwd,
     env,
     encoding: 'utf8',
     windowsHide: true,
@@ -106,8 +92,7 @@ function run(command, argv, cwd, expected = [0]) {
     elapsedMs: Date.now() - startedAt,
     command,
     argv,
-    cwd: sandbox ? root : cwd,
-    ...(sandbox ? { sandbox: 'codex-workspace-write' } : {}),
+    cwd,
     pid: result.pid,
     exit: result.status,
     stdout: result.stdout,

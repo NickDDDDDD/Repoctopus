@@ -2,6 +2,7 @@ import { pairedJobs } from './timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { buildRunner, invoke, requireKey } from './docker.mjs';
 import { launch } from './collector.mjs';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -82,6 +83,7 @@ function prepare(pkg, paired) {
   const model = ids.some((id) => cases[id]?.[4]) ? o.model : null;
   if (model !== null)
     assert(model && /^[a-zA-Z0-9._-]+$/.test(model), 'Model cases require explicit --model');
+  if (model) requireKey();
   const candidate = { name: path.basename(file), digest: digest(file) };
   const environment = {
     node: process.version,
@@ -89,7 +91,7 @@ function prepare(pkg, paired) {
     arch: os.arch(),
     release: os.release(),
     git: execFileSync('git', ['--version'], { encoding: 'utf8' }).trim(),
-    codex: model ? execFileSync('codex', ['--version'], { encoding: 'utf8' }).trim() : null,
+    codex: model ? buildRunner() : null,
   };
   const prices = o.prices ? read(o.prices) : null;
   if (o.prices)
@@ -124,6 +126,9 @@ async function runSample({ plan, file, out }, { id, leaf }) {
     RP_EVAL_TRACE: path.join(dir, 'trace.jsonl'),
   };
   for (const k of [
+    'CODEX_API_KEY',
+    'OPENAI_API_KEY',
+    'RP_AGENT_HEADER',
     'REPOCTOPUS_EVAL_SUBJECT',
     'REPOCTOPUS_WORKFLOW_E2E_DRIFT',
     'REPOCTOPUS_EXTERNAL_ARCHIVE',
@@ -142,6 +147,23 @@ async function runSample({ plan, file, out }, { id, leaf }) {
     process.execPath,
     ['scripts/windows-multirepo-package-e2e.mjs', file, '--' + scenario],
     { env, cwd: root, encoding: 'utf8', windowsHide: true },
+    agent
+      ? async (role, prompt) => {
+          const { events, meta } = await invoke({
+            image: plan.environment.codex.image,
+            role,
+            prompt,
+            model: plan.model,
+            out: dir,
+          });
+          assert.equal(meta.exitCode, 0, 'Model session failed');
+          assert(
+            !events.invalidLines && !events.tools.length,
+            'Invalid controlled response or unexpected tool',
+          );
+          return { usage: events.usage, thread: events.thread, answer: events.answer };
+        }
+      : undefined,
   );
   fs.writeFileSync(
     path.join(dir, 'result.log'),

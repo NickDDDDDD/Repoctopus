@@ -57,20 +57,21 @@ npm.cmd run eval -- verify --package $new --run "$lab/current"
 - default、team、offline、unpublished 使用同一 tasks-v1 协议。tasks-default 和 tasks-team 只是驱动的两组输入。正常路径校验 6 次 CLI、真实红绿测试、进程重启、逐项验收、归档文件、Git HEAD、个人改动和幂等重试。offline 只在归档时切断 Git 传输。1.4.0 新增的 local 从 Start 前禁用 Git 传输，冷启动后再次确认禁令生效，同时检查未推送方案分支和无关的隐藏索引文件。对照 1.3.0 时只选两版共用的场景。
 - Release 对封存包运行 default 场景并保留相同包的验收结果。CI 通过 npm run verify 运行离线 Eval 和常规回归。仅在显式指定时调用模型。
 
-### Windows 沙箱回归（不调用模型）
+### Windows 回归和容器自检
 
-已安装 Codex CLI 时，可用固定脚本验证安装包在 Windows workspace-write 沙箱内能否执行 Git 和 OpenSpec。宿主准备本地仓库并负责断言，所有 run 命令都通过 codex sandbox 执行，包括进程重启后的恢复和重复归档。命令记录中的 sandbox 字段标识实际使用的执行环境。此回归不评估模型如何选择命令。
+团队在 Windows 上直接使用 Repoctopus，无需安装 Docker 或更改 Codex 权限。固定回归在 Windows 直接调用安装包，覆盖原生路径、进程、Git、OpenSpec 和团队 Skill 下发。它不启动 Codex，也不需要额外套一层 Windows 沙箱。
+
+模型评估参考 [Comet 0.6.0 的启动方式](https://github.com/rpamis/comet/blob/0.6.0/eval/scaffold/shell/run-agent-runtime.sh)。每次调用都启动新的 Linux 容器，使用独立 HOME 和固定版本的 Codex CLI。只有容器内使用 `--yolo`。进程以非 root 身份在只读根文件系统上运行，可写区域为临时目录和本次自主任务的专属卷。容器不挂载宿主仓库、登录目录或 Docker 套接字。判定器单独启动，任务结束后清理容器和试验卷。
+
+以下自检需要 Linux Docker 引擎。构建镜像时可能联网下载依赖，试验时关闭外网。自检用固定响应确认 Builder 和 Reviewer 的会话独立，再驱动真实 Codex 读取入口 Skill 并启动三仓任务，确认未完成的任务无法通过判定。它不使用模型或密钥，也不计入模型通过率。
 
 ```powershell
-$env:RP_TEST_CODEX_SANDBOX = "1"
-try {
-  npm.cmd run test:windows-multirepo-package-e2e -- $new
-} finally {
-  Remove-Item Env:RP_TEST_CODEX_SANDBOX
-}
+npm.cmd run eval:docker -- $new "$lab/docker-check"
 ```
 
 ### 两种真实模型试验
+
+真实实验还需为当前进程注入专用的 `CODEX_API_KEY`。仅独立的转发容器通过标准输入接收密钥。它只向固定的 OpenAI Responses 接口转发请求。Agent 与其共享网络空间，可发送计费请求，也可访问外网。使用受信任的包和模拟数据，限制专用密钥的预算。容器或凭据不可用时实验失败，不调用宿主 Codex，不读取桌面登录。
 
 日常开发使用离线回归和四个固定场景。代码与离线验证稳定后，准备发布候选包时再考虑真实模型实验。Agent 在启动受控模型评估或独立 Agent 端到端测试前，先说明版本、场景、次数和预计 Token 用量，等用户明确确认本次范围后再启动。重复执行或更换候选包须重新确认。常规开发、发布或全量验证授权不包含这两类付费实验。以下命令仅供确认后使用。
 
@@ -83,14 +84,15 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 
 受控模式用真实 Codex 会话分别提供两仓设置与独立复核结论。宿主提供安装包 Skill、真实步骤、批准说明和输入模板，代为执行固定 CLI、提交与模拟审批。模型只能回传 JSON 数据。外部断言比较精确文件和提交范围，不执行模型生成的程序。归档时由仅监听 127.0.0.1 的临时接收器核对 Token、宿主和代码行。Collector 接收成功不证明生产 SigNoz 看板显示正确。
 
-自主模式把同一个小需求直接交给安装 Skill 的 Codex，要求在临时本地仓完成分页配置、验收和归档。只使用 workspace-write 沙箱，独立读取 Git、Run 和归档结果。账号或沙箱阻塞时保留失败结果，不降级成脚本通过。此模式的 skill.json 和 answer.txt 单独报告。
+自主模式把同一个小需求直接交给安装 Skill 的 Codex，要求在临时本地仓完成分页配置、验收和归档。准备和复核在断网容器中进行，独立检查 Git、Run 和归档结果。保留失败阶段和可用的事件记录。
 
 ### 查看 Agent 调用和团队 Skill 的执行结果
 
 自主评估会在删除临时仓库之前写出以下记录。
 
 - `tools.jsonl` 按工具启动顺序合并开始和结束事件。记录角色、事件 ID、操作类别、退出码、可识别的错误和未完成调用。受控实验在各自样本下写出 `tools-builder.jsonl` 和 `tools-reviewer.jsonl`，调用工具仍会判失败。命令仅保留可识别操作，空操作列表代表无法分类。工具明细不保存完整命令、参数、输出、凭据或推理内容。
-- `skills.jsonl` 记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。
+- `invocation.json` 记录调用 ID、角色、模型、镜像、退出状态、耗时和用量。工具事件优先使用 Agent 报告的耗时，否则按同一进程内收到起止事件的时间差计算，缺失时留空。受控模式的调用和 Skill 文件也按角色加后缀。
+- `skills.jsonl` 通过 `invocationId` 关联同一次执行。区分提示词提供（provided）、可能读取（read-candidate）、显式调用（invocation）和 CLI 观察（runtime）。读取和调用可按 toolSequence 回查对应工具，CLI 事件独立编号。后者记录安装包返回的阶段、下发的内置及外挂 Skill、验收提交和接受结果。仅在评估子进程中观察 CLI。普通项目无需配置。
 - `skill.json` 的 `skillEvidence` 分开列出疑似读取文件的命令、显式 Skill 调用、Runtime 下发和关联到已接受验收的 Skill。每个 Skill 的 `behavior` 表示可核对的结果。入口 Skill 对照最终交付和归档，内置 Verify 对照同一动作的逐项结论和理由，团队 Skill 按下述要求核对。文件读取和显式调用单独统计，行为符合要求也不能证明模型阅读过文件。`repositories` 将前后端的改动范围、工作区、主干引用和已提交内容分别判定。`answer.txt` 仅保存 Agent 的最终答复。
 
 如需测试团队场景，须单独确认本次模型调用。下列命令只运行一次团队场景。

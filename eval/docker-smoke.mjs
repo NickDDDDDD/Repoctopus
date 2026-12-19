@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { withEndpoint, buildRunner, withTrial, runChecked, codexArgs } from './docker.mjs';
+import { recordAgentEvents, recordSkillEvents } from './agent-events.mjs';
+import { digest, save } from './metrics.mjs';
+const [pkg, dir] = process.argv.slice(2);
+assert(pkg && dir, 'npm run eval:docker -- candidate.tgz new-directory');
+fs.mkdirSync(dir);
+const runner = buildRunner(pkg);
+const controlled = buildRunner();
+const threads = new Set();
+for (const role of ['builder', 'reviewer']) {
+  const output = await withEndpoint(runner.image, true, (network) =>
+    runChecked(controlled.image, codexArgs('offline-controlled', false), {
+      network,
+      timeout: 60000,
+      input: 'Offline check for ' + role,
+    }),
+  );
+  const events = recordAgentEvents(output, path.join(dir, 'tools-' + role + '.jsonl'), role, {
+    invocationId: randomUUID(),
+  });
+  assert(events.thread);
+  threads.add(events.thread);
+  assert.equal(events.answer, 'offline-finished');
+  assert.equal(events.tools.length, 0);
+}
+assert.equal(threads.size, 2);
+const invocationId = randomUUID();
+await withTrial(async (volume) => {
+  const fixture = (op, input) =>
+    runChecked(runner.image, ['node', '/opt/eval/container/workspace.mjs', op, 'team'], {
+      volume,
+      input,
+    });
+  const base = JSON.parse(fixture('setup'));
+  assert.equal(Object.keys(base).length, 3);
+  const output = await withEndpoint(runner.image, true, (network) =>
+    runChecked(runner.image, codexArgs('gpt-5', true), {
+      volume,
+      network,
+      timeout: 60000,
+      input: 'Run the offline check.',
+    }),
+  );
+  const events = recordAgentEvents(output, path.join(dir, 'tools.jsonl'), 'offline', {
+    invocationId,
+  });
+  assert.equal(events.answer, 'offline-finished');
+  assert.equal(events.tools.length, 1);
+  assert.equal(events.tools[0].exitCode, 0);
+  assert(events.tools[0].skillReadCandidates.includes('repoctopus'));
+  const { checks } = JSON.parse(fixture('judge', JSON.stringify(base)));
+  assert(checks.single && checks.main && !checks.completed && !checks.archive);
+
+  const records = fixture('records').split('\n').map(JSON.parse);
+  assert.equal(records[0].phase, 'shape');
+  assert.equal(records[0].ok, true);
+  recordSkillEvents(path.join(dir, 'skills.jsonl'), events.tools, invocationId, records);
+  const result = {
+    offline: true,
+    modelInvocations: 0,
+    isolatedControlledSessions: threads.size,
+    negativeControl: 'incomplete workflow rejected',
+    candidate: digest(pkg),
+    runner,
+    invocationId,
+    phase: records[0].phase,
+  };
+  save(path.join(dir, 'smoke.json'), result);
+  console.log(result);
+});

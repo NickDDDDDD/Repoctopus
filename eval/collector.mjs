@@ -30,10 +30,12 @@ export function archives(body) {
       }
   return result;
 }
-export async function launch(file, args, options) {
+export async function launch(file, args, options, agent) {
   const { env } = options;
   const key = randomUUID(),
     events = [];
+  const roles = ['builder', 'reviewer'];
+  if (agent) env.RP_AGENT_HEADER = randomUUID();
   const server = createServer(async (req, res) => {
     if (req.method !== 'POST' || req.headers['x-fixture'] !== key) {
       res.writeHead(403).end();
@@ -46,6 +48,15 @@ export async function launch(file, args, options) {
         size += c.length;
         if (size > 8388608) throw Error('too large');
         chunks.push(c);
+      }
+      if (req.url === '/agent' && agent && req.headers['x-agent'] === env.RP_AGENT_HEADER) {
+        const { role, prompt } = JSON.parse(Buffer.concat(chunks).toString());
+        if (!roles.length || role !== roles[0] || typeof prompt !== 'string')
+          throw Error('unexpected role');
+        roles.shift();
+        const reply = await agent(role, prompt);
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(reply));
+        return;
       }
       if (req.url === '/v1/logs')
         events.push(...archives(JSON.parse(Buffer.concat(chunks).toString())));
