@@ -86,7 +86,7 @@ export function decisionView(decision: LifecycleHumanDecisionView) {
 
 type Packet = WorkExecutionPacket | Awaited<ReturnType<typeof workPacketReferenceView>>;
 
-export function taskContext({ work, context }: Packet) {
+export function taskContext({ work, context }: Packet, continuingRunner?: string) {
   const { kind, writeScopes, capabilities, sideEffectClass } = work;
   const layers = context.layers
     .filter((l) => l.kind !== 'change-inputs')
@@ -123,20 +123,39 @@ export function taskContext({ work, context }: Packet) {
   if (kind === 'evidence.verify' && input.candidate) {
     const criteria = criteriaForReview(input.tasks ?? []);
     const { checks, commits, implementationRunnerId, summary } = input.candidate;
+    // Only a direct Build → Verify handoff can reuse the report just submitted.
+    const continuous =
+      !!continuingRunner &&
+      !input.requireIndependentReview &&
+      (!implementationRunnerId || implementationRunnerId === continuingRunner);
+    const linked = new Set<number>();
+    const attention = new Set<number>();
+    let unlinkedChecks = 0;
+    const projected = checks.map(({ acceptanceIds, note, ...check }) => {
+      const covers = criteria.flatMap(({ acceptanceId }, i) =>
+        acceptanceIds.includes(acceptanceId) ? [i + 1] : [],
+      );
+      if (!covers.length) unlinkedChecks++;
+      for (const number of covers) {
+        linked.add(number);
+        if (check.result !== 'passed') attention.add(number);
+      }
+      return { ...check, covers, ...(!continuous || check.result !== 'passed' ? { note } : {}) };
+    });
     return {
       ...common,
       requireIndependentReview: input.requireIndependentReview,
       reviewScope: input.reviewScope,
+      review: {
+        context: continuous ? 'continuation' : 'full',
+        missingChecks: criteria.flatMap((_, i) => (linked.has(i + 1) ? [] : [i + 1])),
+        needsAttention: [...attention],
+        unlinkedChecks,
+      },
       candidate: {
         commits,
-        summary,
-        implementationRunnerId,
-        checks: checks.map(({ acceptanceIds, ...check }) => ({
-          ...check,
-          covers: criteria.flatMap(({ acceptanceId }, i) =>
-            acceptanceIds.includes(acceptanceId) ? [i + 1] : [],
-          ),
-        })),
+        ...(!continuous && { summary, implementationRunnerId }),
+        checks: projected,
       },
     };
   }

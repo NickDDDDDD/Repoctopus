@@ -1615,7 +1615,7 @@ async function claimWork(
       detailsArgv: detailsArgv(runId, runnerId),
       ...(result.executionAcquired
         ? {
-            context: taskContext(delivery.packet),
+            context: taskContext(delivery.packet, inherited?.runner),
             hostStep: taskResultStep(result, resultRunner(view, runnerId)),
           }
         : { hostStep: { kind: 'wait', argv: null, reason: result.recovery.reason } }),

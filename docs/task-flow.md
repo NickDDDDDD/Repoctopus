@@ -114,6 +114,14 @@ repoctopus.cmd run archive --run $run --agent-host codex --json
 
 Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archive.changedFiles` 和 `result.hostStep.gitDelivery.repositories`。归档结果保留在当前 Workspace。默认报告归档结果后结束。“可以推送”仅表示授权。没有交付要求时，跳过额外 Git 和远端探测。明确要求交付时只在授权范围内执行，核对结果后按仓报告。缺少目标或交付失败时单独处理，保留已完成的本地归档。详见[交付与恢复](delivery.md)。
 
+## 如何减少重复检查
+
+启动时一次读取 `result.specification` 和 `result.repositories`。按给出的路径补读相关文件和项目要求，无需重复输出整个启动响应。提交 Build 后直接使用 `reviewScope` 的分支、基线和 `candidate.commits` 的完整提交号。
+
+同一个已配置会话连续提交并领取时，`context.review.context` 为 `continuation`。刚提交的摘要与通过项备注可从 `result.detailsArgv` 返回的完整 packet 取回。另行领取、实施者不同或要求独立复核时返回 `full`。缺少上下文时读取详情，再判断哪些观察仍然有效。
+
+`missingChecks` 列出没有关联检查的验收项序号，`needsAttention` 列出关联过非通过结果的序号，`unlinkedChecks` 统计没有注明覆盖项的检查。序号从 1 开始。提示为空仍须复核实际交付。可复用与当前提交匹配的观察，必要时对相关仓库执行 `git diff <base> <head>`，有合并或不确定归属时继续查证。遵守团队复核要求。
+
 ## 团队开发中的远端更新
 
 审批后，其他人向目标分支合入提交，或者本机执行 `git fetch` 更新 `origin/main`，可以继续当前 Run。启动只检查本地分支、仓库配置和目标名称。准备好依赖和已登记的仓库后，可以离线完成从启动到本地归档的整个流程。无需预先发布方案或业务分支。显式交付时再确认远端目标、同步和推送权限。

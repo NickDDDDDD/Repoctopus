@@ -252,6 +252,7 @@ it('infers single repository and requires roles for multiple checkouts', () => {
 it('lists missing fields together and uses one Shape and never implies passing checks', () => {
   const ready = hostStep(view('shape'), false, true);
   expect(ready).not.toHaveProperty('createSpecArgv');
+  expect(ready).toHaveProperty('instruction', expect.stringContaining('Change already exists'));
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.repositories'));
   expect(ready).toHaveProperty('instruction', expect.stringContaining('one read pass'));
   expect(hostStep(view('build'))).toHaveProperty(
@@ -416,7 +417,61 @@ it('binds compact reports to the actual runner, active task, skills and review e
     invocation,
     executionAcquired: true,
   } as unknown as ExternalWorkClaimResult;
-  expect(taskContext(claim.packet)).toMatchObject({ reviewScope });
+  const reviewPacket = (independent = false) => ({
+    ...claim.packet,
+    context: {
+      ...claim.packet.context,
+      layers: [
+        {
+          ...claim.packet.context.layers[0]!,
+          content: JSON.stringify({
+            tasks,
+            reviewScope,
+            requireIndependentReview: independent,
+            candidate: {
+              ...candidate,
+              summary: 'observed',
+              checks: [
+                { ...candidate.checks[0], acceptanceIds: [acceptanceIds[0]] },
+                {
+                  name: 'lint',
+                  result: 'timeout',
+                  note: 'slow',
+                  acceptanceIds: [acceptanceIds[0]],
+                },
+                { name: 'other', result: 'passed', acceptanceIds: [] },
+              ],
+            },
+          }),
+        },
+        ...claim.packet.context.layers.slice(1),
+      ],
+    },
+  });
+  const compact = taskContext(reviewPacket(), 'builder');
+  expect(compact).toMatchObject({
+    reviewScope,
+    review: { context: 'continuation', missingChecks: [2], needsAttention: [1], unlinkedChecks: 1 },
+  });
+  expect(compact).not.toHaveProperty('candidate.summary');
+  expect(compact).not.toHaveProperty('candidate.checks.0.note');
+  expect(compact).toHaveProperty('candidate.checks.1.note', 'slow');
+  for (const full of [
+    taskContext(reviewPacket()),
+    taskContext(reviewPacket(), 'other'),
+    taskContext(reviewPacket(true), 'builder'),
+  ]) {
+    expect(full).toMatchObject({
+      reviewScope,
+      review: { context: 'full' },
+      candidate: { summary: 'observed' },
+    });
+    expect(full).toHaveProperty('candidate.checks.0.note', '路径完整');
+  }
+  expect(taskContext(claim.packet)).toMatchObject({
+    reviewScope,
+    review: { missingChecks: [], needsAttention: [], unlinkedChecks: 0 },
+  });
   const step = taskResultStep(claim, 'reviewer')!;
   expect(step.argv).not.toContain('--packet-digest');
   expect(step.resultTemplate).not.toHaveProperty('skillsRead');

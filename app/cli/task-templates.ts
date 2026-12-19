@@ -29,7 +29,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
   return {
     instruction:
       (ready
-        ? 'The Change is ready. Use result.specification and result.repositories (paths relative to Workspace, branches at start). Use one read pass for missing project rules and affected files, then write the four documents. Skip spec create, list and repeat branch discovery. '
+        ? 'Change already exists. Do not run openspec new or spec create. Use result.specification and result.repositories (Workspace paths and branches) once. Use one read pass for missing rules and affected files, then draft all four artifacts. '
         : 'Use existing OpenSpec documents or create the Change only if missing. ') +
       'Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
     ...(!ready && {
@@ -72,7 +72,7 @@ export function candidateTemplate(view: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Report actual {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Use commit output and approved requirements to avoid repeat Git probes. Skip rev-parse and diff for handoff metadata alone.' +
+      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Use commit output and approved requirements to avoid repeat Git probes. Skip rev-parse and diff for handoff metadata alone.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : sessionRunner(view)
