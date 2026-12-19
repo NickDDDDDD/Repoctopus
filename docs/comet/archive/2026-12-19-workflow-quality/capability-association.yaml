@@ -1,0 +1,15 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: workflow-eval
+current_spec: docs/comet/specs/workflow-eval/spec.md
+current_hash: 2f95704bce54889890faa883bed3e6f363340a4d1e1e58f2f2ac4b79b3441325
+confidence: high
+query: 你说的前两个我觉得可以，就是真实工作旅游场景的覆盖矩阵和工作流质量。就比如说每一轮修复是正优化还是负优化这种也可以。你说的那个原生 agent和
+  call native还有我们的横向对比，我觉得这个暂时还不需要。对于现阶段来说有点超过了，还是要先保证我们自己工作流本身可能还有一些
+  bug、一些问题，先是从这个角度来
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/workflow-eval/spec.md
+    kind: native-spec

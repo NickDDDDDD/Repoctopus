@@ -1,0 +1,12 @@
+schema: comet.native.delta.v1
+capability: workflow-eval
+base_version: 1
+operations:
+  - id: workflow-quality
+    operation: add
+    title: 工作流场景覆盖和质量优先的版本评估
+    body: |
+      以工作流为主线，区分固定脚本、受控模型和自主 Agent，逐场景展示通过、失败和未测缺口，团队扩展保留回归定位。
+      在隔离自主场景中增加单仓缺陷、保留用户修改、远端推进和 Verify 返工，独立核对结果和关键过程。跨会话恢复如无证据标为未测。
+      同项目版本对照先检查正确性、失败阶段和覆盖变化，再检查调用摩擦与时间和 Token。缺样本、环境或判据变化时限制结论，不能用提速掩盖回归。
+      离线测试及既有记录回放验证，记录实际发现和局限。不做跨产品比较，不引入 Runtime 门禁，不启动新的付费模型或发布。
