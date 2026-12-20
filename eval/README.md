@@ -272,8 +272,26 @@ npm.cmd run eval -- compare --baseline "$lab/v130" --run "$lab/current" --out "$
 
 ### 自主 Agent 的 Git 和 Token 归因
 
-在登录模式查看每个场景的 `insights.json` 与 `insights.md`。`breakdown.git` 以工具序号和 Bash 步骤关联 Git 操作，记录仓库与白名单用途。直接命令按 Bash 参数计一次，脚本启动的 Git 由 Trace2 观察。Git 的子进程按嵌套 SID 归入 internal，npm 生命周期中的 Git 归入 project。Agent Git 只相加 direct 与 script。Runtime 的 Git 独立观测。普通脚本缺少 npm 标记时不能推断团队归属。原有 preGit 只统计启动前的外层 Bash 命令，完整的启动前调用见 breakdown.git 中的 setup 阶段。历史报告仅能还原观测总数，缺失归因或截断时不填零。
+在登录模式查看每个场景的 `insights.json` 与 `insights.md`。`breakdown.git` 以工具序号和 Bash 步骤关联 Git 操作，记录仓库与白名单用途。直接命令按 Bash 参数计一次，脚本启动的 Git 由 Trace2 观察。Git 的子进程按嵌套 SID 归入 internal，npm 生命周期中的 Git 归入 project。Agent Git 只相加 direct 与 script。Runtime 的 Git 独立观测。普通脚本缺少 npm 标记时不能推断团队归属。新版 preGit 在记录完整时计算 setup 阶段的 direct 与 script，旧版仅统计外层 Bash 命令。具体来源见 breakdown.git。历史报告仅能还原观测总数，缺失归因或截断时不填零。
 
 `breakdown.output` 以 Shell 提交命令归组，混合提交单列。`envelopes` 记录 CLI 结构化响应与各部分字节，内联 Skill 已计入上下文。重定向、截断和编码会导致 Shell 输出与响应大小不同，不应相加。重复输出只认同一调用会话内完全相同的非空标准输出，不存原文或摘要，不证明 Agent 重读了文件。
 
 `invocation.json` 保留 Codex 报告的各个 turn 用量，缓存命中率按缓存输入除以总输入计算。总 Token 为输入加输出，未缓存输入为输入减缓存输入。只有一次 turn 时不能拆分各步推理成本。比较先核对验收及采集器版本，再看调用与用量，单轮差异不足以推断因果。返工场景可经历多次驳回，每次必须匹配同一 Run 当前分配的复核动作、只驳回目标条目，并在新动作完成后归档。
+
+### 自然题面与目标分支约束对照
+
+默认多仓题面只描述业务目标、目标分支与授权。独立判分仍检查每个本地和远端主分支，包括模拟上游推进的例外。普通场景可用 `--keep-main` 增加旧题面里显式保持 main 不变的要求。上游、合并等专项题面保留各自要求。不要跨题面汇总为一次产品改版的效果。
+
+以下前两条命令调用真实模型，最后一条只读取已有结果。运行前配置 Docker Eval 和登录，准备好同一个开发包和空的输出路径。
+
+```powershell
+npm.cmd run eval:skill -- $pkg "$lab/natural" gpt-6-astra --team
+npm.cmd run eval:skill -- $pkg "$lab/constrained" gpt-6-astra --team --keep-main
+npm.cmd run eval -- prompt-contrast --run "$lab/natural" --baseline "$lab/constrained" --out "$lab/prompts"
+```
+
+按同一包比较题面时，报告差值为自然题面减显式约束。结果未通过或记录不全时不计算收益。按新旧包比较时使用相同题面和同一版采集器，分别运行 `workflow`。每种组合建议使用多轮并交换顺序。
+
+- `mainQueries` 记录观测到的主动 main 解析。`repeatedRefQueries` 统计同阶段、同仓库、同名引用的额外成功查询。包含直接命令与脚本，引用可能已改变，不推断调用意图。判分器直接 Git 次数单列在 `judgeGit`，不含初始化和 CLI 子进程。
+- 登录模式的 `fileReads` 与 `repeatedFileReads` 只统计可关联的成功外层 cat 文件操作。文件标识仅对本次调用有效。改写后重读也计数，Python 打开尝试、管道消费、其他读取工具不据此计作已读。历史记录没有这些信号时显示缺测。
+- `repeatedEnvelopes` 检测相同单行 CLI JSON 再次出现在标准输出。`repeatedInstructions` 检测已出现的完整 OpenSpec 指导字符串以原文或 JSON 字符串再次输出。两项字节可能重复覆盖。只记录次数、字节和文件类别，不持久化原文、私有路径或摘要。数据仅用于诊断，不影响 Runtime 或验收。

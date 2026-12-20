@@ -197,6 +197,7 @@ export function autonomous(run, tools, cli, inv) {
         );
     }
   }
+  const costs = agentCosts(shell, cli, phase, run.usage, issues);
   const start = cli.find((r) => phase(r) === 'start')?.toolSequence;
   const shape = cli.find((r) => phase(r) === 'shape')?.toolSequence;
   const before = shell.filter((t) => t.sequence < start).flatMap((t) => t.steps ?? []);
@@ -204,7 +205,15 @@ export function autonomous(run, tools, cli, inv) {
   const startAt = same.findIndex((s) => s.command.startsWith('repoctopus run start '));
   if (startAt >= 0) before.push(...same.slice(0, startAt));
   const isGit = (s) => s.command.startsWith('git ');
-  const preGit = startAt >= 0 ? before.filter(isGit).length : null;
+  const preGit = !start
+    ? null
+    : costs.breakdown.gitAttribution === 'trace2'
+      ? costs.breakdown.git.filter(
+          (g) => g.phase === 'setup' && ['direct', 'script'].includes(g.origin),
+        ).length
+      : startAt >= 0
+        ? before.filter(isGit).length
+        : null;
   const exploration =
     start && shape ? shell.filter((t) => t.sequence > start && t.sequence < shape) : null;
   if (preGit > 0)
@@ -281,7 +290,27 @@ export function autonomous(run, tools, cli, inv) {
       '对照 Build 和 Verify 已有的仓库信息，核实重复查询的参数和目的。保留独立内容核验，先在固定用例中测量可合并的查询。',
       'hypothesis',
     );
-  const costs = agentCosts(shell, cli, phase, run.usage, issues);
+  if (costs.metrics.repeatedRefQueries > 0)
+    add(
+      'skill',
+      '同阶段重复查询 ref ' + costs.metrics.repeatedRefQueries + ' 次',
+      '核对同仓库的 Shell 和脚本查询。保留跨提交、合并、变基或交付所需的核对。',
+      'hypothesis',
+    );
+  if (costs.metrics.repeatedFileReads > 0)
+    add(
+      'skill',
+      '重复 cat 路径 ' + costs.metrics.repeatedFileReads + ' 次',
+      '检查同一文件是否已修改，未变时优先复用。按需读取缺失部分。',
+      'hypothesis',
+    );
+  if (costs.metrics.repeatedEnvelopes > 0 || costs.metrics.repeatedInstructions > 0)
+    add(
+      'skill',
+      '重复响应或官方指导',
+      '保留完整 OpenSpec 指导，避免重复输出已消费的字段。',
+      'hypothesis',
+    );
   if (costs.metrics.repeatedOutputBytes >= 1024)
     add(
       'skill',
@@ -297,6 +326,7 @@ export function autonomous(run, tools, cli, inv) {
     candidate: run.candidate,
     identity: {
       scenario: run.scenario,
+      promptProfile: run.promptProfile,
       model: run.model,
       codex: run.runner?.codex,
       auth: run.runner?.auth,
@@ -333,6 +363,7 @@ export function autonomous(run, tools, cli, inv) {
     breakdown: costs.breakdown,
     metrics: {
       ...costs.metrics,
+      judgeGit: run.judgeGit ?? null,
       cli: cli.length,
       shell: shell.length,
       shellFailures: shell.filter((t) => t.status === 'failed').length,
@@ -509,6 +540,27 @@ export function writeInsights(out, report) {
     ...(report.breakdown
       ? [
           '## Agent 调用与上下文',
+          '',
+          '题面 ' +
+            (report.identity.promptProfile ?? '历史') +
+            '。判分器直接 Git 与 Runtime、Agent 分开计量。重复 ref 按阶段、仓库和目标匹配，不能推断意图。',
+          '文件按成功 cat 的路径统计，改写后再读也可能命中。响应与指导字节可能重叠。',
+          ...(report.breakdown.files ?? [])
+            .filter((f) => f.repeated)
+            .map(
+              (f) =>
+                '- ' +
+                f.phase +
+                ' #' +
+                f.tool +
+                '.' +
+                f.step +
+                ' 重读 ' +
+                f.kind +
+                ' (' +
+                f.id +
+                ')',
+            ),
           '',
           '按提交命令归组 Shell 输出。CLI 响应可能被重定向，字节数不能换算为逐阶段 Token。重复输出按整次 stdout 相等计，不能证明多余读取。',
           '',

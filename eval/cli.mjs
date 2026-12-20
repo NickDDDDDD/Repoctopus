@@ -214,6 +214,14 @@ switch (command) {
     console.log(JSON.stringify(summary, null, 2));
     break;
   }
+  case 'prompt-contrast': {
+    assert(o.run && o.baseline, 'Use --run natural --baseline keep-main');
+    const { promptContrast } = await import('./prompt-contrast.mjs');
+    const summary = promptContrast(inspectRun(o.run), inspectRun(o.baseline));
+    if (o.out) save(path.join(output(), 'prompt-contrast.json'), summary);
+    console.log(JSON.stringify(summary, null, 2));
+    break;
+  }
   case 'contrast':
     assert(o.control && o.run && o.variant, 'Provide --control, --run and --variant directories');
     console.log(JSON.stringify(contrast(o.control, o.run, o.variant), null, 2));

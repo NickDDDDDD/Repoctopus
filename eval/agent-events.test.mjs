@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readObserver } from './read-observer.mjs';
+import { promptContrast } from './prompt-contrast.mjs';
+import { scenarioPrompt } from './skill-trial.mjs';
+import { hash } from './metrics.mjs';
 import { recordAgentEvents } from './agent-events.mjs';
 import { analyze, autonomous, contrast } from './insights.mjs';
 import { observeResponse } from './skill-observer.mjs';
@@ -678,4 +682,133 @@ test('counts reported Codex turns without attributing tokens to individual tool 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('identifies repeated reads without leaking paths or conflating identical basenames', () => {
+  const observer = readObserver();
+  const step = (cwd, path, exitCode = 0) => {
+    const command = { cwd, command: 'cat <redacted>', exitCode };
+    observer.cat(command, [path]);
+    return command;
+  };
+  const hidden = 'sensitive-file-002.txt';
+  const tool = {
+    tool: 'shell',
+    server: 'trial',
+    sequence: 1,
+    readOutput: observer.output(''),
+    processes: [],
+    steps: [
+      step('/trial/workspace', './README.md'),
+      step('/trial/backend', 'README.md'),
+      step('/trial', 'workspace/README.md'),
+      step('/trial', hidden, 1),
+      step('/trial', hidden),
+    ],
+  };
+  const r = autonomous({}, [tool], [], {});
+  assert.equal(r.metrics.fileReads, 4);
+  assert.equal(r.metrics.repeatedFileReads, 1);
+  assert.equal(r.breakdown.files[2].id, r.breakdown.files[0].id);
+  assert(!JSON.stringify([tool, r]).includes(hidden));
+  assert.equal(
+    autonomous({}, [{ ...tool, readOutput: undefined }], [], {}).metrics.repeatedFileReads,
+    null,
+  );
+  assert.equal(
+    autonomous({}, [{ ...tool, steps: [step('/trial', '?')] }], [], {}).metrics.fileReads,
+    null,
+  );
+});
+test('tracks identical individual envelopes and full instruction text inside differing output', () => {
+  const observer = readObserver();
+  const instruction = 'private-guidance\n'.repeat(20);
+  const envelope = JSON.stringify({
+    protocolVersion: 1,
+    command: 'run start',
+    ok: true,
+    result: { specification: { artifacts: [{ instruction }] } },
+  });
+  const initial = observer.output('first\n' + envelope + '\n');
+  assert.equal(initial.repeatedEnvelopes, 0);
+  assert.equal(initial.repeatedInstructions, 0);
+  const next = observer.output(envelope + '\nsecond\n' + instruction);
+  assert.equal(next.repeatedEnvelopes, 1);
+  assert.equal(next.repeatedInstructions, 2);
+  assert.equal(next.repeatedInstructionBytes, 2 * Buffer.byteLength(instruction));
+  assert(!JSON.stringify(next).includes('private-guidance'));
+  assert.equal(observer.output('{"protocolVersion":xxxx}').envelopes, 0);
+  assert.equal(readObserver().output(envelope).repeatedEnvelopes, 0);
+});
+test('same-phase ref counts include direct and nested Git while excluding unrelated repositories and project checks', () => {
+  const git = {
+    command: 'git rev-parse main',
+    source: 'argv',
+    operation: 'rev-parse',
+    purpose: 'main',
+    exitCode: 0,
+    repository: 'backend',
+  };
+  const tool = {
+    tool: 'shell',
+    server: 'trial',
+    sequence: 1,
+    gitAttribution: 1,
+    steps: [
+      git,
+      { command: 'python3' },
+      { ...git, repository: 'web-front' },
+      { command: 'repoctopus run start --auto' },
+      git,
+    ],
+    processes: ['child', 'project', 'internal'].map((source) => ({
+      tool: 'git',
+      source,
+      step: 2,
+      operation: 'rev-parse',
+      purpose: 'main',
+      target: '/trial/backend',
+      exitCode: 0,
+    })),
+  };
+  const sample = autonomous(
+    { judgeGit: 12 },
+    [tool],
+    [{ command: 'run start', step: 4, toolSequence: 1, ok: true }],
+    {},
+  );
+  assert.equal(sample.metrics.repeatedRefQueries, 1);
+  assert.equal(sample.metrics.mainQueries, 4);
+  assert.equal(sample.metrics.preGit, 3);
+  assert.equal(sample.metrics.judgeGit, 12);
+  assert.equal(sample.metrics.agentGit, 4);
+});
+test('prompt contrast controls one clause and refuses mismatched evidence', () => {
+  const natural = scenarioPrompt('team', 'natural');
+  const restricted = scenarioPrompt('team', 'keep-main');
+  assert.equal(restricted.replace(' Keep main unchanged.', ''), natural);
+  assert(!natural.includes('Keep main unchanged'));
+  assert.match(scenarioPrompt('merge', 'specialized'), /keep local main unchanged/);
+  const sample = (profile, text) => ({
+    candidate: 'pkg',
+    identity: {
+      scenario: 'team',
+      judge: 'v',
+      model: 'm',
+      helpers: 'h',
+      auth: 'login',
+      codex: 'cli',
+      prompt: hash(text),
+      promptProfile: profile,
+    },
+    quality: { issues: [] },
+    metrics: { agentGit: profile === 'natural' ? 20 : 29 },
+    passed: true,
+  });
+  const a = sample('natural', natural),
+    b = sample('keep-main', restricted);
+  assert.equal(promptContrast(a, b).naturalMinusConstrained.agentGit, -9);
+  assert.throws(() => promptContrast(a, { ...b, candidate: 'other' }));
+  assert.throws(() => promptContrast(a, sample('keep-main', 'other')));
+  assert.equal(promptContrast(a, { ...b, passed: false }).status, 'inconclusive');
 });

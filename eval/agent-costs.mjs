@@ -11,6 +11,12 @@ export function agentCosts(shell, cli, phase, usage, issues) {
     !issues.includes('partial-events');
   const attributed = usable && shell.every((t) => t.gitAttribution === 1);
   const git = [];
+  const files = [],
+    seenFiles = new Set(),
+    probes = new Set();
+  let repeats = 0;
+  const readsAvailable =
+    usable && shell.every((t) => t.readOutput && !t.steps?.some((s) => s.readsPartial));
   const stages = new Map();
   let current = 'setup';
   const next = {
@@ -36,18 +42,43 @@ export function agentCosts(shell, cli, phase, usage, issues) {
     }))
       stage[k] = stage[k] === null || !Number.isFinite(value) ? null : stage[k] + value;
     function add(p, origin, step) {
+      const repository = p.repository ?? p.target?.split('/').at(-1) ?? null;
+      // Same ref and phase is a candidate for reuse, not proof the ref is unchanged.
+      const query =
+        repository &&
+        ['direct', 'script'].includes(origin) &&
+        p.operation === 'rev-parse' &&
+        p.purpose &&
+        p.exitCode === 0
+          ? JSON.stringify([current, repository, p.purpose])
+          : undefined;
+      const repeated = !!query && probes.has(query);
+      if (query) probes.add(query);
+      if (repeated) repeats++;
       git.push({
+        repeated,
         tool: tool.sequence,
         step,
         phase: current,
         origin,
         operation: p.operation ?? 'unknown',
-        repository: p.repository ?? p.target?.split('/').at(-1) ?? null,
+        repository,
         purpose: p.purpose,
       });
     }
     const steps = tool.steps ?? [];
     for (const [i, s] of steps.entries()) {
+      if (s.exitCode === 0)
+        for (const file of s.reads ?? []) {
+          files.push({
+            ...file,
+            phase: current,
+            tool: tool.sequence,
+            step: i + 1,
+            repeated: seenFiles.has(file.id),
+          });
+          seenFiles.add(file.id);
+        }
       if (s.command.startsWith('git ') && (!attributed || s.source === 'argv'))
         add(s, 'direct', i + 1);
       for (const p of tool.processes ?? [])
@@ -72,8 +103,31 @@ export function agentCosts(shell, cli, phase, usage, issues) {
     bytes: c.responseBytes ?? null,
   }));
   return {
-    breakdown: { git, output, envelopes, gitAttribution: attributed ? 'trace2' : 'unavailable' },
+    breakdown: {
+      git,
+      files,
+      output,
+      envelopes,
+      gitAttribution: attributed ? 'trace2' : 'unavailable',
+    },
     metrics: {
+      mainQueries: attributed
+        ? git.filter(
+            (g) =>
+              ['direct', 'script'].includes(g.origin) &&
+              g.operation === 'rev-parse' &&
+              g.purpose === 'main',
+          ).length
+        : null,
+      repeatedRefQueries: attributed ? repeats : null,
+      fileReads: readsAvailable ? files.length : null,
+      repeatedFileReads: readsAvailable ? files.filter((f) => f.repeated).length : null,
+      repeatedEnvelopes: usable ? sum(shell, (t) => t.readOutput?.repeatedEnvelopes) : null,
+      repeatedEnvelopeBytes: usable ? sum(shell, (t) => t.readOutput?.repeatedEnvelopeBytes) : null,
+      repeatedInstructions: usable ? sum(shell, (t) => t.readOutput?.repeatedInstructions) : null,
+      repeatedInstructionBytes: usable
+        ? sum(shell, (t) => t.readOutput?.repeatedInstructionBytes)
+        : null,
       agentGit: attributed ? count('direct') + count('script') : null,
       projectGit: count('project'),
       internalGit: count('internal'),

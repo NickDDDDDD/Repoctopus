@@ -147,6 +147,13 @@ await withTrial(async (volume) => {
     assert.equal(events.tools[4].stderr.bytes, 0);
     const cases = events.tools.slice(5, 8);
     const probe = events.tools[8];
+    const files = probe.steps.flatMap((s) => s.reads ?? []);
+    assert.equal(files.length, 4);
+    assert.equal(files[0].id, files[1].id);
+    assert.notEqual(files[0].id, files[2].id);
+    assert.equal(events.tools[0].readOutput.envelopes, 1);
+    assert.equal(probe.readOutput.repeatedEnvelopes, 2);
+    assert.equal(probe.readOutput.repeatedInstructions, 8);
     assert(probe.operations.some((op) => op.includes('repoctopus.yaml')));
     const nested = probe.processes.filter((p) => p.tool === 'git');
     assert.deepEqual(nested.map((p) => p.exitCode).sort(), [0, 0, 128, 128]);

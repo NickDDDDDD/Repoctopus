@@ -415,7 +415,7 @@ function processEvents(rows, steps) {
 
 // Bash DEBUG runs before each simple command. EXIT closes the last interval.
 // Keep the trace on a separate descriptor so command redirections do not swallow it.
-export function splitShell(result, shellId) {
+export function splitShell(result, shellId, reads) {
   const steps = [];
   let truncated = false,
     previousEnd = 0,
@@ -433,17 +433,24 @@ export function splitShell(result, shellId) {
       return '';
     })
     .replace(
-      /\x1e([\w-]+)\t(?:(\d+)\t(\d+)\t([\d ]*)\t|git\b)([^\x1f]*)\x1f/g,
-      (frame, id, status, line, pipeline, statement, offset, raw) => {
+      /\x1e([\w-]+)\t(?:(\d+)\t(\d+)\t([\d ]*)\t|(git|cat)\b)([^\x1f]*)\x1f/g,
+      (frame, id, status, line, pipeline, verb, statement, offset, raw) => {
         if (id !== shellId) return frame;
         if (status === undefined) {
-          if (!truncated) gitArgs(steps.at(-1), statement.split('\t').slice(1));
+          if (!truncated) {
+            const args = statement.split('\t').slice(1);
+            if (verb === 'cat') reads?.cat(steps.at(-1), args);
+            else gitArgs(steps.at(-1), args);
+          }
           previousEnd = offset + frame.length;
           return '';
         }
         // Bash emits a synthetic DEBUG for the EXIT trap itself, repeating the last command.
         if (!Number(line)) {
-          if (!truncated) steps.pop();
+          // errexit inside an argv wrapper can skip the synthetic DEBUG.
+          const last = steps.at(-1);
+          if (!truncated && (last?.source === 'argv' || last?.reads)) finish(last, Number(status));
+          else if (!truncated) steps.pop();
           return '';
         }
         const diagnostic = raw.slice(previousEnd, offset);

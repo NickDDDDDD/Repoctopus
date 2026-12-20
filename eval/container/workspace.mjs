@@ -20,7 +20,11 @@ const run = (cmd, args, cwd) =>
     maxBuffer: 8_000_000,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
-const git = (dir, ...args) => run('git', args, dir);
+let gitCalls = 0;
+const git = (dir, ...args) => {
+  gitCalls++;
+  return run('git', args, dir);
+};
 const command = (...args) =>
   JSON.parse(run(process.execPath, [cli, ...args, '--workspace', workspace, '--json'], workspace))
     .result;
@@ -252,5 +256,5 @@ if (operation === 'setup') {
       })
       .some((x) => x.endsWith('spec.md'));
 
-  console.log(JSON.stringify({ ...result, heads }));
+  console.log(JSON.stringify({ ...result, heads, judgeGit: gitCalls }));
 } else throw Error('Unknown fixture operation');

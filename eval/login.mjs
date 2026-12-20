@@ -1,5 +1,6 @@
 // The signed-in CLI handles inference only. The only command tool is a private, per-call
 // MCP endpoint backed by an unprivileged, offline Docker container.
+import { readObserver } from './read-observer.mjs';
 import { splitShell } from './shell-diagnostics.mjs';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
@@ -54,6 +55,7 @@ const shell = {
 export async function withShell(execute, fn, observations) {
   // Ephemeral equality only. Neither stdout nor its digest goes into the report.
   const outputs = new Set();
+  const reads = observations ? readObserver() : undefined;
   const endpoint = '/' + randomUUID();
   const server = createServer(async (req, res) => {
     if (
@@ -92,9 +94,10 @@ export async function withShell(execute, fn, observations) {
       ) {
         const shellId = randomUUID();
         const r = execute(params.arguments.command, shellId);
-        const { stderr, observation } = splitShell(r, shellId);
+        const { stderr, observation } = splitShell(r, shellId, reads);
         if (observations) {
           observation.gitAttribution = 1;
+          observation.readOutput = reads.output(r.stdout);
           observation.repeatedOutputBytes = 0;
           if (r.stdout) {
             const key = createHash('sha256').update(r.stdout).digest('hex');
