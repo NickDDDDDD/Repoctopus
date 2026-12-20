@@ -250,7 +250,7 @@ it('infers single repository and requires roles for multiple checkouts', () => {
 });
 
 it('lists missing fields together and uses one Shape and never implies passing checks', () => {
-  const ready = hostStep(view('shape'), false, true);
+  const ready = hostStep(view('shape'), false, 'provided');
   expect(ready).not.toHaveProperty('createSpecArgv');
   expect(ready).toHaveProperty('instruction', expect.stringContaining('Change already exists'));
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.repositories'));
@@ -269,7 +269,12 @@ it('lists missing fields together and uses one Shape and never implies passing c
     expect.stringMatching(/reuse .*observations across scripts/i),
   );
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.specification'));
-  expect(hostStep(view('shape'))).toMatchObject({
+  for (const details of [false, true]) {
+    const resumed = hostStep(view('shape'), details);
+    expect(resumed).not.toHaveProperty('createSpecArgv');
+    expect(resumed).toHaveProperty('instruction', expect.stringContaining('run start --auto'));
+  }
+  expect(hostStep(view('shape'), false, 'manual-start')).toMatchObject({
     schema: 'spec-driven',
     createSpecArgv: ['repoctopus', 'spec', 'create', '--change', 'repair', '--json'],
     resultTemplate: { isolation: 'branch' },

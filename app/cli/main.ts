@@ -1224,7 +1224,10 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         command: 'run start',
         runId: result.value.state.runId,
         result: {
-          ...taskView(result.value, hostStep(result.value, false, !!specification)),
+          ...taskView(
+            result.value,
+            hostStep(result.value, false, auto ? 'provided' : 'manual-start'),
+          ),
           ...(auto
             ? {
                 isolation: isolation?.result,

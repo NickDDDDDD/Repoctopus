@@ -1,9 +1,13 @@
 import { taskInputSchema } from './task-input.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
-import { candidateTemplate, shapeTemplate } from './task-templates.js';
+import { candidateTemplate, shapeTemplate, type ShapeContext } from './task-templates.js';
 
 // Present one action from the existing recovery decision. Never manufacture Host credentials or an approval.
-export function hostStep(status: RunStatusView, details = false, specificationReady = false) {
+export function hostStep(
+  status: RunStatusView,
+  details = false,
+  shapeContext: ShapeContext = 'resume',
+) {
   const lifecycle = status.changeLifecycle;
   if (!lifecycle) return undefined;
   const c = status.continuation;
@@ -94,7 +98,7 @@ export function hostStep(status: RunStatusView, details = false, specificationRe
           'constraints',
         ]),
         ...(details ? { inputSchema: taskInputSchema(status, 'shape') } : {}),
-        ...shapeTemplate(status, specificationReady),
+        ...shapeTemplate(status, shapeContext),
       };
     if (lifecycle.phase === 'build') {
       return {

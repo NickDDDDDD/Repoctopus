@@ -118,7 +118,7 @@ Runtime 在本地验证并归档 OpenSpec 规格。读取 `result.hostStep.archi
 
 生成的 `AGENTS.md` 让 Agent 按需查阅本地指南，团队自定义规则仍然适用。已初始化的工作区可以用 `repoctopus project refresh-guides --preview --json` 预览更新。确认范围后运行 `repoctopus project refresh-guides --json`，再按返回的 `project review` 指引提交负责人的实际决定。升级 CLI 不会自动改写已有指南。
 
-启动时一次读取 `result.specification` 和 `result.repositories`。启动响应保留四份 OpenSpec 官方说明、模板、项目上下文和规则。按给出的路径补读相关文件和项目要求，避免重复执行 `openspec instructions` 或回显整个启动响应。如果宿主截断了输出，从保存的 JSON 里选取缺失文档的完整内容。换会话、变更项目规则或工作区后重新确认适用性。
+启动时一次读取 `result.specification` 和 `result.repositories`。即使 `run next --details` 不再附带指导，也应复用 `run start --auto` 已准备好的 Change。只有手动启动才提供备用创建命令，使用前确认文档确实缺失。启动响应保留四份 OpenSpec 官方说明、模板、项目上下文和规则。按给出的路径补读相关文件和项目要求，避免重复执行 `openspec instructions` 或回显整个启动响应。如果宿主截断了输出，从保存的 JSON 里选取缺失文档的完整内容。换会话、变更项目规则或工作区后重新确认适用性。
 
 目标分支是交付目的地，普通需求无需逐阶段证明其提交号。Shell 刚查询过的仓库和分支信息可直接供脚本使用。用户或团队明确要求核对时保留必要的前后对照。发生切换分支、合并、变基、外部变更或证据不足时重新核对受影响的仓库。提交 Build 后直接使用 `reviewScope` 的分支、基线和 `candidate.commits` 的完整提交号。
 

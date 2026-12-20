@@ -19,7 +19,9 @@ export function sessionRunner(view?: RunStatusView, requested?: string) {
   return runner && capabilities?.length ? { runner, capabilities } : undefined;
 }
 
-export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready = false) {
+export type ShapeContext = 'provided' | 'manual-start' | 'resume';
+
+export function shapeTemplate({ state, changeLifecycle }: RunStatusView, context: ShapeContext) {
   const ids = state.trigger?.facts.repositoryIds as string[] | undefined;
   const root = (state.trigger?.facts.specificationRoot as { repositoryId?: string } | undefined)
     ?.repositoryId;
@@ -28,11 +30,13 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
     | undefined;
   return {
     instruction:
-      (ready
+      (context === 'provided'
         ? 'Change already exists. Use result.specification in full and result.repositories (Workspace-relative paths and branches). Use one read pass for missing rules and relevant files. If truncated, select only the missing artifact from saved JSON. Skip duplicate openspec instructions, creation, and Git probes. '
-        : 'Use existing OpenSpec documents or create the Change only if missing. ') +
+        : context === 'manual-start'
+          ? 'Use existing OpenSpec documents or create the Change only if missing. '
+          : 'Reuse the Change and full result.specification from run start --auto, even when details omit them. On manual starts, check existing documents before creating a missing Change. ') +
       'Write four artifacts. Explain tradeoffs in design.md Decisions and give each numbered checkbox an observable result inline. Commit planning inputs locally on the Workspace Change branch. Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
-    ...(!ready && {
+    ...(context === 'manual-start' && {
       createSpecArgv: [
         'repoctopus',
         'spec',
