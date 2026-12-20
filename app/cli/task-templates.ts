@@ -29,9 +29,9 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, ready =
   return {
     instruction:
       (ready
-        ? 'Change already exists. Do not run openspec new or spec create. Use result.specification and result.repositories (Workspace paths and branches) once. Use one read pass for missing rules and affected files, then draft all four artifacts. '
+        ? 'Change already exists. Use result.specification in full and result.repositories (Workspace-relative paths and branches). Use one read pass for missing rules and relevant files. If truncated, select only the missing artifact from saved JSON. Skip duplicate openspec instructions, creation, and Git probes. '
         : 'Use existing OpenSpec documents or create the Change only if missing. ') +
-      'Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
+      'Write four artifacts. Explain tradeoffs in design.md Decisions and give each numbered checkbox an observable result inline. Commit planning inputs locally on the Workspace Change branch. Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
     ...(!ready && {
       createSpecArgv: [
         'repoctopus',
@@ -72,7 +72,7 @@ export function candidateTemplate(view: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Use commit output and approved requirements to avoid repeat Git probes. Skip rev-parse and diff for handoff metadata alone.' +
+      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Reuse commit output and prior observations across scripts. Inspect actual changes. Rework only affected tasks. Skip rev-parse and diff for handoff metadata alone.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : sessionRunner(view)

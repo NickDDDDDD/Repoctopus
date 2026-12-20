@@ -255,13 +255,18 @@ it('lists missing fields together and uses one Shape and never implies passing c
   expect(ready).toHaveProperty('instruction', expect.stringContaining('Change already exists'));
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.repositories'));
   expect(ready).toHaveProperty('instruction', expect.stringContaining('one read pass'));
+  expect(ready).toHaveProperty(
+    'instruction',
+    expect.stringMatching(/result.specification in full/),
+  );
+  expect(ready).toHaveProperty('instruction', expect.stringMatching(/only the missing artifact/));
   expect(hostStep(view('build'))).toHaveProperty(
     'instruction',
     expect.stringContaining('rev-parse'),
   );
   expect(hostStep(view('build'))).toHaveProperty(
     'instruction',
-    expect.stringContaining('avoid repeat Git'),
+    expect.stringMatching(/reuse .*observations across scripts/i),
   );
   expect(ready).toHaveProperty('instruction', expect.stringContaining('result.specification'));
   expect(hostStep(view('shape'))).toMatchObject({

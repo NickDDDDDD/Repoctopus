@@ -49,6 +49,9 @@ describe('Workspace guide ownership', () => {
     expect(agents?.content).toContain('只读');
     expect(agents?.content).toContain('明确跳过');
     expect(agents?.content).toContain('result.hostStep');
+    expect(agents?.content).toContain('按需查阅 [本地指南]');
+    expect(agents?.content).toContain('result.decision');
+    expect(agents?.content).not.toContain('先阅读 [本地指南]');
     expect(agents?.content).not.toContain('run work-content');
     expect(tutorial?.content).not.toContain('run work-outcome');
     expect(agents?.content).toContain('CodeArts');
