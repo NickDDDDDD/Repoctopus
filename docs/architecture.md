@@ -1,6 +1,6 @@
 # 插件内核架构
 
-Repoctopus 使用 Cordis 作为唯一应用 Runtime。Cordis 管理 Context、Service、依赖、Fiber、Effect 与 Loader；Repoctopus 不再建立同层的产品 Runtime 或第二套依赖容器。确定性 Engine 保持纯函数，跨进程 Run、Evidence、Action 和 Delivery 事实保存在 `.repoctopus/`。
+Repoctopus 使用 Cordis 作为唯一应用 Runtime。Cordis 管理 Context、Service、依赖、Fiber、Effect 与 Loader；Repoctopus 不再建立同层的产品 Runtime 或第二套依赖容器。确定性 Engine 保持纯函数。跨进程的执行状态保存在工作区的 `.repoctopus/`，团队共享的 OpenSpec 规格随项目版本管理。产品页的[工作流架构图解](https://nickdddddd.github.io/Repoctopus/reference/architecture/)从分层、调用和恢复三个角度说明这些边界。
 
 ```text
 CLI / IDE / API Application Plugin
@@ -28,6 +28,18 @@ CLI / IDE / API Application Plugin
 └──────────────────┘   └─────────────────────────────────────┘
 ```
 
+Repoctopus 的整体架构还包含独立的工作流评估系统（Eval）。产品侧接受真实需求并形成 Run，评估侧在隔离工作区执行同一份产品包，形成可比较的样本。两者的状态和权限彼此独立。
+
+```text
+产品运行    Agent 宿主 → CLI / Cordis → Run Store + OpenSpec → 本地归档
+                                ↓ 观测事件
+                         浏览器看板 / SigNoz
+
+评估系统    包 + 场景 → 隔离工作区中的 CLI → 仓库结果 + 工具轨迹
+                  ↑                               ↓
+              修订后复测 ← 分析与版本比较 ← 独立判分器
+```
+
 ## 各层职责
 
 - `domains/` 保存纯 Engine、Aggregate、事实类型和确定性规则，不读取 Cordis Context。
@@ -40,9 +52,9 @@ CLI / IDE / API Application Plugin
 
 ## Bootstrap 与 Project composition
 
-`bootstrap` composition 不要求正式项目配置，只装载项目探测、配置接入、来源检查和浏览器诊断。`project` composition 在有效 `repoctopus.yaml` 存在时增加 Run、Action、Evidence、Delivery、Skill、Specification、Archive Publication、Consistency Reconciliation 与 Telemetry。每个公共命令都创建并关闭短生命周期 App；核心产品没有 Runner composition、监听端口、Webhook Route、Event Inbox 或后台轮询。
+`bootstrap` composition 不要求正式项目配置，只装载项目探测、配置接入、来源检查和浏览器诊断。`project` composition 在有效 `repoctopus.yaml` 存在时增加 Run、Action、Evidence、Delivery、Skill、Specification、Archive Publication、Consistency Reconciliation 与 Telemetry。工作流命令使用短生命周期 App。浏览器看板按需启动本机回环服务，核心 Run 的推进不依赖看板或常驻进程。
 
-公共入口都必须经 App Boot。当前已切换的真实调用链为：
+进入工作流的命令通过 App Boot 装配服务，CommandRouter 将请求分派给对应的处理器。
 
 ```text
 run start/status/next/resume/archive/recover
@@ -72,13 +84,17 @@ Run 是跨进程持久化 Aggregate，不对应一个长期 Fiber。每个命令
 
 Engine 只根据 Workflow、Run State 和已经核对的事实计算下一状态。RunStore 负责同一 Run 的写锁、状态版本、Journal、原子提交、Trajectory、Checkpoint、幂等和崩溃重放。WorkflowRuns 负责应用用例与 Engine 调用，不得绕过 RunStore 写入状态。
 
-Change Run 的 checkout 准备属于 Runner：Runner 先建立并公开 source branch 或 worktree，Project adapter 只观察 Git，Runtime 再以 `ChangeStartBinding` 校验 Workspace Repository、attached source branch、target branch、remote identity 和多仓 topology。该校验发生在 RunStore initialize、Skill/Work 记录和 Desktop activation 之前；Runtime 不执行 `git switch`、创建 branch 或创建 worktree。绑定身份刻意排除本机 path、HEAD、dirty/worktree digest 和观察时间，因此正常开发不会伪装成新 Run；source、target、remote 或 topology 漂移则 fail closed。
+Agent 在启动前准备获准的本地开发分支或工作树。各仓可以使用不同分支，业务仓无需先推送。Runtime 绑定获准的仓库、分支和隔离方式。工作区无关草稿可以保留。其他成员向远端目标分支合入代码不会自动使本地候选失效。主动合入、变基或新增提交改变了候选，验收需要针对新的提交重新进行。
 
 在 tasks-v1 中，Shape 批准各仓角色、约束和隔离。单仓默认负责实施，多仓未授权的业务仓为只读参考。具体文件属于实现细节。受管 Work 的操作权限和受保护分支策略仍然生效。
 
 审批时记录各仓起点。Build 提交绑定实施仓和规划仓的实际提交。Runtime 只按净差异保护生成内容，归档保护受影响的 OpenSpec 输入。Verify 对照计划和实际提交判断改动归属，区分上游同步、用户草稿、必要关联修改及越权变更。已验收的候选若改变，不复用原结论。
 
-Build Configure 在冻结 Binding 前按仓库输入策略检查所有登记 checkout 的 Git index 和 HEAD。已绑定的 Run 可以在两个包之间接纳同一 Workspace 的一笔纯运行时输出清理提交。Runtime 从 Git 对象确认直接前驱与删除范围，并复核当前执行、已批准规划和各仓 checkout。若工作树还留有已接受包生成的 Tasks 勾选，Runtime 用 Provider 指定的文件和受管完成事实核对字节。受保护事务一次写入 checkpoint、同包的新 Work 和接受记录，并只清理由同一 Git 冲突产生的 blocker。
+### 从入口到状态转换
+
+`app/cli/main.ts` 根据 `run next` 的输入区分规划、实施候选、验收回报和只读查询。规划和候选分别通过 `run.shape.prepare` 与 `run.candidate.submit` 分派。工作流服务核对当前 Run、任务和候选身份后，将可接受的结果交给 Run Store。持久化后，CLI 从当前状态生成宿主的下一步指令。
+
+`app/cli/task-advance.ts` 只连续结算同一个 Work 和检查轮次。遇到新任务、外部决定或不再变化的状态时停止。只读详情提供当前输入约束，恢复 Shape 不再下发重复创建 Change 的命令。宿主执行期间释放状态锁，返回时核对原始身份，避免把旧执行结果写到新的尝试。
 
 ## 单工作流边界
 
@@ -86,7 +102,21 @@ Shape 读取官方 OpenSpec 指令和四份规划文档，批准后固定范围�
 
 项目快照与执行绑定共享一次 Git 读取，独立 worktree 分开读取。规划清单与严格校验在同一次读取中共享 OpenSpec 状态。写入前重新观察，避免把过期状态带进审批和归档。Archive 只更新本地规格。交付需另行授权。
 
-1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+1.4.0 只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+
+## 观测与评估的边界
+
+工作流事件通过 Observation Pipeline 转成观测记录。本机浏览器页面读取工作区保留的事件，远端目标通过 OTLP 接收团队允许上传的字段。看板显示的阶段和计数用于观测，Run Store 仍是执行状态的来源。观测配置及数据保留见[遥测](telemetry.md)。
+
+## 工作流评估系统（Eval）
+
+`eval/` 位于产品 Runtime 之外。评估输入是可安装的候选包、场景和执行条件。固定驱动检查真实 CLI 和恢复路径，受控模型分别承担实施与复核，自主模型在隔离工作区选择工具和调用顺序。登录模式下本机 Codex 负责推理，评估工具把操作送到断网 Docker 工作区。容器不挂载用户项目或登录文件。
+
+- **执行与判分**。`eval/autonomous.mjs` 组织自主实验，`eval/container/workspace.mjs` 检查实际仓库与归档，`eval/skill-trial.mjs` 判定团队方法的下发、读取线索和行为。Agent 自述不能单独证明行为通过。
+- **采集与归因**。`eval/agent-costs.mjs` 区分直接命令、脚本子进程、Git 内部维护和项目脚本。Runtime 与独立判分的调用分别计数。`eval/read-observer.mjs` 使用单次调用内的文件编号来识别重复读取，不保存私有路径或正文。未覆盖的读操作不能据此推断。
+- **比较与反馈**。`eval/workflow.mjs` 先检查样本身份、通过结果和覆盖，再比较调用数、活跃时间与用量。`eval/prompt-contrast.mjs` 单独控制题面差异。`eval/insights.mjs` 记录可核对的事件和待验证的解释。评估结论用于修改模板、Skill 或实现，随后以同一题面复测，不参与用户 Run 的审批或归档。
+
+例如，1.4.0 的真实模型实验发现已存在的 Change 在查看 Shape 详情后出现重复创建。修复将备用命令限定在手动启动路径，保留完整 OpenSpec 指导，以 CLI 回归和同题模型复测共同验证。评估报告和产品状态分别保存，详见[评估设计与指标](../eval/README.md)。
 
 ## 与上游来源的关系
 

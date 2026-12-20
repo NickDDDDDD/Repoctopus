@@ -7,7 +7,9 @@ npm.cmd ci --prefix website
 npm.cmd run dev --prefix website
 ```
 
-打开终端输出的 `/Repoctopus/` 地址。文档位于 `src/content/docs/`，侧栏在 `astro.config.mjs`。Pages 构建使用最近公开的 Release 标签，本地默认用仓库根目录的 `package.json` 版本，生成 CLI、安装器和发布页链接。
+打开终端输出的 `/Repoctopus/` 地址。文档位于 `src/content/docs/`，侧栏在 `astro.config.mjs`。Pages 构建使用最近公开的 Release 标签，本地默认用仓库根目录的 `package.json` 版本，生成 CLI 包和发布页链接。
+
+整站共用一个首页、搜索和 Markdown 手册。侧栏先列使用者指南，再列团队维护者指南。每篇内容只归属一个章节，跨章节用链接衔接。架构页解释设计、实现与 Eval 的反馈机制，具体命令放在操作参考。
 
 仓库根目录的 README 用来介绍项目、下载入口和维护资料。用户的安装、接入、开发与团队配置步骤在文档站维护。
 

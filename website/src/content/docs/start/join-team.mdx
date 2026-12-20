@@ -13,7 +13,7 @@ import { openSpecPackage } from '../../../lib/release';
 ## 核对本机仓库
 
 ```text
-请读取当前 Workspace 的 repoctopus.yaml 和 docs/repoctopus/workspace-guide.md，逐仓核对本机目录和远端。缺少仓库或有多个副本时问我。路径差异只写入 .repoctopus/local.yaml，保留已有设置，先让我确认改动。不要重新初始化或改共享配置。
+请读取当前 Workspace 的 repoctopus.yaml，必要时查阅 docs/repoctopus/workspace-guide.md 对应章节，逐仓核对本机目录和远端。缺少仓库或有多个副本时问我。路径差异只写入 .repoctopus/local.yaml，保留已有设置，先让我确认改动。不要重新初始化或改共享配置。
 ```
 
 确认每个目录都指向你要开发的那份代码。尚未检出的仓库，按团队指南提供地址和目标目录。
@@ -59,4 +59,4 @@ repoctopus.cmd skill preview --workspace .
 
 </details>
 
-重新打开会话，在技能列表里找到 `repoctopus`。预览成功但缺少入口时，先确认团队已提交对应文件，必要时[补装入口](../../team/refresh-guides/#更新内置-skill)。确认后就可以[开始开发](../../workflow/change/)。
+重新打开会话，在技能列表里找到 `repoctopus`。预览成功但缺少入口时，先确认团队已提交对应文件，缺少共享文件时请团队维护者[补装入口](../../team/refresh-guides/#更新内置-skill)。确认后就可以[开始开发](../../workflow/change/)。

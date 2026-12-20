@@ -49,7 +49,7 @@ Join-Path (npm.cmd root --global) 'repoctopus/deploy/signoz/workflow-health.json
 
 在 Logs 中筛选 `change.lifecycle.transitioned` 事件，将 `repoctopus.observation.attribute.transition_id` 限定为 `archive.completed`，用 `repoctopus.event.id` 去重。以下字段都有 `repoctopus.observation.attribute.` 前缀。
 
-- `archive_agent_host` 表示发起发布的 Agent 来源，无法识别时可能显示 `unknown`。
+- `archive_agent_host` 表示发起归档的 Agent 来源，无法识别时可能显示 `unknown`。
 - `archive_code_lines_changed` 统计业务代码新增和删除行数，排除文档、规格和二进制文件。
 - `archive_tokens_total` 依赖 Agent 提供完整用量，缺值不能当作零。
 

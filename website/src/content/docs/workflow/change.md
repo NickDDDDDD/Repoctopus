@@ -35,13 +35,13 @@ $changeId = Read-Host '本次 Change ID'
 repoctopus.cmd worktree prepare --change $changeId --json
 ```
 
-记下返回的 Workspace 路径和 Run ID。准备工作树不会推送分支。进入选定的 Workspace，按团队流程准备并推送源分支后，确认尚未启动同一需求，再执行一次。
+记下返回的 Workspace 路径，在对应目录确认各仓已位于本次任务的开发分支。启动前无需推送。确认没有同名任务后，执行一次以下命令。
 
 ```powershell
 $changeId = Read-Host '本次 Change ID'
 $target = Read-Host '目标分支'
 $isolation = Read-Host '隔离方式（current、branch 或 worktree）'
-repoctopus.cmd run start --change $changeId --target $target --isolation $isolation --json
+repoctopus.cmd run start --change $changeId --target $target --isolation $isolation --auto --json
 ```
 
 </details>
@@ -52,7 +52,7 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 
 ### Shape · 一次确认需求、验收与授权
 
-新任务按 Shape → Build ⇄ Verify → Archive 推进。修复和功能统一审阅下面四类材料，连同实际工作目录、允许写入的仓库与路径、团队检查方法及独立复核要求一起确认。
+新任务按 Shape → Build ⇄ Verify → Archive 推进。修复和功能统一审阅下面四类材料，连同实际工作目录、各仓的实施、规格或只读角色、团队检查方法及独立复核要求一起确认。
 
 | 材料 | 你要核对的内容 |
 | --- | --- |
@@ -67,13 +67,13 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 请列出实现方案和授权范围，说明各仓的实施顺序和风险。逐条对照验收条件，告诉我用什么检查、能发现哪种错误、还有哪些遗漏。说明推荐的执行和测试方式，等我审阅。
 ```
 
-核对[执行策略](#看懂执行策略)后，确认 Shape 后直接实施。1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+核对[执行策略](#看懂执行策略)后批准方案，Agent 随即进入实施。多个仓库可以使用不同的开发分支。
 
 <span id="build--让-agent-实施"></span>
 
 ### Build · 跟踪实现
 
-Agent 按 OpenSpec 任务实施，提交各仓的实际提交号、检查结果和验收对应关系。[查看 CLI 模板与顺序](../../reference/cli/#按模板提交结果)。你可以在[看板](../../team/dashboard/)查看已完成的工作。需要你决定时，回到对应会话查看请求。
+Agent 在获准的仓库里实施并提交修改。需要提交 `tasks.md` 进度时，一并在提交候选前完成。系统将各仓的提交号交给验收者。你可以在[看板](../../team/dashboard/)查看已完成的工作。需要你决定时，回到对应会话查看请求。
 
 <span id="verify--看验收结果"></span>
 
@@ -89,7 +89,7 @@ Agent 按 OpenSpec 任务实施，提交各仓的实际提交号、检查结果�
 
 ### Archive · 本地归档
 
-核对已批准的候选和验收结论。Agent 按返回的命令在本地归档 OpenSpec。Run 显示 `completed` 后，查看[逐仓 Git 交付指引](../deliver/)。提交归档文件、推送和创建 MR 分别按已有授权执行，缺少授权时保留工作区。
+验收通过后直接归档。在此之前再提交文件会改变已复核的提交号，即使只勾选了任务。Agent 按返回的命令在本地归档 OpenSpec。Run 显示 `completed` 后，查看[逐仓 Git 交付指引](../deliver/)。提交归档文件、推送和创建 MR 分别按已有授权执行，缺少授权时保留工作区。
 
 ## 看懂执行策略
 
@@ -102,12 +102,12 @@ Agent 按 OpenSpec 任务实施，提交各仓的实际提交号、检查结果�
 
 ## 交付后回收工作树
 
-新 Run 归档后默认保留工作树。确认交付和个人修改都已妥善保存后再清理。对历史 Run，交付回执保存后，工具会核对推送结果和本地改动，先回收业务仓目录，最后处理 Workspace。手动创建的目录和分支由你自行管理。
+归档后默认保留工作树。确认交付和个人修改都已妥善保存后再清理。手动创建的目录和分支由你自行管理。
 
 有目录被保留时，回到主 Workspace 发送下面的提示词。
 
 ```text
-请查找本次交付的 Run，预览受管工作树的回收结果，列出可回收目录和保留原因。等我确认具体目录后再重试回收。不要强制删除或重复发布。完成后用原 Run ID 核对终态、回执和存档位置。
+请查找本次交付的 Run，预览受管工作树的回收结果，列出可回收目录和保留原因。等我确认具体目录后再执行回收。不要强制删除或重复发布。完成后列出已移除和保留的目录。
 ```
 
 <details>

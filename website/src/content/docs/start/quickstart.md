@@ -3,7 +3,7 @@ title: 首次接入项目
 description: 选定团队打开 Agent 的目录，核对仓库范围，批准并共享接入配置。
 ---
 
-首次接入由一位成员完成。先[安装 Repoctopus](../install/)，确认各 Git 仓库至少有一次提交。已有 `repoctopus.yaml` 时，直接[加入已有团队](../join-team/)。
+每个项目由一位团队维护者完成首次接入。先[安装 Repoctopus](../install/)，确认各 Git 仓库至少有一次提交。已有 `repoctopus.yaml` 时，直接[加入已有团队](../join-team/)。
 
 ## 1. 选 Workspace
 

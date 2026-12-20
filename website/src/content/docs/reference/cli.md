@@ -50,7 +50,7 @@ repoctopus.cmd run next --run $runId --auto --json
 
 `--auto` 只连续结算已经授权的步骤。已准备的分支使用 `run start --change <id> --target <branch> --auto` 一并选择隔离并取得四份 OpenSpec 材料的要求。候选检查和覆盖范围可选，复核者逐项说明 reason。提交候选时可一并提供执行者和能力，验收成功后按 hostStep.argv 使用 `run archive --run <id>` 完成本地归档。分步执行时，用 `run next --runner <id> --host-capabilities <实际能力> --auto` 领取，逐项核对后用相同 runner 和 `--task-result <file> --auto` 回报。发布仍需明确授权。[完整调用顺序和字段](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/task-flow.md)
 
-需要核对字段时可按 `result.detailsArgv` 执行 `run next --run <id> --details --json`，查看当前步骤的 `inputSchema`。已领取任务须提供原 `--runner`。详情只读，不推进、不重新领取。收到 `needs-correction` 时按 `result.errors` 修正原文件，使用 `result.hostStep.argv` 重新提交。过期任务或发布结果未知时先核对原 Run。
+需要核对字段时可按 `result.detailsArgv` 执行 `run next --run <id> --details --json`，查看当前步骤的 `inputSchema`。使用当前步骤返回的命令。宿主已提供会话身份且无需独立复核时，可自动沿用执行者。详情只读，不推进、不重新领取。收到 `needs-correction` 时按 `result.errors` 修正原文件，使用 `result.hostStep.argv` 重新提交。过期任务或发布结果未知时先核对原 Run。
 
 ## 检查规格
 
@@ -126,13 +126,6 @@ repoctopus.cmd run resume --run $runId --json
 
 <details>
 <summary>命令行 · 检查验证证据或生成诊断报告</summary>
-
-从本次 Verify 诊断里取 Attempt ID。它与 Run ID 不同。
-
-```powershell
-$attemptId = Read-Host '验证 Attempt ID'
-repoctopus.cmd evidence inspect --attempt $attemptId --json
-```
 
 需要本地脱敏报告时，先加 `--preview` 查看候选。确认只有一个目标时运行下面的命令，指定任务的方法见[诊断指南](../../workflow/recover/#提取诊断摘要)。
 

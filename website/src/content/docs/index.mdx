@@ -1,44 +1,47 @@
 ---
-title: 开始使用 Repoctopus
-description: 选择你要做的事，复制提示词给 Agent，确认范围、验收结果和各仓交付记录。
+title: Repoctopus 产品文档
+description: 在已有团队开始开发，或为团队接入和维护 Repoctopus。
 ---
 
-Repoctopus 帮你和编码 Agent 在一个或多个 Git 仓库里完成同一项需求。你说明目标、审阅方案、确认交付，Agent 负责检查项目、修改代码和运行验证。
-
-**同一步骤选一种方式即可。** 复制提示词发给 Agent，按需补充项目资料。想自己操作时，展开「命令行」复制 PowerShell 命令。已接入的项目请打开团队存放 `repoctopus.yaml` 的仓库，后文称为 **Workspace**。
+团队已经提供包含 `repoctopus.yaml` 的工作区（Workspace）时，直接看**使用者指南**。负责新建工作区、统一升级或配置团队规则时，再看[团队维护者指南](#团队维护者指南)。
 
 <span id="找到接下来要做的事"></span>
+<span id="准备项目"></span>
+<span id="开始或继续开发"></span>
 
-## 准备项目
+## 使用者指南
 
-1. [安装或升级 Repoctopus](./start/install/)，让 Agent 核对工具和版本。
-2. 团队已有 Workspace 时，[加入已有团队](./start/join-team/)。由你为团队建立 Workspace 时，[首次接入项目](./start/quickstart/)。
+**第一次使用**，先[安装本机 CLI](./start/install/)，再[加入已有团队](./start/join-team/)。已经接入的成员从[完成一次需求](./workflow/change/)开始。
 
-## 开始或继续开发
+在工作区根目录打开 Agent，把下面的提示词和需求一起发给它。
 
-| 你要做什么 | 打开哪份指南 |
+```text
+请用 repoctopus 处理这个需求。先查有没有同一任务，有就告诉我当前进度。新任务请说明打算怎么改、影响哪些仓库、如何验收，等我确认方案后再实施。
+```
+
+| 我现在要做什么 | 看这里 |
 | --- | --- |
-| 开发新需求，审阅范围和方案 | [完成一次 Change](./workflow/change/) |
-| 修复已明确的缺陷 | [修复示例](./workflow/hotfix/) |
-| 查看当前任务的进度和等待原因 | [浏览器看板](./team/dashboard/) |
-| 继续上次的工作，处理审批或失败 | [找回进度与排查](./workflow/recover/) |
-| 确认哪些分支已推送、哪些合并请求已创建 | [核对各仓交付](./workflow/deliver/) |
+| 复现并修复一个问题 | [修复已知缺陷](./workflow/hotfix/) |
+| 查看进度、审批和历史任务 | [浏览器看板](./team/dashboard/) |
+| 换了会话或执行中断 | [继续原任务](./workflow/recover/) |
+| 确认哪些提交已推送、哪些还在本地 | [核对归档与 Git 交付](./workflow/deliver/) |
+
+---
 
 <span id="维护团队工作流"></span>
-
 <span id="配置团队规则和看板"></span>
-
-## 团队维护者
-
-- [复制完整升级提示词](./team/refresh-guides/#让-agent-完整升级)，让 Agent 一次检查并更新 CLI、内置 Skill、项目引导和个人 Init Skill。
-- [添加审查规则](./team/skills/)，指定 Agent 审查代码时需要核对的内容。
-- [配置团队审查](./team/verify/)，让 Verifier 读取项目检查方法。
-- [在 SigNoz 查看团队等待和返工情况](./team/observability/)。
-
+<span id="团队维护者"></span>
 <span id="三个常用名词"></span>
+<span id="查阅与演示"></span>
 
-## 查阅与演示
+## 团队维护者指南
 
-[提示词与 CLI 命令](./reference/cli/) · [按问题找手册](./reference/guides/) · [工作流架构](./reference/architecture/)
+**每个工作区由一位维护者操作一次。** 新项目从[首次接入项目](./start/quickstart/)开始。已有项目从[升级团队工作区](./team/refresh-guides/)开始，合入共享文件后通知成员更新本机 CLI。
 
-标题旁的「演示」从当前主题开始。选择「下载 Markdown」可保存当前页或完整手册。
+| 我要维护什么 | 看这里 |
+| --- | --- |
+| 团队审查规范与验收方法 | [添加团队 Skill](./team/skills/) · [配置验收规则](./team/verify/) |
+| 团队耗时、返工和用量 | [配置 SigNoz](./team/observability/) |
+| 工作原理、命令和排障 | [架构](./reference/architecture/) · [CLI 参考](./reference/cli/) · [配置与排障索引](./reference/guides/) |
+
+页首的「下载 Markdown」可以保存当前页或整本产品手册。

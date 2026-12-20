@@ -8,10 +8,10 @@
 
 ## 用 npx 临时运行 CLI
 
-在 [GitHub Releases](https://github.com/NickDDDDDD/Repoctopus/releases) 确认指定版本的 `repoctopus-<版本>.tgz` 已公开。以下以 `v1.3.0` 为例。
+在 [GitHub Releases](https://github.com/NickDDDDDD/Repoctopus/releases) 确认指定版本的 `repoctopus-<版本>.tgz` 已公开。以下以 `v1.4.0` 为例。
 
 ```bash
-npx --yes --ignore-scripts --legacy-peer-deps --package=https://github.com/NickDDDDDD/Repoctopus/releases/download/v1.3.0/repoctopus-1.3.0.tgz repoctopus --help
+npx --yes --ignore-scripts --legacy-peer-deps --package=https://github.com/NickDDDDDD/Repoctopus/releases/download/v1.4.0/repoctopus-1.4.0.tgz repoctopus --help
 ```
 
 确认输出 `Usage: repoctopus ...` 后，进入准备接入的 Git 项目或已有团队 Workspace。每次运行时保留上面命令中直到 `repoctopus` 的部分，再把 `--help` 换成所需的子命令和参数。让 Agent 执行时也提供这个固定版本命令。Windows PowerShell 若阻止 `.ps1` 启动器，使用 `npx.cmd`。示例带上 `--legacy-peer-deps`，以避开 Windows npm 11 在同一项目连续运行本地 tarball 时的缓存解析错误。
@@ -24,7 +24,7 @@ npx --yes --ignore-scripts --legacy-peer-deps --package=https://github.com/NickD
 
 ```powershell
 $repoctopusInstall = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.repoctopus-cli'
-npm.cmd install --ignore-scripts --legacy-peer-deps --omit=dev --prefix $repoctopusInstall ./repoctopus-1.3.0.tgz
+npm.cmd install --ignore-scripts --legacy-peer-deps --omit=dev --prefix $repoctopusInstall ./repoctopus-1.4.0.tgz
 $repoctopusBin = Join-Path $repoctopusInstall 'node_modules/.bin'
 $env:Path = "$repoctopusBin$([IO.Path]::PathSeparator)$env:Path"
 repoctopus.cmd --help
@@ -37,7 +37,7 @@ repoctopus.cmd --version
 
 ## 本地浏览器看板
 
-1.4.0 开发版将看板包含在 CLI 中。启动或恢复 Run 时自动打开，也可以在工作区执行 `repoctopus dashboard`。详见[查看当前进度和历史](desktop-dashboard.md)。
+1.4.0 将看板包含在 CLI 中。启动或恢复 Run 时自动打开，也可以在工作区执行 `repoctopus dashboard`。详见[查看当前进度和历史](desktop-dashboard.md)。
 
 ## 更新 CLI 和 Workspace 引导
 
@@ -47,13 +47,13 @@ repoctopus.cmd --version
 
 ## 维护者发布版本
 
-1. 在发布 PR 同步 `package.json`、`package-lock.json` 和安装文档，并用候选包验证。合入后，从远端 `main` 选定已通过 `Continuous integration / verify` 的完整 SHA。使用该提交的包版本生成 Tag，例如 `1.3.0` 对应 `v1.3.0`。从 1.3.0 起，数字版本按 GitHub 正式版公开。0.x 继续使用预发布标记。
-2. 在 GitHub Actions 的 **Prepare or publish Repoctopus release** 选择 `main`，以 `prepare`、完整 SHA 和 Tag 启动。该操作验证提交、构建并验收 含浏览器看板的 CLI 包。Windows 多仓验收使用同一个候选 `.tgz` 跑完 Init 到 Archive，检查首包后的冷恢复和规格分支推送响应丢失后的发布去重，封存核对通过收据和包摘要后生成草稿。
+1. 在发布 PR 同步 `package.json`、`package-lock.json` 和安装文档，并用候选包验证。合入后，从远端 `main` 选定已通过 `Continuous integration / verify` 的完整 SHA。使用该提交的包版本生成 Tag，例如 `1.4.0` 对应 `v1.4.0`。从 1.3.0 起，数字版本按 GitHub 正式版公开。0.x 继续使用预发布标记。
+2. 在 GitHub Actions 的 **Prepare or publish Repoctopus release** 选择 `main`，以 `prepare`、完整 SHA 和 Tag 启动。该操作验证提交、构建并验收含浏览器看板的 CLI 包。Windows 多仓验收使用同一个候选 `.tgz` 跑完 Init 到 Archive，检查跨进程恢复和本地归档结果，封存核对通过收据和包摘要后生成草稿。
 3. 等 Prepare Run 成功，从候选作业的摘要抄取 **Candidate artifact ID**。在草稿中核对目标提交、CI Run 链接和两份文件。候选工件包含来源记录，可以用其中的摘要核对下载内容。
 4. 从 `main` 再次启动同一 workflow，选择 `publish`，填入同一个 SHA、Tag 和候选工件 ID。该操作核对草稿及远端摘要，再公开该版本。查看末尾的 **Verify public downloads and npx** 作业，确认公开 URL 的文件摘要、CLI 帮助和 JSON 响应都通过。
 5. 将固定版本的 Release 页面及命令交给团队。遇到公开下载验证失败，先核对该版本的公开状态和资产。修复临时网络问题后可用同一个候选重跑 Publish 的验证。需要更正已发布内容时使用新版本和 Tag。
 
-Prepare 的草稿上传中断时，优先在原 Run 中重跑失败作业，继续使用原候选文件。重新构建的安装器可能产生不同摘要。发现同名 Tag、草稿或资产冲突时，保留已有结果并核对提交和候选身份。已有草稿绑定的原工件过期或缺失时，发布停止并保留该草稿。原工件无法恢复时，使用新版本与 Tag 准备候选。
+Prepare 的草稿上传中断时，优先在原 Run 中重跑失败作业，继续使用原候选文件。重新打包的 CLI 可能产生不同摘要。发现同名 Tag、草稿或资产冲突时，保留已有结果并核对提交和候选身份。已有草稿绑定的原工件过期或缺失时，发布停止并保留该草稿。原工件无法恢复时，使用新版本与 Tag 准备候选。
 
 若 GitHub 为失败上传留下空的 `starter` 占位，维护者先确认状态和大小，再按 GitHub 的资产恢复说明处理该占位并重试原候选。公开时保持草稿、Tag 和资产稳定。若 GitHub 拒绝为工作流文件与默认分支不同的历史提交创建 Tag，维护者可使用有权限的凭据预先建立指向该精确 SHA 的 Tag，Prepare 会再次核对。
 

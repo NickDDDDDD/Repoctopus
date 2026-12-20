@@ -4,10 +4,16 @@
 
 **[产品文档](https://nickdddddd.github.io/Repoctopus/)** · [下载与发布记录](https://github.com/NickDDDDDD/Repoctopus/releases) · [问题反馈](https://github.com/NickDDDDDD/Repoctopus/issues)
 
-1.4.0 开发版只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+## 使用者指南
 
-新 Run 采用 Shape → Build ⇄ Verify → Archive。[按步骤执行一次 Change](docs/task-flow.md)，查看候选模板、验收与超时恢复方法。
+[安装与升级](https://nickdddddd.github.io/Repoctopus/start/install/) · [加入团队](https://nickdddddd.github.io/Repoctopus/start/join-team/) · [完成一次需求](https://nickdddddd.github.io/Repoctopus/workflow/change/) · [浏览器看板](https://nickdddddd.github.io/Repoctopus/team/dashboard/)
 
-## 项目维护
+在含有 `repoctopus.yaml` 的工作区打开 Agent，选择 `repoctopus`。通过 Shape 审阅方案，Build 实施，Verify 验收，Archive 完成本地归档。推送和合并按授权单独执行。
+
+## 团队维护者指南
+
+[首次接入](https://nickdddddd.github.io/Repoctopus/start/quickstart/) · [升级工作区](https://nickdddddd.github.io/Repoctopus/team/refresh-guides/) · [配置团队验收](https://nickdddddd.github.io/Repoctopus/team/verify/) · [工作流架构](https://nickdddddd.github.io/Repoctopus/reference/architecture/)
+
+1.4.0 只执行 `tasks-v1`。旧协议及其交接任务在新版只读，请在原工作区用 1.3.0 完成或结束。团队升级后刷新入口 Skill 与项目引导，再通知成员同步分支。
 
 [架构说明](docs/architecture.md) · [运行时参考](docs/runtime-state.md) · [维护者发布流程](docs/install.md#维护者发布版本)

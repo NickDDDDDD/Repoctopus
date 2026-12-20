@@ -5,6 +5,14 @@ description: 复制一条提示词，让 Agent 升级 Repoctopus CLI、更新内
 
 import UpgradePrompt from '../../../components/UpgradePrompt.astro';
 
+已有工作区升级到 1.4.0 时，由一位维护者更新共享文件。成员只需[更新本机 CLI](../../start/install/)、同步团队分支并重新打开 Agent 会话。
+
+## 升级前检查
+
+1. 在原工作区核对进行中的任务。1.4.0 执行 `tasks-v1`。旧协议及由旧协议交接的任务在新版只读，需用 1.3.0 [完成或结束原任务](../../workflow/recover/#历史-run)。
+2. 查看 `repoctopus.yaml` 的团队 Skill 绑定。旧的替换配置改为追加指导，使用 `role: guidance` 并移除 `slot`。有冲突时以内置规则为准。[核对加载顺序](../verify/)
+3. 本地看板随 CLI 更新，无需向成员分发桌面安装包。已接入 SigNoz 的团队继续使用[团队看板](../observability/)。
+
 ## 让 Agent 完整升级
 
 **团队维护者**在存放 `repoctopus.yaml` 的根目录打开 Agent，每个 Workspace 只需发送一次下面的提示词。团队指定了版本或安装包时，请一起发送。即使已经升级 CLI，也可以直接使用。
@@ -14,6 +22,14 @@ import UpgradePrompt from '../../../components/UpgradePrompt.astro';
 按提示分别审批 Skill 和引导的变更。检查 Agent 的核验结果，按团队流程合入共享文件。其他成员[升级本机 CLI](../../start/install/#安装-repoctopus)、同步团队分支并重新打开会话即可。
 
 完整升级后无需重复执行下方步骤。只想更新一项时，可单独选择[内置 Skill](#更新内置-skill)、[项目引导](#更新项目引导) 或[个人 Init Skill](#更新个人-init-skill)，发送提示词或在 Workspace 根目录执行对应命令。
+
+## 升级后检查清单
+
+| 范围 | 维护者要核对的结果 |
+| --- | --- |
+| 团队入口 | 宿主能找到 `repoctopus`，内置 Skill 与团队绑定的顺序正确 |
+| 项目引导 | 再次预览显示 `current`，团队自定义内容保留在受管区块外；本地指南按需查阅 |
+| 个人入口 | 负责新项目接入的人按需更新 `repoctopus-init`，本机配置不提交 |
 
 ## 更新内置 Skill
 
@@ -54,7 +70,7 @@ repoctopus.cmd project review --request $prepared.result.file
 <details>
 <summary>命令行 · 预览并申请刷新引导</summary>
 
-在 Workspace 根目录查看可用命令。如果列表里没有 `refresh-guides`，请看下方的旧版操作。
+在 Workspace 根目录查看可用命令。找不到 `refresh-guides` 时，先核对当前使用的 CLI 路径与版本。
 
 ```powershell
 repoctopus.cmd project --help
@@ -86,45 +102,13 @@ if ($pending.result.status -eq 'awaiting_confirmation') {
 | `AGENTS.md` | Agent 启动、恢复和审批工作流的规则 |
 | `docs/repoctopus/workspace-guide.md` | 当前版本的 Workspace 使用指南 |
 
-确认本次只创建缺失的引导文件或更新 Repoctopus 标记内的内容。**团队自定义内容请放在标记外。** 如果标记内有手工修改，先把要保留的内容移到区块外，再重新预览。若工具要求重新接入项目，先查看[旧版操作](#旧版没有独立刷新入口时)。
+确认本次只创建缺失的引导文件或更新 Repoctopus 标记内的内容。**团队自定义内容请放在标记外。** 如果标记内有手工修改，先把要保留的内容移到区块外，再重新预览。若工具要求重新接入项目，先查清共享配置的差异，保留现有文件。
 
 ### 把更新共享给团队
 
 批准后再预览一次，确认结果为 `current`。检查文件差异，只提交有变化的引导文件，按团队流程合入共享分支。不要提交 `.repoctopus/` 下的本机审批记录。
 
-### 旧版没有独立刷新入口时
-
-旧版通过完整接入流程重新生成引导，可能同时更新规格库登记、业务仓指向和 Skill。愿意一起检查这些变动时，再发下面的提示词。
-
-```text
-请按 Repoctopus 的旧版接入流程刷新现有 Workspace 引导。先核对项目布局、Store ID 和宿主，用项目探测结果和现有 repoctopus.yaml 准备新审批，不要重新初始化。逐项展示引导以外的影响，遇到仓库或配置差异先停下。等我明确批准后再应用，最后列出各仓文件变化。
-```
-
-<details>
-<summary>命令行 · 旧版通过接入审批刷新</summary>
-
-从 Workspace 根目录操作。多仓项目要求 Workspace 和各登记仓都是同一父目录的直接子目录。请核对探测范围，确认没有额外仓库再继续。
-
-```powershell
-$storeId = Read-Host '团队 Store ID'
-$entryHosts = Read-Host '宿主 ID，多个值用逗号分隔'
-$layout = Read-Host '项目布局（single 或 multi）'
-if ($layout -notin @('single', 'multi')) { throw '请输入 single 或 multi' }
-$scanRoot = if ($layout -eq 'single') { '.' } else { '..' }
-$detected = repoctopus.cmd project detect --layout $layout --scan-root $scanRoot --entry-hosts $entryHosts --store $storeId --json | ConvertFrom-Json
-if (-not $detected.ok) { throw '项目探测失败，请先查看诊断' }
-$detected.result.file
-```
-
-检查上一步返回的草稿，在同一窗口用现有配置准备并审阅请求。核对 Store、业务仓指向和 Skill 后再决定是否批准。
-
-```powershell
-$prepared = repoctopus.cmd project prepare --workspace . --draft $detected.result.file --candidate repoctopus.yaml --json | ConvertFrom-Json
-if (-not $prepared.ok) { throw '引导刷新准备失败，请先查看诊断' }
-repoctopus.cmd project review --workspace . --request $prepared.result.file
-```
-
-</details>
+<span id="旧版没有独立刷新入口时"></span>
 
 ## 更新个人 Init Skill
 

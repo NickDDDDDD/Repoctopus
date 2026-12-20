@@ -53,10 +53,16 @@ function chapter(slug) {
 }
 
 const slugs = new Set();
+const sections = new Map();
 for (const anchor of load('').querySelectorAll('#starlight__sidebar a[href]')) {
   const { pathname } = new URL(anchor.getAttribute('href'), base);
-  if (pathname.startsWith(base.pathname))
-    slugs.add(pathname.slice(base.pathname.length).replace(/\/$/, ''));
+  if (!pathname.startsWith(base.pathname)) continue;
+  const slug = pathname.slice(base.pathname.length).replace(/\/$/u, '');
+  if (slugs.has(slug)) throw new Error('Duplicate navigation entry: ' + slug);
+  slugs.add(slug);
+  const section = anchor.closest('details')?.querySelector('summary')?.text.trim();
+  if (slug && !section) throw new Error('Missing chapter for ' + slug);
+  if (section) sections.set(slug, section);
 }
 if (!slugs.has('')) throw new Error('Missing documentation navigation');
 mkdirSync(output, { recursive: true });
@@ -66,6 +72,17 @@ for (const slug of slugs) {
   writeFileSync(join(output, (slug.replaceAll('/', '-') || 'index') + '.md'), page.text);
   chapters.push(page);
 }
-writeFileSync(join(output, 'repoctopus.md'), chapters.map((page) => page.text).join('\n---\n\n'));
+// Keep individual exports unchanged. In the single handbook, mirror the sidebar hierarchy.
+const handbook = [];
+let current;
+for (const page of chapters) {
+  const section = sections.get(page.slug);
+  if (section && section !== current) {
+    current = section;
+    handbook.push('# ' + section);
+  }
+  handbook.push(section ? page.text.replace(/^(#{1,5}) /gmu, '#$1 ') : page.text);
+}
+writeFileSync(join(output, 'repoctopus.md'), handbook.join('\n---\n\n'));
 writeFileSync(join(dist, 'workshop.html'), presentation(chapters, base));
 console.log('Exported ' + chapters.length + ' Markdown pages and a complete handbook');
