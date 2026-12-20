@@ -72,7 +72,7 @@ export function candidateTemplate(view: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Reuse commit output and prior observations across scripts. Inspect actual changes. Rework only affected tasks. Skip rev-parse and diff for handoff metadata alone.' +
+      'Commit authorized changes, including any tasks.md progress, before submitting. Keep reviewed HEADs unchanged through Archive. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Reuse commit output and prior observations across scripts. Inspect actual changes. Rework only affected tasks. Skip rev-parse and diff for handoff metadata alone.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : sessionRunner(view)

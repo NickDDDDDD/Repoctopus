@@ -126,7 +126,7 @@ export function hostStep(status: RunStatusView, details = false, specificationRe
     return {
       ...step('archive', command('archive')),
       instruction:
-        'Archive the accepted OpenSpec change locally. This command does not commit, push or merge.',
+        'Archive the accepted OpenSpec change locally now. Keep reviewed HEADs unchanged. Do not commit even tasks.md before Archive. This command does not commit, push or merge.',
     };
   const work = lifecycle.currentWork?.kind;
   const next = command('next', '--auto');

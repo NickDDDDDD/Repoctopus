@@ -60,7 +60,7 @@ repoctopus.cmd run decide --run $run --response-file "$tmp/response.json" --json
 
 获批后按 `result.changeLifecycle.tasks` 及仓库授权实施。当前建议任务见 `result.hostStep.currentTask`。范围、公共契约或架构发生实质变化时暂停并重新确认。在 Build 重新提交修订的 Shape 可请求新决定。沿用原 Run，不需要切换模式。
 
-在 Build 提交候选前，可以在 Workspace 中勾选当前 `openspec/changes/<change-id>/tasks.md` 的进度。进度可提交或暂留，任务文本和验收条件仍由规划审批核对。合理的关联修改由 Verify 对照批准内容审查，无需调整路径权限。
+在 Build 提交候选前，可以在 Workspace 中勾选当前 `openspec/changes/<change-id>/tasks.md` 的进度。需要提交进度时，在提交候选前一起提交。Verify 通过后直接归档。即便只为勾选任务再提交一次，也会改变已复核的 Workspace HEAD。返工时重新提交候选。任务文本和验收条件仍由规划审批核对。合理的关联修改由 Verify 对照批准内容审查，无需调整路径权限。
 
 审批时若标准布局的四份文档、元数据、规格预检和 Store 身份仍匹配，复用 Shape 的严格检查结果。Build 和 Verify 在本地读取已批准的四份文档。换行符和围栏代码块外的多余空行不会撤销审批。内容变化或布局无法识别时调用 OpenSpec 核对。审批和归档仍检查实际文档。审批时以当前各仓 HEAD 为实施起点。提交候选后，实施和规划仓的 HEAD 变化需要重新验收，避免将其他提交标记为已审查。仓库映射、插件、技能和验收权限变更需要重新确认。资源并发、日志上限、保留天数和遥测地址可以调整。
 

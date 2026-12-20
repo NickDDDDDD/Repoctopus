@@ -287,6 +287,14 @@ it('lists missing fields together and uses one Shape and never implies passing c
       },
     },
   });
+  expect(hostStep(view('build'))).toHaveProperty(
+    'instruction',
+    expect.stringContaining('tasks.md progress, before submitting'),
+  );
+  expect(hostStep(view('archive'), true)).toHaveProperty(
+    'instruction',
+    expect.stringContaining('Keep reviewed HEADs unchanged'),
+  );
   expect(hostStep(view('archive'), true)).toMatchObject({
     kind: 'archive',
   });
