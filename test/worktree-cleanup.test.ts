@@ -71,7 +71,15 @@ it('preflights distinct repository branches and persists checkout identities', a
   await expect(prepareWorktrees(primary, 'multi', 'plan/demo', { api: 'main' })).rejects.toThrow(
     'branch-already-exists',
   );
-  expect(await git(primary, 'branch', '--list', 'plan/demo')).toBe('');
+  await git(api, 'branch', 'release/2026/stable');
+  for (const name of ['main/BE-175', 'release', 'release/2026/stable/fix']) {
+    await expect(prepareWorktrees(primary, 'multi', 'plan/demo', { api: name })).rejects.toThrow(
+      'branch-already-exists: api',
+    );
+    expect(await git(primary, 'branch', '--list', 'plan/demo')).toBe('');
+    expect(await managedRecords()).toHaveLength(0);
+  }
+  await git(api, 'branch', 'feature/BE-1750');
   const file = path.join(parent, 'branches.json');
   await writeFile(file, JSON.stringify({ api: 'feature/BE-175' }));
   const args = parseArguments([

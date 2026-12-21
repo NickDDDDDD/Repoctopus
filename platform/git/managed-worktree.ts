@@ -78,7 +78,7 @@ export async function registered(primary: string) {
     });
 }
 
-export async function checkPrimary(primary: string, branch: string, remote: string) {
+export async function checkPrimary(primary: string, id: string, branch: string, remote: string) {
   await directoryId(primary);
   if (
     !(await lstat(path.join(primary, '.git'))).isDirectory() ||
@@ -87,8 +87,25 @@ export async function checkPrimary(primary: string, branch: string, remote: stri
     throw new Error('primary-checkout-required');
   if (await git(primary, 'status', '--porcelain'))
     throw new Error('commit-or-preserve-changes-first');
-  await git(primary, 'check-ref-format', '--branch', branch);
-  if (await git(primary, 'branch', '--list', branch)) throw new Error('branch-already-exists');
+  if ((await git(primary, 'check-ref-format', '--branch', branch)) !== branch)
+    throw new Error('Invalid worktree branch: ' + id);
+  // Local refs cannot be both a branch and a namespace. Check both directions
+  // before creating any checkout, without treating siblings as conflicts.
+  const parents = [...branch.matchAll(/\//gu)].map((match) => branch.slice(0, match.index));
+  const conflicts = await git(
+    primary,
+    'branch',
+    '--list',
+    '--format=%(refname:lstrip=2)',
+    '--',
+    ...parents,
+    branch,
+    branch + '/*',
+  );
+  if (conflicts)
+    throw new Error(
+      `branch-already-exists: ${id} requested ${branch}, conflicts with ${conflicts.split('\n')[0]}. Choose a new name with --branches-file.`,
+    );
   await remoteUrl(primary, remote);
 }
 

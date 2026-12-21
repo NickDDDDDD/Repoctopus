@@ -35,6 +35,19 @@ $changeId = Read-Host '本次 Change ID'
 repoctopus.cmd worktree prepare --change $changeId --json
 ```
 
+如果各仓分支有不同的命名要求，用下面这段替代上面的准备命令。示例里的 `api` 和 `web` 要换成 `repoctopus.yaml` 中的仓库 ID。未列出的仓库沿用 `--branch`。每个工作树从该仓当前的 HEAD 创建，准备前先确认各仓的起点。已有 `feature` 分支时，Git 无法再创建 `feature/BE-175`，可改用 `feature-BE-175`。
+
+```powershell
+$changeId = Read-Host '本次 Change ID'
+$file = New-TemporaryFile
+try {
+  @{ api = 'feature-BE-175'; web = 'feature-FE-175' } | ConvertTo-Json | Set-Content -LiteralPath $file.FullName -Encoding utf8
+  repoctopus.cmd worktree prepare --change $changeId --branch "plan/$changeId" --branches-file $file.FullName --json
+} finally {
+  Remove-Item -LiteralPath $file.FullName
+}
+```
+
 记下返回的 Workspace 路径，在对应目录确认各仓已位于本次任务的开发分支。启动前无需推送。确认没有同名任务后，执行一次以下命令。
 
 ```powershell

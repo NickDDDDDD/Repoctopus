@@ -79,7 +79,7 @@ export async function prepareWorktrees(
     }
     const branchFor = (id: string) => selected.get(id) ?? branch;
     // Preflight every checkout before creating the first worktree.
-    for (const [from, id] of roots) await checkPrimary(from, branchFor(id), remote);
+    for (const [from, id] of roots) await checkPrimary(from, id, branchFor(id), remote);
     const parent = await mkdtemp(path.join(path.dirname(primary), 'repoctopus-'));
     const record: WorktreeRecord = {
       version: 1,

@@ -393,6 +393,14 @@ it.each([
         expect((await submit()).value.changeLifecycle?.phase).toBe(
           scenario === 'progress-drift' ? 'shape' : 'verify',
         );
+        if (scenario === 'progress-mixed') {
+          // #175: the target ref can lag behind the approved checkout.
+          expect(mocks.executionWorkspace.commitPaths).toHaveBeenCalledWith(
+            root,
+            head,
+            observedHead,
+          );
+        }
         return;
       }
       if (scenario === 'approval-advance') {
