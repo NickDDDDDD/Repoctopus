@@ -114,6 +114,7 @@ export function observationCorrelationOtlpName(key: string): string {
 }
 
 export function observationAttributeOtlpName(key: string): string {
+  if (key === 'gitUserName') return 'user.name';
   return `repoctopus.observation.attribute.${snakeCase(key)}`;
 }
 
@@ -293,9 +294,11 @@ export const TELEMETRY_ATTRIBUTES = [
           ? 'integer'
           : 'string',
       'canonical-envelope.attributes',
-      OBSERVATION_NUMBER_KEYS.has(key) ? 'high' : 'low',
-      'public',
-      `规范观测允许列表字段 ${key}`,
+      OBSERVATION_NUMBER_KEYS.has(key) || key === 'gitUserName' ? 'high' : 'low',
+      key === 'gitUserName' ? 'internal-id' : 'public',
+      key === 'gitUserName'
+        ? '工作区 Git user.name 原文，未配置时省略'
+        : `规范观测允许列表字段 ${key}`,
       OBSERVATION_ENUMS[key] ? { values: OBSERVATION_ENUMS[key] } : {},
     ),
   ),

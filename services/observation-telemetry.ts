@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { PRODUCT_VERSION } from '../platform/product/version.js';
+import { capture } from '../platform/process/capture.js';
 
 import type { DeliveryEvent, DeliveryTelemetryPort } from '../domains/delivery/ports.js';
 import type { DeliveryState } from '../domains/delivery/types.js';
@@ -150,8 +151,25 @@ export class WorkflowObservationTelemetry
   extends CanonicalObservationTelemetry
   implements TelemetryPort
 {
+  private userName?: Promise<string | undefined>;
+
   async export(batch: TelemetryBatch): Promise<void> {
+    if (!batch.events.length) return this.publish([]);
+    // Resolve once per workspace CLI invocation, before the events enter the outbox.
+    this.userName ??= capture('git', ['config', '--get', 'user.name'], {
+      cwd: this.delivery.workspaceRoot,
+      timeout: 1500,
+      maxBuffer: 4096,
+    }).then(
+      ({ stdout }) => {
+        const name = stdout.trim();
+        return name && !/[\r\n]/u.test(name) ? name : undefined;
+      },
+      () => undefined,
+    );
+    const gitUserName = await this.userName;
     const context: ObservationContext = {
+      ...(gitUserName ? { gitUserName } : {}),
       workspaceId: batch.projectSnapshot.projectId,
       ...(batch.run.changeLifecycle?.identity.changeId
         ? { changeId: batch.run.changeLifecycle.identity.changeId }

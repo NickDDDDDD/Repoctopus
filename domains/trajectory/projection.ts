@@ -263,6 +263,7 @@ export interface ProjectedHealth {
 }
 
 export interface ProjectedChange {
+  gitUserName?: string;
   archiveMetrics?: ArchiveChangeMetrics;
   branchHandoff?: BranchHandoff[];
   diagnostics?: ProjectedRunDiagnostics;
@@ -1311,6 +1312,8 @@ function projectChange(
   change.taskId = value(envelope.correlation.taskId, change.taskId);
   change.attempt = value(envelope.correlation.attempt, change.attempt);
   change.hostId = value(envelope.correlation.hostId, change.hostId);
+  const gitUserName = stringAttribute(envelope.attributes, 'gitUserName');
+  if (gitUserName) change.gitUserName = gitUserName;
   change.validatorId = value(envelope.correlation.validatorId, change.validatorId);
   change.continuation = value(envelope.correlation.continuation, change.continuation);
   change.latestSequence = envelope.identity.sequence;

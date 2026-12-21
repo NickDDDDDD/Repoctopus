@@ -17,6 +17,12 @@ import { version } from '../../../lib/release';
 
 下一次工作流进入新阶段后，在 **Logs Explorer** 选择对应时间段，找到服务 `repoctopus-runtime` 下的 `change.lifecycle.transitioned` 事件。团队设置过 `OTEL_SERVICE_NAME` 时，用实际服务名。没有数据时，依次核对时间范围、接收地址、网络和认证。[排查数据接收](https://github.com/NickDDDDDD/Repoctopus/blob/main/docs/telemetry.md#确认-signoz-已收到数据)
 
+## 查看使用者
+
+工作流会把工作区里 `git config --get user.name` 返回的姓名原样写入本地事件。配置团队接收地址后，SigNoz 的日志和已启用的链路也会收到 `user.name`。不读取邮箱或系统账号，不用姓名给指标分组。接入前请让成员知道哪些人能查看团队日志。
+
+在 Logs Explorer 用 `user.name` 筛选。未完成 Run 明细显示查询时间内最近一次有记录的姓名。归档面板按归档时的 Git 姓名汇总 Token 与代码行数。旧事件和未配置姓名的归档显示为“未知”，同名会合并。这个字段不能证明谁提交了每一行代码。
+
 ## 导入工作流健康看板
 
 下载<a href={`https://github.com/NickDDDDDD/Repoctopus/blob/v${version}/deploy/signoz/workflow-health.json`}>当前版本的看板文件</a>原始 JSON。在 SigNoz 选择 **Dashboards → New dashboard → Import JSON**，导入文件并选定统计时段。

@@ -16,10 +16,11 @@ import {
 import { isDesktopProjectionSnapshot } from '../desktop/shared/renderer-contract.js';
 
 export function shouldOpenDashboard(environment: NodeJS.ProcessEnv, platform = process.platform) {
+  const mode = environment.REPOCTOPUS_DASHBOARD?.trim().toLowerCase();
+  if (mode === 'off' || environment.VITEST) return false;
+  if (mode === 'on') return true;
   if (
-    environment.REPOCTOPUS_DASHBOARD === 'off' ||
-    environment.CI ||
-    environment.VITEST ||
+    (environment.CI && !/^(false|0|no|off)$/iu.test(environment.CI.trim())) ||
     environment.SSH_CONNECTION ||
     environment.SSH_TTY
   )
@@ -29,6 +30,19 @@ export function shouldOpenDashboard(environment: NodeJS.ProcessEnv, platform = p
     platform === 'darwin' ||
     !!(environment.DISPLAY || environment.WAYLAND_DISPLAY)
   );
+}
+
+export function dashboardActivity(command: string, details: boolean, result: unknown) {
+  if (details || !['run start', 'run resume', 'run next', 'run decide'].includes(command))
+    return false;
+  const view = result as {
+    changeLifecycle?: { status?: string };
+    executionAcquired?: boolean;
+  } | null;
+  const status = view?.changeLifecycle?.status;
+  if (!status)
+    return command === 'run start' || command === 'run resume' || view?.executionAcquired === true;
+  return !['completed', 'failed', 'manually_ended', 'migration_required'].includes(status);
 }
 
 async function openBrowser(url: string) {
@@ -45,8 +59,15 @@ async function openBrowser(url: string) {
     stdio: 'ignore',
     windowsHide: true,
   });
-  await once(child, 'spawn');
-  child.unref();
+  // Launchers can spawn successfully and still fail (e.g. no URL handler).
+  try {
+    const exit: unknown[] = await once(child, 'exit', { signal: AbortSignal.timeout(750) });
+    if (exit[0] !== 0) throw new Error('Browser launcher failed');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ABORT_ERR') throw error;
+  } finally {
+    child.unref();
+  }
 }
 
 function dashboardReader(workspace: string) {
@@ -83,7 +104,8 @@ export async function serveDashboard(workspace: string, productRoot: string) {
   const token = randomBytes(32).toString('hex');
   const snapshot = dashboardReader(workspace);
   let origin = '';
-  let lastView = Date.now();
+  const startedAt = Date.now();
+  let lastView: number | undefined;
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -119,7 +141,7 @@ export async function serveDashboard(workspace: string, productRoot: string) {
     if (req.headers.authorization !== 'Bearer ' + token) return reject(403);
     res.setHeader('Content-Type', 'application/json');
     if (route === '/health') {
-      res.end(JSON.stringify({ recent: Date.now() - lastView < 15000 }));
+      res.end(JSON.stringify({ recent: lastView !== undefined && Date.now() - lastView < 15000 }));
       return;
     }
     lastView = Date.now();
@@ -135,16 +157,16 @@ export async function serveDashboard(workspace: string, productRoot: string) {
   origin = 'http://127.0.0.1:' + address.port;
   // A background worker should not survive an abandoned or closed tab indefinitely.
   const idle = setInterval(() => {
-    if (Date.now() - lastView > 120000) server.close();
+    if (Date.now() - (lastView ?? startedAt) > 120000) server.close();
   }, 15000);
   idle.unref();
   server.on('close', () => clearInterval(idle));
   return { server, connection: { port: address.port, token } };
 }
 
-type Connection = { port: number; token: string };
+type Connection = { port: number; token: string; openedAt?: number };
 function connection(value: unknown): Connection {
-  const { port, token } = value as Connection;
+  const { port, token, openedAt } = value as Connection;
   if (
     !Number.isInteger(port) ||
     port < 1 ||
@@ -153,7 +175,7 @@ function connection(value: unknown): Connection {
     !/^[a-f0-9]{64}$/u.test(token)
   )
     throw new Error('Invalid dashboard connection');
-  return { port, token };
+  return { port, token, ...(typeof openedAt === 'number' ? { openedAt } : {}) };
 }
 function originOf(info: Connection) {
   return 'http://127.0.0.1:' + info.port;
@@ -205,7 +227,9 @@ export async function launchDashboard(
           signal: AbortSignal.timeout(750),
         });
         if (!response.ok) throw new Error('Dashboard offline');
-        recent = ((await response.json()) as { recent: boolean }).recent;
+        recent =
+          ((await response.json()) as { recent: boolean }).recent ||
+          (info.openedAt !== undefined && Date.now() - info.openedAt < 5000);
       } catch {
         info = await worker(root, productRoot);
         await writeFile(file, JSON.stringify(info), { mode: 0o600 });
@@ -218,6 +242,9 @@ export async function launchDashboard(
           () => true,
           () => false,
         ));
+      if (opened)
+        await writeFile(file, JSON.stringify({ ...info, openedAt: Date.now() }), { mode: 0o600 });
+      if (open && !opened && mode === 'auto') throw new Error('Browser launcher failed');
       return { url, opened };
     },
     { timeoutMs: 6000 },
