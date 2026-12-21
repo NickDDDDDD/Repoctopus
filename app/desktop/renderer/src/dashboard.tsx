@@ -492,7 +492,9 @@ function SelectedChange({
     <div className="change-view">
       <header className="change-header">
         <div>
-          <p className="breadcrumb">{change.workspaceId}</p>
+          <p className="breadcrumb">
+            {change.workspaceId} · 使用者 {change.gitUserName ?? '未知'}
+          </p>
           <h1 id={headingId}>{change.changeId}</h1>
           <BuildStrategySummary change={change} />
         </div>
@@ -623,6 +625,7 @@ function RunCard({
             </button>
           </h2>
           <p className="run-id" title={change.runId}>
+            {change.gitUserName && <span title={change.gitUserName}>{change.gitUserName} · </span>}
             Run {change.runId.length > 24 ? `…${change.runId.slice(-12)}` : change.runId}
           </p>
         </div>

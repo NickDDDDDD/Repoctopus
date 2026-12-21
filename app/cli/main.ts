@@ -1,7 +1,12 @@
 import { batchWorkTelemetry, withTaskObservation } from '../../services/task-observation.js';
 import { localRecoveryStore } from '../../plugins/run/file-run-store-provider.js';
 import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/task-recovery.js';
-import { launchDashboard, serveDashboard, shouldOpenDashboard } from './dashboard.js';
+import {
+  dashboardActivity,
+  launchDashboard,
+  serveDashboard,
+  shouldOpenDashboard,
+} from './dashboard.js';
 import { withManagedWorkspace } from './worktree.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
@@ -2324,13 +2329,22 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       if (
         outcome.ok &&
         outcome.runId &&
-        ['run start', 'run resume'].includes(command) &&
+        dashboardActivity(command, parsed.flags.has('details'), outcome.result) &&
         shouldOpenDashboard(process.env)
       ) {
         const workspace = path.resolve(
           stringFlag(parsed, 'workspace', { fallback: process.cwd() })!,
         );
-        await launchDashboard(workspace, PRODUCT_ROOT, 'auto').catch(() => undefined);
+        try {
+          await launchDashboard(workspace, PRODUCT_ROOT, 'auto');
+        } catch {
+          outcome.diagnostics.push({
+            level: 'warning',
+            code: 'dashboard.auto-open-failed',
+            message:
+              'Run saved. Open the local dashboard with repoctopus dashboard --no-open in this workspace.',
+          });
+        }
       }
       return outcome;
     }).finally(() => clearInterval(progress));

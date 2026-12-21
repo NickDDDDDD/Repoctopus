@@ -172,6 +172,7 @@ const fact = z.strictObject({
 // Require a deliberate wire decision for newly added ProjectedChange fields.
 // Fields absent from earlier snapshots remain optional.
 const change = z.strictObject({
+  gitUserName: z.string().exactOptional(),
   archiveMetrics: z
     .strictObject({
       agentHost: z.enum([...WORKSPACE_ENTRY_HOSTS, 'unknown']),

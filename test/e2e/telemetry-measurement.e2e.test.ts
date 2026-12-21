@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -142,6 +143,11 @@ describe('telemetry measurement OTLP protocol', () => {
         events,
         trajectory: events,
       };
+      execFileSync('git', ['init', '-q'], { cwd: directory });
+      execFileSync('git', ['config', 'user.name', '张 三'], { cwd: directory });
+      execFileSync('git', ['config', 'user.email', 'not-collected@example.invalid'], {
+        cwd: directory,
+      });
       const delivery = new ObservationDelivery(context, { workspaceRoot: directory });
       const telemetry = new WorkflowObservationTelemetry(delivery, {
         REPOCTOPUS_OTLP_DIAGNOSTICS: 'full',
@@ -152,11 +158,17 @@ describe('telemetry measurement OTLP protocol', () => {
 
       expect(requests).toHaveLength(3);
       const logPayload = requests.find((request) => request.path === '/v1/logs')!.body;
+      for (const request of requests.filter((r) => r.path !== '/v1/metrics')) {
+        expect(request.body).toContain('"key":"user.name","value":{"stringValue":"张 三"}');
+        expect(request.body).not.toContain('not-collected@example.invalid');
+      }
       expect(logPayload).toContain('team-safe-skill');
       expect(logPayload).toContain('build.task-valid');
       expect(logPayload).not.toContain('PRIVATE-CORRECTION-TEXT');
 
       const metricPayload = requests.find((request) => request.path === '/v1/metrics')!.body;
+      expect(metricPayload).not.toContain('张 三');
+      expect(metricPayload).not.toContain('user.name');
       const names = metricNames(metricPayload);
       for (const name of [
         'repoctopus.observation',
@@ -197,11 +209,23 @@ describe('telemetry measurement OTLP protocol', () => {
       await defaultTelemetry.export(finished);
       expect(requests.map(({ path }) => path)).toEqual(['/v1/logs']);
       const archiveLog = requests[0]!.body;
+      expect(archiveLog).toContain('"key":"user.name","value":{"stringValue":"张 三"}');
       expect(archiveLog).toContain('repoctopus.observation.attribute.archive_agent_host');
       expect(archiveLog).toContain('trae-cn');
       expect(archiveLog).toContain('repoctopus.observation.attribute.archive_code_lines_changed');
       expect(archiveLog).toContain('repoctopus.observation.attribute.archive_tokens_total');
       expect(archiveLog).not.toContain('PRIVATE-USAGE-FILE');
+
+      // A blank local name overrides any global name. Never substitute the
+      // commit author or a name supplied by the event itself.
+      execFileSync('git', ['config', 'user.name', ''], { cwd: directory });
+      const unnamed = make(11, 'run.started', { gitUserName: 'forged-name' });
+      requests.length = 0;
+      await new WorkflowObservationTelemetry(delivery, {
+        OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${address.port}`,
+      }).export({ ...batch, events: [unnamed], trajectory: [unnamed] });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.body).not.toMatch(/user\.name|forged-name|张 三/u);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),

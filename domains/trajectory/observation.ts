@@ -60,6 +60,7 @@ export type ObservationSkillRole =
   | 'team-replacement';
 
 export interface ObservationContext {
+  gitUserName?: string;
   workspaceId?: string;
   changeId?: string;
   workflowName?: string;
@@ -144,6 +145,7 @@ const CONTINUATIONS = new Set<ContinuationKind>([
   'done',
 ]);
 export const OBSERVATION_ATTRIBUTE_KEYS = [
+  'gitUserName',
   'result',
   'checkEpoch',
   'stateVersion',
@@ -426,6 +428,7 @@ function correlation(event: TrajectoryEvent, context: ObservationContext): Obser
 
 function attributes(event: TrajectoryEvent, context: ObservationContext) {
   const result: Record<string, ObservationScalar> = {};
+  if (context.gitUserName) result.gitUserName = context.gitUserName;
   const workflowName = scalar(context.workflowName);
   const workflowVersion = scalar(context.workflowVersion);
   if (workflowName !== undefined) result.workflowName = workflowName;
@@ -434,6 +437,7 @@ function attributes(event: TrajectoryEvent, context: ObservationContext) {
   if (DIGEST.test(event.compositionDigest)) result.compositionDigest = event.compositionDigest;
   for (const key of OBSERVATION_ATTRIBUTE_KEYS) {
     if (
+      key === 'gitUserName' ||
       key === 'reason' ||
       key.startsWith('health') ||
       key.startsWith('rollback') ||

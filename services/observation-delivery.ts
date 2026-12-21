@@ -60,6 +60,10 @@ export class ObservationDelivery extends Service {
     return this.config.workspaceOtlpEndpoint;
   }
 
+  get workspaceRoot(): string {
+    return this.config.workspaceRoot ?? process.cwd();
+  }
+
   async append(
     envelopes: readonly ObservationEnvelope[],
     modes?: Readonly<Record<string, ObservationDestinationMode>>,
@@ -315,7 +319,7 @@ export class ObservationDelivery extends Service {
 
   private store(): Promise<ObservationPipeline> {
     this.pipeline ??= ObservationPipeline.open(
-      path.join(this.config.workspaceRoot ?? process.cwd(), '.repoctopus', 'telemetry'),
+      path.join(this.workspaceRoot, '.repoctopus', 'telemetry'),
     );
     return this.pipeline;
   }

@@ -329,7 +329,7 @@ it('keeps Shape revisions and tasks rework visible in the historical rollback su
 
 // Execute the shipped aggregation in memory. Substitute the SigNoz storage adapter only.
 function query(
-  panel: 'archive-totals' | 'archive-by-host' | 'recovery-outcomes',
+  panel: 'archive-totals' | 'archive-by-host' | 'archive-by-user' | 'recovery-outcomes',
   records: readonly ObservationEnvelope[],
 ) {
   const sql = dashboard.spec.panels[panel].spec.queries[0]!.spec.plugin.spec.query;
@@ -447,6 +447,16 @@ it('deduplicates deliveries, computes per-host coverage over all archives and ke
       code_lines_changed: 10,
     },
   ]);
+  const named = tasks.map((event) => ({
+    ...event,
+    attributes: { ...event.attributes, gitUserName: '张 三' },
+  }));
+  expect(query('archive-by-user', [...named, ...named, ...legacy])).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ user_name: '张 三', archived_runs: 1, tokens_total: 47 }),
+      expect.objectContaining({ user_name: '未知', archived_runs: 1 }),
+    ]),
+  );
   expect(query('archive-by-host', records)).toMatchObject([
     {
       host: 'codex',

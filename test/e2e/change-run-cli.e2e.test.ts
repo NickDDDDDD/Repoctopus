@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import { FileRuntimeStore } from '../../platform/runtime/file-runtime-store.js';
+import { ObservationPipeline } from '../../services/observation-pipeline.js';
 import {
   createGitRepository,
   createOpenSpecStoreEnvironment,
@@ -120,6 +121,14 @@ describe('Change Run CLI', () => {
     const [first, second] = await Promise.all([start(), start()]);
 
     expect(first.runId).toBe(second.runId);
+    const history = await ObservationPipeline.history(
+      path.join(workspace, '.repoctopus', 'telemetry'),
+    );
+    expect(
+      history.find(
+        (event) => event.identity.runId === first.runId && event.eventType === 'run.started',
+      )?.attributes.gitUserName,
+    ).toBe('Repoctopus Test');
     expect(first.result?.changeLifecycle).toMatchObject({
       protocol: 'tasks-v1',
       phase: 'shape',
