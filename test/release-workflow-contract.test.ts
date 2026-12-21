@@ -99,7 +99,9 @@ describe('GitHub release workflow contract', () => {
       'eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default',
     );
     expect(commands(acceptance)).toContain('test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE');
-    expect(commands(acceptance)).toContain('default-1');
+    expect(commands(acceptance)).toMatch(
+      /try \{\s+npm\.cmd run eval -- run[^}]+\} finally \{[^}]+default-1\/receipt\.json[^}]+Copy-Item/u,
+    );
     expect(commands(acceptance)).not.toContain('UPGRADE_CASE');
     expect(
       acceptance.steps.some(

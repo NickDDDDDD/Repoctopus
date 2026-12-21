@@ -157,9 +157,17 @@ jobs:
             npm.cmd run test:package-e2e
             npm.cmd run test:release-npx -- $env:REPOCTOPUS_PACKAGE_CANDIDATE
           } else {
-            npm.cmd run eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default --out (Join-Path $directory '..' 'tasks-proof')
+            $sample = Join-Path $env:RUNNER_TEMP 'tasks-proof'
             New-Item -ItemType Directory -Force (Split-Path $env:REPOCTOPUS_WORKFLOW_E2E_EVIDENCE) | Out-Null
-            Copy-Item -LiteralPath (Join-Path $directory '..' 'tasks-proof' 'default-1' 'receipt.json') -Destination $env:REPOCTOPUS_WORKFLOW_E2E_EVIDENCE
+            try {
+              npm.cmd run eval -- run --package $env:REPOCTOPUS_PACKAGE_CANDIDATE --cases default --out $sample
+            } finally {
+              # Preserve the bounded fixture receipt even when npm exits nonzero.
+              $receipt = Join-Path $sample 'default-1/receipt.json'
+              if (Test-Path -LiteralPath $receipt -PathType Leaf) {
+                Copy-Item -LiteralPath $receipt -Destination $env:REPOCTOPUS_WORKFLOW_E2E_EVIDENCE
+              }
+            }
           }
           Assert-CliDigest
       - name: Preserve tasks-v1 results
