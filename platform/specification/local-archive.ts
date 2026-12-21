@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, lstat, mkdtemp, readFile, readdir, rm, rmdir } from 'node:fs/promises';
+import { cp, lstat, mkdtemp, readFile, readdir, realpath, rm, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -71,7 +71,9 @@ export async function applyLocalArchive(input: {
   let pending: Pending;
   if (stored === null) {
     await input.checkWorkspace([]);
-    const stage = await mkdtemp(path.join(tmpdir(), 'rp-local-spec-'));
+    // OpenSpec resolves its cwd. Use the same root for containment checks on
+    // Windows short paths and symlinked temporary directories.
+    const stage = await mkdtemp(path.join(await realpath(tmpdir()), 'rp-local-spec-'));
     try {
       const before = await scan(workspace, changeId, capabilities);
       await cp(path.join(workspace, 'openspec'), path.join(stage, 'openspec'), {
@@ -100,7 +102,7 @@ export async function applyLocalArchive(input: {
       }
       pending = { key, archiveId: result.archiveId, updates };
     } finally {
-      await rm(stage, { recursive: true, force: true });
+      await rm(stage, { recursive: true, force: true, maxRetries: 5 });
     }
   } else pending = JSON.parse(stored) as Pending;
   const { archiveId, updates } = pending;

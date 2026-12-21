@@ -1,4 +1,13 @@
-import { mkdir, readFile, writeFile, rename, rm, access } from 'node:fs/promises';
+import {
+  mkdir,
+  readFile,
+  writeFile,
+  rename,
+  rm,
+  access,
+  realpath,
+  symlink,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { applyLocalArchive } from '../platform/specification/local-archive.js';
@@ -79,6 +88,26 @@ it('leaves the original tree untouched on a failed strict validation or out-of-s
     expect(await readFile(path.join(root, spec), 'utf8')).toBe('old');
     expect((await applyLocalArchive(input)).archiveId).toBe(archiveId);
   } finally {
+    await removeTemporaryDirectory(root);
+  }
+});
+
+it('uses the canonical staging root when the system temp path is an alias', async () => {
+  const root = await temporaryDirectory('rp-archive-alias-');
+  const temp = path.join(root, 'temp');
+  const alias = path.join(root, 'alias');
+  try {
+    const input = await fixture(root);
+    await mkdir(temp);
+    await symlink(temp, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    for (const name of ['TMPDIR', 'TMP', 'TEMP']) vi.stubEnv(name, alias);
+    const result = await applyLocalArchive(input);
+    expect(result.archiveId).toBe(archiveId);
+    const [stage] = input.stage.mock.calls[0]!;
+    expect(path.dirname(stage)).toBe(await realpath(temp));
+    await expect(access(stage)).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally {
+    vi.unstubAllEnvs();
     await removeTemporaryDirectory(root);
   }
 });
