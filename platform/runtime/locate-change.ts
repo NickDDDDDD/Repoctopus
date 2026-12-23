@@ -1,6 +1,6 @@
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { changeRunId } from '../../domains/change-lifecycle/host-workflow.js';
+import { changeAttempt, changeRunId } from '../../domains/change-lifecycle/host-workflow.js';
 import type { RunState } from '../../domains/engine/types.js';
 import { runPaths } from './paths.js';
 
@@ -10,6 +10,22 @@ async function statIfPresent(file: string) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
+  }
+}
+
+// The ordinary start pays only one existence check. Attempts are sequential and immutable.
+export async function latestChangeAttempt(workspace: string, base: string) {
+  let runId = base;
+  let attempt = 1;
+  for (;;) {
+    const next = base + '-r' + (attempt + 1);
+    const paths = runPaths(workspace, next);
+    const dir = await statIfPresent(paths.root);
+    if (!dir) return { runId, next };
+    if (!dir.isDirectory() || !(await statIfPresent(paths.run))?.isFile())
+      throw new Error('Incomplete restart: ' + next);
+    runId = next;
+    attempt++;
   }
 }
 
@@ -27,8 +43,11 @@ export async function locateChange(workspace: string, workspaceId: string, chang
   const entries = (await statIfPresent(root)) ? await readdir(root, { withFileTypes: true }) : [];
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const runId = entry.name;
-    if (!runId.startsWith('change-') || (selected && runId !== selected)) continue;
-    if (!entry.isDirectory() || !/^change-[a-zA-Z0-9_-]{1,80}-[0-9a-f]{16}$/.test(runId)) {
+    if (!runId.startsWith('change-') || (selected && !changeAttempt(selected, runId))) continue;
+    if (
+      !entry.isDirectory() ||
+      !/^change-[a-zA-Z0-9_-]{1,80}-[0-9a-f]{16}(?:-r[0-9]+)?$/.test(runId)
+    ) {
       ambiguous = true;
       continue;
     }
@@ -53,7 +72,7 @@ export async function locateChange(workspace: string, workspaceId: string, chang
       state.runId !== runId ||
       identity.runId !== runId ||
       identity.workspaceId !== workspaceId ||
-      changeRunId(identity) !== runId ||
+      !changeAttempt(changeRunId(identity), runId) ||
       (selected && identity.changeId !== changeId)
     ) {
       ambiguous = true;
@@ -77,6 +96,10 @@ export async function locateChange(workspace: string, workspaceId: string, chang
       done,
       decision,
     });
+  }
+  if (selected && candidates.length > 1) {
+    candidates.sort((a, b) => changeAttempt(selected, b.runId) - changeAttempt(selected, a.runId));
+    if (candidates.slice(1).every((c) => c.done)) candidates.splice(1);
   }
   const single = candidates.length === 1 && !ambiguous ? candidates[0] : undefined;
   const kind = !single

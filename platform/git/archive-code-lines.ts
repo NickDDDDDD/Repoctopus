@@ -39,7 +39,7 @@ export function parseArchiveNumstat(output: string): ArchiveCodeLines {
 export async function measureArchiveCodeLines(
   project: ProjectSnapshot,
   deliveries: readonly Pick<BusinessDeliveryFactsV3, 'repositoryId' | 'head' | 'remoteTargetOid'>[],
-  comparison: 'merge-base' | 'endpoints' = 'merge-base',
+  comparison: 'merge-base' | 'endpoints' | 'workspace' = 'merge-base',
 ): Promise<ArchiveCodeLines | null> {
   const seen = new Set<string>();
   let added = 0;
@@ -50,7 +50,7 @@ export async function measureArchiveCodeLines(
         const repository = project.repositories.find(({ id }) => id === repositoryId);
         if (!repository || !COMMIT.test(head) || !COMMIT.test(remoteTargetOid)) return null;
         const base =
-          comparison === 'endpoints'
+          comparison !== 'merge-base'
             ? remoteTargetOid
             : (
                 await executeArchiveGit(repository.path, ['merge-base', remoteTargetOid, head])
@@ -59,6 +59,23 @@ export async function measureArchiveCodeLines(
         const range = `${repositoryId}\0${base}\0${head}`;
         if (seen.has(range)) return { added: 0, deleted: 0 };
         seen.add(range);
+        const workspace = comparison === 'workspace' && repository.worktree.dirty;
+        // Git diff omits untracked files. Do not claim zero or publish a partial count
+        // when new source cannot be attributed without reading private drafts.
+        if (workspace && repository.worktree.untracked) {
+          const { stdout } = await executeArchiveGit(repository.path, [
+            'ls-files',
+            '--others',
+            '--exclude-standard',
+            '-z',
+          ]);
+          if (stdout.split('\0').some(isCode)) return null;
+        }
+        if (
+          base === head &&
+          (!workspace || !(repository.worktree.staged || repository.worktree.unstaged))
+        )
+          return { added: 0, deleted: 0 };
         const diff = await executeArchiveGit(repository.path, [
           'diff',
           '--numstat',
@@ -67,7 +84,7 @@ export async function measureArchiveCodeLines(
           '--no-ext-diff',
           '--no-textconv',
           base,
-          head,
+          ...(workspace ? [] : [head]),
           '--',
         ]);
         return parseArchiveNumstat(diff.stdout);

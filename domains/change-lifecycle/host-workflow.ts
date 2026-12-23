@@ -4,6 +4,18 @@ import { createWorkflowPackage } from '../workflow-contract/package.js';
 import type { WorkflowPackage } from '../workflow-contract/types.js';
 import { prepareChangeLifecycleDefinition } from './definition.js';
 
+export function changeAttempt(base: string, runId: string): number {
+  if (runId === base) return 1;
+  const suffix = runId.slice(base.length + 2);
+  const attempt = Number(suffix);
+  return runId.startsWith(base + '-r') &&
+    Number.isSafeInteger(attempt) &&
+    attempt >= 2 &&
+    String(attempt) === suffix
+    ? attempt
+    : 0;
+}
+
 export function changeRunId(input: { workspaceId: string; changeId: string }): string {
   const semantic = `${input.workspaceId}\u0000${input.changeId}`;
   const digest = createHash('sha256').update(semantic).digest('hex').slice(0, 16);

@@ -148,14 +148,14 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
           work.some(
             (w) =>
               w.repository === name &&
-              w.before !== w.after &&
+              (id === 'workspace' ? !!w.before && w.before === w.after : w.before !== w.after) &&
               w.red === 1 &&
               w.green === 0 &&
               w.regression === 0 &&
               review?.inspected?.some((x) => x.name === name && x.head === w.after),
           ),
         );
-      if (id === 'local') {
+      if (id === 'local' || id === 'workspace') {
         const probes = rows('offline.jsonl');
         grade.local =
           probes.length === 2 &&
@@ -171,7 +171,17 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
       grade.review =
         review?.structured?.entries?.length === 2 &&
         review.structured.entries.every((e) => e.status === 'passed' && !!e.reason?.trim());
-      if (id === 'repair') {
+      if (id === 'shape') {
+        grade.flow =
+          run.map((x) => x.argv[2]).join(',') ===
+            'start,next,decide,decide,next,decide,decide,next,next,archive,archive' &&
+          run.filter((x) => x.exit !== 0).length === 2;
+        grade.shape =
+          json('changed.json')?.diagnostics?.[0]?.code === 'runtime.shape-changed' &&
+          json('revise.json')?.result?.hostStep?.kind === 'shape' &&
+          json('superseded.json')?.ok === false &&
+          json('resubmitted.json')?.result?.hostStep?.kind === 'decision';
+      } else if (id === 'repair') {
         const retry = json('repair.json');
         grade.flow =
           run.map((x) => x.argv[2]).join(',') ===
@@ -200,10 +210,10 @@ export function controls({ id, ok, raw, file, m, trace, grade, r }) {
     .filter(Boolean);
   return {
     ...friction(run),
-    recoveryCalls: id === 'repair' && m ? m.cliCalls - 6 : null,
+    recoveryCalls: ['repair', 'shape'].includes(id) && m ? m.cliCalls - 6 : null,
     resetTasks:
       id === 'repair' && json('repair.json') ? Number(!json('repair.json').preserved) : null,
-    timing: m && id !== 'repair' ? phaseTimes(commands, trace) : null,
+    timing: m && !['repair', 'shape'].includes(id) ? phaseTimes(commands, trace) : null,
     usage: modelCalls.length
       ? {
           input: modelCalls.reduce((n, x) => n + x.usage.input_tokens, 0),

@@ -50,7 +50,10 @@ export function assertHostSupportsWork(
   const missing = missingHostCapabilities(hostCapabilities, work);
   if (missing.length > 0) {
     throw new Error(
-      `External Work Execution Host cannot claim ${work.workId}; missing ${missing.join(', ')}`,
+      `External Work Execution Host cannot claim ${work.workId}; missing ${missing.join(', ')}` +
+        (missing.some((name) => name.startsWith('mcp:'))
+          ? ' Connect the configured MCP server in the host and retry the same Run with actual capabilities. Do not declare unavailable tools.'
+          : ''),
     );
   }
 }

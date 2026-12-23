@@ -274,7 +274,7 @@ switch (command) {
     compareReports(baseline, candidate, out, previous);
     for (const r of [baseline, previous, candidate].filter(Boolean))
       for (const sample of r.samples)
-        if (sample.passed && sample.id !== 'repair')
+        if (sample.passed && !['repair', 'shape'].includes(sample.id))
           assert(sample.metrics.timing, 'Incomplete phase timing for ' + sample.leaf);
     break;
   }

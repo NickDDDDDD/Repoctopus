@@ -1060,7 +1060,9 @@ export class WorkflowRunCoordinator {
       state.changeLifecycle &&
       (state.changeLifecycle.protocol !== 'tasks-v1' || state.changeLifecycle.legacyHandoff)
     )
-      throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0 to finish it.');
+      throw new Error(
+        'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+      );
     const compatibility = compareRunCompositions(state, this.composition);
     const contributorCompatibility =
       state.lifecycleContributorSnapshot && this.lifecycleContributors

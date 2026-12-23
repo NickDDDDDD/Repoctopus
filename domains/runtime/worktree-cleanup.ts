@@ -1,6 +1,6 @@
 import type { RunState } from '../engine/types.js';
 import { assertPublicationReceipt } from '../delivery/publication-receipt.js';
-import { changeRunId } from '../change-lifecycle/host-workflow.js';
+import { changeAttempt, changeRunId } from '../change-lifecycle/host-workflow.js';
 
 export interface ManagedCheckout {
   id: string;
@@ -26,6 +26,10 @@ export interface WorktreeRecord {
   remote: string;
   checkouts: ManagedCheckout[];
   snapshot?: string;
+}
+
+export function ownsWorktreeRun(record: WorktreeRecord, runId: string) {
+  return record.runId === changeRunId(record) && changeAttempt(record.runId, runId) > 0;
 }
 
 export function delivered(record: WorktreeRecord, state: RunState) {

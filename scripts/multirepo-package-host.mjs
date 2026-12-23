@@ -10,7 +10,8 @@ const [manifestPath, mode] = process.argv.slice(2);
 const fixture = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const { root, evidence, gitPort, packageRoot, hostReview } = fixture;
 const archiveProbe = process.env.REPOCTOPUS_WORKFLOW_E2E_ARCHIVE;
-const localOnly = archiveProbe === 'local';
+const workspaceReview = archiveProbe === 'workspace';
+const localOnly = archiveProbe === 'local' || workspaceReview;
 const deferPush = archiveProbe === 'unpublished';
 const unrelated = archiveProbe === 'offline' || localOnly;
 const yaml = createRequire(path.join(packageRoot, 'package.json'))('yaml');
@@ -353,7 +354,10 @@ function implementMarker(name) {
   fs.writeFileSync(absolute, (subject ? subject.proposed(name) : markers[name]) + '\n');
   const green = check(name, 0);
   const regression = check(name, 0);
-  const after = commit(name, 'docs: add isolated acceptance marker', [markerPath]);
+  if (workspaceReview && name === business[0]) git(name, 'add', '--', markerPath);
+  const after = workspaceReview
+    ? git(name, 'rev-parse', 'HEAD')
+    : commit(name, 'docs: add isolated acceptance marker', [markerPath]);
   return { red, green, regression, after, absolute };
 }
 
@@ -361,10 +365,15 @@ function inspectMarkers(records) {
   return business.map((name) => {
     const entry = records.findLast((record) => record.repository === name);
     assert.equal(git(name, 'rev-parse', 'HEAD'), entry.after);
-    assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
-    assert.equal(git(name, 'diff', '--check', entry.before, entry.after), '');
-    const pending = git(name, 'status', '--porcelain');
-    assert(pending === '' || (unrelated && pending === '?? local-notes.txt'));
+    const pending = git(name, 'status', '--porcelain', '--untracked-files=all');
+    if (workspaceReview) {
+      assert.equal(entry.before, entry.after);
+      assert(pending.includes((name === business[0] ? 'A  ' : '?? ') + markerPath));
+    } else {
+      assert.equal(git(name, 'diff', '--name-only', entry.before, entry.after), markerPath);
+      assert.equal(git(name, 'diff', '--check', entry.before, entry.after), '');
+      assert(pending === '' || (unrelated && pending === '?? local-notes.txt'));
+    }
     const content = fs.readFileSync(path.join(repository(name), markerPath), 'utf8');
     assert(content.startsWith(markers[name] + '\n'));
     assert.equal(content, markers[name] + '\n');
@@ -463,7 +472,8 @@ function startTasks() {
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, text);
   }
-  commit(workspaceId, 'docs: define isolated workflow acceptance', ['openspec']);
+  if (!workspaceReview)
+    commit(workspaceId, 'docs: define isolated workflow acceptance', ['openspec']);
   usesRoles = 'repositories' in hostStep.resultTemplate;
   const shape = {
     ...hostStep.resultTemplate,
@@ -482,10 +492,49 @@ function startTasks() {
     write(hostReview ? 'shape' : '范围 确认', shape),
   ).result;
   assert.equal(proposed.hostStep.kind, 'decision');
-  const { decision } = proposed;
+  let { decision } = proposed;
+  if (archiveProbe === 'shape') {
+    assert(usesRoles && !('writeScopes' in hostStep.resultTemplate));
+    fs.appendFileSync(
+      path.join(directory, 'design.md'),
+      '\nPreserve the existing API for all clients.\n',
+    );
+    commit(workspaceId, 'docs: revise before reply', ['openspec']);
+    const original = decision;
+    const respond = (name, choice, ok) =>
+      cli(
+        name,
+        [
+          'run',
+          'decide',
+          '--run',
+          state.runId,
+          '--response-file',
+          write(name + '-reply', {
+            ...original.responseTemplate,
+            decision: choice,
+            interaction: {
+              channel: 'conversation',
+              authorization: 'delegated',
+              reference: 'Fixture requested changes',
+            },
+          }),
+        ],
+        ok,
+      );
+    const refused = respond('changed', 'approve', false);
+    assert.equal(refused.diagnostics[0].code, 'runtime.shape-changed');
+    assert.equal(respond('revise', 'revise', true).result.hostStep.kind, 'shape');
+    const retry = refused.result.hostStep.argv.slice(1).filter((x) => x !== '--json');
+    if (retry.includes('--workspace')) retry.splice(retry.indexOf('--workspace'), 2);
+    retry[retry.indexOf('--shape-file') + 1] = file('shape');
+    decision = cli('resubmitted', retry).result.decision;
+    assert.notEqual(decision.responseTemplate.proposalHash, original.responseTemplate.proposalHash);
+    respond('superseded', 'approve', false);
+  }
   assert(!proposed.hostStep.inputSchema);
   assert(!decision.materials);
-  assert.match(proposed.hostStep.instruction, /wait for the real reply/);
+  assert.match(proposed.hostStep.instruction, /wait for (?:the|a) real reply/i);
   assert.equal(decision.decisionKind, 'specification-shape');
   if (hostReview && !subject)
     assert.match(decision.presentation.messageMarkdown, /Restore the exact marker/);
@@ -649,13 +698,12 @@ function verifyTasks(view) {
         run(process.execPath, ['-e', plannedCheck(name, true)], repository(name));
     }
     const inspected = inspectMarkers(records('package-executions.jsonl'));
-    // Test the handoff contract independently of how the CLI explains it.
+    // The same Eval host also runs older packages with a commit-bound handoff.
     for (const { name, head } of inspected) {
-      assert.equal(
-        candidate.commits.find((commit) => commit.repositoryId === name)?.head,
-        head,
-        'Verify must receive the committed HEAD for ' + name,
-      );
+      if (candidate.commits)
+        assert.equal(candidate.commits.find((c) => c.repositoryId === name)?.head, head);
+      else
+        assert(reviewScope.repositories.some((r) => r.repositoryId === name && r.base && r.branch));
     }
     if (subject)
       subject.review(
@@ -761,6 +809,11 @@ function archiveLocally(argv) {
     for (const name of business)
       assert.equal(git(name, 'ls-remote', '--heads', 'origin', 'refs/heads/' + branch), '');
 
+  if (workspaceReview && !hostReview) {
+    const dir = path.join(env.USERPROFILE, '.repoctopus');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'preferences.json'), JSON.stringify({ git: 'push' }));
+  }
   const view = pull(
     'archive',
     '--agent-host',
@@ -820,7 +873,19 @@ function archiveLocally(argv) {
   }
   if (unrelated)
     assert.equal(git(workspaceId, 'diff', '--cached', '--name-only'), 'local-notes.txt');
-  assert.deepEqual(pull('archive').result.hostStep, view.hostStep);
+  const replay = pull('archive').result.hostStep;
+  if ('replay' in view.hostStep.gitDelivery) {
+    assert.equal(view.hostStep.gitDelivery.replay, false);
+    assert.equal(replay.gitDelivery.replay, true);
+    assert.equal(replay.gitDelivery.default, 'manual');
+    assert.deepEqual(replay.archive, view.hostStep.archive);
+    if (workspaceReview) {
+      const mode = hostReview ? 'manual' : 'push';
+      assert.equal(view.hostStep.gitDelivery.default, mode);
+      assert(view.hostStep.gitDelivery.repositories.every((repo) => repo.action === mode));
+      inspectMarkers(records('package-executions.jsonl'));
+    }
+  } else assert.deepEqual(replay, view.hostStep);
   return view;
 }
 
@@ -850,9 +915,13 @@ function finishComparison() {
   write('transitions', transitions);
   write('terminal', { runId: state.runId, status: terminal.state.status });
   const measurement = measureWorkflow(records('commands.jsonl'));
-  assert.equal(measurement.cliCalls, archiveProbe === 'repair' ? 11 : 6);
+  assert.equal(
+    measurement.cliCalls,
+    archiveProbe === 'repair' ? 11 : archiveProbe === 'shape' ? 10 : 6,
+  );
   assert.equal(measurement.throughLocalArchive, true);
-  if (measurement) assert.equal(measurement.failedCliCalls, archiveProbe === 'repair' ? 2 : 0);
+  if (measurement)
+    assert.equal(measurement.failedCliCalls, ['repair', 'shape'].includes(archiveProbe) ? 2 : 0);
   const archiveHostClaims = trajectory.filter(
     (event) => event.type === 'work.claimed' && event.data.workId?.startsWith('archive:'),
   ).length;

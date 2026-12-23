@@ -11,6 +11,11 @@ const root = path.resolve(import.meta.dirname, '..');
 
 it('defaults to automatic browser activation only for graphical user sessions', () => {
   expect(shouldOpenDashboard({}, 'win32')).toBe(true);
+  expect(shouldOpenDashboard({}, 'win32', 'off')).toBe(false);
+  expect(shouldOpenDashboard({ CI: 'true' }, 'win32', 'on')).toBe(true);
+  expect(shouldOpenDashboard({ REPOCTOPUS_DASHBOARD: 'off' }, 'win32', 'on')).toBe(false);
+  expect(shouldOpenDashboard({ REPOCTOPUS_DASHBOARD: 'on' }, 'win32', 'off')).toBe(true);
+  expect(shouldOpenDashboard({ VITEST: 'true' }, 'win32', 'on')).toBe(false);
   expect(shouldOpenDashboard({ CI: 'false' }, 'win32')).toBe(true);
   expect(shouldOpenDashboard({ CI: '0' }, 'win32')).toBe(true);
   expect(shouldOpenDashboard({ CI: 'true', REPOCTOPUS_DASHBOARD: 'on' }, 'win32')).toBe(true);

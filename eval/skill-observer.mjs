@@ -15,7 +15,18 @@ export function observeResponse(response, submission, code) {
   const action = (s) => (/^sha256:[a-f0-9]{64}$/.test(s) ? s : null);
   const phase =
     result?.context?.kind === 'evidence.verify' ? 'verify' : result?.changeLifecycle?.phase;
+  const team = result?.hostStep?.teamContext;
   const record = {
+    ...(result?.hostStep?.kind === 'decision' ? { decisionRequested: true } : {}),
+    ...(team
+      ? {
+          team: {
+            skills: team.skills ?? [],
+            mcp: (team.mcp ?? []).map((m) => m.server),
+            step: result.hostStep.kind,
+          },
+        }
+      : {}),
     command: /^run [a-z-]+$/.test(response?.command) ? response.command : null,
     ok: code === 0 && response?.ok === true,
     runId: /^change-[\w-]{1,180}$/.test(response?.runId) ? response.runId : null,

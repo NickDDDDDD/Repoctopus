@@ -12,7 +12,7 @@ import { verificationInputFixture } from './helpers/evidence-inputs.js';
 import { createHostReviewInput } from '../domains/change-lifecycle/verification-input.js';
 import { createVerifyWork } from '../domains/change-lifecycle/verify-work.js';
 import {
-  assertCandidateHeads,
+  assertReviewWorkspace,
   completedTasks,
   assertTaskProjection,
 } from '../domains/change-lifecycle/task-flow.js';
@@ -116,7 +116,7 @@ it('persists Shape, approves the original Tasks once and accepts no legacy build
     }),
   ).toMatchObject({ phase: 'shape', status: 'running' });
 });
-it('allows a read-only peer to advance but binds the actual candidate and rejects undeclared submissions', () => {
+it('allows peer and implementation HEAD changes in the same approved checkouts', () => {
   const scope = createShapeScope(
     {
       intent,
@@ -133,31 +133,13 @@ it('allows a read-only peer to advance but binds the actual candidate and reject
       repo.repositoryId === 'lib' ? { ...repo, head: 'd'.repeat(40) } : repo,
     ),
   };
-  const candidate = {
-    commits: [{ repositoryId: 'app', head: 'a'.repeat(40) }],
-    checks: [],
-    taskIds: ['1.1'],
-  };
-  expect(() => assertCandidateHeads(scope, candidate, moved, 'app')).not.toThrow();
+  expect(() => assertReviewWorkspace(scope, moved)).not.toThrow();
   expect(() =>
-    assertCandidateHeads(
-      scope,
-      {
-        ...candidate,
-        commits: [...candidate.commits, { repositoryId: 'lib', head: 'd'.repeat(40) }],
-      },
-      moved,
-      'app',
-    ),
-  ).toThrow();
-  expect(() =>
-    assertCandidateHeads(
-      scope,
-      { ...candidate, commits: [{ repositoryId: 'app', head: 'c'.repeat(40) }] },
-      moved,
-      'app',
-    ),
-  ).toThrow();
+    assertReviewWorkspace(scope, {
+      ...moved,
+      repositories: moved.repositories.map((repo) => ({ ...repo, head: 'c'.repeat(40) })),
+    }),
+  ).not.toThrow();
 });
 
 it('resolves roles once, rejecting ambiguous grants and protected branches', () => {
@@ -262,15 +244,9 @@ it.each(['full', 'hotfix'])(
           },
         ],
         taskIds: ['1.1'],
-        commits: binding.repositories
-          .slice(0, 1)
-          .map(({ repositoryId, head }) => ({ repositoryId, head })),
       };
-      assertCandidateHeads(scope, candidate, binding);
-      expect(() => assertCandidateHeads(scope, { ...candidate, commits: [] }, binding)).toThrow();
-      expect(() =>
-        assertCandidateHeads(scope, candidate, { ...binding, localDigest: digest }),
-      ).toThrow();
+      assertReviewWorkspace(scope, binding);
+      expect(() => assertReviewWorkspace(scope, { ...binding, localDigest: digest })).toThrow();
       expect(() => completedTasks(tasks, { ...candidate, taskIds: [] })).toThrow();
       async function submit() {
         const build = (await runtime().status(runId)).changeLifecycle!;

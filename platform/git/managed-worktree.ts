@@ -109,14 +109,63 @@ export async function checkPrimary(primary: string, id: string, branch: string, 
   await remoteUrl(primary, remote);
 }
 
+// Resolve once during preparation. Git receives an immutable start point even if
+// another process moves the ref between preflight and worktree creation.
+export async function resolveWorktreeBase(
+  primary: string,
+  id: string,
+  remote: string,
+  base: string,
+  fetch: boolean,
+) {
+  if (!base || base.startsWith('-') || base.includes('\0') || base.startsWith('refs/'))
+    throw new Error('Invalid base for ' + id);
+  const commit = async (ref: string) => {
+    const oid = await git(primary, 'rev-parse', '--verify', '--end-of-options', ref + '^{commit}');
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(oid)) throw new Error('Invalid commit for ' + id);
+    return { ref, oid };
+  };
+  if (base === 'HEAD') return commit('HEAD');
+  const local = 'refs/heads/' + base;
+  const tracked = 'refs/remotes/' + remote + '/' + base;
+  try {
+    await git(primary, 'check-ref-format', local);
+    await git(primary, 'check-ref-format', tracked);
+    if (fetch) {
+      await git(
+        primary,
+        'fetch',
+        '--no-tags',
+        '--no-recurse-submodules',
+        '--',
+        remote,
+        '+' + local + ':' + tracked,
+      );
+      return await commit(tracked);
+    }
+    return await commit(tracked).catch(() => commit(local));
+  } catch (error) {
+    throw new Error(
+      'Cannot resolve worktree base ' +
+        base +
+        ' for ' +
+        id +
+        (fetch ? ' on ' + remote : '. Check the branch or use --fetch') +
+        '. No fallback to HEAD.',
+      { cause: error },
+    );
+  }
+}
+
 export async function createCheckout(
   primary: string,
   root: string,
   id: string,
   branch: string,
   remote: string,
+  start: string,
 ): Promise<ManagedCheckout> {
-  await git(primary, 'worktree', 'add', '-b', branch, root, 'HEAD');
+  await git(primary, 'worktree', 'add', '-b', branch, root, start);
   const registration = path.basename(await git(root, 'rev-parse', '--absolute-git-dir'));
   return {
     primary,

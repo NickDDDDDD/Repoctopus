@@ -458,5 +458,7 @@ export class FileRuntimeStore {
 function assertWritableRun(state: RunState) {
   const lifecycle = state.changeLifecycle;
   if (lifecycle && (lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff))
-    throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0 to finish it.');
+    throw new Error(
+      'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+    );
 }

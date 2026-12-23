@@ -6,6 +6,9 @@ import os from 'node:os';
 import { root, read } from './metrics.mjs';
 // One exact assertion per historical symptom. Additional package scenarios in cases.json.
 const registry = {
+  179: ['cli-task-flow', 'reports the approval baseline after an incidental advance'],
+  180: ['run-guidance', 'recovers the recorded version without changing a historical Run'],
+  181: ['run-guidance', 'redirects retired commands even when legacy flags are supplied'],
   146: [
     'local-archive',
     'recovers a partially projected archive without rerunning OpenSpec or overwriting conflicting edits',

@@ -78,12 +78,35 @@ describe('public skill preview', () => {
       lifecycle: {
         ...config.lifecycle,
         global: { skills: ['team-api-review'], mcp: ['docs', 'search'] },
-        phases: { verify: { mcp: [{ server: 'docs', tools: ['query', 'read'] }] } },
+        phases: {
+          shape: { mcp: [{ server: 'docs', tools: ['query'], guidance: 'Search before design.' }] },
+          verify: { mcp: [{ server: 'docs', tools: ['query', 'read'] }] },
+        },
         works: { 'evidence.verify': { mcp: [{ server: 'docs', tools: ['read'] }] } },
       },
     });
     const { stdout } = await exec(process.execPath, [entry, 'skill', 'preview', '--json'], { cwd });
     const preview = (JSON.parse(stdout) as CliResult<WorkSkillPreview>).result!;
+    expect(preview.stages).toMatchObject([
+      {
+        phase: 'shape',
+        skills: ['team-api-review'],
+        mcp: [
+          { server: 'docs', tools: ['query'], guidance: 'Search before design.' },
+          { server: 'search' },
+        ],
+      },
+      {
+        phase: 'build',
+        skills: ['team-api-review'],
+        mcp: [{ server: 'docs' }, { server: 'search' }],
+      },
+      {
+        phase: 'verify',
+        skills: ['team-api-review'],
+        mcp: [{ server: 'docs', tools: ['read'] }, { server: 'search' }],
+      },
+    ]);
     expect(preview.works).toHaveLength(1);
     const work = preview.works[0]!;
     expect(work.mcpCapabilities).toEqual(['mcp:docs:read', 'mcp:search']);

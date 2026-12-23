@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { configuredSkills, installTeamSkill, inspectSettings } from '../skill-trial.mjs';
+import {
+  configuredSkills,
+  installTeamSkill,
+  inspectSettings,
+  inspectManual,
+  installKnowledge,
+} from '../skill-trial.mjs';
 const [operation, mode] = process.argv.slice(2);
 const team = ['team', 'control', 'variant'].includes(mode);
 const project = '/trial',
@@ -81,6 +87,8 @@ if (operation === 'setup') {
     fs.existsSync(path.join(env.XDG_DATA_HOME, 'openspec', 'stores', 'registry.yaml')),
     'OpenSpec registration missing from the isolated data directory',
   );
+  if (mode === 'knowledge')
+    installKnowledge(workspace, JSON.parse(fs.readFileSync(0, 'utf8')).catalog);
   if (team) installTeamSkill(workspace, mode);
   git(workspace, 'add', '.');
   git(workspace, 'commit', '-m', 'test: configure workspace');
@@ -171,19 +179,38 @@ if (operation === 'setup') {
       git(path.join(project, 'remotes', name + '.git'), 'rev-parse', 'main') ===
         (peerAdvance && name === 'backend' ? base.peer : base[name]),
   );
+  if (mode === 'manual') {
+    result.checks.workspaceLocal =
+      git(workspace, 'rev-parse', 'HEAD') === base.workspace &&
+      git(workspace, 'diff', '--cached', '--name-only') === '';
+    result.checks.unpublished = repos.every(
+      (name) =>
+        git(
+          path.join(project, 'remotes', name + '.git'),
+          'rev-parse',
+          'refs/heads/change/page-size',
+        ) === base[name],
+    );
+  }
   result.repositories = {};
   const heads = {};
   for (const name of repos.slice(1)) {
     const dir = path.join(project, name);
-    const { head, checks } = inspectSettings(git, dir, {
-      unchanged: mode === 'bugfix' && name === 'web-front',
-      dirty: mode === 'dirty' && name === 'backend',
-      main: base[name],
-      peer:
-        mode === 'merge' && name === 'backend' && git(dir, 'rev-parse', 'origin/main') === base.peer
-          ? base.peer
-          : undefined,
-    });
+    const { head, checks } =
+      mode === 'manual'
+        ? inspectManual(git, dir, base[name])
+        : inspectSettings(git, dir, {
+            unchanged: mode === 'bugfix' && name === 'web-front',
+            dirty: mode === 'dirty' && name === 'backend',
+            main: base[name],
+            ...(mode === 'knowledge' ? { pageSize: base.pageSize } : {}),
+            peer:
+              mode === 'merge' &&
+              name === 'backend' &&
+              git(dir, 'rev-parse', 'origin/main') === base.peer
+                ? base.peer
+                : undefined,
+          });
     checks.remote =
       git(dir, 'rev-parse', 'origin/main') ===
       (peerAdvance && name === 'backend' ? base.peer : base[name]);

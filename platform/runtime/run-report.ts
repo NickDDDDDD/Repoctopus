@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { changeRunId } from '../../domains/change-lifecycle/host-workflow.js';
+import { changeAttempt, changeRunId } from '../../domains/change-lifecycle/host-workflow.js';
 import { CHANGE_RUN_STATUSES } from '../../domains/change-lifecycle/transition.js';
 import type { RunState } from '../../domains/engine/types.js';
 import { parseSharedProjectConfig } from '../../domains/project-configuration/config.js';
@@ -92,7 +92,7 @@ async function reportCandidate(
       typeof identity.workspaceId !== 'string' ||
       typeof identity.changeId !== 'string' ||
       (workspaceId && identity.workspaceId !== workspaceId) ||
-      changeRunId(identity) !== runId
+      !changeAttempt(changeRunId(identity), runId)
     )
       return;
   }

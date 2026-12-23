@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { actualText as text, parseTaskInput } from './task-correction.js';
+import { actualText as text, parseTaskInput, TaskInputError } from './task-correction.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 
 export async function readJsonFile(file: string): Promise<unknown> {
@@ -62,7 +62,8 @@ function taskFileSchema(status: RunStatusView, kind: 'shape' | 'candidate' | 'ex
         implementationRunnerId: lifecycle.scope?.requireIndependentReview ? text : text.optional(),
         summary: text.optional(),
         taskIds: strings,
-        commits: z.array(z.strictObject({ repositoryId: text, head: text })).min(1),
+        // Older explicit reports may include commit hints. They never define review scope.
+        commits: z.array(z.strictObject({ repositoryId: text, head: text })).optional(),
         checks: z
           .array(
             z.strictObject({
@@ -89,6 +90,14 @@ export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', va
     kind === 'candidate' && value && typeof value === 'object' && 'candidate' in value;
   const schema = taskFileSchema(status, explicit ? 'explicit' : kind);
   try {
+    if (kind === 'shape' && value && typeof value === 'object' && 'writeScopes' in value)
+      throw new TaskInputError([
+        {
+          path: 'repositories',
+          message:
+            'Remove legacy writeScopes. Copy the current repositories template and assign implementation, requirements or reference to each repository.',
+        },
+      ]);
     return { ...parseTaskInput(schema, value), runId: status.state.runId };
   } catch (error) {
     // Valid repeats must still reach Runtime's replay checks. Never suggest rebinding a stale file.
@@ -104,7 +113,12 @@ export function taskInput(status: RunStatusView, kind: 'shape' | 'candidate', va
     }
     if (
       status.changeLifecycle?.phase !== (kind === 'shape' ? 'shape' : 'build') ||
-      status.changeLifecycle.status !== 'running' ||
+      (status.changeLifecycle.status !== 'running' &&
+        !(
+          kind === 'shape' &&
+          status.changeLifecycle.status === 'waiting' &&
+          status.changeLifecycle.waitCondition?.kind === 'human-decision'
+        )) ||
       status.state.reconciliationRequired
     )
       throw new Error('Inactive task. Inspect the current Run before submitting.', {

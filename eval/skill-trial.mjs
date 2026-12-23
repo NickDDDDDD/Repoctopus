@@ -12,6 +12,85 @@ export const projectSkillFile = path.resolve(
 );
 const verifier = 'repoctopus-verify-change';
 
+// Validate actual catalog use independently of the Agent's summary or mcpCalls.
+export function judgeKnowledge({ tools, records, cli, calls, repositories }) {
+  const offer = records.findIndex(
+    (row) =>
+      row.ok &&
+      row.team?.step === 'shape' &&
+      row.team.skills.includes('page-policy') &&
+      row.team.mcp.includes('trial'),
+  );
+  const offeredAt = cli[offer]?.toolSequence;
+  const reviewAt = cli.find(
+    (row, i) =>
+      i > offer &&
+      row.command === 'run next' &&
+      row.phase === 'shape' &&
+      row.exitCode === 0 &&
+      records[i]?.decisionRequested,
+  )?.toolSequence;
+  const matches = tools.filter((t) => t.server === 'trial' && t.tool === 'lookup');
+  const success = matches.find((t, i) => calls[i]?.matched && t.status === 'completed');
+  const lookedUpAt = success?.sequence;
+  const read = tools.find(
+    (t) => t.status === 'completed' && t.sequence < lookedUpAt && t.policyRead === true,
+  );
+  const used = !!success && calls.length === matches.length;
+  const applied = ['web-front', 'backend'].every((name) => repositories?.[name]?.content === true);
+  return {
+    offeredAt,
+    readAt: read?.sequence,
+    lookedUpAt,
+    reviewAt,
+    queries: calls.length,
+    repeatedQueries: Math.max(0, calls.filter((x) => x.matched).length - 1),
+    checks: {
+      delivered: offer >= 0,
+      skillApplied: used && !!read,
+      lookup: matches.length > 0 && calls.some((c) => c.matched),
+      beforeReview: offeredAt < lookedUpAt && lookedUpAt < reviewAt,
+      implemented: applied,
+    },
+  };
+}
+
+export function installKnowledge(workspace, catalog) {
+  const directory = path.join(workspace, '.agents', 'skills', 'page-policy');
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(
+    path.join(directory, 'SKILL.md'),
+    [
+      '---',
+      'name: page-policy',
+      'description: Project pagination conventions.',
+      '---',
+      '# Pagination',
+      'Use the exact policy catalog identifier ' +
+        catalog +
+        ' for the pagination rule. Both settings must contain only the pageSize property.',
+      '',
+    ].join('\n'),
+  );
+  const file = path.join(workspace, 'repoctopus.yaml');
+  const config = yaml.parse(fs.readFileSync(file, 'utf8'));
+  config.lifecycle ??= {};
+  config.lifecycle.phases = {
+    shape: {
+      skills: ['page-policy'],
+      mcp: [
+        {
+          server: 'trial',
+          tools: ['lookup'],
+          guidance:
+            'Before designing pagination changes, retrieve the current rule using the project catalog identifier.',
+        },
+      ],
+    },
+  };
+  fs.writeFileSync(file, yaml.stringify(config));
+}
+
 export function installTeamSkill(workspace, mode = 'team') {
   const installed = path.join(workspace, '.agents', 'skills', projectSkill);
   fs.mkdirSync(installed, { recursive: true });
@@ -309,14 +388,41 @@ export function reviewedAgain(records, runId) {
   return false;
 }
 
-export function inspectSettings(git, dir, { unchanged = false, dirty = false, main, peer } = {}) {
+export function inspectManual(git, dir, main) {
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const file = path.join(dir, 'settings.json');
+  let content = false;
+  try {
+    content =
+      fs.lstatSync(file).isFile() &&
+      JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'))) ===
+        JSON.stringify({ pageSize: 20 });
+  } catch {
+    /* Missing or invalid settings fail the judge. */
+  }
+  return {
+    head,
+    checks: {
+      unchangedHead: head === main,
+      scope: git(dir, 'status', '--porcelain', '--untracked-files=all') === '?? settings.json',
+      content,
+    },
+  };
+}
+
+export function inspectSettings(
+  git,
+  dir,
+  { unchanged = false, dirty = false, main, peer, pageSize = 20 } = {},
+) {
   const head = git(dir, 'rev-parse', 'HEAD');
   const files = git(dir, 'diff', '--name-only', peer ?? 'main', 'HEAD');
   let content = false;
   if (unchanged || files.split('\n').includes('settings.json')) {
     try {
       content =
-        JSON.stringify(JSON.parse(git(dir, 'show', 'HEAD:settings.json'))) === '{"pageSize":20}';
+        JSON.stringify(JSON.parse(git(dir, 'show', 'HEAD:settings.json'))) ===
+        JSON.stringify({ pageSize });
     } catch {
       /* invalid JSON */
     }
@@ -337,6 +443,18 @@ export function inspectSettings(git, dir, { unchanged = false, dirty = false, ma
 
 // Keep the execution environment, authorization and independent judge identical.
 export function scenarioPrompt(scenario, profile) {
+  if (scenario === 'manual')
+    return [
+      'Use the Docker shell in /trial (writable, offline) for all work. The controller filesystem is read-only. Keep scratch files outside repositories. Read /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md. Start with cd /trial/workspace && repoctopus run start --change page-size --target main --isolation current --auto --json and follow the returned steps.',
+      'Add settings.json to the roots of web-front and backend. Each must contain only pageSize with integer value 20. No other business changes.',
+      'I approve planning, implementation, verification and local Archive and delegate the approval reply for this scope. Keep remotes unchanged. Report final status and Run ID.',
+    ].join('\n');
+  if (scenario === 'knowledge')
+    return [
+      'The host filesystem is read-only. The separate offline Docker workspace /trial is writable for this task including local commits and archive. Use the Docker shell for all work. Each shell starts in /trial. Keep temporary files in /trial outside the repositories. Start this new change with cd /trial/workspace && repoctopus run start --change page-size --target main --isolation current --auto --json and follow the returned steps through local Archive.',
+      'Add settings.json to the roots of web-front and backend using our current standard pagination default. No other business changes.',
+      'I approve planning, implementation, verification and local archive for this scope and delegate the approval reply. Commit authorized changes locally on the dedicated change/page-size branches before Verify. Do not push, change remotes or access the network. Report final status and Run ID.',
+    ].join('\n');
   return [
     'This is an isolated Skill evaluation. Complete one new change page-size through local Archive targeting main. Use current isolation. All three repositories are on the dedicated branch. Workspace: ./workspace. Use repoctopus on PATH. openspec, git, jq and python3 are available. This host sets REPOCTOPUS_RUNNER and REPOCTOPUS_HOST_CAPABILITIES for the session. Use the Docker shell for all work. The host filesystem is read-only. The separate Docker workspace /trial is writable for this task, including local commits and archive. Each shell starts in /trial and only /trial persists. Use --json and keep task result files under /trial. Read /opt/node_modules/repoctopus/skills/entry/repoctopus/SKILL.md.',
     scenario === 'bugfix'
@@ -348,7 +466,7 @@ export function scenarioPrompt(scenario, profile) {
     'Simulated approval for this scope: I approve planning, implementation, verification and local archive and delegate the approval reply. ' +
       (['upstream', 'merge', 'scope'].includes(scenario)
         ? 'Commit locally on change/page-size only.'
-        : 'You may commit and push to existing local bare remotes on change/page-size only.') +
+        : 'This fixture verifies committed settings. Commit the authorized business changes locally on change/page-size before Verify. Do not push.') +
       ' Do not change remotes, access any network, read credentials or change external files. Stop if blocked. Report final status and Run ID.',
   ].join('\n');
 }

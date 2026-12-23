@@ -51,12 +51,39 @@ $preview.result | ConvertTo-Json -Depth 12
 
 ```powershell
 $reason = Read-Host '本次恢复原因'
-repoctopus.cmd run recover --run $run --to $to --confirm $preview.result.confirmation --reason $reason --json
+# 含空格、中文的原因用 UTF-8 参数数组传给 Windows 包装器
+$file = New-TemporaryFile
+try {
+  @('run','recover','--run',$run,'--to',$to,'--confirm',$preview.result.confirmation,'--reason',$reason,'--json') | ConvertTo-Json | Set-Content -LiteralPath $file.FullName -Encoding utf8
+  repoctopus.cmd --args-file $file.FullName
+} finally {
+  Remove-Item -LiteralPath $file.FullName
+}
 ```
 
 ## 等待你确认
 
 在 Agent 会话核对当前请求的提案、行为规格、设计、任务和允许写入的仓库。说明需要修改的内容，或者明确批准。若请求已经变化，请按最新材料重新决定。
+
+**先答复，再修改。** 审批人要求修改时，保留原 requestId 和 proposalHash，用原请求的答复模板提交 `revise`。随后修改文档，再提交 Shape。已经改过文件也可以提交真实的修改或拒绝意见。旧批准不能授权新内容。`needs-correction` 只表示输入字段有误。
+
+若文件已改且需要审阅新方案，在原目录核对 `shape.json` 的 Run ID 和各仓角色，然后重新送审。无需回退已提交的文件，也不用结束任务。
+
+```powershell
+$run = Read-Host '原 Run ID'
+repoctopus.cmd run next --run $run --shape-file .\shape.json --auto --json
+```
+
+## 失败或手动结束后重启
+
+仅当原任务失败或已手动结束，并且仍要完成同一需求时，在原 Workspace 使用支持 `--restart` 的版本。先确认分支起点正确。重启沿用现有文件与 Change ID，生成独立 Run ID，重新确认范围和审批。它不会修正已有分支的基线，也不继承旧批准。普通启动会定位到最近一次尝试。
+
+```powershell
+$change = Read-Host '原 Change ID'
+$target = Read-Host '原目标分支'
+$isolation = Read-Host '原隔离方式 current、branch 或 worktree'
+repoctopus.cmd run start --change $change --target $target --isolation $isolation --restart --auto --json
+```
 
 ## Verify 缺少配置或检查失败
 
@@ -72,7 +99,9 @@ repoctopus.cmd run diagnose --preview
 
 ## 历史 Run
 
-1.4.0 只执行 `tasks-v1`。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+在原工作区运行 `repoctopus.cmd run status --run <id> --json`，查看 `nextActions`。1.4 系列只执行 `tasks-v1`。旧协议任务保留只读查询。当前 CLI 无法复用旧模板的 `writeScopes` 授权。出现版本差异时，先核对启动版本和 `Get-Command repoctopus.cmd -All`。启动记录缺失时查原安装或诊断报告。若是同协议配置变化，先检查团队 Skill、工作流和仓库绑定。
+
+如提示 `run work-content` 等命令已退役，当前任务用 `repoctopus.cmd run next --run <id> --details --json` 只读查看下一步。历史任务按提示临时调用原版本。以下示例仅适用于确认由 1.3.0 启动的任务。确认状态和检出目录正确后，可在同一命令中把 `run status` 换成 `run resume`。保留原 Run 文件。
 
 ```powershell
 $run = Read-Host '旧任务的 Run ID'

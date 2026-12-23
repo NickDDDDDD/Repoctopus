@@ -138,7 +138,7 @@ export function resultStep(
       'Keep action unchanged. Apply the supplied Skill guidance. Report actual status and summary in result.json.' +
       (mcp ? ' List actual mcpCalls or [] if none.' : '') +
       (review
-        ? ' Follow result.context.layers before submitting. Review reviewScope against candidate.commits. Use detailsArgv if you need the full report.'
+        ? ' Follow result.context.layers before submitting. Review the working tree against reviewScope bases, including staged, unstaged and new files. Recheck affected criteria on material changes. Use detailsArgv if you need the full report.'
         : ' Review only.'),
     argv: [
       'repoctopus',

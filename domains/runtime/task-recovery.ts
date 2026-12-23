@@ -1,4 +1,4 @@
-import { changeRunId } from '../change-lifecycle/host-workflow.js';
+import { changeAttempt, changeRunId } from '../change-lifecycle/host-workflow.js';
 import { transitionResult, type ChangeLifecycleState } from '../change-lifecycle/transition.js';
 import type { TaskCandidate } from '../change-lifecycle/task-acceptance.js';
 import { evidenceInputDigest } from '../evidence/input-snapshot.js';
@@ -23,11 +23,13 @@ export function recoveryPreview(state: RunState, input: RecoveryRequest, facts: 
     !lifecycle ||
     state.runId !== input.runId ||
     lifecycle.identity.runId !== state.runId ||
-    changeRunId(lifecycle.identity) !== state.runId
+    !changeAttempt(changeRunId(lifecycle.identity), state.runId)
   )
     throw new Error('Cannot identify the local Change Run');
   if (lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
-    throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0.');
+    throw new Error(
+      'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+    );
   const { phase, currentWork, waitCondition, blocker } = lifecycle;
   const end = input.to === 'end';
   if (

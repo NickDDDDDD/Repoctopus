@@ -35,6 +35,7 @@ delivery:
 #       mcp:
 #         - server: figma
 #           tools: [get_design_context]
+#           guidance: 涉及已提供的设计链接时，先读取设计依据，再确定改动。
 #   skillBindings:
 #     schemaVersion: 1
 #     bindings:

@@ -1,3 +1,4 @@
+import { judgeKnowledge, scenarioPrompt } from './skill-trial.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -541,4 +542,68 @@ test('deduplicates direct argv even on early Git failures and preserves safe nes
     ],
   );
   assert(!JSON.stringify(r).includes('private-value'));
+});
+
+test('knowledge prompt gives no hints and a tool name or a correct guess cannot earn credit', () => {
+  const prompt = scenarioPrompt('knowledge', 'specialized');
+  assert.doesNotMatch(prompt, /skill|mcp|page-policy|knowledge|lookup|catalog/i);
+  const sample = {
+    records: [
+      { ok: true, team: { step: 'shape', skills: ['page-policy'], mcp: ['trial'] } },
+      { decisionRequested: true },
+    ],
+    cli: [
+      { toolSequence: 1 },
+      { toolSequence: 4, command: 'run next', phase: 'shape', exitCode: 0 },
+    ],
+    tools: [
+      { sequence: 2, status: 'completed', policyRead: true },
+      { sequence: 3, status: 'completed', tool: 'lookup', server: 'trial' },
+    ],
+    calls: [{ matched: true }],
+    repositories: { backend: { content: true }, 'web-front': { content: true } },
+  };
+  assert(Object.values(judgeKnowledge(sample).checks).every(Boolean));
+  for (const change of [
+    { calls: [] },
+    { calls: [{ matched: false }] },
+    { repositories: {} },
+    { tools: sample.tools.slice(1) },
+    { tools: [sample.tools[0], { ...sample.tools[1], sequence: 5 }] },
+    { records: [] },
+  ]) {
+    assert(!Object.values(judgeKnowledge({ ...sample, ...change }).checks).every(Boolean));
+  }
+});
+
+test('private lookup is opt-in, requires the issued catalog and records no query text', async () => {
+  const knowledge = { catalog: randomUUID(), size: 59, calls: [] };
+  await withShell(
+    () => assert.fail('not a shell call'),
+    async (url) => {
+      const request = async (catalog) =>
+        (
+          await (
+            await fetch(url, {
+              method: 'POST',
+              body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'tools/call',
+                params: { name: 'lookup', arguments: { catalog } },
+              }),
+            })
+          ).json()
+        ).result;
+      assert.equal((await request('wrong')).isError, true);
+      assert.match((await request(knowledge.catalog)).content[0].text, /59/);
+    },
+    new Map(),
+    knowledge,
+  );
+  assert.deepEqual(
+    knowledge.calls.map((c) => c.matched),
+    [false, true],
+  );
+  assert(!JSON.stringify(knowledge.calls).includes(knowledge.catalog));
 });

@@ -88,14 +88,14 @@ describe('CLI preflight', () => {
   );
 
   it.each([
-    ...[
-      'work-claim',
-      'work-outcome',
-      'archive-prepare',
-      'archive-publish',
-      'upgrade-check',
-      'recover-design',
-    ].map((retired) => ({ args: ['run', retired], message: 'Usage:' })),
+    ...['work-claim', 'work-outcome'].map((retired) => ({
+      args: ['run', retired],
+      message: 'runtime.retired-command',
+    })),
+    ...['archive-prepare', 'archive-publish', 'upgrade-check', 'recover-design'].map((retired) => ({
+      args: ['run', retired],
+      message: 'Usage:',
+    })),
     { args: ['run', 'start', '--protocol', 'legacy'], message: 'Unknown option: --protocol' },
     { args: ['run', 'start', '--mode', 'hotfix'], message: 'Unknown option: --mode' },
     {

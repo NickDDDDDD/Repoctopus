@@ -23,10 +23,13 @@ import {
 import { verificationInputFixture } from './helpers/evidence-inputs.js';
 import { hostStep } from '../app/cli/host-step.js';
 
+import { locateChange } from '../platform/runtime/locate-change.js';
 import { endLocalRun } from '../domains/runtime/task-recovery.js';
 
 it.each([
   'end',
+  'reject',
+  'revise',
   'independent',
   'repair',
   'drift',
@@ -282,7 +285,6 @@ it.each([
             acceptanceIds: task.acceptanceCriteria.map((c) => c.acceptanceId),
           })),
           taskIds: ['1.1', '1.2'],
-          commits: [{ repositoryId, head }],
         },
       };
       const shape = {
@@ -311,6 +313,8 @@ it.each([
       expect(view.presentation?.messageMarkdown).toContain('Read only');
       expect(view.presentation?.messageMarkdown).toContain('**Proposed approach**');
       expect(view.presentation?.messageMarkdown).toContain('Review design');
+      expect(view.hostInstructions.join(' ')).toMatch(/chat only.*mermaid/);
+      expect(view.presentation?.messageMarkdown).not.toContain('```mermaid');
       const decision = {
         runId,
         actor: { actorId: 'test', authenticated: true, source: 'cli' as const },
@@ -324,6 +328,30 @@ it.each([
           },
         },
       };
+      if (scenario === 'reject' || scenario === 'revise') {
+        const check = vi
+          .spyOn(planning, 'assertCurrentProposal')
+          .mockRejectedValue(new Error('Changed'));
+        const reply = { ...decision, response: { ...decision.response, decision: scenario } };
+        await expect(
+          service.submitHumanDecision({
+            ...reply,
+            actor: { ...reply.actor, authenticated: false },
+          }),
+        ).rejects.toThrow(/trusted/);
+        await expect(
+          service.submitHumanDecision({
+            ...reply,
+            response: { ...reply.response, proposalHash: 'sha256:' + '1'.repeat(64) },
+          }),
+        ).rejects.toThrow();
+        await expect(service.submitHumanDecision(reply)).resolves.toMatchObject({
+          status: 'accepted',
+        });
+        expect(check).not.toHaveBeenCalled();
+        expect((await store.loadRun(runId)).changeLifecycle?.phase).not.toBe('build');
+        return;
+      }
       if (scenario === 'approval-advance') {
         observedHead = 'b'.repeat(40);
         const fresh = {
@@ -369,7 +397,6 @@ it.each([
           service.submitCandidate({
             ...submission,
             expectedRevision: 2,
-            candidate: { ...submission.candidate, commits: [{ repositoryId, head: observedHead }] },
           });
         if (scenario === 'progress-mixed') {
           mocks.executionWorkspace.commitPaths.mockResolvedValueOnce([
@@ -411,7 +438,6 @@ it.each([
         const accepted = await service.submitCandidate({
           ...submission,
           expectedRevision: 2,
-          candidate: { ...submission.candidate, commits: [{ repositoryId, head: observedHead }] },
         });
         expect(accepted.value.changeLifecycle?.phase).toBe('verify');
         expect(mocks.executionWorkspace.commitPaths).not.toHaveBeenCalled();
@@ -451,12 +477,6 @@ it.each([
       await expect(
         service.submitCandidate({
           ...submission,
-          candidate: { ...submission.candidate, commits: [{ repositoryId, head: 'c'.repeat(40) }] },
-        }),
-      ).rejects.toThrow(/HEAD/);
-      await expect(
-        service.submitCandidate({
-          ...submission,
           candidate: {
             ...submission.candidate,
             checks: [{ ...submission.candidate.checks[0]!, name: '' }],
@@ -464,6 +484,9 @@ it.each([
         }),
       ).rejects.toThrow(/check name/);
       if (scenario === 'end') {
+        await expect(service.startChange({ ...start, restart: true })).rejects.toThrow(
+          /manually ended/,
+        );
         const request = { runId, to: 'end' as const, actor: 'operator' };
         const preview = await endLocalRun(store, request);
         if (preview.status !== 'preview') throw new Error('Missing preview');
@@ -476,6 +499,22 @@ it.each([
         expect(await endLocalRun(store, confirmation)).toMatchObject({ status: 'replayed' });
         expect((await store.loadRun(runId)).status).toBe('manually_ended');
         expect(mocks.specification.archiveLocal).not.toHaveBeenCalled();
+        const fresh = await service.startChange({ ...start, restart: true });
+        const retry = fresh.value.state.runId;
+        expect(retry).toBe(runId + '-r2');
+        expect((await service.startChange(start)).value.state.runId).toBe(retry);
+        expect(
+          (await locateChange(root, workspaceId, changeId)).candidates.map((x) => x.runId),
+        ).toEqual([retry]);
+        const proposedAgain = await service.prepareShape({ ...shape, runId: retry });
+        expect(hostStep(proposedAgain.value)?.kind).toBe('decision');
+        expect((await service.readHumanDecision({ runId: retry })).requestId).not.toBe(
+          view.requestId,
+        );
+        await expect(service.submitHumanDecision({ ...decision, runId: retry })).rejects.toThrow(
+          /different Run/,
+        );
+        expect((await store.loadRun(runId)).status).toBe('manually_ended');
         return;
       }
       if (scenario === 'current-recovery') {
@@ -674,7 +713,9 @@ it.each([
       const observe = vi.spyOn(planning, 'observeAuthority');
       if (scenario === 'verify-advance') {
         observedHead = 'b'.repeat(40);
-        await expect(service.verifyChange({ runId })).rejects.toThrow(/HEAD/);
+        expect((await service.verifyChange({ runId })).value.run.changeLifecycle?.phase).toBe(
+          'archive',
+        );
         expect(mocks.executionWorkspace.commitPaths).not.toHaveBeenCalled();
         return;
       }
@@ -731,7 +772,8 @@ it.each([
         kind: 'done',
         gitDelivery: { status: 'separate' },
       });
-      await service.archiveLocal({ runId });
+      expect(archived.freshArchive).toBe(true);
+      expect((await service.archiveLocal({ runId })).freshArchive).toBeUndefined();
       expect(mocks.specification.archiveLocal).toHaveBeenCalledTimes(3);
       expect(mocks.delivery.validateArchiveIntent).not.toHaveBeenCalled();
     } finally {

@@ -427,3 +427,22 @@ Repoctopus 的入口与 Design Skill MUST 引导 Host 核对当前 Change 的受
 
 - **WHEN** 当前 Design 与策略已获可信批准，Runtime 派发 Execute Work
 - **THEN** Host 消费 Runtime 按冻结策略装填的 Action 与方法 Skill，只有 tdd 模式装填 TDD augmentation，且真实委派和测试证据仍由原有执行协议校验
+
+### Requirement: 宿主执行阶段的团队指导
+
+Runtime SHALL 复用团队范围配置，按当前步骤向宿主提供项目 Skill 和 MCP 工具用途。内置规则及实际权限优先。没有团队配置时保持原响应。
+
+#### Scenario: 配置全局规范和阶段知识库
+
+- **WHEN** 用户仅描述需求，团队已配置全局规范和 Shape 查询工具
+- **THEN** Shape 主动提示查阅适用规范并按需检索，Build 和 Verify 复用结论且不继承 Shape 专用工具，Archive 不发起检索
+
+#### Scenario: 工具范围收窄或不可用
+
+- **WHEN** 同一 MCP 在多个范围声明，或宿主没有声明所需工具
+- **THEN** 具体范围覆盖同名服务的整组工具和指导。宿主指出不可用工具及影响，不能伪造调用或突破现有授权
+
+#### Scenario: 实际使用可独立评估
+
+- **WHEN** 自主任务没有指定工具和 Skill
+- **THEN** 隔离实验区分配置下发、读取项目规范、审批前查询及业务改动效果。生产流程不新增调用次数门槛

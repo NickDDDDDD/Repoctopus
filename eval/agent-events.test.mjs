@@ -15,10 +15,28 @@ import {
   assessSkills,
   configuredSkills,
   inspectSettings,
+  inspectManual,
   teamSkill,
   projectSkill,
   installTeamSkill,
 } from './skill-trial.mjs';
+
+test('manual delivery checks the working tree and rejects staged or committed results without prompting the agent', (t) => {
+  assert.doesNotMatch(scenarioPrompt('manual'), /commit|manual|stage|gitDelivery/i);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-manual-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'settings.json');
+  fs.writeFileSync(file, '{"pageSize":20}');
+  const check = (head = 'start', status = '?? settings.json') =>
+    Object.values(
+      inspectManual((_, cmd) => (cmd === 'status' ? status : head), dir, 'start').checks,
+    ).every(Boolean);
+  assert(check());
+  assert(!check('new', ''));
+  assert(!check('start', 'A  settings.json'));
+  fs.writeFileSync(file, '{"pageSize":10}');
+  assert(!check());
+});
 
 test('analysis distinguishes missing telemetry, observed steps, verified outcomes and single samples', () => {
   const r = autonomous(
@@ -788,6 +806,10 @@ test('prompt contrast controls one clause and refuses mismatched evidence', () =
   const restricted = scenarioPrompt('team', 'keep-main');
   assert.equal(restricted.replace(' Keep main unchanged.', ''), natural);
   assert(!natural.includes('Keep main unchanged'));
+  assert.match(
+    natural,
+    /Commit the authorized business changes locally .* before Verify\. Do not push\./,
+  );
   assert.match(scenarioPrompt('merge', 'specialized'), /keep local main unchanged/);
   const sample = (profile, text) => ({
     candidate: 'pkg',

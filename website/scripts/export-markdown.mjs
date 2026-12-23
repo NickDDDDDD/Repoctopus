@@ -25,8 +25,8 @@ function chapter(slug) {
     const language = pre.getAttribute('data-language');
     const content = lines.map((line) => line.text).join('\n');
     const copied = pre.parentNode.querySelector('.copy button')?.getAttribute('data-code');
-    if (!['text', 'powershell'].includes(language) || !content.trim())
-      throw new Error('Expected an Agent prompt or PowerShell command: ' + url);
+    if (!['text', 'powershell', 'yaml'].includes(language) || !content.trim())
+      throw new Error('Expected a prompt, PowerShell command or YAML configuration: ' + url);
     if (copied?.replaceAll('\x7f', '\n') !== content)
       throw new Error('Copy button does not match the displayed block: ' + url);
     blocks.push({ language, content });
@@ -47,7 +47,7 @@ function chapter(slug) {
       ({ language, content }) => !body.includes('```' + language + '\n' + content + '\n```'),
     )
   )
-    throw new Error('Prompt or command changed during Markdown export: ' + url);
+    throw new Error('Example changed during Markdown export: ' + url);
   if (!body || /^import .*from /mu.test(body)) throw new Error('Invalid export for ' + url);
   return { title, slug, text: '# ' + title + '\n\n' + body + '\n' };
 }

@@ -1,3 +1,5 @@
+import { isProtectedBranch } from '../../domains/delivery/branch-policy.js';
+import type { GitPreference } from './preferences.js';
 import { taskInputSchema } from './task-input.js';
 import type { RunStatusView } from '../../domains/runtime/types.js';
 import { candidateTemplate, shapeTemplate, type ShapeContext } from './task-templates.js';
@@ -7,6 +9,7 @@ export function hostStep(
   status: RunStatusView,
   details = false,
   shapeContext: ShapeContext = 'resume',
+  delivery?: GitPreference,
 ) {
   const lifecycle = status.changeLifecycle;
   if (!lifecycle) return undefined;
@@ -20,7 +23,7 @@ export function hostStep(
   if (lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
     return {
       ...step('read-only'),
-      instruction: 'Historical Run. Use Repoctopus 1.3.0 to finish it.',
+      instruction: 'Historical Run. Check run status for the original CLI version and recovery guidance.',
     };
   const command = (name: string, ...args: string[]) => [
     'repoctopus',
@@ -39,37 +42,9 @@ export function hostStep(
       ? {
           ...step('done'),
           instruction:
-            'Local Archive is complete. Report this Run and archive ID now. No run status or run next is needed. Unless delivery was requested, skip Git and remote probes. Permission alone does not request delivery.',
+            'Local Archive is complete. Follow gitDelivery once. In chat report Run and archive IDs, changes per repository (files, purpose and known line counts), actual commit and push status and remaining local edits. Mark unavailable counts unknown. No run status or run next is needed. For manual delivery skip Git and remote probes unless explicitly requested.',
           archive: lifecycle.localArchive,
-          gitDelivery: {
-            status: 'separate',
-            default: 'keep',
-            workspaceTarget: status.state.trigger?.facts.targetBranch,
-            protectedBranches: status.state.trigger?.facts.protectedBranches,
-            instruction:
-              'Keep local by default. For explicitly requested delivery only, act within authorized scope and report actual results per repository. Preserve unrelated edits. If a required target is unavailable, report it separately. Never push a protected branch or repeat Archive.',
-            repositories: lifecycle
-              .scope!.binding.repositories.filter((repo) =>
-                lifecycle.candidate!.commits.some((c) => c.repositoryId === repo.repositoryId),
-              )
-              .map((repo) => ({
-                repositoryId: repo.repositoryId,
-                branch: repo.branch,
-                base:
-                  lifecycle.implementationBases?.find((c) => c.repositoryId === repo.repositoryId)
-                    ?.head ?? repo.head,
-                candidate: lifecycle.candidate!.commits.find(
-                  (c) => c.repositoryId === repo.repositoryId,
-                )!.head,
-                workspace:
-                  repo.repositoryId ===
-                  (
-                    status.state.trigger?.facts.specificationRoot as
-                      | { repositoryId?: string }
-                      | undefined
-                  )?.repositoryId,
-              })),
-          },
+          gitDelivery: gitDelivery(status, delivery),
         }
       : step('done');
   if (status.state.reconciliationRequired) return step('reconcile');
@@ -130,7 +105,7 @@ export function hostStep(
     return {
       ...step('archive', command('archive')),
       instruction:
-        'Archive the accepted OpenSpec change locally now. Keep reviewed HEADs unchanged. Do not commit even tasks.md before Archive. This command does not commit, push or merge.',
+        'Archive the accepted OpenSpec change locally. If relevant work changed since Verify, recheck affected criteria before proceeding. This command does not commit, push or merge.',
     };
   const work = lifecycle.currentWork?.kind;
   const next = command('next', '--auto');
@@ -168,4 +143,44 @@ export function hostStep(
   }
   if (work === 'evidence.verify') return step('advance', next);
   return lifecycle.nextActions.length ? step('advance', command('next')) : step('wait');
+}
+
+function gitDelivery(status: RunStatusView, preference?: GitPreference) {
+  const { state, changeLifecycle: lifecycle } = status;
+  const scope = lifecycle!.scope!;
+  const facts = state.trigger?.facts;
+  const workspace = (facts?.specificationRoot as { repositoryId?: string } | undefined)
+    ?.repositoryId;
+  const target = (facts?.targetBranch as { targetBranch?: string } | undefined)?.targetBranch;
+  const protectedBranches = (facts?.protectedBranches as readonly string[] | undefined) ?? [];
+  const policy = preference ?? 'manual';
+  return {
+    status: 'separate',
+    default: policy,
+    replay: preference === undefined,
+    workspaceTarget: facts?.targetBranch,
+    protectedBranches,
+    instruction:
+      preference === undefined
+        ? 'Read only. Never replay Git delivery from status or repeated Archive. If explicitly asked to resume, check actual outcomes first.'
+        : 'Current user instructions override preferences within approved scope. For each eligible repo, manual leaves edits local, commit includes only reviewed edits and archive files, push also publishes only authorized commits to the same development branch. Check staged scope and destination first. Preserve unrelated work. Stop on ambiguity. Never push protected branches, force push, merge or open a PR by preference. Report actual results separately.',
+    repositories: scope.binding.repositories.flatMap(({ repositoryId, branch, head }) => {
+      const role = scope.repositories.find((r) => r.repositoryId === repositoryId)?.role;
+      if (!role || role === 'reference') return [];
+      const eligible =
+        branch && target && branch !== target && !isProtectedBranch(branch, protectedBranches);
+      return [
+        {
+          repositoryId,
+          branch,
+          role,
+          workspace: repositoryId === workspace,
+          base:
+            lifecycle!.implementationBases?.find((c) => c.repositoryId === repositoryId)?.head ??
+            head,
+          action: eligible ? policy : 'manual',
+        },
+      ];
+    }),
+  };
 }

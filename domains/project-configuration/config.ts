@@ -202,13 +202,19 @@ function parseScope(value: unknown, field: string): LifecycleScope {
     result.mcp = scope.mcp.map((entry, index) => {
       const key = `${field}.mcp[${index}]`;
       const binding = typeof entry === 'string' ? { server: entry } : object(entry, key);
-      exactKeys(binding, ['server', 'tools'], key);
+      exactKeys(binding, ['server', 'tools', 'guidance'], key);
       const server = identifier(binding.server, `${key}.server`);
       if (servers.has(server)) throw new ProjectConfigError('duplicate MCP server', key);
       servers.add(server);
       return typeof entry === 'string'
         ? server
-        : { server, tools: uniqueNames(binding.tools, `${key}.tools`, identifier).sort() };
+        : {
+            server,
+            tools: uniqueNames(binding.tools, `${key}.tools`, identifier).sort(),
+            ...(binding.guidance !== undefined
+              ? { guidance: string(binding.guidance, key + '.guidance').trim() }
+              : {}),
+          };
     });
   }
   if (!Object.keys(result).length) throw new ProjectConfigError('empty scope', field);

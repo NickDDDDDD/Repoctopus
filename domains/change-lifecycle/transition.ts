@@ -1,5 +1,5 @@
 import type { ArtifactRef } from '../evidence/types.js';
-import type { TaskRework } from './task-acceptance.js';
+import type { RepositoryBases, TaskRework } from './task-acceptance.js';
 import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 import type { SkillUsageSnapshot } from '../skill/types.js';
 import type { EffectiveWorkSkillComposition } from '../skill/composition.js';
@@ -238,7 +238,7 @@ export interface ChangeLifecycleState {
     archiveReview?: { id: string; report: ArtifactRef };
   };
   /** Commits already present at approval, outside the proposal's write scope. */
-  implementationBases?: TaskCandidate['commits'];
+  implementationBases?: RepositoryBases;
   scope?: ShapeScope;
   candidate?: TaskCandidate;
   rework?: TaskRework;
@@ -644,7 +644,9 @@ export function evolveChangeLifecycle(options: {
 }): ChangeLifecycleReduction {
   const { current, observation } = options;
   if (current.protocol !== 'tasks-v1' || current.legacyHandoff)
-    throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0.');
+    throw new Error(
+      'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+    );
   if (
     current.verificationInput &&
     current.status !== 'completed' &&

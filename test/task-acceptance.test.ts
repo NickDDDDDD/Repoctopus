@@ -19,7 +19,6 @@ const checks = tasks.map(({ taskId, acceptanceCriteria }) => ({
 const first = checks[0]!;
 const candidate = {
   checks,
-  commits: [{ repositoryId: 'app', head: 'a'.repeat(40) }],
   taskIds: ['1.1', '1.2'],
 };
 

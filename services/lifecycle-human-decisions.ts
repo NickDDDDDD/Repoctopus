@@ -112,7 +112,7 @@ export class LifecycleHumanDecisions {
 
   async read(
     input: ReadLifecycleDecisionInput,
-    purpose: 'present' | 'submit' = 'present',
+    purpose: 'present' | 'submit' | 'decline' = 'present',
   ): Promise<LifecycleHumanDecisionView> {
     if (Boolean(input.requestId) !== Boolean(input.proposalHash))
       throw new Error('request-id and proposal-hash must be provided together');
@@ -120,7 +120,9 @@ export class LifecycleHumanDecisions {
     const state = await this.ports.store.loadRun(input.runId);
     const lifecycle = state.changeLifecycle;
     if (lifecycle?.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
-      throw new Error('Historical Run is read-only. Use Repoctopus 1.3.0.');
+      throw new Error(
+        'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+      );
     if (!lifecycle) throw new Error('Human Decision requires a Change Run');
     const wait =
       lifecycle.waitCondition?.kind === 'human-decision' ? lifecycle.waitCondition : null;
@@ -190,7 +192,11 @@ export class LifecycleHumanDecisions {
     });
     const approvalPhase = 'design';
 
-    const approval = await this.ports.planning.status(lifecycle.identity.changeId, approvalPhase);
+    const approval = await this.ports.planning.status(
+      lifecycle.identity.changeId,
+      approvalPhase,
+      state.runId,
+    );
     const root = state.trigger?.facts.specificationRoot as
       | { storeId?: string; repositoryId?: string }
       | undefined;
@@ -212,7 +218,12 @@ export class LifecycleHumanDecisions {
     let planningReview;
     // Ordinary replies already carry the displayed proposal. The guarded transition
     // validates it once. CodeArts also needs its live materialization receipt.
-    if (same && currentRequest && !decision && (purpose === 'present' || codearts)) {
+    if (
+      same &&
+      currentRequest &&
+      !decision &&
+      (purpose === 'present' || (purpose === 'submit' && codearts))
+    ) {
       try {
         planningReview = presentPlanningReview(
           phase,
@@ -500,14 +511,15 @@ export class LifecycleHumanDecisions {
         requestId: input.response.requestId,
         proposalHash: input.response.proposalHash,
       },
-      'submit',
+      input.response.decision === 'approve' ? 'submit' : 'decline',
     );
     if (
       assertions &&
       (assertions.phase !== view.phase || assertions.decisionKind !== view.decisionKind)
     )
       throw new Error('Human Decision does not match the original phase and kind');
-    if (view.status === 'unavailable') throw new Error(view.reviewUnavailable);
+    if (view.status === 'unavailable')
+      throw Object.assign(new Error(view.reviewUnavailable), { code: 'runtime.shape-changed' });
     const display = view.presentation?.codearts;
     if (
       input.response.decision === 'approve' &&

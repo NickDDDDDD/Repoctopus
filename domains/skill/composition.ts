@@ -1,3 +1,4 @@
+import { resolveTeamScope, mcpGrants } from '../project-configuration/team-context.js';
 import { createHash } from 'node:crypto';
 
 import type { SkillSource } from '@deepseek-ai/dsh-skill';
@@ -57,7 +58,7 @@ function deepFreeze<T>(value: T): Readonly<T> {
 
 function assertTeamSkill(
   entry: SkillCompositionCatalogEntry,
-  binding: TeamSkillBindingConfig,
+  binding: Pick<TeamSkillBindingConfig, 'skill'>,
 ): void {
   if (entry.source === 'user-agents' || entry.source === 'user-dsh') {
     throw new Error(`Team Skill ${binding.skill} resolves only from a user source`);
@@ -120,38 +121,18 @@ function resolveWorkScope(
   { kind, phase }: ChangeLifecycleDefinition['works'][number],
   scopes: LifecycleScopes = {},
 ) {
-  const guidance = new Map<string, TeamSkillBindingConfig>();
-  const servers = new Map<string, string[]>();
-  const levels = [
-    ['global', scopes.global],
-    [`phase:${phase}`, scopes.phases?.[phase]],
-    [`work:${kind}`, scopes.works?.[kind]],
-  ] as const;
-  for (const [source, scope] of levels) {
-    for (const skill of scope?.skills ?? []) {
-      if (!guidance.has(skill)) {
-        guidance.set(skill, {
-          id: `scope:${source}:${skill}`,
-          target: kind,
-          role: 'guidance',
-          skill,
-          order: guidance.size,
-        });
-      }
-    }
-    for (const entry of scope?.mcp ?? []) {
-      // Replace the entire server grant, so a narrower scope can restrict tools.
-      if (typeof entry === 'string') servers.set(entry, [`mcp:${entry}`]);
-      else
-        servers.set(
-          entry.server,
-          entry.tools.map((tool) => `mcp:${entry.server}:${tool}`),
-        );
-    }
-  }
+  const { skills, mcp } = resolveTeamScope(scopes, phase, kind);
   return {
-    guidance: [...guidance.values()],
-    mcpCapabilities: [...servers.values()].flat().sort(),
+    guidance: [...skills].map(
+      ([skill, source], order): TeamSkillBindingConfig => ({
+        id: 'scope:' + source + ':' + skill,
+        target: kind,
+        role: 'guidance',
+        skill,
+        order,
+      }),
+    ),
+    mcpCapabilities: mcpGrants(mcp),
   };
 }
 
@@ -171,6 +152,15 @@ export function compileEffectiveSkillComposition(input: {
       throw new Error(`Skill catalog resolves ${entry.snapshot.name} more than once`);
     }
     catalogByName.set(entry.snapshot.name, entry);
+  }
+  // Host-led phases have no Work packet, but their guidance has the same trust boundary.
+  for (const phase of input.definition.phases) {
+    if (phase.workKinds.length) continue;
+    for (const skill of input.scopes?.phases?.[phase.phase]?.skills ?? []) {
+      const entry = catalogByName.get(skill);
+      if (!entry) throw new Error('Team Skill ' + skill + ' is unavailable');
+      assertTeamSkill(entry, { skill });
+    }
   }
   const worksByKind = new Map(input.definition.works.map((work) => [work.kind, work] as const));
   for (const binding of input.bindings) {
