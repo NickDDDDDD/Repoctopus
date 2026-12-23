@@ -1,5 +1,9 @@
 import type { ArchiveChangeMetrics } from '../telemetry/archive-change-metrics.js';
-import { assertCandidateChecks, type TaskCandidate } from './task-acceptance.js';
+import {
+  assertCandidateChecks,
+  type RepositoryBases,
+  type TaskCandidate,
+} from './task-acceptance.js';
 import { approvedAcceptanceSet } from './acceptance-coverage.js';
 import { evidenceInputDigest } from '../evidence/input-snapshot.js';
 import { createHash } from 'node:crypto';
@@ -122,7 +126,7 @@ export type TaskObservation =
   | (Proposal & {
       kind: 'shape-approved';
       evidenceIds: readonly string[];
-      implementationBases?: TaskCandidate['commits'];
+      implementationBases?: RepositoryBases;
     })
   | { kind: 'shape-revision'; expectedRevision: number; reason: string }
   | {
@@ -208,28 +212,11 @@ export function candidateRepositories(
   );
 }
 
-export function assertCandidateHeads(
-  scope: ShapeScope,
-  candidate: TaskCandidate,
-  binding: ExecutionWorkspaceBinding,
-  workspaceId?: string,
-) {
+export function assertReviewWorkspace(scope: ShapeScope, binding: ExecutionWorkspaceBinding) {
   if (binding.localDigest !== scope.binding.localDigest)
     throw new Error('Candidate changed the approved checkout, branch or isolation');
-  const relevant = candidateRepositories(scope, binding, workspaceId);
-  const commits: TaskCandidate['commits'] = Array.isArray(candidate.commits)
-    ? candidate.commits
-    : [];
-  if (
-    !Array.isArray(candidate.commits) ||
-    new Set(commits.map((c) => c.repositoryId)).size !== commits.length ||
-    relevant.some(
-      (repo) => !commits.some((c) => c.repositoryId === repo.repositoryId && c.head === repo.head),
-    ) ||
-    commits.length !== relevant.length
-  )
-    throw new Error('Candidate must identify each approved repository HEAD exactly once');
 }
+
 export function reduceTasks(
   current: ChangeLifecycleSnapshot,
   observation: TaskObservation,
@@ -414,7 +401,6 @@ export function reduceTasks(
       build.rework = {
         ...(observation.attemptId ? { attemptId: observation.attemptId } : {}),
         reason: observation.reason,
-        commits: current.candidate.commits,
         // Provide prior observations as context. Their applicability belongs to Verify.
         reusableChecks: current.candidate.checks,
       };

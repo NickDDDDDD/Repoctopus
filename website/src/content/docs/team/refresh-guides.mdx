@@ -5,11 +5,11 @@ description: 复制一条提示词，让 Agent 升级 Repoctopus CLI、更新内
 
 import UpgradePrompt from '../../../components/UpgradePrompt.astro';
 
-已有工作区升级到 1.4.0 时，由一位维护者更新共享文件。成员只需[更新本机 CLI](../../start/install/)、同步团队分支并重新打开 Agent 会话。
+已有工作区升级到 1.4.1 时，由一位维护者更新共享文件。成员只需[更新本机 CLI](../../start/install/)、同步团队分支并重新打开 Agent 会话。
 
 ## 升级前检查
 
-1. 在原工作区核对进行中的任务。1.4.0 执行 `tasks-v1`。旧协议及由旧协议交接的任务在新版只读，需用 1.3.0 [完成或结束原任务](../../workflow/recover/#历史-run)。
+1. 在原工作区核对进行中的任务。1.4 系列执行 `tasks-v1`。旧协议及由旧协议交接的任务在新版只读，先[确认启动版本并检查原任务](../../workflow/recover/#历史-run)。
 2. 查看 `repoctopus.yaml` 的团队 Skill 绑定。旧的替换配置改为追加指导，使用 `role: guidance` 并移除 `slot`。有冲突时以内置规则为准。[核对加载顺序](../verify/)
 3. 本地看板随 CLI 更新，无需向成员分发桌面安装包。已接入 SigNoz 的团队继续使用[团队看板](../observability/)。
 

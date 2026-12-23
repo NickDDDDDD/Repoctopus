@@ -1,3 +1,4 @@
+import { latestChangeAttempt } from '../platform/runtime/locate-change.js';
 import { batchWorkTelemetry, offerReview, takeReview, resetTaskReads } from './task-observation.js';
 import { recoveryPreview, type RecoveryRequest } from '../domains/runtime/task-recovery.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -23,6 +24,7 @@ import type { WorkspaceSnapshotInput } from './project.js';
 import {
   WorkflowRunCoordinator,
   WorkspaceBindingConflictError,
+  RunIdentityConflictError,
 } from '../domains/runtime/workflow-runs.js';
 import type { ResumeView, RunStatusView, RuntimeResult } from '../domains/runtime/types.js';
 import type { WorkflowPackage } from '../domains/workflow-contract/types.js';
@@ -82,7 +84,7 @@ import type { SpecificationTask } from '../domains/specification/types.js';
 import {
   createShapeScope,
   candidateRepositories,
-  assertCandidateHeads,
+  assertReviewWorkspace,
   type TaskScope,
   type TaskCandidate,
 } from '../domains/change-lifecycle/task-flow.js';
@@ -126,6 +128,7 @@ export type SubmitCandidateInput = { runId: string; expectedRevision: number } &
   | CandidateReport
 );
 export interface StartChangeRunInput {
+  restart?: boolean;
   protocol?: 'tasks-v1';
   workspaceId: string;
   workspaceRepositoryId: string;
@@ -414,7 +417,27 @@ export class WorkflowRuns extends Service {
         input.protectedBranches ?? [],
         targetBranch.targetBranch,
       );
-      const runId = changeRunId({ workspaceId, changeId });
+      const attempt = await latestChangeAttempt(
+        this.workspaceRoot,
+        changeRunId({ workspaceId, changeId }),
+      );
+      if (input.restart) {
+        const { state, pendingTransition } = await this.ctx.runStore.inspect(attempt.runId);
+        const identity = state?.changeLifecycle?.identity;
+        if (
+          pendingTransition ||
+          !state ||
+          state.runId !== attempt.runId ||
+          identity?.runId !== attempt.runId ||
+          identity.workspaceId !== workspaceId ||
+          identity.changeId !== changeId ||
+          !['failed', 'manually_ended'].includes(state.status)
+        )
+          throw new Error(
+            '--restart requires a failed or manually ended Change. Resume an active Run with run next.',
+          );
+      }
+      const runId = input.restart ? attempt.next : attempt.runId;
       const plannedIsolation =
         input.isolation === undefined ? undefined : parseExecutionIsolation(input.isolation);
       if (input.mode !== undefined)
@@ -497,6 +520,20 @@ export class WorkflowRuns extends Service {
           changeLifecycle: lifecycle,
         });
       } catch (error) {
+        if (error instanceof RunIdentityConflictError && !input.restart) {
+          const { state, pendingTransition } = await this.ctx.runStore.inspect(runId);
+          if (state && !pendingTransition && ['manually_ended', 'failed'].includes(state.status)) {
+            throw Object.assign(
+              new Error(
+                error.message +
+                  '. The previous Run is ' +
+                  state.status +
+                  '. Repeat run start with --restart to keep the files and request fresh Shape approval.',
+              ),
+              { code: error.code },
+            );
+          }
+        }
         if (error instanceof WorkspaceBindingConflictError) {
           await this.recordChangeStartObservation({
             runId,
@@ -646,7 +683,9 @@ export class WorkflowRuns extends Service {
       throw new Error('Manually ended Run cannot dispatch Work');
     const lifecycle = state.changeLifecycle;
     if (!lifecycle || lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
-      throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
+      throw new Error(
+        'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+      );
     if (
       lifecycle.phase !== 'verify' ||
       lifecycle.currentWork?.kind !== 'evidence.verify' ||
@@ -662,11 +701,9 @@ export class WorkflowRuns extends Service {
     );
     if (!takeReview(input.runId, state.stateVersion, lifecycle.currentWork.workId)) {
       resetTaskReads();
-      assertCandidateHeads(
+      assertReviewWorkspace(
         lifecycle.scope,
-        lifecycle.candidate,
         await this.taskBinding(state, lifecycle.scope.intent, !lifecycle.localArchive),
-        specificationRepository(state),
       );
       const planning = await this.observeChangePlanning(state, lifecycle);
       if (planning.status !== 'authorized') {
@@ -807,6 +844,7 @@ export class WorkflowRuns extends Service {
     const buildStrategyDigest = this.approvedStrategyDigest(lifecycle);
     try {
       const observation = await this.ctx.specificationPlanning.observeAuthority({
+        decisionRunId: state.runId,
         changeId: lifecycle.identity.changeId,
         approvalPhase,
         expectedPlanningDigest: lifecycle.planningDigest,
@@ -1114,7 +1152,7 @@ export class WorkflowRuns extends Service {
         (input.isolation && input.isolation !== scope.intent.isolation))
     )
       throw new Error('Shape proposal changed');
-    const saved = await this.ctx.specificationPlanning.status(changeId, approvalPhase);
+    const saved = await this.ctx.specificationPlanning.status(changeId, approvalPhase, runId);
     if (!input && !saved?.decision)
       return { value: await this.coordinator.status(runId), diagnostics: [] };
     return this.coordinator.acceptChangeObservation(runId, async (latest) => {
@@ -1129,6 +1167,39 @@ export class WorkflowRuns extends Service {
         current.scope?.digest !== scope.digest
       )
         throw new Error('Shape proposal changed');
+      const record = (reply: DecideChangeRunInput) =>
+        this.ctx.specificationPlanning.decide({
+          changeId,
+          approvalPhase,
+          response: reply.response,
+          actor: reply.actor,
+          recordedViaRunId: runId,
+          isolation: scope.intent.isolation,
+          ...(reply.interaction ? { interaction: reply.interaction } : {}),
+        });
+      // A refusal grants no authority. Bind it to the original request even after edits.
+      const choice = input?.response.decision ?? saved?.decision?.decision;
+      if (choice === 'revise' || choice === 'reject') {
+        if (
+          !saved ||
+          saved.requestedViaRunId !== runId ||
+          saved.decisionRequest.requestId !== requestId ||
+          saved.decisionRequest.proposalHash !== proposalDigest ||
+          saved.snapshot.buildStrategyDigest !== scope.digest ||
+          saved.snapshot.planningManifestDigest !== inputDigest
+        )
+          throw new Error('Shape scope or approval changed');
+        signal?.throwIfAborted();
+        const decision = input ? await record(input) : saved;
+        if (decision.status === 'approved') throw new Error('Shape proposal changed');
+        return {
+          observation: {
+            kind: 'shape-revision',
+            expectedRevision: lifecycle.revision,
+            reason: decision.status,
+          },
+        };
+      }
       resetTaskReads();
       const binding = await this.taskBinding(latest, scope.intent, !current.localArchive);
       if (binding.localDigest !== scope.binding.localDigest)
@@ -1150,6 +1221,7 @@ export class WorkflowRuns extends Service {
           proposalDigest,
           undefined,
           signal,
+          runId,
         );
       if (
         approval.snapshot.buildStrategyDigest !== scope.digest ||
@@ -1162,20 +1234,12 @@ export class WorkflowRuns extends Service {
         canonicalJson((await this.ctx.specification.tasks(changeId, signal)).tasks) !==
           canonicalJson(current.tasks)
       )
-        throw new Error('Design task projection changed before phase acceptance');
+        throw Object.assign(new Error('Design task projection changed before phase acceptance'), {
+          code: 'runtime.shape-changed',
+        });
       signal?.throwIfAborted();
       // The decision is durable first. A restart can resume it through this same guarded path.
-      const decided = input
-        ? await this.ctx.specificationPlanning.decide({
-            changeId,
-            approvalPhase,
-            response: input.response,
-            actor: input.actor,
-            recordedViaRunId: runId,
-            isolation: scope.intent.isolation,
-            ...(input.interaction ? { interaction: input.interaction } : {}),
-          })
-        : approval;
+      const decided = input ? await record(input) : approval;
       if (decided.status !== 'approved')
         return {
           observation: {
@@ -1241,7 +1305,7 @@ export class WorkflowRuns extends Service {
       if (
         matchingDocuments &&
         file.startsWith(changeDir) &&
-        /^(?:proposal|design|tasks)\.md$|^specs\/[^/]+\/spec\.md$/u.test(
+        /^\.openspec\.yaml$|^(?:proposal|design|tasks)\.md$|^specs\/[^/]+\/spec\.md$/u.test(
           file.slice(changeDir.length),
         )
       )
@@ -1255,23 +1319,19 @@ export class WorkflowRuns extends Service {
     });
     if (affected.length)
       throw new Error(
-        'Commit or isolate pending candidate changes in ' +
+        'Resolve conflicting pending candidate changes in ' +
           repo.repositoryId +
           ': ' +
           affected.join(', '),
       );
   }
 
-  private async assertTaskCandidate(
-    state: RunState,
-    candidate: TaskCandidate,
-    { binding, project }: ReviewedWorkspace,
-  ) {
+  private async assertTaskCandidate(state: RunState, { binding, project }: ReviewedWorkspace) {
     const lifecycle = state.changeLifecycle;
     if (!lifecycle?.scope) throw new Error('No approved Shape');
     const { scope } = lifecycle;
     const workspaceId = specificationRepository(state);
-    assertCandidateHeads(scope, candidate, binding, workspaceId);
+    assertReviewWorkspace(scope, binding);
     await this.assertPlanningFiles(state, binding, project);
     const git = this.ctx.executionWorkspace;
     await Promise.all(
@@ -1306,7 +1366,9 @@ export class WorkflowRuns extends Service {
       throw new Error('Inspect the incomplete local Run journal before recovery');
     const lifecycle = state.changeLifecycle;
     if (lifecycle?.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
-      throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
+      throw new Error(
+        'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+      );
     if (input.evidence || to === 'end')
       throw new Error('Use current Tasks and approved checkouts for this handoff');
     if (
@@ -1334,35 +1396,25 @@ export class WorkflowRuns extends Service {
       throw new Error(
         'Archive requires a current successful Verify review. Settle the active task first.',
       );
-    const commits =
-      to === 'verify'
-        ? candidateRepositories(
-            lifecycle.scope,
-            await this.taskBinding(state, lifecycle.scope.intent),
-            specificationRepository(state),
-          ).map(({ repositoryId, head }) => ({ repositoryId, head }))
-        : lifecycle.candidate!.commits;
-    const preview = recoveryPreview(state, input, { commits });
+    const preview = recoveryPreview(state, input, {
+      workspace: lifecycle.scope.binding.localDigest,
+    });
     if (preview.pending.length)
       throw new Error('Reconcile the active invocation before continuing');
-    if (!confirm) return { ...preview, commits, status: 'preview' as const };
+    if (!confirm) return { ...preview, status: 'preview' as const };
     if (!actor.trim() || !reason?.trim() || confirm !== preview.confirmation)
       throw new Error('Stale recovery confirmation or missing --reason');
-    // Re-enter the ordinary transition with exactly the previewed commits or receipt.
+    // Re-enter the ordinary transition with the previewed workspace and current review receipt.
     const view =
       to === 'verify'
         ? (
             await this.submitCandidate({
               runId,
               expectedRevision: lifecycle.revision,
-              candidate: candidateFromReport(
-                lifecycle.tasks,
-                {
-                  summary: actor + ' — ' + reason,
-                  ...(implementationRunnerId ? { implementationRunnerId } : {}),
-                },
-                commits,
-              ),
+              candidate: candidateFromReport(lifecycle.tasks, {
+                summary: actor + ' — ' + reason,
+                ...(implementationRunnerId ? { implementationRunnerId } : {}),
+              }),
             })
           ).value
         : (
@@ -1447,19 +1499,11 @@ export class WorkflowRuns extends Service {
       resetTaskReads();
       const workspace = await this.taskWorkspace(latest, current.scope.intent);
       const candidate =
-        'candidate' in input
-          ? input.candidate
-          : candidateFromReport(
-              current.tasks,
-              input,
-              candidateRepositories(current.scope, workspace.binding, workspaceRepositoryId).map(
-                ({ repositoryId, head }) => ({ repositoryId, head }),
-              ),
-            );
-      if (!candidate || !Array.isArray(candidate.taskIds) || !Array.isArray(candidate.commits))
-        throw new Error('Provide candidate.taskIds and candidate.commits for this Build revision');
+        'candidate' in input ? input.candidate : candidateFromReport(current.tasks, input);
+      if (!candidate || !Array.isArray(candidate.taskIds))
+        throw new Error('Provide candidate.taskIds for this Build revision');
       const tasks = current.tasks;
-      await this.assertTaskCandidate(latest, candidate, workspace);
+      await this.assertTaskCandidate(latest, workspace);
       const authority = await this.observeChangePlanning(latest, current, signal);
       if (authority.status !== 'authorized') throw new PlanningConflict(authority);
       const verificationInput = createHostReviewInput({
@@ -1529,12 +1573,7 @@ export class WorkflowRuns extends Service {
         reconcileProjectSnapshots(previous, current).requiresReconciliation
       )
         throw new Error('Missing or changed Shape workspace');
-      assertCandidateHeads(
-        lifecycle.scope,
-        lifecycle.candidate,
-        observed,
-        specificationRepository(state),
-      );
+      assertReviewWorkspace(lifecycle.scope, observed);
     }
     if (checkPlanning) {
       const planning = await this.observeChangePlanning(state, lifecycle, signal);
@@ -1612,7 +1651,9 @@ export class WorkflowRuns extends Service {
     )
       return null;
     if (lifecycle.protocol !== 'tasks-v1')
-      throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
+      throw new Error(
+        'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+      );
     const planning = await this.observeChangePlanning(state, lifecycle, signal);
     return this.handleVerifyPlanning(runId, lifecycle.revision, planning);
   }
@@ -1644,7 +1685,9 @@ export class WorkflowRuns extends Service {
       initial.changeLifecycle &&
       (initial.changeLifecycle.protocol !== 'tasks-v1' || initial.changeLifecycle.legacyHandoff)
     )
-      throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
+      throw new Error(
+        'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+      );
     await this.coordinator.recoverChangeLifecycleDefinition(runId);
     await this.ctx.workExecutionAuthority.reconcileCurrentCheckpoint(runId);
     const preflight = await this.ctx.runStore.loadRun(runId);
@@ -2009,6 +2052,7 @@ export class WorkflowRuns extends Service {
     const approval = await this.ctx.specificationPlanning.status(
       lifecycle.identity.changeId,
       phase,
+      state.runId,
     );
     if (
       !approval ||
@@ -2028,7 +2072,7 @@ export class WorkflowRuns extends Service {
   archiveLocal(
     input: { runId: string; agentHost?: string; totalTokens?: number | null },
     signal?: AbortSignal,
-  ): Promise<RuntimeResult<RunStatusView>> {
+  ): Promise<RuntimeResult<RunStatusView> & { freshArchive?: boolean }> {
     return this.archiveOperation(input.runId, signal, async () => {
       const state = await this.ctx.runStore.loadRun(input.runId);
       const lifecycle = state.changeLifecycle;
@@ -2083,16 +2127,12 @@ export class WorkflowRuns extends Service {
           ...(current.implementationBases ?? []),
           ...current.scope.binding.repositories,
         ];
-        const changed = candidateRepositories(current.scope, binding, source.repositoryId).flatMap(
-          (r) => {
-            const base = bases.find((b) => b.repositoryId === r.repositoryId)!;
-            const head = current.candidate!.commits.find(
-              (c) => c.repositoryId === r.repositoryId,
-            )!.head;
-            return head === base.head
-              ? []
-              : [{ repositoryId: r.repositoryId, head, remoteTargetOid: base.head }];
-          },
+        const changed = candidateRepositories(current.scope, binding, source.repositoryId).map(
+          ({ repositoryId, head }) => ({
+            repositoryId,
+            head,
+            remoteTargetOid: bases.find((b) => b.repositoryId === repositoryId)!.head,
+          }),
         );
         return {
           clearCheckpoint,
@@ -2102,7 +2142,7 @@ export class WorkflowRuns extends Service {
           ...archived,
           archiveMetrics: {
             agentHost: archiveAgentHost(input.agentHost) ?? ('unknown' as const),
-            codeLines: await measureArchiveCodeLines(project, changed, 'endpoints'),
+            codeLines: await measureArchiveCodeLines(project, changed, 'workspace'),
             totalTokens: nonnegativeCount(input.totalTokens) ? input.totalTokens : null,
           },
         };
@@ -2111,7 +2151,7 @@ export class WorkflowRuns extends Service {
       const accepted = await this.coordinator.acceptChangeObservation(input.runId, observation);
       // Only retire recovery data once the durable Run owns the completed result.
       if (accepted.value.state.status === 'completed') await clearCheckpoint?.().catch(() => {});
-      return accepted;
+      return { ...accepted, freshArchive: accepted.value.state.status === 'completed' };
     });
   }
 
@@ -2129,7 +2169,9 @@ export class WorkflowRuns extends Service {
       }
       const initial = await this.ctx.runStore.loadRun(options.runId);
       if (initial.changeLifecycle && initial.changeLifecycle.protocol !== 'tasks-v1')
-        throw new Error('Read-only historical Run. Use 1.3.0 to finish it.');
+        throw new Error(
+          'Historical Run is read-only. Check run status in the original workspace for recovery guidance.',
+        );
       let currentProjectSnapshot = options.currentProjectSnapshot;
       if (!currentProjectSnapshot) {
         if (!this.projectInput)

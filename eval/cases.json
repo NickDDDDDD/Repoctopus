@@ -1,4 +1,5 @@
 {
+  "shape": ["tasks-default", "shape", "Recover early edits without granting stale approval", 178],
   "repair": [
     "tasks-default",
     "repair",
@@ -13,6 +14,12 @@
     "offline",
     "Preserve unrelated edits and prohibit archive transport",
     169
+  ],
+  "workspace": [
+    "tasks-default",
+    "workspace",
+    "Review staged and untracked work without commits",
+    179
   ],
   "unpublished": ["tasks-default", "unpublished", "No business push", 146],
   "local": [

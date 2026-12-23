@@ -115,8 +115,9 @@ export class SpecificationPlanning extends Service {
   status(
     changeId: string,
     approvalPhase: 'open' | 'design' = 'design',
+    runId?: string,
   ): Promise<SpecificationApprovalState | null> {
-    return this.store.load(changeId, approvalPhase);
+    return this.store.load(changeId, approvalPhase, runId);
   }
 
   async reviewDocuments(snapshot: PlanningSnapshot) {
@@ -255,7 +256,11 @@ export class SpecificationPlanning extends Service {
       try {
         await this.store.commit(next, current?.stateVersion ?? null);
       } catch (error) {
-        const latest = await this.store.load(input.changeId, input.approvalPhase ?? 'design');
+        const latest = await this.store.load(
+          input.changeId,
+          input.approvalPhase ?? 'design',
+          input.decisionRunId,
+        );
         if (
           !latest ||
           latest.snapshot.digest !== next.snapshot.digest ||
@@ -421,7 +426,7 @@ export class SpecificationPlanning extends Service {
     let change: SpecificationChange | undefined;
     let current: SpecificationApprovalState | null;
     try {
-      current = await this.store.load(input.changeId, approvalPhase);
+      current = await this.store.load(input.changeId, approvalPhase, input.decisionRunId);
       const spec = this.ctx.specification;
       if (
         !current ||
@@ -535,7 +540,10 @@ export class SpecificationPlanning extends Service {
   }
 
   private async collect(
-    input: Pick<PrepareSpecificationApprovalInput, 'changeId' | 'approvalPhase' | 'signal'>,
+    input: Pick<
+      PrepareSpecificationApprovalInput,
+      'changeId' | 'approvalPhase' | 'signal' | 'decisionRunId'
+    >,
   ) {
     const [[manifest, validation], current] = await Promise.all([
       this.ctx.specification.observePlanning?.(input.changeId, input.signal) ??
@@ -546,7 +554,7 @@ export class SpecificationPlanning extends Service {
             ...(input.signal ? { signal: input.signal } : {}),
           }),
         ]),
-      this.store.load(input.changeId, input.approvalPhase ?? 'design'),
+      this.store.load(input.changeId, input.approvalPhase ?? 'design', input.decisionRunId),
     ]);
     return { manifest, validation, current };
   }
@@ -559,6 +567,7 @@ export class SpecificationPlanning extends Service {
     proposalHash: string,
     changeBranch?: PlanningBranch,
     signal?: AbortSignal,
+    runId?: string,
   ): Promise<{
     approval: SpecificationApprovalState;
     validation: Pick<SpecificationValidation, 'provider' | 'validationDigest'>;
@@ -566,7 +575,7 @@ export class SpecificationPlanning extends Service {
   }> {
     const spec = this.ctx.specification;
     if (!changeBranch && approvalPhase === 'design' && spec.canReuseProposal) {
-      const saved = await this.store.load(changeId, approvalPhase);
+      const saved = await this.store.load(changeId, approvalPhase, runId);
       if (
         saved &&
         saved.snapshot.changeId === changeId &&
@@ -585,16 +594,18 @@ export class SpecificationPlanning extends Service {
         };
       }
     }
-    const { manifest, validation, current } = await this.collect({ changeId, approvalPhase }).catch(
-      (error: unknown) => {
-        throw Object.assign(
-          new Error('Planning authority is unavailable during proposal revalidation', {
-            cause: error,
-          }),
-          { code: 'runtime.planning-observation-unavailable' },
-        );
-      },
-    );
+    const { manifest, validation, current } = await this.collect({
+      changeId,
+      approvalPhase,
+      ...(runId ? { decisionRunId: runId } : {}),
+    }).catch((error: unknown) => {
+      throw Object.assign(
+        new Error('Planning authority is unavailable during proposal revalidation', {
+          cause: error,
+        }),
+        { code: 'runtime.planning-observation-unavailable' },
+      );
+    });
     if (
       !current ||
       current.decisionRequest.requestId !== requestId ||
@@ -602,7 +613,10 @@ export class SpecificationPlanning extends Service {
     )
       throw new Error('Human Decision proposal is stale or unavailable');
     if (!manifest.change.planningComplete || !validation.valid || !validation.strict)
-      throw new Error('Human Decision requires complete, strictly valid planning artifacts');
+      throw Object.assign(
+        new Error('Human Decision requires complete, strictly valid planning artifacts'),
+        { code: 'runtime.shape-changed' },
+      );
     const snapshot = createPlanningSnapshot({
       change: manifest.change,
       validation,
@@ -616,7 +630,9 @@ export class SpecificationPlanning extends Service {
         : {}),
     });
     if (snapshot.digest !== current.snapshot.digest)
-      throw new Error('Human Decision planning or Provider identity drifted');
+      throw Object.assign(new Error('Human Decision planning or Provider identity drifted'), {
+        code: 'runtime.shape-changed',
+      });
     return { approval: current, validation };
   }
 
@@ -630,7 +646,11 @@ export class SpecificationPlanning extends Service {
     isolation?: ExecutionIsolation;
     interaction?: HumanDecisionInteraction;
   }): Promise<SpecificationApprovalState> {
-    const current = await this.store.load(input.changeId, input.approvalPhase ?? 'design');
+    const current = await this.store.load(
+      input.changeId,
+      input.approvalPhase ?? 'design',
+      input.recordedViaRunId,
+    );
     if (!current) throw new Error(`Specification approval does not exist: ${input.changeId}`);
     const documentBaseline =
       current.approvalPhase === 'open' && input.response.decision === 'approve' && !current.decision
@@ -652,7 +672,11 @@ export class SpecificationPlanning extends Service {
     try {
       await this.store.commit(next, current.stateVersion);
     } catch (error) {
-      const latest = await this.store.load(input.changeId, input.approvalPhase ?? 'design');
+      const latest = await this.store.load(
+        input.changeId,
+        input.approvalPhase ?? 'design',
+        input.recordedViaRunId,
+      );
       if (
         !latest ||
         latest.decision?.requestId !== next.decision?.requestId ||

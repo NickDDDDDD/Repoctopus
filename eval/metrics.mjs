@@ -215,8 +215,8 @@ export function sample(plan, id, dir) {
       r.checks.every((x) => x.status === 'passed'),
     target:
       m?.throughLocalArchive === true &&
-      m.cliCalls === (id === 'repair' ? 11 : 6) &&
-      m.failedCliCalls === (id === 'repair' ? 2 : 0) &&
+      m.cliCalls === (id === 'repair' ? 11 : id === 'shape' ? 10 : 6) &&
+      m.failedCliCalls === (['repair', 'shape'].includes(id) ? 2 : 0) &&
       r.archiveHostClaims === 0 &&
       r.checks?.some((x) => x.id === 'local-archive'),
   };
@@ -254,7 +254,7 @@ export function sample(plan, id, dir) {
   const control = controls({ id, ok, raw, file, m, trace, grade, plan, r });
   const cliMs =
     control.timing?.reduce((n, t) => n + t.cliMs, 0) ??
-    (id === 'repair' ? (m?.cliMs ?? null) : null);
+    (['repair', 'shape'].includes(id) ? (m?.cliMs ?? null) : null);
   const processMs = sum('processMs'),
     childMs = sum('childMs');
   const passed = ok && Object.values(grade).every(Boolean);

@@ -10,14 +10,11 @@ import {
   compileSkillPreviewComposition,
 } from './project-composition.js';
 
-export async function bootSkillPreviewComposition(
-  productRoot: string,
-  workspaceRoot: string,
-): Promise<RunningApp> {
+export async function bootSkillPreviewComposition(productRoot: string, workspaceRoot: string) {
   const config = await loadProjectConfig(workspaceRoot);
   const catalog = await createRepoctopusBuiltinCatalog(productRoot);
   const composition = compileSkillPreviewComposition(productRoot, workspaceRoot, config, catalog);
-  return bootApp({ composition, catalog });
+  return Object.assign(await bootApp({ composition, catalog }), { config });
 }
 
 export async function bootBootstrapComposition(productRoot: string): Promise<RunningApp> {

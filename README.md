@@ -14,6 +14,6 @@
 
 [首次接入](https://nickdddddd.github.io/Repoctopus/start/quickstart/) · [升级工作区](https://nickdddddd.github.io/Repoctopus/team/refresh-guides/) · [配置团队验收](https://nickdddddd.github.io/Repoctopus/team/verify/) · [工作流架构](https://nickdddddd.github.io/Repoctopus/reference/architecture/)
 
-1.4.0 只执行 `tasks-v1`。旧协议及其交接任务在新版只读，请在原工作区用 1.3.0 完成或结束。团队升级后刷新入口 Skill 与项目引导，再通知成员同步分支。
+1.4 系列只执行 `tasks-v1`。旧协议及其交接任务在新版只读。请在原工作区按[历史 Run 指引](docs/runtime-state.md#历史-run)核对启动版本。团队升级后刷新入口 Skill 与项目引导，再通知成员同步分支。
 
 [架构说明](docs/architecture.md) · [运行时参考](docs/runtime-state.md) · [维护者发布流程](docs/install.md#维护者发布版本)

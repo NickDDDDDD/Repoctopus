@@ -29,9 +29,12 @@ repoctopus.cmd run recover --run $run --to $to --confirm $preview.result.confirm
 
 ## 历史 Run
 
-1.4.0 只执行 tasks-v1。旧协议 Run 和由旧协议交接的 Run 保留状态、轨迹、Dashboard 与遥测查询。请在原工作区用 1.3.0 完成或结束旧任务。不要修改状态文件或重新创建同名 Change。
+从 1.4.0 起只执行 tasks-v1。遇到历史协议、旧授权格式或迁移提示，在原工作区执行 `repoctopus run status --run <id> --json`。查看 nextActions 中的启动版本和当前版本。启动版本来自 run.started，不能用工作流版本替代。若缺少记录，先查原安装或诊断报告。同协议也可能因配置、Skill 或仓库绑定变化而暂停，应先核对实际原因。保留原文件和审批历史。
+
+只有确认原任务适用 1.3.0 时，才使用以下临时命令。确认状态和工作区匹配后，获得授权再使用相同的包执行 run resume。
 
 ```powershell
+$run = Read-Host 'Run ID'
 npx.cmd --yes --ignore-scripts --legacy-peer-deps --package=https://github.com/NickDDDDDD/Repoctopus/releases/download/v1.3.0/repoctopus-1.3.0.tgz repoctopus run status --run $run --json
 ```
 

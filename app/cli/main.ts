@@ -1,11 +1,15 @@
+import { withTeamContext } from './team-context.js';
+import { explainCompatibility, retiredHelp } from './run-guidance.js';
+import { refreshShape, explainShapeFailure } from './shape-recovery.js';
 import { batchWorkTelemetry, withTaskObservation } from '../../services/task-observation.js';
 import { localRecoveryStore } from '../../plugins/run/file-run-store-provider.js';
 import { endLocalRun, type RecoveryRequest } from '../../domains/runtime/task-recovery.js';
 import {
+  autoOpenDashboard,
   dashboardActivity,
+  personalSettings,
   launchDashboard,
   serveDashboard,
-  shouldOpenDashboard,
 } from './dashboard.js';
 import { withManagedWorkspace } from './worktree.js';
 import { createHash } from 'node:crypto';
@@ -20,6 +24,7 @@ import {
   parseArchiveTokenTotal,
 } from '../../domains/telemetry/archive-change-metrics.js';
 import { presentPlanningReview } from '../../domains/change-lifecycle/planning-review.js';
+import { SHAPE_CHAT_REVIEW } from '../../domains/change-lifecycle/human-decision.js';
 import {
   parseExecutionIsolation,
   selectExecutionIsolation,
@@ -41,6 +46,7 @@ import {
   verifyMigration,
 } from '../../domains/project-configuration/config.js';
 import { loadProjectConfig } from '../../platform/project-configuration/file-config.js';
+import { personalPreferences } from './preferences.js';
 import { hostStep } from './host-step.js';
 import { advanceTasks, readRun } from './task-advance.js';
 import { sessionRunner } from './task-templates.js';
@@ -128,6 +134,7 @@ const USAGE = [
   '  worktree  Prepare managed checkouts or preview and retry cleanup.',
   '  change    Check for drift in a Change.',
   '  dashboard Open the read-only local workflow dashboard.',
+  '  preferences View or change your personal preferences across workspaces.',
   '  browser   Set up or diagnose browser checks.',
   '  doctor    Check the CLI installation.',
   '',
@@ -181,22 +188,27 @@ const COMMANDS = new Set([
   'run recover',
   'change reconcile',
   'dashboard',
+  'preferences',
   'browser doctor',
   'browser install',
   'doctor',
 ]);
 
 function renderCliHelp(command: string): string {
+  const retired = retiredHelp(command);
+  if (retired) return retired;
   const commands = [...COMMANDS].filter(
     (candidate) => candidate === command || candidate.startsWith(`${command} `),
   );
   if (commands.length === 0) return USAGE;
   if (command === 'dashboard')
     return 'Usage: repoctopus dashboard [--workspace <directory>] [--no-open] [--json]';
+  if (command === 'preferences')
+    return 'Usage: repoctopus preferences [--dashboard auto|on|off] [--git manual|commit|push] [--json]\nPersonal dashboard and post-Archive Agent preferences. Git defaults to manual. Push includes commit on authorized development branches. No Git actions run here.';
   if (command === 'spec create')
     return 'Usage: repoctopus spec create --change <id> [--workspace <directory>] [--json]\nCreate a spec-driven OpenSpec change. Existing changes are preserved.';
   if (command === 'run start')
-    return 'Usage: repoctopus run start --change <id> --target <branch> [--auto] [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
+    return 'Usage: repoctopus run start --change <id> --target <branch> [--restart] [--auto] [--isolation current|branch|worktree] [--json]\nAll new Changes use Shape, Build, Verify and Archive. Read result.hostStep.';
   if (command === 'run archive')
     return 'Usage: repoctopus run archive --run <id> [--agent-host <host>] [--token-usage-file <file>] [--json]\nArchive locally.';
   if (command === 'run recover')
@@ -206,7 +218,7 @@ function renderCliHelp(command: string): string {
   if (command === 'project refresh-guides')
     return 'Usage: repoctopus project refresh-guides [--workspace <directory>] [--preview] [--json]\nPreview managed README, AGENTS and Workspace guide updates without writing. Omit --preview to prepare a project review request when changes are needed.';
   if (command === 'worktree prepare')
-    return 'Usage: repoctopus worktree prepare --change <id> [--branch <new-branch>] [--branches-file <json>] [--workspace <primary>] [--json]';
+    return 'Usage: repoctopus worktree prepare --change <id> (--target <branch> | --base HEAD | --bases-file <json>) [--fetch] [--branch <new-branch>] [--branches-file <json>] [--workspace <primary>] [--json]';
   if (command === 'worktree cleanup')
     return 'Usage: repoctopus worktree cleanup [--run <id> [--repository-id <id>] [--apply]] [--workspace <primary>] [--json]\nPreview by default. Apply requires a Run ID and the primary Workspace.';
   if (command === 'run diagnose')
@@ -220,6 +232,8 @@ function renderCliHelp(command: string): string {
   ].join('\n');
 }
 const CLI_FLAGS = new Set([
+  'git',
+  'dashboard',
   'no-open',
   'help',
   'json',
@@ -278,6 +292,10 @@ const CLI_FLAGS = new Set([
   'candidate',
   'branch',
   'branches-file',
+  'base',
+  'bases-file',
+  'fetch',
+  'restart',
   'draft',
   'audience',
   'name',
@@ -319,6 +337,24 @@ function preflightCli(parsed: ParsedArguments): void {
   }
   if (booleanFlag(parsed, 'help') || booleanFlag(parsed, 'version')) return;
   const command = parsed.command.join(' ');
+  if (
+    parsed.flags.has('restart') &&
+    (command !== 'run start' || !parsed.flags.has('change') || parsed.flags.get('restart') !== true)
+  )
+    throw new Error('Use --restart with run start --change.');
+  for (const name of ['base', 'bases-file', 'fetch'])
+    if (parsed.flags.has(name) && command !== 'worktree prepare')
+      throw new Error('Use --' + name + ' with worktree prepare.');
+  if (parsed.flags.has('fetch') && parsed.flags.get('fetch') !== true)
+    throw new Error('Use --fetch without a value.');
+  if (command === 'preferences') {
+    if (
+      parsed.checkoutPaths.length ||
+      [...parsed.flags.keys()].some((flag) => !['dashboard', 'git', 'json'].includes(flag))
+    )
+      throw new Error(renderCliHelp(command));
+  } else if (parsed.flags.has('dashboard') || parsed.flags.has('git'))
+    throw new Error('Use --dashboard or --git with preferences.');
   if (command === 'dashboard') {
     for (const flag of parsed.flags.keys()) {
       if (!['workspace', 'no-open', 'json'].includes(flag))
@@ -422,7 +458,9 @@ function nextActions(status: RunStatusView): string[] {
     if (['completed', 'failed', 'manually_ended', 'migration_required'].includes(lifecycle.status))
       return [];
     if (lifecycle.protocol !== 'tasks-v1' || lifecycle.legacyHandoff)
-      return ['Historical Run is read-only. Finish with Repoctopus 1.3.0.'];
+      return [
+        'Historical Run is read-only. Use run status in the original workspace to identify the compatible CLI.',
+      ];
     if (status.continuation?.planningPresentation) {
       const presentation = status.continuation.planningPresentation;
       return [
@@ -544,7 +582,7 @@ async function skillPreview(parsed: ParsedArguments): Promise<CliEnvelope<WorkSk
   try {
     return successEnvelope({
       command: 'skill preview',
-      result: await previewWorkSkills(app.context),
+      result: await previewWorkSkills(app.context, app.config.shared.lifecycle),
     });
   } finally {
     await app.close();
@@ -1198,11 +1236,13 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           executionCheckouts: Array<{ repositoryId: string; checkoutPath: string }>;
           isolation?: ReturnType<typeof parseExecutionIsolation>;
           protocol: 'tasks-v1';
+          restart?: boolean;
           protectedBranches?: readonly string[];
         },
         RuntimeResult<RunStatusView>
       >('run.change.start', {
         protocol,
+        ...(booleanFlag(parsed, 'restart') ? { restart: true } : {}),
         workspaceId: config.shared.workspace.id,
         workspaceRepositoryId: config.shared.workspace.repositoryId,
         repositoryIds: config.shared.repositories.map((repository) => repository.id),
@@ -1220,7 +1260,9 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         protectedBranches: config.shared.delivery?.checkpoint.protectedBranches ?? [],
       });
       const specification =
-        auto && result.value.changeLifecycle?.phase === 'shape'
+        auto &&
+        result.value.changeLifecycle?.phase === 'shape' &&
+        !['manually_ended', 'failed'].includes(result.value.state.status)
           ? changes.includes(changeId)
             ? await app.context.specification.planningContext(changeId)
             : await app.context.commandRouter.execute('specification.create', { changeId })
@@ -1229,9 +1271,13 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
         command: 'run start',
         runId: result.value.state.runId,
         result: {
-          ...taskView(
-            result.value,
-            hostStep(result.value, false, auto ? 'provided' : 'manual-start'),
+          ...withTeamContext(
+            taskView(
+              result.value,
+              hostStep(result.value, false, auto ? 'provided' : 'manual-start'),
+            ),
+            config.shared.lifecycle,
+            process.env.REPOCTOPUS_HOST_CAPABILITIES,
           ),
           ...(auto
             ? {
@@ -1256,7 +1302,11 @@ async function runStart(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
           ...continuationDiagnostics(result.value.continuation),
           ...reconciliation.diagnostics,
         ],
-        nextActions: nextActions(result.value),
+        nextActions: ['manually_ended', 'failed'].includes(result.value.state.status)
+          ? [
+              'To start fresh with the same Change ID, repeat run start with --restart. Review the existing files and approve the new Shape.',
+            ]
+          : nextActions(result.value),
       });
     }
     const workflowPath = path.resolve(
@@ -1346,7 +1396,11 @@ async function runStatus(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     return successEnvelope({
       command: 'run status',
       runId,
-      result: { ...status, hostStep: hostStep(status), ...(entryRunner ? { entryRunner } : {}) },
+      result: withTeamContext(
+        { ...status, hostStep: hostStep(status), ...(entryRunner ? { entryRunner } : {}) },
+        app.config.shared.lifecycle,
+        process.env.REPOCTOPUS_HOST_CAPABILITIES,
+      ),
       diagnostics: continuationDiagnostics(status.continuation),
       nextActions: nextActions(status),
     });
@@ -1360,9 +1414,18 @@ async function runNext(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const runId = stringFlag(parsed, 'run', { required: true })!;
   const app = await bootProjectComposition(PRODUCT_ROOT, workspace, 'task');
   try {
-    return await batchWorkTelemetry(() =>
+    const outcome = await batchWorkTelemetry(() =>
       advanceTaskCommand(app.context.commandRouter, parsed, workspace, runId),
     );
+    if (!outcome.ok) return outcome;
+    return {
+      ...outcome,
+      result: withTeamContext(
+        outcome.result,
+        app.config.shared.lifecycle,
+        stringFlag(parsed, 'host-capabilities') ?? process.env.REPOCTOPUS_HOST_CAPABILITIES,
+      ),
+    };
   } finally {
     await app.close();
   }
@@ -1483,6 +1546,10 @@ async function advanceTaskCommand(
     step = hostStep(result.value);
     if (step?.kind !== 'decision') decision = undefined;
   }
+  const refresh =
+    decision?.currentRequest && decision.reviewUnavailable
+      ? refreshShape(parsed, runId)
+      : undefined;
   const ask =
     step?.kind === 'decision' &&
     decision?.currentRequest &&
@@ -1495,18 +1562,23 @@ async function advanceTaskCommand(
           requiredInputs: ['human-decision'],
           ...(details ? { inputSchema: decisionSchema } : {}),
           instruction:
-            'Show decision.presentation and wait for the real reply. Fill decision.responseTemplate in response.json. Only then submit with decision.commands.submit. Keep free text in the file.',
+            SHAPE_CHAT_REVIEW +
+            ' Then show decision.presentation with all links and criteria. Wait for a real reply unless explicitly delegated. Fill decision.responseTemplate in response.json. Only then submit with decision.commands.submit. Keep free text in the file. For revise submit the original reply before editing, then edit and resubmit Shape. If already edited, keep the edits and request fresh review.',
         }
       : undefined;
   return successEnvelope({
     command: 'run next',
     runId,
     result: {
-      ...taskView(result.value, ask ?? step),
+      ...taskView(result.value, refresh ?? ask ?? step),
       ...(decision ? { decision: ask && !details ? decisionView(decision) : decision } : {}),
     },
     diagnostics: [...result.diagnostics, ...continuationDiagnostics(result.value.continuation)],
-    nextActions: ask ? [ask.instruction] : nextActions(result.value),
+    nextActions: refresh
+      ? [refresh.instruction, JSON.stringify(refresh.argv)]
+      : ask
+        ? [ask.instruction]
+        : nextActions(result.value),
   });
 }
 
@@ -1556,11 +1628,26 @@ async function runArchive(parsed: ParsedArguments): Promise<CliEnvelope<unknown>
       runId,
       ...(await archiveMetrics(parsed, runId)),
     });
+    const diagnostics = [...result.diagnostics];
+    // Reading status or repeating Archive must never initiate a new delivery.
+    const preference = result.freshArchive
+      ? await personalPreferences()
+          .then((p) => p.git)
+          .catch(() => {
+            diagnostics.push({
+              level: 'warning',
+              code: 'preferences.invalid',
+              message:
+                'Kept changes local. Check repoctopus preferences before requesting Git delivery.',
+            });
+            return 'manual' as const;
+          })
+      : undefined;
     return successEnvelope({
       command: 'run archive',
       runId,
-      result: taskView(result.value),
-      diagnostics: result.diagnostics,
+      result: taskView(result.value, hostStep(result.value, false, 'resume', preference)),
+      diagnostics,
       nextActions: nextActions(result.value),
     });
   } finally {
@@ -1712,13 +1799,24 @@ function hasDecisionChoice(parsed: ParsedArguments) {
   ].some((flag) => parsed.flags.has(flag));
 }
 
-function shapeDecisionEnvelope(result: LifecycleHumanDecisionView, status: RunStatusView) {
+function shapeDecisionEnvelope(
+  result: LifecycleHumanDecisionView,
+  status: RunStatusView,
+  config: EffectiveProjectConfig,
+) {
   return successEnvelope({
     command: 'run decide',
     runId: status.state.runId,
     result:
       status.changeLifecycle?.protocol === 'tasks-v1'
-        ? { ...taskView(status), status: result.status }
+        ? {
+            ...withTeamContext(
+              taskView(status),
+              config.shared.lifecycle,
+              process.env.REPOCTOPUS_HOST_CAPABILITIES,
+            ),
+            status: result.status,
+          }
         : { ...result, hostStep: hostStep(status), changeLifecycle: status.changeLifecycle },
     nextActions: nextActions(status),
   });
@@ -1750,7 +1848,11 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
         },
       );
       if (response.phase === 'shape')
-        return shapeDecisionEnvelope(result, await readRun(app.context.commandRouter, runId));
+        return shapeDecisionEnvelope(
+          result,
+          await readRun(app.context.commandRouter, runId),
+          app.config,
+        );
       return successEnvelope({
         command: 'run decide',
         runId,
@@ -1856,7 +1958,11 @@ async function runDecide(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
       },
     );
     if (lifecycle.phase === 'shape')
-      return shapeDecisionEnvelope(result, await readRun(app.context.commandRouter, runId));
+      return shapeDecisionEnvelope(
+        result,
+        await readRun(app.context.commandRouter, runId),
+        app.config,
+      );
     return successEnvelope({
       command: 'run decide',
       runId,
@@ -1897,7 +2003,11 @@ async function runDecision(
     return successEnvelope({
       command: present ? 'run present' : 'run decision',
       runId,
-      result: result.responseTemplate ? { ...result, inputSchema: decisionSchema } : result,
+      result: result.responseTemplate
+        ? { ...result, inputSchema: decisionSchema }
+        : result.reviewUnavailable && result.currentRequest
+          ? { ...result, hostStep: refreshShape(parsed, runId) }
+          : result,
       ...(display && display.status !== 'opened'
         ? {
             nextActions: [
@@ -1966,7 +2076,11 @@ async function runResume(parsed: ParsedArguments): Promise<CliEnvelope<unknown>>
     return successEnvelope({
       command: 'run resume',
       runId,
-      result: taskView(result.value),
+      result: withTeamContext(
+        taskView(result.value),
+        app.config.shared.lifecycle,
+        process.env.REPOCTOPUS_HOST_CAPABILITIES,
+      ),
       diagnostics:
         result.value.continuation?.workspaceCorrection ||
         result.value.continuation?.outcomeCorrection
@@ -2068,6 +2182,13 @@ async function browserInstall(parsed: ParsedArguments): Promise<CliEnvelope<unkn
 
 async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> {
   const command = parsed.command.join(' ');
+  if (command === 'preferences') {
+    const value = parsed.flags.has('dashboard')
+      ? stringFlag(parsed, 'dashboard', { required: true })
+      : undefined;
+    const git = parsed.flags.has('git') ? stringFlag(parsed, 'git', { required: true }) : undefined;
+    return successEnvelope({ command, result: await personalSettings(value, git) });
+  }
   if (command === 'project init') return projectInit(parsed);
   if (command === 'project decision') return projectDecision(parsed);
   if (command === 'project configure-verify') return projectConfigureVerify(parsed);
@@ -2214,13 +2335,21 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
   if (command === 'doctor') return doctor(parsed);
   if (command === 'dashboard') {
     const workspace = path.resolve(stringFlag(parsed, 'workspace', { fallback: process.cwd() })!);
+    const noOpen = booleanFlag(parsed, 'no-open');
+    const result = await launchDashboard(workspace, PRODUCT_ROOT, noOpen ? 'url' : 'open');
     return successEnvelope({
       command,
-      result: await launchDashboard(
-        workspace,
-        PRODUCT_ROOT,
-        booleanFlag(parsed, 'no-open') ? 'url' : 'open',
-      ),
+      result,
+      diagnostics:
+        !noOpen && !result.opened
+          ? [
+              {
+                code: 'dashboard.open-failed',
+                level: 'warning',
+                message: 'Open the dashboard URL in your local browser. Do not share the URL.',
+              },
+            ]
+          : [],
     });
   }
   if (command === 'browser doctor') return browserDoctor(parsed);
@@ -2229,8 +2358,24 @@ async function dispatch(parsed: ParsedArguments): Promise<CliEnvelope<unknown>> 
 }
 
 export function renderHuman(envelope: CliEnvelope<unknown>): string {
+  if (envelope.ok && envelope.command === 'preferences') {
+    const settings = envelope.result as Awaited<ReturnType<typeof personalSettings>>;
+    return [
+      'Dashboard preference: ' + settings.dashboard,
+      'Git delivery after Archive (Agent): ' + settings.git,
+      ...(settings.environmentOverride
+        ? ['REPOCTOPUS_DASHBOARD=' + settings.environmentOverride + ' overrides this preference.']
+        : []),
+      'Automatic opening in this session: ' + (settings.autoOpen ? 'on' : 'off'),
+      'Open manually: repoctopus dashboard',
+    ].join('\n');
+  }
   if (envelope.ok && envelope.command === 'dashboard')
-    return 'Repoctopus Dashboard\n' + (envelope.result as { url: string }).url;
+    return [
+      'Repoctopus Dashboard',
+      ...envelope.diagnostics.map((d) => d.message),
+      (envelope.result as { url: string }).url,
+    ].join('\n');
   const lines = [envelope.ok ? `Repoctopus ${envelope.command}` : `Repoctopus error`];
   if (envelope.runId) lines.push(`Run: ${envelope.runId}`);
   for (const diagnostic of envelope.diagnostics) {
@@ -2281,7 +2426,7 @@ export function renderHuman(envelope: CliEnvelope<unknown>): string {
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
-  let parsed: ParsedArguments;
+  let parsed!: ParsedArguments;
   let command = 'help';
   let asJson = false;
   try {
@@ -2311,6 +2456,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       process.stdout.write(`${PRODUCT_VERSION}\n`);
       return 0;
     }
+    const retired = retiredHelp(command);
+    if (retired) throw Object.assign(new Error(retired), { code: 'runtime.retired-command' });
     preflightCli(parsed);
     const showProgress =
       booleanFlag(parsed, 'progress') ||
@@ -2326,23 +2473,23 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       : undefined;
     const envelope = await withManagedWorkspace(parsed, async () => {
       const outcome = await dispatch(parsed);
+      await explainCompatibility(parsed, outcome);
       if (
         outcome.ok &&
         outcome.runId &&
-        dashboardActivity(command, parsed.flags.has('details'), outcome.result) &&
-        shouldOpenDashboard(process.env)
+        dashboardActivity(command, parsed.flags.has('details'), outcome.result)
       ) {
         const workspace = path.resolve(
           stringFlag(parsed, 'workspace', { fallback: process.cwd() })!,
         );
         try {
-          await launchDashboard(workspace, PRODUCT_ROOT, 'auto');
+          await autoOpenDashboard(workspace, PRODUCT_ROOT);
         } catch {
           outcome.diagnostics.push({
             level: 'warning',
             code: 'dashboard.auto-open-failed',
             message:
-              'Run saved. Open the local dashboard with repoctopus dashboard --no-open in this workspace.',
+              'The optional dashboard could not open. Continue the Run. In this workspace run repoctopus dashboard or use repoctopus dashboard --no-open and open the printed URL privately. Check repoctopus preferences.',
           });
         }
       }
@@ -2354,8 +2501,16 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   } catch (error) {
     const envelope =
       error instanceof TaskInputError
-        ? correctionEnvelope(parsed!, error)
+        ? correctionEnvelope(parsed, error)
         : failureEnvelope(command, error);
+    if (parsed && !(error instanceof TaskInputError)) {
+      try {
+        Object.assign(envelope, await explainShapeFailure(parsed, envelope));
+        await explainCompatibility(parsed, envelope);
+      } catch {
+        /* Preserve the original diagnostic if the local record is unreadable. */
+      }
+    }
     process.stderr.write(`${asJson ? JSON.stringify(envelope) : renderHuman(envelope)}\n`);
     return 1;
   }

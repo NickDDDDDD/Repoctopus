@@ -1,3 +1,4 @@
+import { ownsWorktreeRun } from '../../domains/runtime/worktree-cleanup.js';
 import { readJsonFile } from './task-input.js';
 import { z } from 'zod';
 import path from 'node:path';
@@ -27,11 +28,22 @@ export async function withManagedWorkspace(
     const allowed = new Set([
       'workspace',
       'json',
-      ...(prepare ? ['change', 'branch', 'branches-file'] : ['run', 'apply', 'repository-id']),
+      ...(prepare
+        ? ['change', 'branch', 'branches-file', 'target', 'base', 'bases-file', 'fetch']
+        : ['run', 'apply', 'repository-id']),
     ]);
     for (const flag of parsed.flags.keys())
       if (!allowed.has(flag)) throw new Error('Unexpected worktree option --' + flag);
-    for (const flag of ['workspace', 'branch', 'run', 'repository-id']) {
+    for (const flag of [
+      'workspace',
+      'branch',
+      'run',
+      'repository-id',
+      'base',
+      'target',
+      'bases-file',
+      'branches-file',
+    ]) {
       if (parsed.flags.has(flag)) stringFlag(parsed, flag, { required: true });
     }
     if (parsed.checkoutPaths.length) throw new Error('Unexpected checkout path');
@@ -41,11 +53,26 @@ export async function withManagedWorkspace(
       const branches = file
         ? z.record(z.string().min(1), z.string().min(1)).parse(await readJsonFile(file))
         : {};
+      const target = stringFlag(parsed, 'target');
+      const base = stringFlag(parsed, 'base');
+      const basesFile = stringFlag(parsed, 'bases-file');
+      if (parsed.flags.has('fetch') && parsed.flags.get('fetch') !== true)
+        throw new Error('Use --fetch without a value.');
+      if (base && target) throw new Error('Choose --target or --base, not both.');
+      if (target === 'HEAD')
+        throw new Error('Use --base HEAD to explicitly select the current checkouts.');
+      const bases = basesFile
+        ? z.record(z.string().min(1), z.string().min(1)).parse(await readJsonFile(basesFile))
+        : {};
+      const fetch = booleanFlag(parsed, 'fetch');
+      if (fetch && base === 'HEAD' && !basesFile)
+        throw new Error('--fetch requires a named base branch.');
       const result = await prepareWorktrees(
         workspace,
         change,
         stringFlag(parsed, 'branch') ?? 'change/' + change,
         branches,
+        { ...(base || target ? { base: (base || target)! } : {}), bases, fetch },
       );
       return successEnvelope({ command, result, runId: result.runId });
     }
@@ -120,7 +147,7 @@ export async function withManagedWorkspace(
     if (!record || record.runId !== owner.runId || !samePath(owner.primary, record.primary))
       throw new Error('Worktree retired. Use run status from the primary Workspace.');
     if (
-      (runId && runId !== record.runId) ||
+      (runId && !ownsWorktreeRun(record, runId)) ||
       (command === 'run start' && stringFlag(parsed, 'change') !== record.changeId)
     )
       throw new Error('Use the Run and Change selected during worktree preparation.');

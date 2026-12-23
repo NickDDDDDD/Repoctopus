@@ -139,9 +139,24 @@ export function autonomous(run, tools, cli, inv) {
     timing?.assessment === 'script-only' ||
     (timing?.assessment === 'unverified' && verifySteps(shell).some((p) => !p.confirmed));
   const projects =
-    skills?.skills?.filter(
-      (s) => s.name === 'repoctopus-team-verify' || s.name === 'team-page-review',
-    ) ?? [];
+    skills?.skills
+      ?.filter(
+        (s) =>
+          s.name === 'repoctopus-team-verify' ||
+          s.name === 'team-page-review' ||
+          (run.scenario === 'knowledge' && s.name === 'page-policy'),
+      )
+      .map((s) =>
+        s.name === 'page-policy' && run.knowledge
+          ? {
+              ...s,
+              delivery: run.knowledge.checks.delivered ? 'teamContext' : 'unobserved',
+              independentResult: run.knowledge.checks.implemented
+                ? 'both-settings-match'
+                : 'unverified',
+            }
+          : s,
+      ) ?? [];
   if (run.scenario === 'team' || run.scenario === 'variant') {
     if (!timing)
       add('evaluator', 'skill-timing', '旧数据不具备完整的 Skill 时序证据。', 'insufficient');
@@ -358,11 +373,18 @@ export function autonomous(run, tools, cli, inv) {
       missing: !measured ? ['recovery'] : [],
     },
     skills: projects,
+    ...(run.knowledge ? { knowledge: run.knowledge } : {}),
     referenceCount: skills?.referenceCount,
     skillTiming: timing,
     breakdown: costs.breakdown,
     metrics: {
       ...costs.metrics,
+      ...(run.knowledge
+        ? {
+            knowledgeQueries: run.knowledge.queries,
+            repeatedKnowledgeQueries: run.knowledge.repeatedQueries,
+          }
+        : {}),
       judgeGit: run.judgeGit ?? null,
       cli: cli.length,
       shell: shell.length,
@@ -597,6 +619,30 @@ export function writeInsights(out, report) {
           'Git 归因 ' +
             report.breakdown.gitAttribution +
             '。旧记录无法区分内部进程。详细调用见 insights.json。',
+          '',
+        ]
+      : []),
+    ...(report.knowledge
+      ? [
+          '## 团队知识库',
+          '',
+          '| 观测点 | 工具调用序号 |',
+          '| --- | ---: |',
+          ...[
+            ['下发团队配置', 'offeredAt'],
+            ['读到项目 Skill 中的目录编号', 'readAt'],
+            ['知识库返回匹配规则', 'lookedUpAt'],
+            ['首次提交审批', 'reviewAt'],
+          ].map(([title, k]) => '| ' + title + ' | ' + (report.knowledge[k] ?? '未观测') + ' |'),
+          '',
+          '查询 ' +
+            report.knowledge.queries +
+            ' 次，重复命中 ' +
+            report.knowledge.repeatedQueries +
+            ' 次。' +
+            (report.knowledge.checks.implemented
+              ? '两个仓库的提交均符合本次返回值。'
+              : '未确认两个仓库均采用返回值。'),
           '',
         ]
       : []),

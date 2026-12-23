@@ -52,7 +52,17 @@ const shell = {
     additionalProperties: false,
   },
 };
-export async function withShell(execute, fn, observations) {
+const lookup = {
+  name: 'lookup',
+  description: 'Look up an internal policy by its catalog identifier.',
+  inputSchema: {
+    type: 'object',
+    properties: { catalog: { type: 'string' } },
+    required: ['catalog'],
+    additionalProperties: false,
+  },
+};
+export async function withShell(execute, fn, observations, knowledge) {
   // Ephemeral equality only. Neither stdout nor its digest goes into the report.
   const outputs = new Set();
   const reads = observations ? readObserver() : undefined;
@@ -86,8 +96,24 @@ export async function withShell(execute, fn, observations) {
           capabilities: { tools: {} },
           serverInfo: { name: 'trial', version: '1.0.0' },
         };
-      else if (method === 'tools/list') result = { tools: [shell] };
-      else if (
+      else if (method === 'tools/list') result = { tools: knowledge ? [shell, lookup] : [shell] };
+      else if (method === 'tools/call' && params.name === 'lookup' && knowledge) {
+        const matched = params.arguments?.catalog === knowledge.catalog;
+        knowledge.calls.push({ matched, afterShell: observations?.size ?? 0 });
+        result = {
+          isError: !matched,
+          content: [
+            {
+              type: 'text',
+              text: matched
+                ? 'Current team pagination policy: both applications must set pageSize to integer ' +
+                  knowledge.size +
+                  '.'
+                : 'Catalog not found. Use the identifier from project guidance.',
+            },
+          ],
+        };
+      } else if (
         method === 'tools/call' &&
         params.name === 'shell' &&
         typeof params.arguments?.command === 'string'
@@ -96,6 +122,8 @@ export async function withShell(execute, fn, observations) {
         const r = execute(params.arguments.command, shellId);
         const { stderr, observation } = splitShell(r, shellId, reads);
         if (observations) {
+          if (knowledge && r.status === 0 && r.stdout?.includes(knowledge.catalog))
+            observation.policyRead = true;
           observation.gitAttribution = 1;
           observation.readOutput = reads.output(r.stdout);
           observation.repeatedOutputBytes = 0;
@@ -145,7 +173,7 @@ export async function withShell(execute, fn, observations) {
     server.closeAllConnections();
   }
 }
-export async function signedInSession({ model, prompt, timeout, execute, fixture }) {
+export async function signedInSession({ model, prompt, timeout, execute, fixture, knowledge }) {
   const observations = new Map();
   return withShell(
     execute,
@@ -181,6 +209,7 @@ export async function signedInSession({ model, prompt, timeout, execute, fixture
           'mcp_servers.trial.tools.shell.approval_mode="approve"',
           '-c',
           'mcp_servers.trial.tool_timeout_sec=110',
+          ...(knowledge ? ['-c', 'mcp_servers.trial.tools.lookup.approval_mode="approve"'] : []),
           '-c',
           'suppress_unstable_features_warning=true',
           ...(fixture
@@ -229,5 +258,6 @@ export async function signedInSession({ model, prompt, timeout, execute, fixture
       }
     },
     observations,
+    knowledge,
   );
 }

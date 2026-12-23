@@ -368,7 +368,10 @@ describe('project configuration onboarding', () => {
     await expect(access(projected)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(access(entry)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(applyDecision(input)).resolves.toMatchObject({ status: 'confirmed' });
-    expect(await readFile(entry, 'utf8')).toContain('name: repoctopus');
+    const installed = await readFile(entry, 'utf8');
+    expect(installed).toContain('name: repoctopus');
+    expect(installed).toContain('Shape review in chat');
+    expect(installed).toContain('fenced `mermaid`');
     expect(await readFile(projected, 'utf8')).toContain('name: diagnosing-bugs');
     await expect(
       access(path.join(path.dirname(projected), 'agents/openai.yaml')),

@@ -127,7 +127,7 @@ it('re-reads atomic state replacements inside the command, preserving isolated p
 
 it('rechecks runner, review and criteria if they change in a managed handoff', async () => {
   const input = {
-    candidate: { implementationRunnerId: 'a', checks: [], commits: [], taskIds: [] },
+    candidate: { implementationRunnerId: 'a', checks: [], taskIds: [] },
     independent: true,
     runner: 'b',
     digest: 'd',

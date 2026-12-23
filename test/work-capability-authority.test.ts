@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WorkDescriptor } from '../domains/change-lifecycle/transition.js';
 import type { RunState } from '../domains/engine/types.js';
 import type { TrajectoryEvent } from '../domains/trajectory/types.js';
-import { WorkDispatcher } from '../services/work-dispatcher.js';
+import { assertHostSupportsWork, WorkDispatcher } from '../services/work-dispatcher.js';
 import { WorkExecutionAuthority } from '../services/work-execution-authority.js';
 
 const digest = (character: string) => `sha256:${character.repeat(64)}` as const;
@@ -208,4 +208,12 @@ describe('Work-scoped Host capability authority', () => {
     });
     expect(JSON.stringify(trajectory[0])).not.toMatch(/repository\.write|process\.execute/u);
   });
+});
+
+it('explains how to retry when Verify requires an unavailable MCP tool', () => {
+  const descriptor = work('build.execute', ['repository.read', 'mcp:docs:search']);
+  expect(() => assertHostSupportsWork(['repository.read'], descriptor)).toThrow(
+    /missing mcp:docs:search.*Connect.*retry the same Run/,
+  );
+  expect(() => assertHostSupportsWork(descriptor.capabilities, descriptor)).not.toThrow();
 });

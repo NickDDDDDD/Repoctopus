@@ -12,6 +12,7 @@ import {
 import {
   checkLocal,
   checkPrimary,
+  resolveWorktreeBase,
   checkPublication,
   createCheckout,
   directoryId,
@@ -41,6 +42,9 @@ export async function prepareWorktrees(
   changeId: string,
   branch: string,
   branches: Readonly<Record<string, string>> = {},
+  options: { base?: string; bases?: Readonly<Record<string, string>>; fetch?: boolean } = {
+    base: 'HEAD',
+  },
 ) {
   primary = await realpath(primary);
   const config = await loadProjectConfig(primary);
@@ -80,6 +84,16 @@ export async function prepareWorktrees(
     const branchFor = (id: string) => selected.get(id) ?? branch;
     // Preflight every checkout before creating the first worktree.
     for (const [from, id] of roots) await checkPrimary(from, id, branchFor(id), remote);
+    const bases = new Map(Object.entries(options.bases ?? {}));
+    for (const id of bases.keys())
+      if (![...roots.values()].includes(id)) throw new Error('Unknown base repository: ' + id);
+    const resolved = new Map<string, { ref: string; oid: string }>();
+    for (const [from, id] of roots) {
+      const base = bases.get(id) ?? options.base;
+      if (!base)
+        throw new Error('Specify --target <branch>, --base HEAD or a --bases-file entry for ' + id);
+      resolved.set(id, await resolveWorktreeBase(from, id, remote, base, !!options.fetch));
+    }
     const parent = await mkdtemp(path.join(path.dirname(primary), 'repoctopus-'));
     const record: WorktreeRecord = {
       version: 1,
@@ -100,6 +114,7 @@ export async function prepareWorktrees(
           id,
           branchFor(id),
           remote,
+          resolved.get(id)!.oid,
         ),
       );
     }
@@ -132,7 +147,12 @@ export async function prepareWorktrees(
       runId,
       workspace: ws,
       branch: record.branch,
-      checkouts: record.checkouts.map(({ id, root, branch }) => ({ id, root, branch })),
+      checkouts: record.checkouts.map(({ id, root, branch }) => ({
+        id,
+        root,
+        branch,
+        base: resolved.get(id),
+      })),
     };
   });
 }

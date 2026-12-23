@@ -16,6 +16,18 @@ repoctopus.cmd dashboard
 repoctopus.cmd dashboard --workspace . --no-open
 ```
 
+## 个人自动打开偏好
+
+在任意目录执行 `repoctopus preferences`，查看个人设置和本次会话是否会自动开页。下表三条设置命令任选一条，下一次 CLI 调用生效。
+
+| 需要的行为                       | 命令                                      |
+| -------------------------------- | ----------------------------------------- |
+| 只手动打开                       | `repoctopus preferences --dashboard off`  |
+| 自动打开，即使宿主设置了 CI 标记 | `repoctopus preferences --dashboard on`   |
+| 恢复默认，根据桌面环境判断       | `repoctopus preferences --dashboard auto` |
+
+CLI 将设置保存在当前用户主目录下的 `.repoctopus/preferences.json`，同一账户的各个项目共用。无需修改团队配置。关闭自动打开不会停止已有的页面或影响工作流。
+
 ## 找到要处理的任务
 
 - 活动卡片显示 Shape、Build、Verify 和 Archive。只在旧记录明确上报 Open 或 Design 时展示旧阶段。缺失的事件不会被视为已完成。
@@ -29,7 +41,7 @@ repoctopus.cmd dashboard --workspace . --no-open
 
 看板只监听本机回环地址，使用随机端口和会话凭据。页面只读取工作区 `.repoctopus/telemetry/observation-envelopes.json` 中保留的观测数据，最多 10,000 条事件。超出保留范围或仅存在于旧桌面程序中的记录不会自动导入。无需启动额外的 OTLP 接收器。团队汇总仍使用 [SigNoz](../observability/)。
 
-CI、SSH 会话及没有图形会话的 Linux 默认跳过自动打开。如果 Agent 在有桌面的电脑上设置了 CI 标记，可在新版 CLI 启动前设置下列变量。已运行的 Agent 需要重启才能继承环境。远程环境只能打开运行 CLI 那台机器上的浏览器。
+默认模式会跳过 CI、SSH 和没有图形会话的 Linux。环境变量 `REPOCTOPUS_DASHBOARD` 的 `on`、`off` 优先于个人设置。只想临时改变当前终端及其子进程的行为时，可在启动 Agent 前设置环境变量。远程环境只能打开运行 CLI 那台机器上的浏览器。
 
 ```powershell
 $env:REPOCTOPUS_DASHBOARD = 'on'
@@ -41,4 +53,4 @@ $env:REPOCTOPUS_DASHBOARD = 'on'
 $env:REPOCTOPUS_DASHBOARD = 'off'
 ```
 
-若页面提示无法连接，请重新运行 `repoctopus dashboard`。查看不到预期 Run 时核对工作区目录，并执行 `repoctopus run status --run <run-id> --json` 确认实际状态。看板故障不会回滚 Run。
+若自动打开失败，在原工作区运行 `repoctopus dashboard`。若浏览器仍未启动，执行 `repoctopus dashboard --no-open`，把终端打印的网址复制到本机浏览器。不要把含访问凭据的网址发给 Agent 或粘贴到 Issue。看板是可选的，无需暂停或重启任务。

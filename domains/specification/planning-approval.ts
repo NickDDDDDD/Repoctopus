@@ -606,6 +606,7 @@ export interface SpecificationApprovalStorePort {
   load(
     changeId: string,
     approvalPhase?: 'open' | 'design',
+    runId?: string,
   ): Promise<SpecificationApprovalState | null>;
   commit(state: SpecificationApprovalState, previousStateVersion: number | null): Promise<void>;
 }

@@ -5,6 +5,8 @@ description: 向 Agent 提交需求，确认工作目录，审阅范围、方案
 
 一次要交付的需求就是一个 **Change**。在团队的 Workspace 打开 Agent，选择 `repoctopus`。如果这项需求已经启动过，先[找回原来的进度](../recover/)。
 
+看板按个人偏好打开。只想在需要时查看，可以执行 `repoctopus preferences --dashboard off`，之后在工作区运行 `repoctopus dashboard`。[查看或恢复自动打开设置](../../team/dashboard/#个人自动打开偏好)
+
 ## 把需求说到可以验收
 
 可以附上需求文档或工单，也可以先发这段话，再回答 Agent 的问题。
@@ -19,11 +21,11 @@ description: 向 Agent 提交需求，确认工作目录，审阅范围、方案
 
 先核对 Agent 列出的实际目录、分支和未提交改动。已有改动归属不清时，先查清再切换分支。[只读预览工作目录](../../reference/cli/#启动前)
 
-| 你的安排 | 选择 |
-| --- | --- |
-| 沿用专用分支，已有改动与本次任务无关 | `current`，继续使用当前目录和分支 |
-| 在同一目录一次做一项需求 | `branch`，切换到新分支 |
-| 同时做多项需求 | `worktree`，为这次工作单独准备目录 |
+| 你的安排                             | 选择                               |
+| ------------------------------------ | ---------------------------------- |
+| 沿用专用分支，已有改动与本次任务无关 | `current`，继续使用当前目录和分支  |
+| 在同一目录一次做一项需求             | `branch`，切换到新分支             |
+| 同时做多项需求                       | `worktree`，为这次工作单独准备目录 |
 
 <details>
 <summary>命令行 · 准备工作树和启动任务</summary>
@@ -32,23 +34,25 @@ description: 向 Agent 提交需求，确认工作目录，审阅范围、方案
 
 ```powershell
 $changeId = Read-Host '本次 Change ID'
-repoctopus.cmd worktree prepare --change $changeId --json
+$target = Read-Host '目标分支'
+repoctopus.cmd worktree prepare --change $changeId --target $target --json
 ```
 
-如果各仓分支有不同的命名要求，用下面这段替代上面的准备命令。示例里的 `api` 和 `web` 要换成 `repoctopus.yaml` 中的仓库 ID。未列出的仓库沿用 `--branch`。每个工作树从该仓当前的 HEAD 创建，准备前先确认各仓的起点。已有 `feature` 分支时，Git 无法再创建 `feature/BE-175`，可改用 `feature-BE-175`。
+如果各仓分支有不同的命名要求，用下面这段替代上面的准备命令。示例里的 `api` 和 `web` 要换成 `repoctopus.yaml` 中的仓库 ID。未列出的仓库沿用 `--branch`。新分支的起点由 `--target` 指定，与启动时保持一致。默认先找本地缓存的远端跟踪分支，再找同名本地分支。需要远端最新提交时加 `--fetch`。各仓起点不同时用 `--bases-file bases.json` 覆盖，例如 `{"api":"release","web":"main"}`。只有明确要沿用当前检出时才用 `--base HEAD` 替代目标。任一基线找不到时不会创建工作树。已有 `feature` 分支时，Git 无法再创建 `feature/BE-175`，可改用 `feature-BE-175`。
 
 ```powershell
 $changeId = Read-Host '本次 Change ID'
+$target = Read-Host '目标分支'
 $file = New-TemporaryFile
 try {
   @{ api = 'feature-BE-175'; web = 'feature-FE-175' } | ConvertTo-Json | Set-Content -LiteralPath $file.FullName -Encoding utf8
-  repoctopus.cmd worktree prepare --change $changeId --branch "plan/$changeId" --branches-file $file.FullName --json
+  repoctopus.cmd worktree prepare --change $changeId --target $target --branch "plan/$changeId" --branches-file $file.FullName --json
 } finally {
   Remove-Item -LiteralPath $file.FullName
 }
 ```
 
-记下返回的 Workspace 路径，在对应目录确认各仓已位于本次任务的开发分支。启动前无需推送。确认没有同名任务后，执行一次以下命令。
+核对每个仓库返回的 `base.ref` 和 `base.oid`。记下返回的 Workspace 路径，在对应目录确认各仓已位于本次任务的开发分支。启动前无需推送。确认没有同名任务后，执行一次以下命令。
 
 ```powershell
 $changeId = Read-Host '本次 Change ID'
@@ -61,18 +65,18 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 
 ## 在关键节点审阅
 
-每次审批都对应当前请求。没看到材料时，先[找回待审内容](../recover/#等待你确认)。需要修改时，指出具体问题，等 Agent 更新后再决定。
+每次审批都对应当前请求。没看到材料时，先[找回待审内容](../recover/#等待你确认)。需要修改时，先让 Agent 用原请求提交 `revise`，再修改文档并重新提交 Shape。若已提前修改，可保留改动，[重新送审](../recover/#等待你确认)。
 
 ### Shape · 一次确认需求、验收与授权
 
 新任务按 Shape → Build ⇄ Verify → Archive 推进。修复和功能统一审阅下面四类材料，连同实际工作目录、各仓的实施、规格或只读角色、团队检查方法及独立复核要求一起确认。
 
-| 材料 | 你要核对的内容 |
-| --- | --- |
-| `proposal.md` 提案 | 目标、涉及的仓库和明确排除的工作 |
-| `specs/…/spec.md` 规格 | 预期行为、边界条件和验收标准 |
-| `design.md` 方案 | 各仓职责、依赖和主要风险 |
-| `tasks.md` 任务 | 每项需求是否都有对应的实现与验证任务 |
+| 材料                   | 你要核对的内容                       |
+| ---------------------- | ------------------------------------ |
+| `proposal.md` 提案     | 目标、涉及的仓库和明确排除的工作     |
+| `specs/…/spec.md` 规格 | 预期行为、边界条件和验收标准         |
+| `design.md` 方案       | 各仓职责、依赖和主要风险             |
+| `tasks.md` 任务        | 每项需求是否都有对应的实现与验证任务 |
 
 #### 确认怎么做和怎么验
 
@@ -86,7 +90,7 @@ repoctopus.cmd run start --change $changeId --target $target --isolation $isolat
 
 ### Build · 跟踪实现
 
-Agent 在获准的仓库里实施并提交修改。需要提交 `tasks.md` 进度时，一并在提交候选前完成。系统将各仓的提交号交给验收者。你可以在[看板](../../team/dashboard/)查看已完成的工作。需要你决定时，回到对应会话查看请求。
+Agent 在获准的仓库里实施，交回修改摘要和检查结果。规划和代码可以留在工作区。验收者结合各仓基线检查已提交、暂存、未暂存和新增的文件。你可以在[看板](../../team/dashboard/)查看已完成的工作。需要你决定时，回到对应会话查看请求。
 
 <span id="verify--看验收结果"></span>
 
@@ -102,7 +106,7 @@ Agent 在获准的仓库里实施并提交修改。需要提交 `tasks.md` 进�
 
 ### Archive · 本地归档
 
-验收通过后直接归档。在此之前再提交文件会改变已复核的提交号，即使只勾选了任务。Agent 按返回的命令在本地归档 OpenSpec。Run 显示 `completed` 后，查看[逐仓 Git 交付指引](../deliver/)。提交归档文件、推送和创建 MR 分别按已有授权执行，缺少授权时保留工作区。
+验收通过后，Agent 在本地归档 OpenSpec。如果改动影响了验收结论，先复核受影响的部分。默认保留代码和归档文件，方便你自己检查和提交。需要在归档后自动提交或推送时，可以设置[个人 Git 交付偏好](../deliver/)。
 
 ## 看懂执行策略
 

@@ -183,13 +183,16 @@ function trialEnv(autonomous, runner = 'eval-' + randomUUID()) {
     : {};
   return settings;
 }
-export function loginSession({ image, volume, model, prompt, timeout, fixture }) {
-  const flags = Object.entries(trialEnv(!!volume)).flatMap(([k, v]) => ['-e', k + '=' + v]);
+export function loginSession({ image, volume, model, prompt, timeout, fixture, knowledge }) {
+  const env = trialEnv(!!volume);
+  if (knowledge) env.REPOCTOPUS_HOST_CAPABILITIES += ',mcp:trial:lookup';
+  const flags = Object.entries(env).flatMap(([k, v]) => ['-e', k + '=' + v]);
   return signedInSession({
     model,
     prompt,
     timeout,
     fixture,
+    knowledge,
     execute: (command, shellId) =>
       run(image, volume ? ['python3', '-I', '/opt/eval/container/observe.py'] : ['bash', '-s'], {
         volume,
@@ -272,7 +275,7 @@ export async function withEndpoint(image, offline, fn) {
     child.kill();
   }
 }
-export async function invoke({ runner, volume, role, model, prompt, out }) {
+export async function invoke({ runner, volume, role, model, prompt, out, knowledge }) {
   const { auth, image } = runner;
   assert(['login', 'api-key'].includes(auth));
   assert(['builder', 'reviewer', 'autonomous'].includes(role));
@@ -282,7 +285,14 @@ export async function invoke({ runner, volume, role, model, prompt, out }) {
   const args = codexArgs(model, !!volume);
   const r =
     auth === 'login'
-      ? await loginSession({ image, volume, model, prompt, timeout: volume ? 720000 : 150000 })
+      ? await loginSession({
+          image,
+          volume,
+          model,
+          prompt,
+          knowledge,
+          timeout: volume ? 720000 : 150000,
+        })
       : await withEndpoint(image, false, (network) =>
           run(image, args, {
             volume,

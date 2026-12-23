@@ -17,7 +17,7 @@ const fixture =
   /^(?:\/trial\/|\.{1,2}\/)?(?:(?:workspace|openspec|changes|page-size|web-front|backend|specs)\/)*(?:repoctopus\.yaml|verify\.cjs|README\.md|proposal\.md|spec\.md|tasks\.md|design\.md|SKILL\.md|(?:response|candidate|review|shape|settings|verify|package)\.json|web-front|backend|workspace)$/i;
 
 const knownSkill =
-  /^(?:(?:\/trial\/workspace\/|\.\/)?\.agents\/skills\/(?:repoctopus-team-verify|team-page-review)|\/opt\/node_modules\/repoctopus\/skills\/entry\/repoctopus)\/SKILL\.md$/;
+  /^(?:(?:\/trial\/workspace\/|\.\/)?\.agents\/skills\/(?:repoctopus-team-verify|team-page-review|page-policy)|\/opt\/node_modules\/repoctopus\/skills\/entry\/repoctopus)\/SKILL\.md$/;
 export function projectCommand(input) {
   const tokens =
     input

@@ -35,7 +35,7 @@ export function shapeTemplate({ state, changeLifecycle }: RunStatusView, context
         : context === 'manual-start'
           ? 'Use existing OpenSpec documents or create the Change only if missing. '
           : 'Reuse the Change and full result.specification from run start --auto, even when details omit them. On manual starts, check existing documents before creating a missing Change. ') +
-      'Write four artifacts. Explain tradeoffs in design.md Decisions and give each numbered checkbox an observable result inline. Commit planning inputs locally on the Workspace Change branch. Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
+      'Write four artifacts. Explain tradeoffs in design.md Decisions and give each numbered checkbox an observable result inline. Leave planning files in the Workspace for review. No Git commit is required. Explain the approach, scope and checks before approval. Copy resultTemplate to shape.json. Single repository defaults to implementation. For multiple repositories keep every repositoryId in repositories. Do not send writeScopes. Set role to implementation only where authorized. The Workspace may be requirements (OpenSpec only). Other repositories default to reference (read only). Never grant access by file pattern. Keep constraints as an array of strings.',
     ...(context === 'manual-start' && {
       createSpecArgv: [
         'repoctopus',
@@ -76,7 +76,7 @@ export function candidateTemplate(view: RunStatusView) {
   const current = tasks.find((task) => task.status === 'pending');
   return {
     instruction:
-      'Commit authorized changes, including any tasks.md progress, before submitting. Keep reviewed HEADs unchanged through Archive. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Runtime supplies full HEADs to Verify. Respect repository roles. Describe related edits and any upstream sync in the summary. Reuse commit output and prior observations across scripts. Inspect actual changes. Rework only affected tasks. Skip rev-parse and diff for handoff metadata alone.' +
+      'Work in the approved checkouts. Leave changes and tasks.md progress uncommitted for Verify unless explicitly requested otherwise. Git preferences apply after Archive. Describe the implementation in candidate.json. Checks are optional. Name executed checks by command without sensitive arguments. Report {name, result, note} with passed, failed, not-run, unknown or timeout. Optional covers uses criterion numbers. Respect repository roles. Describe related edits and any upstream sync in the summary. Reuse prior observations across scripts. Inspect actual changes. Rework only affected tasks. Skip rev-parse and diff for handoff metadata alone.' +
       (scope?.requireIndependentReview
         ? ' Identify the actual builder. Another runner must claim Verify.'
         : sessionRunner(view)

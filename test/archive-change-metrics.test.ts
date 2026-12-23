@@ -22,6 +22,40 @@ import {
 } from './helpers/fixtures.js';
 
 describe('Archive Change metrics', () => {
+  it('measures tracked working changes without staging and never reports partial totals for new source', async () => {
+    const root = await temporaryDirectory('archive-workspace-');
+    try {
+      const cwd = await createGitRepository(root, 'web');
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+      const head = git('rev-parse', 'HEAD');
+      const project = projectFixture();
+      const repository = {
+        ...project.repositories[0]!,
+        id: 'web',
+        path: cwd,
+        head,
+        worktree: { dirty: true, staged: 1, unstaged: 1, untracked: 1, digest: 'test' },
+      };
+      const measure = () =>
+        measureArchiveCodeLines(
+          { ...project, repositories: [repository] },
+          [{ repositoryId: 'web', head, remoteTargetOid: head }],
+          'workspace',
+        );
+      await writeFile(path.join(cwd, 'notes.md'), 'user draft');
+      await writeFile(path.join(cwd, 'demo.ts'), 'one\n');
+      git('add', '--', 'demo.ts');
+      await writeFile(path.join(cwd, 'demo.ts'), 'one\ntwo\n');
+      expect(await measure()).toEqual({ added: 2, deleted: 0, changed: 2 });
+      await writeFile(path.join(cwd, 'new.ts'), 'new\n');
+      expect(await measure()).toBeNull();
+      expect(git('show', ':demo.ts')).toBe('one');
+      expect(git('rev-parse', 'HEAD')).toBe(head);
+    } finally {
+      await removeTemporaryDirectory(root);
+    }
+  });
   it('accepts complete Run-token usage and distinguishes zero, partial and invalid data', () => {
     const receipt = {
       schemaVersion: 1,

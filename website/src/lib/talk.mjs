@@ -191,11 +191,11 @@ export const talk = [
   {
     doc: 'team/skills',
     minutes: 2,
-    title: '让 Agent 按团队规则审查',
+    title: '让 Agent 使用团队规则和知识库',
     rows: [
       ['写清规则', '提供团队规范，确认检查步骤和应提交的依据'],
-      ['指定时机', '把项目 Skill 添加到 evidence.verify'],
-      ['核对结果', '预览加载顺序，再查新任务的审查结论'],
+      ['指定时机', '按阶段配置 Skill 和知识库，专项审查绑定到 evidence.verify'],
+      ['核对结果', '预览各阶段配置，再核对实际检索和审查结论'],
     ],
     notes: [
       '优先复用已有项目 Skill。使用 guidance 在内置审查后补充团队要求，保留已有规则。',

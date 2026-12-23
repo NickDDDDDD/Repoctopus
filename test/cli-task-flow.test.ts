@@ -22,6 +22,7 @@ const executeCommand = vi.hoisted(() =>
 );
 vi.mock('../app/boot/bootstrap.js', () => ({
   bootProjectComposition: () => ({
+    config: { shared: {} },
     context: { commandRouter: { execute: executeCommand } },
     close: async () => {},
   }),
@@ -38,7 +39,6 @@ const acceptanceIds = tasks[0]!.acceptanceCriteria.map((c) => c.acceptanceId);
 const candidate = {
   implementationRunnerId: 'builder',
   taskIds: ['1.1'],
-  commits: [{ repositoryId: 'web', head: 'a'.repeat(40) }],
   checks: [{ name: '路径 测试', result: 'passed', note: '路径完整', acceptanceIds }],
 };
 const inputDigest = 'sha256:' + '1'.repeat(64);
@@ -165,7 +165,9 @@ it('drives the CLI with a real argument file, collects missing options, and neve
           kind: 'decision',
           argv: null,
           requiredInputs: ['human-decision'],
-          instruction: expect.stringContaining('response.json') as unknown,
+          instruction: expect.stringMatching(
+            /proposal, spec deltas, design and tasks.*chat only.*mermaid.*decision\.presentation.*response\.json/,
+          ) as unknown,
         },
       },
     });
@@ -234,7 +236,9 @@ it('preserves UTF-8 BOM, Chinese, spaces and current Run identity in argv and JS
 it('infers single repository and requires roles for multiple checkouts', () => {
   const v = view('shape');
   expect(taskInput(v, 'shape', { constraints: [] })).not.toHaveProperty('repositories');
-  expect(() => taskInput(v, 'shape', { constraints: [], writeScopes: [] })).toThrow();
+  expect(() => taskInput(v, 'shape', { constraints: [], writeScopes: [] })).toThrow(
+    /repositories.*writeScopes/,
+  );
   v.state.trigger!.facts.repositoryIds = ['web', 'api'];
   expect(() => taskInput(v, 'shape', { constraints: [] })).toThrow(/repositories/);
   expect(() =>
@@ -294,11 +298,11 @@ it('lists missing fields together and uses one Shape and never implies passing c
   });
   expect(hostStep(view('build'))).toHaveProperty(
     'instruction',
-    expect.stringContaining('tasks.md progress, before submitting'),
+    expect.stringContaining('tasks.md progress uncommitted'),
   );
   expect(hostStep(view('archive'), true)).toHaveProperty(
     'instruction',
-    expect.stringContaining('Keep reviewed HEADs unchanged'),
+    expect.stringContaining('recheck affected criteria'),
   );
   expect(hostStep(view('archive'), true)).toMatchObject({
     kind: 'archive',
@@ -307,7 +311,7 @@ it('lists missing fields together and uses one Shape and never implies passing c
     /runId.*expectedRevision.*implementationRunnerId/,
   );
   expect(() => taskInput(view('build'), 'candidate', { candidate: {} })).toThrow(
-    /expectedRevision.*implementationRunnerId.*taskIds.*commits/,
+    /expectedRevision.*implementationRunnerId.*taskIds/,
   );
   expect(hostStep(view('build'))).toMatchObject({
     currentTask: { taskId: tasks[0]!.taskId, title: tasks[0]!.title },
@@ -384,19 +388,14 @@ it('derives identities only from an explicit, complete coverage decision', () =>
   expect(() =>
     taskInput(view('build'), 'candidate', { ...compact, implementationRunnerId: undefined }),
   ).toThrow();
-  expect(candidateFromReport(tasks, report, candidate.commits)).toEqual(candidate);
+  expect(candidateFromReport(tasks, report)).toEqual(candidate);
   const check = report.checks[0]!;
-  const make = (covers: number[]) =>
-    candidateFromReport(tasks, { checks: [{ ...check, covers }] }, candidate.commits);
+  const make = (covers: number[]) => candidateFromReport(tasks, { checks: [{ ...check, covers }] });
   for (const covers of [[], [0], [1, 3], [1, 1]])
     expect(() => assertCandidateChecks(tasks, make(covers))).toThrow();
   const single = parseSpecificationTasks('one', '- [ ] 1.1 Test a single output.').tasks;
   for (const result of ['passed', 'failed', 'unknown'] as const) {
-    const resolved = candidateFromReport(
-      single,
-      { checks: [{ name: 'check', result }] },
-      candidate.commits,
-    );
+    const resolved = candidateFromReport(single, { checks: [{ name: 'check', result }] });
     assertCandidateChecks(single, resolved);
   }
 });
@@ -800,10 +799,27 @@ it('reports the approval baseline after an incidental advance', () => {
     candidate,
     localArchive: { status: 'archived' },
     implementationBases: [{ repositoryId: 'web', head: 'approved' }],
-    scope: { binding: { repositories: [{ repositoryId: 'web', head: 'before' }] } },
+    scope: {
+      repositories: [
+        { repositoryId: 'web', role: 'implementation' },
+        { repositoryId: 'ref', role: 'reference' },
+        { repositoryId: 'protected', role: 'implementation' },
+      ],
+      binding: {
+        repositories: [
+          { repositoryId: 'web', head: 'before', branch: 'feature/web' },
+          { repositoryId: 'ref', branch: 'ref' },
+          { repositoryId: 'protected', branch: 'stable/1' },
+        ],
+      },
+    },
   });
   expect(taskView(runtime)).not.toHaveProperty('detailsArgv');
   expect(hostStep(runtime)).toHaveProperty('instruction', expect.stringContaining('No run status'));
+  expect(hostStep(runtime)).toHaveProperty(
+    'instruction',
+    expect.stringMatching(/files.*line counts.*commit and push status.*local edits/),
+  );
   expect(hostStep(runtime)).toHaveProperty(
     'instruction',
     expect.stringContaining('skip Git and remote probes'),
@@ -811,6 +827,25 @@ it('reports the approval baseline after an incidental advance', () => {
   expect(hostStep(runtime)).toMatchObject({
     kind: 'done',
 
-    gitDelivery: { default: 'keep', repositories: [{ base: 'approved' }] },
+    gitDelivery: {
+      default: 'manual',
+      replay: true,
+      repositories: [{ base: 'approved' }, { action: 'manual' }],
+    },
   });
+  Object.assign(runtime.state, {
+    trigger: { facts: { targetBranch: { targetBranch: 'main' }, protectedBranches: ['stable/*'] } },
+  });
+  for (const mode of ['manual', 'commit', 'push'] as const) {
+    expect(hostStep(runtime, false, 'resume', mode)).toMatchObject({
+      gitDelivery: {
+        default: mode,
+        replay: false,
+        repositories: [
+          { repositoryId: 'web', action: mode },
+          { repositoryId: 'protected', action: 'manual' },
+        ],
+      },
+    });
+  }
 });

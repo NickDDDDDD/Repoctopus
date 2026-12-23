@@ -1,4 +1,5 @@
 // Only the host judge writes reports. Setup, model execution and inspection use fresh containers.
+import { randomUUID, randomInt } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import { hash, digest, save } from './metrics.mjs';
 import { modelRunner, invoke, runChecked, withTrial } from './docker.mjs';
 import {
   assessSkills,
+  judgeKnowledge,
   projectSkillFile,
   workflowScenarios,
   scenarioPrompt,
@@ -20,6 +22,8 @@ const constrained = args.at(-1) === '--keep-main';
 if (constrained) args.pop();
 const [pkg, output, model, mode, ...rest] = args;
 const scenario = mode?.slice(2) ?? 'default';
+const knowledge =
+  scenario === 'knowledge' ? { catalog: randomUUID(), size: randomInt(31, 99), calls: [] } : null;
 const team = scenario === 'team' || scenario === 'variant';
 assert(
   pkg &&
@@ -28,13 +32,15 @@ assert(
     (!mode ||
       [
         '--team',
+        '--knowledge',
+        '--manual',
         '--control',
         '--variant',
         ...Object.keys(workflowScenarios).map((s) => '--' + s),
       ].includes(mode)) &&
     !rest.length &&
     (!constrained || ['default', 'team', 'control', 'variant'].includes(scenario)),
-  'npm run eval:skill -- package.tgz out model [--team|--control|--variant|--bugfix|--dirty|--upstream|--merge|--scope|--repair] [--keep-main]',
+  'npm run eval:skill -- package.tgz out model [--manual|--team|--knowledge|--control|--variant|--bugfix|--dirty|--upstream|--merge|--scope|--repair] [--keep-main]',
 );
 
 const out = path.resolve(output);
@@ -86,6 +92,11 @@ const prompt = scenarioPrompt(scenario, result.promptProfile);
 result.promptDigest = hash(prompt);
 let stage = 'image';
 try {
+  if (knowledge)
+    assert(
+      (process.env.REPOCTOPUS_EVAL_AUTH ?? 'login') === 'login',
+      'Knowledge requires the isolated login MCP host',
+    );
   result.runner = modelRunner(pkg);
   assert.equal(digest(pkg), result.candidate, 'Package changed during image build');
   await withTrial(async (volume) => {
@@ -96,7 +107,10 @@ try {
         input,
       });
     stage = 'onboarding';
-    const base = fixture('setup');
+    const base = fixture(
+      'setup',
+      knowledge ? JSON.stringify({ catalog: knowledge.catalog }) : undefined,
+    );
     stage = 'agent';
     const { events, meta } = await invoke({
       runner: result.runner,
@@ -104,6 +118,7 @@ try {
       model,
       prompt,
       role: 'autonomous',
+      knowledge,
       out,
     });
     Object.assign(result, {
@@ -145,7 +160,10 @@ try {
     assert.equal(meta.exitCode, 0, 'Subject interrupted or unavailable');
     stage = 'judge';
     const { heads, runId, repositories, checks, configured, judgeGit } = JSON.parse(
-      fixture('judge', base),
+      fixture(
+        'judge',
+        knowledge ? JSON.stringify({ ...JSON.parse(base), pageSize: knowledge.size }) : base,
+      ),
     );
     result.judgeGit = judgeGit;
     result.repositories = repositories;
@@ -169,8 +187,30 @@ try {
       checks.backend
         ? 'passed'
         : 'unverified';
+    if (knowledge) {
+      result.knowledge = judgeKnowledge({
+        tools: events.tools,
+        records,
+        cli: result.cli,
+        calls: knowledge.calls,
+        repositories,
+      });
+      let skill = result.skillEvidence.skills.find((s) => s.name === 'page-policy');
+      if (!skill) {
+        skill = { name: 'page-policy', readCandidates: [], invocations: [], acceptedAction: false };
+        result.skillEvidence.skills.push(skill);
+      }
+      skill.access = result.knowledge.readAt ? 'observed-content' : 'unobserved';
+      skill.delivered = result.knowledge.checks.delivered;
+      skill.delivery = skill.delivered ? 'teamContext' : 'unobserved';
+      skill.independentResult = result.knowledge.checks.implemented
+        ? 'both-settings-match'
+        : 'unverified';
+      skill.behavior = result.knowledge.checks.skillApplied ? 'passed' : 'unverified';
+    }
     result.checks = {
       ...checks,
+      ...(knowledge ? { knowledge: Object.values(result.knowledge.checks).every(Boolean) } : {}),
       ...(['repair', 'scope'].includes(scenario)
         ? { reviewedAgain: reviewedAgain(records, runId) }
         : {}),

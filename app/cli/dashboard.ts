@@ -14,9 +14,19 @@ import {
   replayChangeProjection,
 } from '../../domains/trajectory/projection.js';
 import { isDesktopProjectionSnapshot } from '../desktop/shared/renderer-contract.js';
+import { personalPreferences, type DashboardPreference } from './preferences.js';
 
-export function shouldOpenDashboard(environment: NodeJS.ProcessEnv, platform = process.platform) {
+function dashboardOverride(environment: NodeJS.ProcessEnv) {
   const mode = environment.REPOCTOPUS_DASHBOARD?.trim().toLowerCase();
+  return mode === 'on' || mode === 'off' ? mode : undefined;
+}
+
+export function shouldOpenDashboard(
+  environment: NodeJS.ProcessEnv,
+  platform = process.platform,
+  preference: DashboardPreference = 'auto',
+) {
+  const mode = dashboardOverride(environment) ?? preference;
   if (mode === 'off' || environment.VITEST) return false;
   if (mode === 'on') return true;
   if (
@@ -30,6 +40,25 @@ export function shouldOpenDashboard(environment: NodeJS.ProcessEnv, platform = p
     platform === 'darwin' ||
     !!(environment.DISPLAY || environment.WAYLAND_DISPLAY)
   );
+}
+
+export async function personalSettings(value?: string, delivery?: string) {
+  const { dashboard, git } = await personalPreferences(value, delivery);
+  return {
+    dashboard,
+    git,
+    autoOpen: shouldOpenDashboard(process.env, process.platform, dashboard),
+    environmentOverride: dashboardOverride(process.env),
+  };
+}
+
+export async function autoOpenDashboard(workspace: string, productRoot: string) {
+  // A process override (including headless Eval) needs no personal file.
+  if (process.env.VITEST) return;
+  const preference = dashboardOverride(process.env) ?? (await personalPreferences()).dashboard;
+  if (shouldOpenDashboard(process.env, process.platform, preference)) {
+    await launchDashboard(workspace, productRoot, 'auto');
+  }
 }
 
 export function dashboardActivity(command: string, details: boolean, result: unknown) {

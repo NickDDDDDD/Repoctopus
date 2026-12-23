@@ -1,11 +1,12 @@
 import type { SpecificationTask } from '../specification/types.js';
 import { approvedAcceptanceSet } from './acceptance-coverage.js';
 
+export type RepositoryBases = readonly { repositoryId: string; head: string }[];
+
 export interface TaskCandidate {
   summary?: string;
   checks: readonly CandidateCheck[];
   implementationRunnerId?: string;
-  commits: readonly { repositoryId: string; head: string }[];
   taskIds: readonly string[];
 }
 
@@ -37,11 +38,9 @@ export function criteriaForReview(tasks: readonly SpecificationTask[]) {
 export function candidateFromReport(
   tasks: readonly SpecificationTask[],
   report: CandidateReport,
-  commits: TaskCandidate['commits'],
 ): TaskCandidate {
   const criteria = criteriaForReview(tasks);
   return {
-    commits,
     ...(report.summary ? { summary: report.summary } : {}),
     taskIds: tasks.map((task) => task.taskId),
     ...(report.implementationRunnerId !== undefined
@@ -62,7 +61,6 @@ export function candidateFromReport(
 export interface TaskRework {
   attemptId?: string;
   reason: string;
-  commits: TaskCandidate['commits'];
   reusableChecks: readonly CandidateCheck[];
 }
 

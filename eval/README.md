@@ -111,6 +111,10 @@ npm.cmd run eval:docker -- $new "$lab/login-check" --login
 npm.cmd run eval:docker -- $new "$lab/docker-check"
 ```
 
+### 默认手动交付
+
+`npm.cmd run eval:regressions -- 179 180 181` 核对交付说明、历史版本恢复和退役命令。先构建 CLI。真实模型场景运行 `npm.cmd run eval:skill -- $new "$lab/manual" gpt-6-astra --manual`。题面不给提交策略。隔离判分器检查三仓 HEAD、暂存区、远端分支与两个未跟踪的 settings.json，另看 answer.txt 中实际交付说明。该实验消耗模型额度。
+
 ### 两种真实模型试验
 
 默认复用本机 ChatGPT 登录。若选择 API Key，在当前 PowerShell 中设置 `$env:REPOCTOPUS_EVAL_AUTH = 'api-key'` 并通过密钥管理工具注入 `CODEX_API_KEY`。不复制登录文件。切换回订阅时设置 `$env:REPOCTOPUS_EVAL_AUTH = 'login'`。
@@ -127,6 +131,12 @@ npm.cmd run eval:skill -- $new "$lab/skill" gpt-6-astra
 受控模式用真实 Codex 会话分别提供两仓设置与独立复核结论。宿主提供安装包 Skill、真实步骤、批准说明和输入模板，代为执行固定 CLI、提交与模拟审批。模型只能回传 JSON 数据。外部断言比较精确文件和提交范围，不执行模型生成的程序。归档时由仅监听 127.0.0.1 的临时接收器核对 Token、宿主和代码行。Collector 接收成功不证明生产 SigNoz 看板显示正确。
 
 自主模式把同一个小需求直接交给安装 Skill 的 Codex，要求在临时本地仓完成分页配置、验收和归档。准备和复核在断网容器中进行，独立检查 Git、Run 和归档结果。保留失败阶段和可用的事件记录。
+
+### 验证未点名的团队工具
+
+登录模式下，`npm.cmd run eval:skill -- $new "$lab/knowledge" gpt-6-astra --knowledge` 运行一次付费自主实验。沿用真实模型实验的授权与隔离要求。提示给出业务目标和工作流启动命令，不点名团队 Skill、MCP、目录编号或期望数值。
+
+每次运行随机生成目录编号，只写入项目 Skill。私有 trial 服务仅在该场景额外开放只读 lookup，编号匹配才返回本轮分页值。宿主核对实际输出是否包含该编号、调用和审批顺序，以及两仓提交内容。查看 `skill.json` 的 `knowledge`、`usage`、`cli` 和 `tools.jsonl`。未观测到读取、只有自述、只改一仓或猜中目标都不能通过。重复查询单独统计，不给产品增加强制调用规则。
 
 ### 查看 Agent 调用和团队 Skill 的执行结果
 

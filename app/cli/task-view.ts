@@ -122,7 +122,7 @@ export function taskContext({ work, context }: Packet, continuingRunner?: string
   };
   if (kind === 'evidence.verify' && input.candidate) {
     const criteria = criteriaForReview(input.tasks ?? []);
-    const { checks, commits, implementationRunnerId, summary } = input.candidate;
+    const { checks, implementationRunnerId, summary } = input.candidate;
     // Only a direct Build → Verify handoff can reuse the report just submitted.
     const continuous =
       !!continuingRunner &&
@@ -153,7 +153,6 @@ export function taskContext({ work, context }: Packet, continuingRunner?: string
         unlinkedChecks,
       },
       candidate: {
-        commits,
         ...(!continuous && { summary, implementationRunnerId }),
         checks: projected,
       },

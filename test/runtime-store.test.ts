@@ -299,7 +299,7 @@ describe('Change lifecycle runtime schema', () => {
     await writeFile(file, bytes);
     expect((await store.loadRun(base.runId)).changeLifecycle?.phase).toBe('design');
     const mutate = vi.fn();
-    await expect(store.commitGuarded(base.runId, mutate)).rejects.toThrow(/read-only.*1.3.0/);
+    await expect(store.commitGuarded(base.runId, mutate)).rejects.toThrow(/read-only.*run status/);
     expect(mutate).not.toHaveBeenCalled();
     await expect(
       store.commit({

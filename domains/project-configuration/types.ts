@@ -133,7 +133,7 @@ export interface TeamSkillBindingsConfig {
   bindings: TeamSkillBindingConfig[];
 }
 
-export type McpBinding = string | { server: string; tools: string[] };
+export type McpBinding = string | { server: string; tools: string[]; guidance?: string };
 
 export interface LifecycleScope {
   skills?: string[];

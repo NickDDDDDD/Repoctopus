@@ -134,6 +134,26 @@ describe('Change Run CLI', () => {
       phase: 'shape',
       status: 'running',
     });
+    const home = path.join(root, 'invalid-preferences');
+    await mkdir(path.join(home, '.repoctopus'), { recursive: true });
+    await writeFile(path.join(home, '.repoctopus', 'preferences.json'), '{malformed');
+    const continued = await runCli({
+      ...startOptions,
+      environment: {
+        ...environment,
+        HOME: home,
+        USERPROFILE: home,
+        VITEST: '',
+        REPOCTOPUS_DASHBOARD: '',
+      },
+    });
+    expect(continued.runId).toBe(first.runId);
+    const warning = continued.diagnostics.find(
+      (item) => item.code === 'dashboard.auto-open-failed',
+    );
+    expect(warning?.level).toBe('warning');
+    expect(warning?.message).toContain('repoctopus dashboard --no-open');
+    expect(JSON.stringify(continued.diagnostics)).not.toMatch(/127\.0\.0\.1|malformed/u);
     const diagnosis = await runCli<{ reportPath: string }>({
       packageRoot,
       cwd: workspace,

@@ -56,6 +56,20 @@ afterEach(async () => {
   await removeTemporaryDirectory(parent);
 });
 
+it.each([false, true])(
+  'pins the requested remote branch before creating a worktree (fetch %s)',
+  async (fetch) => {
+    const main = await git(primary, 'rev-parse', 'main');
+    await git(primary, 'switch', '-c', 'unrelated');
+    await git(primary, 'commit', '--allow-empty', '-m', 'unrelated work');
+    if (fetch) await git(primary, 'update-ref', '-d', 'refs/remotes/origin/main');
+    const result = await prepareWorktrees(primary, 'safe', branch, {}, { base: 'main', fetch });
+    expect(result.checkouts[0]?.base).toEqual({ ref: 'refs/remotes/origin/main', oid: main });
+    expect(await git(result.workspace, 'rev-parse', 'HEAD')).toBe(main);
+    expect(await git(primary, 'branch', '--show-current')).toBe('unrelated');
+  },
+);
+
 it('preflights distinct repository branches and persists checkout identities', async () => {
   const api = await createGitRepository(parent, 'api', '../origin.git');
   const config = path.join(primary, 'repoctopus.yaml');
@@ -79,12 +93,30 @@ it('preflights distinct repository branches and persists checkout identities', a
     expect(await git(primary, 'branch', '--list', 'plan/demo')).toBe('');
     expect(await managedRecords()).toHaveLength(0);
   }
+  await expect(
+    prepareWorktrees(
+      primary,
+      'multi',
+      'plan/demo',
+      {},
+      { base: 'main', bases: { api: 'missing' } },
+    ),
+  ).rejects.toThrow(/missing for api/);
+  expect(await git(primary, 'branch', '--list', 'plan/demo')).toBe('');
+  await git(api, 'branch', 'api-base');
+  const bases = path.join(parent, 'base branches.json');
+  await writeFile(bases, JSON.stringify({ api: 'api-base' }));
   await git(api, 'branch', 'feature/BE-1750');
   const file = path.join(parent, 'branches.json');
   await writeFile(file, JSON.stringify({ api: 'feature/BE-175' }));
   const args = parseArguments([
     'worktree',
     'prepare',
+    '--base',
+    'HEAD',
+    '--bases-file',
+    bases,
+
     '--workspace',
     primary,
     '--change',
@@ -94,8 +126,14 @@ it('preflights distinct repository branches and persists checkout identities', a
     '--branches-file',
     file,
   ]);
-  await withManagedWorkspace(args, () => {
+  const prepared = await withManagedWorkspace(args, () => {
     throw new Error('Unexpected dispatch');
+  });
+  expect(prepared.result).toMatchObject({
+    checkouts: [
+      { id: 'app', base: { ref: 'HEAD' } },
+      { id: 'api', base: { ref: 'refs/heads/api-base' } },
+    ],
   });
   const [record] = await managedRecords();
   expect(record?.branch).toBe('plan/demo');

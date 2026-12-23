@@ -5,6 +5,14 @@ description: 使用 Agent 或命令行预览工作目录、检查规格、查询
 
 在 Workspace 根目录打开 Agent，选择 `repoctopus` 并复制提示词。也可以展开「命令行」，在 PowerShell 里完成同一步骤。两种方式选一种即可。首次使用先看[安装](../../start/install/)、[接入项目](../../start/quickstart/)或[加入团队](../../start/join-team/)。
 
+## 个人偏好
+
+`repoctopus preferences` 查看本机当前账户的配置。可分别调整[看板](../../team/dashboard/)和[归档后 Git 交付](../../workflow/deliver/)，也可以一起设置。
+
+```powershell
+repoctopus preferences --dashboard auto --git manual
+```
+
 ## 启动前
 
 团队维护者可[复制完整升级提示词](../../team/refresh-guides/#让-agent-完整升级)，一次更新 CLI、内置 Skill、项目引导和个人 Init Skill。日常开发前可用下面的提示词核对工作目录。
